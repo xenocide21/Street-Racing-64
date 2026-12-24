@@ -335,7 +335,7 @@ for s in range(0, LEN, 24):                                # reflectors on the b
         p = ring(s, v)
         if abs(room(*p)) < .4: at(*p).glows.append((p[0], .95, p[1], (255, 150, 60) if v > 0 else (255, 236, 200), .5, 0))
 
-# ---------------------------------------------------------------- the airport beyond the northern straight: what can be seen of it until it is built
+# ---------------------------------------------------------------- the airport beyond the northern straight: what can be seen of it from here
 def airport():
     RUN = -806.0
     for x in np.arange(-560, 561, 28.0):
@@ -358,8 +358,9 @@ def airport():
         for s in (1, -1): fl.quad(P_(4, s * 1.5, 1.2), P_(-3, s * 1.5, 1.2), P_(-8, s * 17, 2.4), P_(-5.5, s * 17, 2.4)); fl.quad(P_(-13.5, s * .5, 3.2), P_(-17, s * .5, 3.2), P_(-19, s * 6, 3.6), P_(-17.4, s * 6, 3.6)); q = m + f * -7 + r * s * 17; ch.glows.append((q[0], g + 2.6 - float(height(*q)), q[1], (255, 40, 40) if s > 0 else (60, 255, 120), 1.4, 0))
         fl.quad(P_(-11, 0, 3.6, c), P_(-17, 0, 3.6, c), P_(-19.5, 0, 10, c), P_(-16.5, 0, 10, c)); solid(inside(m, r, f, 3, 16, 1.5), 0)
     jet(170, -764, 60, (226, 50, 60)); jet(215, -768, 25, (40, 120, 230)); jet(330, -766, -35, (250, 180, 40)); jet(-196, -770, 80, (60, 190, 130)); jet(-50, -806, 90, (226, 50, 60))
-    G = np.array(NODE["AIRPORT_GATE"][:2]); o = OUT[SPOT["AIRPORT"]]; r = np.array([-o[1], o[0]]); e = G + o * 3.8; ch = at(*e); a, b = e - r * (CROSS + SHOULDER), e + r * (CROSS + SHOULDER)       # the gate, still shut
-    wall(ch, "kerb", a, b, 0, 1.3, (0, 68, 0, 15), W3, .3, n=3); [wall(ch, "kerb", *p, 0, 1.3, (0, 16, 0, 15), W3, .3) for p in ((a - o * 5, a), (b, b - o * 5))]; panel(ch, e + o * .4, r, 2.8, 4.2, 3.2, ROW["AIRPORT"], f=V); [ch.glows.append((*np.insert(e + r * k, 1, 1.8), (255, 60, 40), 1.8, 2)) for k in (-7, 0, 7)]
+    G = np.array(NODE["AIRPORT_GATE"][:2]); o = OUT[SPOT["AIRPORT"]]; r = np.array([-o[1], o[0]]); ch = at(*(G - o * 6)); a, b = G - o * 6 - r * (CROSS + SHOULDER + .6), G - o * 6 + r * (CROSS + SHOULDER + .6)       # the gate
+    for p in (a, b): [wall(ch, "conc", p + u * .7 - v * .7, p + u * .7 + v * .7, -.3, 6.4, (0, 8, 0, 27), (226, 228, 240), .5) for u, v in ((o, -r), (-o, r), (r, o), (-r, -o))]
+    panel(ch, G - o * 6.5, r, 6.0, 6.4, 3.0, ROW["AIRPORT"], f=V); [ch.glows.append((*np.insert(G - o * 6 + r * k, 1, 9.4), (190, 150, 255), 2.4, 0)) for k in (-7, -3.5, 0, 3.5, 7)]
 airport()
 
 # ---------------------------------------------------------------- the bay, the bridge to the hillside high above the road, and the plains beyond the map

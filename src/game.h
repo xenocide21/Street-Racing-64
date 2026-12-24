@@ -15,7 +15,7 @@ typedef struct { const char *name, *what; int icon, event, shop; float x, z, h; 
 #define NUM_PLACES (SET_RACES + NUM_SHOPS + 6)
 #define RACEWAY (NUM_PLACES - 6)
 #define HOME (NUM_PLACES - 5)           /* the player's garage, one in each area */
-#define BRIDGE (NUM_PLACES - 4)         /* the way between the city and the hillside: driving over it is enough. On the highway: the airport */
+#define BRIDGE (NUM_PLACES - 4)         /* the way between the city and the hillside: driving over it is enough. On the highway: to the airport, and at the airport back */
 #define WAY_WEST (NUM_PLACES - 3)       /* and those between the city and the highway */
 #define WAY_EAST (NUM_PLACES - 2)
 #define BOSS_PLACE (NUM_PLACES - 1)     /* only there while the chapter's boss waits: go by game.places */
@@ -23,7 +23,7 @@ extern place_t places[NUM_PLACES];
 
 typedef struct {
     gmode_t mode;
-    int area;                   /* where the player drives about: WORLD_CITY, WORLD_HILLS or WORLD_HIGHWAY */
+    int area;                   /* where the player drives about: WORLD_CITY, WORLD_HILLS, WORLD_HIGHWAY or WORLD_AIRPORT */
     int places;                 /* how many there are now */
     int page;                   /* of the campaign, see campaign.h; or of the menus, see front.h */
     bool online;                /* with others, over NetCart: always from its lobby */

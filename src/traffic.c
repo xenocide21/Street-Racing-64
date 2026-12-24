@@ -58,7 +58,7 @@ static void choose(tcar_t *c)
     }
 }
 
-/* The hillside has a net of winding roads (roads.h) in place of the grid, and so has the highway. There ni is the junction ahead, di is 1 or -1 for the way along
+/* The hillside has a net of winding roads (roads.h) in place of the grid, and so have the highway and the airport. There ni is the junction ahead, di is 1 or -1 for the way along
    the road, and next is which of the junction's other roads. */
 #define HILLY (!streets.nx)
 /* the highway is a net too, of one-way roads three lanes wide: they stay on those, and off the ramps */
@@ -71,16 +71,23 @@ static void hill_street(tcar_t *c, int road, int di)
     c->road = road; c->di = di; c->dj = 0; c->ni = di > 0 ? b : a; c->nj = 0; c->turning = false; c->next = -1; if (!HIGHWAY) c->lane = 0;
     c->from = di > 0 ? cut : l - cut; c->to = di > 0 ? (b == road_way_out() ? l : l - cut) : (a == road_way_out() ? 0 : cut); c->len = fabsf(c->to - c->from); c->t = 0;
 }
+/* the roads out of a junction that are open to traffic, but for the one that was come by */
+static int ways_on(int node, int from, int *out)
+{
+    int all[8], m = 0; const int n = road_exits(node, from, all, 8); for (int k = 0; k < n && m < 4; k++) if (!road_closed(all[k])) out[m++] = all[k];
+    if (!m) out[m++] = from;
+    return m;
+}
 static void hill_choose(tcar_t *c)
 {
-    int out[4], a, b; const int n = road_exits(c->ni, c->road, out, 4); float best = -1; c->next = 0;
+    int out[4], a, b; const int n = ways_on(c->ni, c->road, out); float best = -1; c->next = 0;
     for (int k = 0; k < n; k++) { road_ends(out[k], &a, &b); const float w = rnd() * (a == road_way_out() || b == road_way_out() ? .3f : 1) + (HIGHWAY && MAIN(out[k])); if (w > best) { best = w; c->next = k; } }
 }
 static void hill_junction(tcar_t *c)
 {
     if (c->ni == road_way_out()) { c->on = false; return; }         /* over the bridge and away */
     if (c->next < 0) hill_choose(c);
-    int out[4], a, b; const int n = road_exits(c->ni, c->road, out, 4), road = out[c->next < n ? c->next : 0]; road_ends(road, &a, &b);
+    int out[4], a, b; const int n = ways_on(c->ni, c->road, out), road = out[c->next < n ? c->next : 0]; road_ends(road, &a, &b);
     float ax, az, ah, bx, bz, bh; const int di = a == c->ni ? 1 : -1; const float l = road_length(road), cut = fminf(l * .4f, 13);
     road_at(c->road, c->to, hill_lane(c, c->road) * c->di, &ax, &az, &ah); road_at(road, di > 0 ? cut : l - cut, hill_lane(c, road) * di, &bx, &bz, &bh);
     if (c->di < 0) ah += 3.14159f;
@@ -137,7 +144,7 @@ static void spawn(tcar_t *c, const meet_t *who, int nwho, int at, float lo)
         int e = i + D[d][0], f = j + D[d][1];
         if (!HILLY && (e < 0 || f < 0 || e >= streets.nx || f >= streets.nz)) continue;
         *c = (tcar_t){ .lane = rnd() < .4f, .rival = c == cars && rival_veh >= 0 };
-        if (HIGHWAY) { int r = rnd() * road_count(); while (!MAIN(r)) r = (r + 1) % road_count(); c->lane = rnd() * 3; hill_street(c, r, 1); } else if (HILLY) hill_street(c, (int)(rnd() * road_count()), d & 1 ? 1 : -1); else street(c, i, j, D[d][0], D[d][1]);
+        if (HIGHWAY) { int r = rnd() * road_count(); while (!MAIN(r)) r = (r + 1) % road_count(); c->lane = rnd() * 3; hill_street(c, r, 1); } else if (HILLY) { int r = rnd() * road_count(); while (road_closed(r)) r = (r + 1) % road_count(); hill_street(c, r, d & 1 ? 1 : -1); } else street(c, i, j, D[d][0], D[d][1]);
         c->t = rnd(); place(c);
         float dx = c->x - px, dz = c->z - pz, r = sqrtf(dx * dx + dz * dz); bool clear = r > lo && r < (c->rival ? 180 : 290);
         for (int k = 0; k < num && clear; k++) if (cars[k].on && &cars[k] != c && fabsf(cars[k].x - c->x) + fabsf(cars[k].z - c->z) < 14) clear = false;
@@ -146,7 +153,7 @@ static void spawn(tcar_t *c, const meet_t *who, int nwho, int at, float lo)
         c->on = true; c->cruise = 10.5f + rnd() * 4.5f; c->v = c->cruise; static const uint8_t KIND[] = { V_NORDEN, V_NORDEN, V_NORDEN, V_ESTATE, V_ESTATE, V_TENSHI, V_TENSHI, V_RANCHER, V_RANCHER, V_TERRANE, V_TERRANE, V_PARCEL, V_PARCEL, V_HAULMASTER, V_OUTLAW, V_GRILLO, V_GRILLO, V_TANUKI, V_TANUKI, V_YAMA, V_YAMA, V_N60, V_RIDGEBACK, V_SIDEWINDER, V_KURIER, V_GIPFEL };
         c->veh = KIND[(int)(rnd() * sizeof KIND)]; c->look = rnd() * LOOKS; if (c->veh == V_HAULMASTER) c->cruise = 10;
         if (HIGHWAY) { c->cruise = c->veh == V_HAULMASTER ? 21 : 29 - 2.5f * c->lane + rnd() * 2; c->v = c->cruise; }       /* the left lane is the fast one */
-        if (c->rival) { c->veh = rival_veh; c->cruise = HIGHWAY ? 26 : 15.5f; c->lane = HIGHWAY; }
+        if (c->rival) { c->veh = rival_veh; c->cruise = HIGHWAY ? 26 : streets.airport ? 21 : 15.5f; c->lane = HIGHWAY; }
         return;
     }
     c->on = false;

@@ -37,6 +37,9 @@ static void start(void)
 #ifdef START_HIGHWAY
     game_go(WORLD_HIGHWAY);
 #endif
+#ifdef START_AIRPORT
+    game_go(WORLD_AIRPORT);
+#endif
 #ifdef START_HILLS
     game_go(WORLD_HILLS);
 #endif
@@ -50,7 +53,7 @@ static void start(void)
     cam_h = car.h; cam_x = car.x; cam_z = car.z + 6;
 }
 
-#ifdef TOUR              /* for tests: with START_HILLS or START_HIGHWAY, stops at every road for TOUR frames; TOUR_FROM: leaves out so many stops */
+#ifdef TOUR              /* for tests: with START_HILLS, START_HIGHWAY or START_AIRPORT, stops at every road for TOUR frames; TOUR_FROM: leaves out so many stops */
 #ifndef TOUR_FROM
 #define TOUR_FROM 0
 #endif
@@ -302,7 +305,7 @@ int main(void)
         else { n += netplay_cars(cars + n, cam.x, cam.z); n += traffic_draw(cars + n); if (game_together()) n = in_reach(cars, n, &cam); }
         {   /* showers: a minute or so of rain, then a few dry ones; the benchmark stays dry so that its numbers compare */
             static float sky; if (!netplay.on || netplay.host) sky = 0; else if (fabsf(time + sky - netplay.sky) > 1.5f) sky = netplay.sky - time;      /* the host's weather */
-            static float wet; const bool dry = bench_scene() >= 0 || (world_now != WORLD_CITY && world_now != WORLD_HILLS && world_now != WORLD_HIGHWAY) || (menu && game.mode != G_RESULTS);
+            static float wet; const bool dry = bench_scene() >= 0 || (world_now != WORLD_CITY && world_now != WORLD_HILLS && world_now != WORLD_HIGHWAY && world_now != WORLD_AIRPORT) || (menu && game.mode != G_RESULTS);
             float want = dry || city_roofed(cam.x, cam.z) ? 0 : CLAMP(sinf((time + sky) * .021f + SHOWER) * 2.4f - 1.3f, 0, .8f); wet = dry ? 0 : wet + (want - wet) * fminf(1, 4 * dt); render_rain(wet);
         }
         render_scene(&cam, cars, n, time, blur);
@@ -311,7 +314,7 @@ int main(void)
         if (bench_scene() >= 0) game.fade = 0;
         ui_fade();
         if (game.online) race.r[0].in = in;
-        netplay.where = !game.online || game.mode == G_FRONT || world_now == WORLD_HALL ? AT_NOWHERE : world_now == WORLD_CITY ? AT_CITY : world_now == WORLD_HILLS ? AT_HILLS : world_now == WORLD_HIGHWAY ? AT_HIGHWAY : AT_TRACK;
+        netplay.where = !game.online || game.mode == G_FRONT || world_now == WORLD_HALL ? AT_NOWHERE : world_now == WORLD_CITY ? AT_CITY : world_now == WORLD_HILLS ? AT_HILLS : world_now == WORLD_HIGHWAY ? AT_HIGHWAY : world_now == WORLD_AIRPORT ? AT_AIR : AT_TRACK;
         netplay.free = game_together() && game.mode == G_FREE && !hi.paused && game.fade < .1f;
         netplay_send(dt, &car, &in, time);
         render_end();

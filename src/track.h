@@ -1,12 +1,13 @@
 #ifndef SR_TRACK_H
 #define SR_TRACK_H
-/* Courses made of sections of road: the raceway's layouts, and the races of the hillside and the highway, whose sections are their roads (roads.h). Which
+/* Courses made of sections of road: the raceway's layouts, and the races of the hillside, the highway and the airport, whose sections are their roads (roads.h). Which
    sections are used, and in which order. Plain C with no N64 calls. */
 #include <stdbool.h>
 enum { LAYOUT_CITY, LAYOUT_CLUB, LAYOUT_CLUB_BACK, LAYOUT_HILL, LAYOUT_HILL_BACK, LAYOUT_SWITCHBACK, LAYOUT_TOUR, LAYOUT_GRAND_PRIX,
        LAYOUT_CLIMB, LAYOUT_SHORE_RUN, LAYOUT_CANYON, LAYOUT_WHOLE_HILL, LAYOUT_BACK_DOWN, LAYOUT_VILLAGE, LAYOUT_LANTERNS, LAYOUT_HILL_TOUR, LAYOUT_WOODS, LAYOUT_WELLS, LAYOUT_SUMMIT, LAYOUT_SNAKE, LAYOUT_STACK, LAYOUT_TERRACE, LAYOUT_WOODS_BACK,
-       LAYOUT_INNER_LOOP, LAYOUT_OUTER_LOOP, LAYOUT_BAY_RUN, LAYOUT_TUNNEL_RUN, LAYOUT_EXPRESS, LAYOUT_NORTHERN, LAYOUT_LONG_HAUL, LAYOUT_RUSH_HOUR, LAYOUT_WANDER, NUM_LAYOUTS };
-typedef struct { const char *name, *about; signed char part[14]; bool hills, highway, open; short line; } layout_t;     /* sections (TS_..., HS_... or HW_..., + 1); negative when driven the other way. open: from one place to another. line: metres into the first section */
+       LAYOUT_INNER_LOOP, LAYOUT_OUTER_LOOP, LAYOUT_BAY_RUN, LAYOUT_TUNNEL_RUN, LAYOUT_EXPRESS, LAYOUT_NORTHERN, LAYOUT_LONG_HAUL, LAYOUT_RUSH_HOUR,
+       LAYOUT_OVAL, LAYOUT_INFIELD, LAYOUT_PERIMETER, LAYOUT_TAXI_LOOP, LAYOUT_AIR_TOUR, LAYOUT_STRIP, LAYOUT_STRIP_BACK, LAYOUT_RUNWAY, LAYOUT_RUNWAY_BACK, LAYOUT_WEST_SIDE, LAYOUT_EAST_SIDE, LAYOUT_WANDER, NUM_LAYOUTS };
+typedef struct { const char *name, *about; signed char part[14]; bool hills, highway, airport, open; short line; } layout_t;     /* sections (TS_..., HS_..., HW_... or AP_..., + 1); negative when driven the other way. open: from one place to another. line: metres into the first section */
 extern layout_t LAYOUTS[NUM_LAYOUTS];
 int  layout_net(int layout);                                            /* the net its sections are roads of, see roads.h; -1 at the raceway */
 void layout_wander(float x, float z, float h, unsigned seed);            /* makes up LAYOUT_WANDER: down the road at this place, on the hillside or the highway, and on from there wherever it leads */

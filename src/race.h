@@ -21,11 +21,13 @@
 #define SET_HILLS   5
 #define HWAY_EVENT  (HILL_EVENT + SETS * SET_HILLS)     /* and the first of the highway's */
 #define SET_HWAY    5
-#define NUM_EVENTS  (HWAY_EVENT + SETS * SET_HWAY)
+#define AIR_EVENT   (HWAY_EVENT + SETS * SET_HWAY)      /* and of the airport's */
+#define SET_AIR     5
+#define NUM_EVENTS  (AIR_EVENT + SETS * SET_AIR)
 #define PATH_MAX_  2760
 #define PATH_STEP  4.0f         /* metres between points of a route */
 
-typedef enum { RT_SPRINT, RT_CIRCUIT, RT_DRAG, RT_DRIFT, RT_DUEL, NUM_RACE_TYPES } race_type_t;
+typedef enum { RT_SPRINT, RT_CIRCUIT, RT_DRAG, RT_DRIFT, RT_DUEL, RT_SPEED, NUM_RACE_TYPES } race_type_t;      /* speed: alone past the speed traps, and what they show is added up */
 
 typedef struct {
     const char *name, *rival[RACERS - 1];
@@ -34,14 +36,15 @@ typedef struct {
     int prize; float hard;              /* 0 the easiest of its set, 1 the hardest: how well the rivals drive, and how much is done to their vehicles */
     int need, rep;                      /* rep needed to enter; rep for a win */
     uint8_t veh[RACERS - 1];            /* what the rivals drive */
-    int laps, target[RACERS - 1];       /* of a circuit; the rivals' scores in a drift event */
+    int laps, target[RACERS - 1];       /* of a circuit; the rivals' scores in a drift event or past speed traps */
     int layout, bonus;                  /* at the raceway, on the hillside and on the highway: which way it goes (track.h); and what the sponsor adds for the first win */
     int dist;                           /* of a drag race, metres; 0: a quarter mile */
 } event_t;
 extern event_t EVENTS[NUM_EVENTS];
 extern const uint8_t OLD_EVENT[20];     /* the numbers races had in older saves */
 int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...], EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] EVENTS[HILL_EVENT + set * SET_HILLS ...] and EVENTS[HWAY_EVENT + set * SET_HWAY ...] */
-typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY } venue_t;
+typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT } venue_t;
+bool race_scored(const event_t *e);     /* a drift event or speed traps: points against points, not first over the line */
 venue_t race_venue(int event);
 
 #define CHECKS 20
@@ -83,7 +86,7 @@ typedef struct {
     racer_t r[RACERS];
     bool wrong_way, hold;       /* hold: the countdown waits for the other players */
     int lap; float lap_len;     /* counts from 1 */
-    float score, banked, chain; bool lost;     /* drift points so far, those that are safe, and the slide under way; just lost one to a wall */
+    float score, banked, chain; bool lost; float trap, trap_at;     /* drift points so far, those that are safe, and the slide under way; just lost one to a wall; what the last speed trap showed, and when */
 } race_t;
 extern race_t race;
 

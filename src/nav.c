@@ -61,13 +61,13 @@ static void to(float x, float z)
     left = t - len; lx = x; lz = z;
 }
 
-/* the same for the hillside and the highway, whose roads are a net and wind about: from this place on a road to that one */
+/* the same for the hillside, the highway and the airport, whose roads are a net and wind about: from this place on a road to that one */
 #define MAX_NODES 32
 static void way_through_net(float x, float z, float h, float tx, float tz)
 {
     static float d[MAX_NODES], gx = 1e9f, gz; static int groad, gnet = -1; static float gat;
-    if (tx != gx || tz != gz || gnet != road_oneway(0)) {
-        gx = tx; gz = tz; gnet = road_oneway(0); road_snap(tx, tz, &groad, &gat); for (int k = 0; k < road_nodes(); k++) d[k] = 1e6f;
+    if (tx != gx || tz != gz || gnet != road_net_now()) {
+        gx = tx; gz = tz; gnet = road_net_now(); road_snap(tx, tz, &groad, &gat); for (int k = 0; k < road_nodes(); k++) d[k] = 1e6f;
         int a, b; road_ends(groad, &a, &b); d[a] = gat; if (!road_oneway(groad)) d[b] = fminf(d[b], road_length(groad) - gat);
         for (bool again = true; again;) {
             again = false;
@@ -100,7 +100,7 @@ static void way_through_net(float x, float z, float h, float tx, float tz)
 
 void nav_route(float x, float z, float h, float tx, float tz)
 {
-    if (!streets.nx) { step_ = road_oneway(0) ? 16 : 8; way_through_net(x, z, h, tx, tz); return; }         /* no grid */
+    if (!streets.nx) { step_ = road_net_now() == NET_HILLS ? 8 : 16; way_through_net(x, z, h, tx, tz); return; }         /* no grid */
     step_ = 8;
     solve(tx, tz); spot_t me = snap(x, z);
     float cx[MAXN * MAXN + 4], cz[MAXN * MAXN + 4]; bool ring[MAXN * MAXN + 4]; int n = 0;

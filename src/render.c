@@ -620,8 +620,9 @@ static rspq_block_t *blur_from(surface_t *from)
    world's last chunk, whose meshes are the towers sorted for each direction it can be seen from: no depths, and all else is drawn over it. */
 static void draw_downtown(const camera_t *cam, float time)
 {
+    const float south = world_now == WORLD_AIRPORT ? 1436 : 0;       /* the airport lies north of it: AIR in tools/world_map.py */
     const float K = .30f; const chunk_t *c = &city.p.chunk[city.p.nchunk - 1]; T3DMat4FP *m = &mat_n[fb][city.p.nchunk - 1];
-    float a = atan2f(cam->x - 20, cam->z + 40) / 6.2831853f; const int side = (int)((a + 1) * 16) & 15;       /* CITY and SECTORS in tools/gen_highway.py */
+    float a = atan2f(cam->x - 20, cam->z + 40 - south) / 6.2831853f; const int side = (int)((a + 1) * 16) & 15;       /* CITY and SECTORS in tools/downtown.py */
     t3d_mat4fp_from_srt(m, (float[]){ K, K, K }, (float[]){ 0, 0, 0, 1 }, (float[]){ (cam->x + (c->org[0] - cam->x) * K - sx) * UNITS, cam->y * (1 - K) * UNITS, (cam->z + (c->org[2] - cam->z) * K - sz) * UNITS });
     rspq_block_run(mat_on[M_OFFICE]); rdpq_sync_pipe(); rdpq_mode_zbuf(false, false);
     t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | T3D_FLAG_TEXTURED | T3D_FLAG_CULL_BACK);
@@ -630,6 +631,18 @@ static void draw_downtown(const camera_t *cam, float time)
     const int q0 = nquad;
     for (int k = c->glow; k < c->glow + c->nglow; k++) { const glow_t *g = &city.glow[k]; billboard(cam->x + (g->x - cam->x) * K, cam->y + (g->y - cam->y) * K, cam->z + (g->z - cam->z) * K, 1.6f, 1.6f, rgba(255, 50, 50, .5f + .4f * sinf(time * 2.2f + g->x)), 32); }
     quads_mode(spr_glow, false, 0); quads_flush(q0); quads_done();
+}
+
+/* The airport's airliner comes in low over the main runway, thinks better of it and climbs away again. The world's last chunk but one, about its own origin */
+static void draw_airliner(const camera_t *cam, float time)
+{
+    const float x = fmodf(time, 48) * 82 - 1968, z = -110, y = 17 + x * x * 7e-5f; if (hypotf(x - cam->x, z - cam->z) > FAR_M + 20) return;
+    const chunk_t *c = &city.p.chunk[city.p.nchunk - 2]; T3DMat4FP *m = &mat_n[fb][city.p.nchunk - 2]; const float up = atanf(x * 14e-5f) + .05f, s = sinf(up / 2), k = cosf(up / 2);
+    t3d_mat4fp_from_srt(m, (float[]){ 1, 1, 1 }, (float[]){ 0, 0, s, k }, (float[]){ (x + c->org[0] * cosf(up) - sx) * UNITS, (y + c->org[0] * sinf(up)) * UNITS, (z + c->org[2] - sz) * UNITS });
+    int now = -1; for (int q = c->mesh; q < c->mesh + c->nmesh; q++) { if (city.p.mesh[q].mat != now) { rspq_block_run(mat_on[now = city.p.mesh[q].mat]); t3d_matrix_set(m, true); } rspq_block_run(city.p.block[q]); }
+    const int q0 = nquad;
+    for (int q = c->glow; q < c->glow + c->nglow; q++) { const glow_t *g = &city.glow[q]; if (g->kind == 2 && fmodf(time, 1) > .2f) continue; billboard(x + g->x, y + g->y + g->x * sinf(up), z + g->z, g->size * .6f, g->size * .6f, rgba(g->r, g->g, g->b, .9f), 32); }
+    quads_mode(spr_glow, true, 0); quads_flush(q0); quads_done();
 }
 
 static void in_bars(void) { rdpq_set_scissor(0, bars, 320, 240 - bars); }
@@ -660,7 +673,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     const bool dry = world_now == WORLD_TRACK;
     const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */
-    const float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach;
+    const float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach;
     eye_y = cam->y; sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
     float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
     cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;
@@ -684,13 +697,13 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     t3d_matrix_push_pos(1);
 
     /* ---- what can be seen from this square of the map, nearest first */
-    const int backdrop = world_now == WORLD_HIGHWAY ? city.p.nchunk - 1 : MAX_CHUNKS;
+    const int backdrop = world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? city.p.nchunk - 1 : MAX_CHUNKS, airliner = world_now == WORLD_AIRPORT ? backdrop - 1 : MAX_CHUNKS;
     static int vis[MAX_VIS]; static float vd[MAX_VIS]; int nvis = 0;
     const uint32_t *see = seen_from(cam->x, cam->z); static uint32_t all[(MAX_CHUNKS + 31) / 32];
     if (nsight) { memset(all, 0, sizeof all); for (int k = 0; k < nsight; k++) { const uint32_t *from = seen_from(sight[k][0], sight[k][1]); for (int w = 0; w < city.nw; w++) all[w] |= from[w]; } see = all; }
     for (int w = 0; w < city.nw; w++)
         for (uint32_t b = see[w]; b; b &= b - 1) {
-            int c = w * 32 + __builtin_ctz(b); if (c == backdrop) continue;
+            int c = w * 32 + __builtin_ctz(b); if (c == backdrop || c == airliner) continue;
             const chunk_t *k = &city.p.chunk[c];
             float dx = fmaxf(0, fmaxf(k->lo[0] - cam->x, cam->x - k->hi[0])), dz = fmaxf(0, fmaxf(k->lo[2] - cam->z, cam->z - k->hi[2])), d = dx * dx + dz * dz;
             if (d > far_m * far_m || nvis >= MAX_VIS) continue;
@@ -755,6 +768,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         rstats.chunks++;
     }
     city_pass(ORDER, sizeof ORDER, mat_on, mat_n[fb]);
+    if (airliner < MAX_CHUNKS) draw_airliner(cam, time);
 
     /* tyre marks */
     q0 = nquad;

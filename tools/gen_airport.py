@@ -434,7 +434,7 @@ if __name__ == "__main__":
     for b in TERMINAL + HANGARS + CARGO + STANDS: d.rectangle(T([(b[0] - b[2] / 2, b[1] - b[3] / 2), (b[0] + b[2] / 2, b[1] + b[3] / 2)]), fill=95)
     for n_, R in ROADS.items(): d.line(T(R["line"]), fill=255 if R["kind"] != "taxi" else 170, width=int(max(1.8, R["hw"] * 2 / M) * K), joint="curve")
     a = np.array(im.resize((Wm, Hm), Image.BOX)); Image.fromarray(np.dstack([np.full_like(a, 235), a]), "LA").save(ROOT + "/assets/gfx/airmap.ia8.png"); print("map", Wm, Hm)
-    with open(ROOT + "/src/airport_names.h", "w") as f: f.write("/* made by tools/gen_airport.py: the airport's roads and junctions */\nenum { " + ", ".join("AP_" + n_.upper() for n_ in NET) + ", AIRPORT_SECTIONS };\nenum { AIRPORT_NODES = %d };\n" % len(NODES))
+    with open(ROOT + "/src/airport_names.h", "w") as f: f.write("/* made by tools/gen_airport.py: the airport's roads and junctions */\nenum { " + ", ".join("AP_" + n_.upper() for n_ in NET) + ", AIRPORT_SECTIONS };\nenum { AIRPORT_NODES = %d, AIRPORT_GATE_NODE = %d };\n" % (len(NODES), NET["GATE"]["a"]))
     with open(ROOT + "/src/airport_line.h", "w") as f:
         w = lambda s: f.write(s + "\n"); w("/* made by tools/gen_airport.py: the centre line of each road, a point every 8 m or so, in 1/16 m; and whether traffic keeps off it */")
         start = [0]; pts = []

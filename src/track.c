@@ -5,10 +5,12 @@
 #include "track_line.h"
 #include "hill_names.h"
 #include "highway_names.h"
+#include "airport_names.h"
 
 #define T(n) (TS_##n + 1)
 #define H(n) (HS_##n + 1)
 #define W(n) (HW_##n + 1)
+#define A(n) (AP_##n + 1)
 layout_t LAYOUTS[NUM_LAYOUTS] = {
     [LAYOUT_CLUB]       = { "CLUB",       "SHORT CUT, ROUNDABOUT, ESSES",     { T(STRAIGHT), T(FAST), T(SWEEPER), T(SHORT), T(INTO), T(ROUND1), T(ROUND2), T(ROUND3), T(SOUTH), T(LAST) } },
     [LAYOUT_CLUB_BACK]  = { "CLUB, REVERSED", "THE CLUB, THE WRONG WAY ROUND", { -T(STRAIGHT), -T(LAST), -T(SOUTH), -T(ROUND3), -T(ROUND2), -T(ROUND1), -T(INTO), -T(SHORT), -T(SWEEPER), -T(FAST) } },
@@ -40,13 +42,24 @@ layout_t LAYOUTS[NUM_LAYOUTS] = {
     [LAYOUT_NORTHERN] = { "NORTHERN SWEEP", "TUNNEL, RUNWAY, WESTERN CURVES", { W(BRIDGE_OUT), W(BRIDGE_AIRPORT_OUT), W(AIRPORT_OUT), W(AIRPORT_DOWNTOWN_OUT) }, .highway = true, .open = true, .line = 60 },
     [LAYOUT_LONG_HAUL] = { "LONG HAUL", "NEARLY THE WHOLE RING", { W(AIRPORT_DOWNTOWN_OUT), W(DOWNTOWN_OUT), W(DOWNTOWN_BRIDGE_OUT), W(BRIDGE_OUT), W(BRIDGE_AIRPORT_OUT) }, .highway = true, .open = true, .line = 60 },
     [LAYOUT_RUSH_HOUR] = { "RUSH HOUR", "TUNNEL FIRST, THEN THE BAY", { W(AIRPORT_BRIDGE_IN), W(BRIDGE_IN), W(BRIDGE_DOWNTOWN_IN) }, .highway = true, .open = true, .line = 60 },
+    [LAYOUT_OVAL] = { "SPEEDWAY", "ONLY LEFT, AND ONLY FLAT OUT", { A(OVAL_0), A(OVAL_1), A(OVAL_2), A(OVAL_3) }, .airport = true, .line = 130 },
+    [LAYOUT_INFIELD] = { "INFIELD", "HALF THE OVAL, THEN THE TWISTY BIT", { -A(OVAL_1), A(INFIELD), -A(OVAL_2) }, .airport = true, .line = 90 },
+    [LAYOUT_PERIMETER] = { "PERIMETER", "ALL ALONG THE FENCE", { -A(KERBSIDE), A(RING_W_0), A(RING_W_1), A(RING_W_2), A(RING_E_0), A(RING_E_1), A(RING_E_2), A(RING_E_3) }, .airport = true, .line = 200 },
+    [LAYOUT_TAXI_LOOP] = { "TAXI LOOP", "THE RUNWAY AND BACK PAST THE GATES", { A(RUNWAY_1), A(RUNWAY_2), A(CROSS_3), -A(TAXIWAY_2), -A(TAXIWAY_1), -A(CROSS_1) }, .airport = true, .line = 150 },
+    [LAYOUT_AIR_TOUR] = { "GRAND DEPARTURE", "OVAL, FENCE, DRAG STRIP, RUNWAY", { A(OVAL_0), A(OVAL_1), A(OVAL_N), A(RING_W_2), A(TO_STRIP), A(STRIP_0), -A(RUNWAY_3), -A(RUNWAY_2), -A(RUNWAY_1), A(TO_OVAL) }, .airport = true, .line = 130 },
+    [LAYOUT_STRIP] = { "DRAG STRIP", "ONE KILOMETRE, NO CORNERS", { A(STRIP_0), A(STRIP_1), A(STRIP_2) }, .airport = true, .open = true, .line = 70 },
+    [LAYOUT_STRIP_BACK] = { "DRAG STRIP, NORTHBOUND", "ONE KILOMETRE, NO CORNERS", { -A(STRIP_2), -A(STRIP_1), -A(STRIP_0) }, .airport = true, .open = true, .line = 70 },
+    [LAYOUT_RUNWAY] = { "RUNWAY 09", "AS FAST AS IT GOES", { A(RUNWAY_0), A(RUNWAY_1), A(RUNWAY_2), A(RUNWAY_3), A(RUNWAY_4) }, .airport = true, .open = true, .line = 48 },
+    [LAYOUT_RUNWAY_BACK] = { "RUNWAY 27", "AS FAST AS IT GOES", { -A(RUNWAY_4), -A(RUNWAY_3), -A(RUNWAY_2), -A(RUNWAY_1), -A(RUNWAY_0) }, .airport = true, .open = true, .line = 48 },
+    [LAYOUT_WEST_SIDE] = { "WEST FENCE", "ROUND THE SPEEDWAY'S BACK", { A(RING_W_0), A(RING_W_1), A(RING_W_2) }, .airport = true, .open = true, .line = 60 },
+    [LAYOUT_EAST_SIDE] = { "EAST FENCE", "PAST BOTH ENDS OF THE RUNWAYS", { A(RING_E_0), A(RING_E_1), A(RING_E_2), A(RING_E_3), -A(KERBSIDE) }, .airport = true, .open = true, .line = 60 },
 };
 
 /* where a road goes at one of its ends, going away from there */
 static float leaves(int road, bool from_a) { float x, z, h; road_at(road, from_a ? 6 : road_length(road) - 6, 0, &x, &z, &h); return from_a ? h : h + 3.14159f; }
 void layout_wander(float x, float z, float h, unsigned seed)
 {
-    layout_t *l = &LAYOUTS[LAYOUT_WANDER]; const bool fast = streets.highway; *l = (layout_t){ "", "", .hills = !fast, .highway = fast, .open = true };
+    layout_t *l = &LAYOUTS[LAYOUT_WANDER]; const bool fast = streets.highway; *l = (layout_t){ "", "", .hills = !fast && !streets.airport, .highway = fast, .airport = streets.airport, .open = true };
     int road, a, b; float at, rx, rz, rh; road_snap(x, z, &road, &at); road_at(road, at, 0, &rx, &rz, &rh); road_ends(road, &a, &b);
     bool on = road_oneway(road) || cosf(h - rh) >= 0; int none[1]; if ((on ? b : a) == road_way_out() || !road_exits(on ? b : a, road, none, 1)) on = !on;
     const float len = road_length(road), gone = on ? at : len - at; l->line = fmaxf(48, fminf(gone + 12, len * .6f)); l->part[0] = on ? road + 1 : -road - 1;
@@ -67,7 +80,7 @@ int  track_sections(void) { return TRACK_SECTIONS; }
 int  track_points(int s) { return TRACK_FROM[s + 1] - TRACK_FROM[s]; }
 void track_point(int s, int k, float *x, float *z) { const short *p = TRACK_LINE[TRACK_FROM[s] + k]; *x = p[0] * 0.0625f; *z = p[1] * 0.0625f; }
 bool track_uses(int l, int s) { for (int k = 0; k < 14; k++) { int p = LAYOUTS[l].part[k]; if (p == s + 1 || -p == s + 1) return true; } return false; }
-int  layout_net(int l) { return LAYOUTS[l].hills ? NET_HILLS : LAYOUTS[l].highway ? NET_HIGHWAY : -1; }
+int  layout_net(int l) { return LAYOUTS[l].hills ? NET_HILLS : LAYOUTS[l].highway ? NET_HIGHWAY : LAYOUTS[l].airport ? NET_AIRPORT : -1; }
 /* a layout can be asked about from any area */
 #define THERE(l, road, track) do { const int net = layout_net(l); if (net < 0) { track; } else { const int was = road_net(net); road; road_net(was); } } while (0)
 int  layout_points(int l, int s) { int n; THERE(l, n = road_points(s), n = track_points(s)); return n; }

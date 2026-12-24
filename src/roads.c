@@ -4,19 +4,24 @@
 #include "hill_line.h"
 #include "highway_names.h"
 #include "highway_line.h"
+#include "airport_names.h"
+#include "airport_line.h"
 
 #define PER 0.0625f
 typedef struct { int roads, nodes, way_out; const net_road_t *road; const short *from, (*line)[2]; } net_t;
-static const net_t NETS[] = { [NET_HILLS] = { HILL_SECTIONS, HILL_NODES, HN_BRIDGE, HILL_ROAD, HILL_FROM, HILL_LINE }, [NET_HIGHWAY] = { HIGHWAY_SECTIONS, HIGHWAY_NODES, -1, HIGHWAY_ROAD, HIGHWAY_FROM, HIGHWAY_LINE } };
-#define MOST 36
-_Static_assert(HILL_SECTIONS <= MOST && HIGHWAY_SECTIONS <= MOST, "more roads than there is room for");
+static const net_t NETS[] = { [NET_HILLS] = { HILL_SECTIONS, HILL_NODES, HN_BRIDGE, HILL_ROAD, HILL_FROM, HILL_LINE }, [NET_HIGHWAY] = { HIGHWAY_SECTIONS, HIGHWAY_NODES, -1, HIGHWAY_ROAD, HIGHWAY_FROM, HIGHWAY_LINE },
+    [NET_AIRPORT] = { AIRPORT_SECTIONS, AIRPORT_NODES, AIRPORT_GATE_NODE, AIRPORT_ROAD, AIRPORT_FROM, AIRPORT_LINE } };
+#define MOST 44
+_Static_assert(HILL_SECTIONS <= MOST && HIGHWAY_SECTIONS <= MOST && AIRPORT_SECTIONS <= MOST, "more roads than there is room for");
 static int now; static const net_t *net = NETS;
 int  road_net(int which) { const int was = now; now = which; net = &NETS[which]; return was; }
+int  road_net_now(void) { return now; }
 int  road_count(void) { return net->roads; }
 int  road_nodes(void) { return net->nodes; }
 int  road_way_out(void) { return net->way_out; }
 void road_ends(int r, int *a, int *b) { *a = net->road[r].a; *b = net->road[r].b; }
-bool road_oneway(int r) { return net->road[r].oneway; }
+bool road_oneway(int r) { return net->road[r].kind & ROAD_ONEWAY; }
+bool road_closed(int r) { return net->road[r].kind & ROAD_CLOSED; }
 float road_half(int r) { return net->road[r].half; }
 int  road_points(int r) { return net->from[r + 1] - net->from[r]; }
 void road_point(int r, int k, float *x, float *z) { const short *p = net->line[net->from[r] + k]; *x = p[0] * PER; *z = p[1] * PER; }
@@ -25,7 +30,7 @@ void road_pad(int p, float *x, float *z, float *h) { *x = HILL_PAD[p].x; *z = HI
 /* the points of one road are the same distance apart; how far is worked out once */
 static float gap(int r)
 {
-    static float all[2][MOST]; float *g = all[now]; if (g[r] > 0) return g[r];
+    static float all[NETS_][MOST]; float *g = all[now]; if (g[r] > 0) return g[r];
     float sum = 0, x0, z0, x, z; const int n = road_points(r); road_point(r, 0, &x0, &z0);
     for (int k = 1; k < n; k++) { road_point(r, k, &x, &z); sum += hypotf(x - x0, z - z0); x0 = x; z0 = z; }
     return g[r] = sum / (n - 1);
@@ -68,6 +73,6 @@ void road_snap(float x, float z, int *road, float *along)
 
 int road_exits(int node, int from, int *road, int max)
 {
-    int n = 0; for (int r = 0; r < net->roads && n < max; r++) if (r != from && (net->road[r].a == node || (net->road[r].b == node && !net->road[r].oneway))) road[n++] = r;
+    int n = 0; for (int r = 0; r < net->roads && n < max; r++) if (r != from && (net->road[r].a == node || (net->road[r].b == node && !(net->road[r].kind & ROAD_ONEWAY)))) road[n++] = r;
     return n;
 }

@@ -34,8 +34,8 @@ extern city_t city;             /* the world in use */
 #define UNITS 16.0f             /* world units per metre */
 
 void city_load(void);           /* the first area; the city is in use after it */
-enum { WORLD_CITY, WORLD_TRACK, WORLD_HALL, WORLD_HILLS, WORLD_HIGHWAY, WORLDS };       /* the hall: the inside of the player's garage */
-enum { AREA_CITY, AREA_HILLS, AREA_HIGHWAY, AREAS };                    /* what is in memory together: the city and the raceway, or the hillside, or the highway */
+enum { WORLD_CITY, WORLD_TRACK, WORLD_HALL, WORLD_HILLS, WORLD_HIGHWAY, WORLD_AIRPORT, WORLDS };       /* the hall: the inside of the player's garage */
+enum { AREA_CITY, AREA_HILLS, AREA_HIGHWAY, AREA_AIRPORT, AREAS };      /* what is in memory together: the city and the raceway, or one of the others */
 extern int world_now; extern sprite_t *world_map;
 bool city_here(int which);      /* is it in memory? */
 void city_fetch(int which);     /* brings it in, in place of the other area */

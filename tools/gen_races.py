@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes src/race_table.h: every race of the city, the raceway, the hillside and the highway. Two classes of four tiers, eight sets; a set is ten races
+"""Makes src/race_table.h: every race of the city, the raceway, the hillside, the highway and the airport. Two classes of four tiers, eight sets; a set is ten races
 in the city (three sprints, three circuits, two drags, two drifts) and four sponsors' races. The game shows the set of the
 vehicle being driven. Names and a few routes are written here; the other routes are looked for, by the same dice each time.
 tools/racesim.c drives them all: put a route that gives trouble in AGAIN to have another one looked for."""
@@ -52,6 +52,13 @@ HWAY = {("STREET", "C"): "FIRST EXIT:TUNNEL_RUN|RING ROAD ROOKIES:INNER_LOOP|BAY
         ("HEAVY", "C"): "WIDE LOAD:BAY_RUN|TOLL ROAD:OUTER_LOOP|EIGHTEEN GEARS:TUNNEL_RUN|AIR FREIGHT:EXPRESS|MILES AND MILES:INNER_LOOP", ("HEAVY", "B"): "CONVOY:TUNNEL_RUN|TRUCK STOP TROPHY:INNER_LOOP|OVERSIZE:NORTHERN|LONG HAUL:LONG_HAUL|RING OF DIESEL:OUTER_LOOP",
         ("HEAVY", "A"): "STEEL TIDE:BAY_RUN|HEAVY ORBIT:OUTER_LOOP|CARGO HOLD:EXPRESS|JACKKNIFE:RUSH_HOUR|GRAVITY WELL:INNER_LOOP", ("HEAVY", "S"): "BATTERING RAM:NORTHERN|THE GREAT WHEEL:INNER_LOOP|RUNWAY GIANTS:EXPRESS|LEVIATHAN ROAD:LONG_HAUL|END OF THE ROAD:OUTER_LOOP"}
 HWAY_SLOTS = [("SPRINT", .1), ("CIRCUIT", .35), ("SPRINT", .5), ("SPRINT", .7), ("CIRCUIT", .95)]; HWAY_LAPS = {.35: {"S": 2}, .95: {"B": 2, "A": 2, "S": 2}}      # a lap is five kilometres
+# the airport's: a drag race, the speedway, speed traps, a road course and a half mile. AIR_TARGET is what the speed traps have to add up to, km/h: a bit above what a car with half its parts does (tools/racesim.c)
+AIR = {("STREET", "C"): "WHEELS UP:STRIP|STUDENT PILOT 500:OVAL|CLEARED FOR TAKEOFF:WEST_SIDE|HOLDING PATTERN:TAXI_LOOP|HALF MILE HIGH:RUNWAY", ("STREET", "B"): "STANDBY PASSENGERS:STRIP_BACK|LEFT TURN CLUB:OVAL|FLIGHT LEVEL ONE:RUNWAY|INFIELD OF DREAMS:INFIELD|TAILWIND:RUNWAY_BACK",
+       ("STREET", "A"): "FIRST CLASS:STRIP|FULL THROTTLE 500:OVAL|JET LAG:EAST_SIDE|FINAL APPROACH:PERIMETER|HEADWIND:RUNWAY", ("STREET", "S"): "SUPERSONIC:STRIP_BACK|THE STREET RACER 500:OVAL|MACH ONE:RUNWAY_BACK|GRAND DEPARTURE:AIR_TOUR|AFTERBURNER:RUNWAY",
+       ("HEAVY", "C"): "EXCESS BAGGAGE:STRIP_BACK|TUG OF WAR 500:OVAL|GROUND CREW:EAST_SIDE|BAGGAGE CLAIM:TAXI_LOOP|HEAVY LIFT:RUNWAY_BACK", ("HEAVY", "B"): "CARGO DOOR:STRIP|FUEL TRUCK 500:OVAL|LONG RUNWAY:RUNWAY_BACK|LAYOVER:INFIELD|BLACK BOX:RUNWAY",
+       ("HEAVY", "A"): "JUMBO:STRIP_BACK|THUNDERBOWL 500:OVAL|WIDE BODY:WEST_SIDE|FENCE TO FENCE:PERIMETER|FOUR ENGINES:RUNWAY_BACK", ("HEAVY", "S"): "TERMINAL VELOCITY:STRIP|THE HEAVY 500:OVAL|TOUCHDOWN:RUNWAY|WORLD TOUR:AIR_TOUR|LAST DEPARTURE:RUNWAY_BACK"}
+AIR_SLOTS = [("DRAG", .1), ("CIRCUIT", .35), ("SPEED", .5), ("CIRCUIT", .7), ("DRAG", .95)]; AIR_LAPS = {"OVAL": {"C": 3, "B": 3, "A": 4, "S": 5}, "TAXI_LOOP": {"C": 2}, "INFIELD": {"B": 2}}
+AIR_TARGET = dict(enumerate((730, 930, 900, 1090, 710, 900, 910, 1000)))
 SHARD = [.2, .45, .65, 1.0]             # how hard the four are
 PRIZE = {"C": (1400, 3200), "B": (3500, 7500), "A": (8500, 17000), "S": (20000, 48000)}; REP = {"C": (12, 20), "B": (20, 32), "A": (30, 45), "S": (45, 65)}
 NEED = {"C": (0, 80), "B": (70, 210), "A": (200, 420), "S": (400, 750)}         # rep that opens the easiest and the hardest; one of each kind is always open
@@ -94,7 +101,7 @@ def find(name, kind, s, taken):
 def mix(a, d): return a[0] + (a[1] - a[0]) * d
 def money(v): return int(round(v / 100) * 100) if v < 10000 else int(round(v / 500) * 500)
 
-rows, sponsors, hills, hway, ids = [], [], [], [], {}
+rows, sponsors, hills, hway, air, ids = [], [], [], [], [], {}
 for n, s in enumerate(SETS):
     cls, t = s; names = NAMES[s].split("|"); assert len(names) == 10; veh = VEH[s].split(); spots = []; r_ = random.Random(cls + t)
     who = lambda kind: r_.sample(DRIFTERS, 3) if kind == "DRIFT" else r_.sample(BRUTES if cls == "HEAVY" else RIVALS, 3)
@@ -126,10 +133,17 @@ for n, s in enumerate(SETS):
         name, lay = pair.split(":"); pay = mix(PRIZE[t], d) * 1.2; rep = round(mix(REP[t], d) * 1.3); need = 0 if d <= .1 else int(round(mix(NEED[t], d) / 5) * 5); extra = ", .laps = %d" % HWAY_LAPS[d].get(t, 1) if kind == "CIRCUIT" else ""
         w = who(kind); ids[name] = 154 + n * 5 + k
         hway.append('    { "%s", { "%s", "%s", "%s" }, RT_%s, CLASS_%s, TIER_%s, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d, .layout = LAYOUT_%s, .veh = { %s }%s },' % (name, *w, kind, cls, t, money(pay), d, need, rep, lay, drives(k + 1), extra))
-assert len(ids) == 192, "two races share a name"
+    for k, (pair, (kind, d)) in enumerate(zip(AIR[s].split("|"), AIR_SLOTS)):
+        name, lay = pair.split(":"); pay = mix(PRIZE[t], d) * 1.2 * {"DRAG": .8}.get(kind, 1); rep = round(mix(REP[t], d) * 1.3); need = 0 if d <= .1 else int(round(mix(NEED[t], d) / 5) * 5); extra = ""
+        if kind == "CIRCUIT": extra = ", .laps = %d" % AIR_LAPS.get(lay, {}).get(t, 1)
+        if kind == "SPEED": extra = ", .target = { %d, %d, %d }" % tuple(int(round(AIR_TARGET[n] * f / 10) * 10) for f in (1, .92, .82))
+        if kind == "DRAG" and d > .5: extra = ", .dist = 804"; d = .5         # the strength of the engines is all there is to it
+        w = who(kind); ids[name] = 194 + n * 5 + k
+        air.append('    { "%s", { "%s", "%s", "%s" }, RT_%s, CLASS_%s, TIER_%s, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d, .layout = LAYOUT_%s%s%s },' % (name, *w, kind, cls, t, money(pay), d, need, rep, lay, "" if kind == "SPEED" else ", .veh = { %s }" % drives(k), extra))
+assert len(ids) == 232, "two races share a name"
 OLD = ["DOWNTOWN DASH", "RING RUNNER", "NEON ZIGZAG", "MARKET LOOP", "GRAND LOOP", "AVENUE QUARTER", "TOP END", "HARBOUR SLIDE", "NEON SLIDE", "HEAVY HAUL", "BIG RIG RING", "TONNAGE"]
 OLDT = ["BRISKO COLA CUP", "KUROGAI TIRE SLIDE", "OKTANIA TRUCK TROPHY", "ZENKA AUDIO NIGHT", "GRIPWORKS CHALLENGE", "NITRONIX 200", "GALLUCCI TROPHY", "RACEWAY GRAND PRIX"]
 with open(ROOT + "/src/race_table.h", "w") as f:
-    f.write("/* made by tools/gen_races.py */\nevent_t EVENTS[NUM_EVENTS] = {\n    /* street class C, B, A, S, then heavy class; ten each */\n" + "\n".join(rows) + '\n    { "STREET DUEL", { "RIVAL", "", "" }, RT_DUEL, CLASS_ANY },\n    /* the sponsors, four a set */\n' + "\n".join(sponsors) + '\n    { "BOSS", { "", "", "" }, RT_SPRINT },\n    /* the hillside, five a set */\n' + "\n".join(hills) + "\n    /* the highway, five a set */\n" + "\n".join(hway) + "\n};\n")
+    f.write("/* made by tools/gen_races.py */\nevent_t EVENTS[NUM_EVENTS] = {\n    /* street class C, B, A, S, then heavy class; ten each */\n" + "\n".join(rows) + '\n    { "STREET DUEL", { "RIVAL", "", "" }, RT_DUEL, CLASS_ANY },\n    /* the sponsors, four a set */\n' + "\n".join(sponsors) + '\n    { "BOSS", { "", "", "" }, RT_SPRINT },\n    /* the hillside, five a set */\n' + "\n".join(hills) + "\n    /* the highway, five a set */\n" + "\n".join(hway) + "\n    /* and the airport, five a set */\n" + "\n".join(air) + "\n};\n")
     f.write("/* where the races of saves before version 4 are now: the city's, then the raceway's */\nconst uint8_t OLD_EVENT[20] = { " + ", ".join(str(ids[n]) for n in OLD + OLDT) + " };\n")
 for r in rows: print(r[5:42], r[r.index("CLASS_") + 6:r.index(", .prize")][:110])
