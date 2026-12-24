@@ -328,7 +328,13 @@ sheet("icons2", (i_loop, i_tree, i_slide, i_duel)); sheet("icons3", (i_car, i_br
 def i_gauge(d, P):
     d.arc([c for p in P([(2, 4), (30, 32)]) for c in p], 150, 390, fill=255, width=int(3.4 * K)); d.line(P([(16, 18), (24, 9)]), fill=255, width=3 * K); d.ellipse([c for p in P([(12.8, 14.8), (19.2, 21.2)]) for c in p], fill=255)
     for a in (180, 225, 270): t = np.radians(a); d.line(P([(16 + 9 * np.cos(t), 18 + 9 * np.sin(t)), (16 + 12 * np.cos(t), 18 + 12 * np.sin(t))]), fill=200, width=2 * K)
-sheet("icons4", (i_gauge, i_gauge, i_gauge, i_gauge))
+def i_cash(d, P):
+    d.rounded_rectangle([c for p in P([(1, 7), (31, 25)]) for c in p], 2 * K, fill=110, outline=255, width=int(1.8 * K)); d.ellipse([c for p in P([(9.5, 9.5), (22.5, 22.5)]) for c in p], fill=30)
+    f = ImageFont.truetype(os.path.join(ROOT, "assets/fonts/SairaStencilOne-Regular.ttf"), 15 * K); d.text(P([(16, 16)])[0], "$", font=f, fill=255, anchor="mm"); [d.ellipse([c for p in P([(x - 1.6, 14.4), (x + 1.6, 17.6)]) for c in p], fill=255) for x in (6, 26)]
+def i_tip(d, P):
+    d.ellipse([c for p in P([(6, 1), (26, 21)]) for c in p], fill=255); d.polygon(P([(9.5, 17), (22.5, 17), (20, 24), (12, 24)]), fill=255); [d.rounded_rectangle([c for p in P([(12, y), (20, y + 2)]) for c in p], K, fill=190) for y in (25.2, 28.4)]
+    d.line(P([(12, 10), (14.5, 13.5), (16, 10), (17.5, 13.5), (20, 10)]), fill=40, width=int(1.6 * K), joint="curve"); d.line(P([(16, 13), (16, 23)]), fill=40, width=int(1.4 * K))
+sheet("icons4", (i_gauge, i_cash, i_tip, i_gauge))
 
 # the makers' badges, 32x32 each, five to a row, in the order of src/garage.h
 K = 16; im = Image.new("RGBA", (160 * K, 64 * K), (0, 0, 0, 0)); D = ImageDraw.Draw(im)

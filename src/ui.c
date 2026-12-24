@@ -1,6 +1,7 @@
 #include <math.h>
 #include "city.h"
 #include "game.h"
+#include "finds.h"
 #include "hud.h"
 #include "nav.h"
 #include "track.h"
@@ -119,6 +120,7 @@ static void map_screen(const car_t *c)
     const place_t *p = &places[game.cursor];
     int far = nav.left; if (p->event >= 0) sprintf(b, "%s - %s %s - %d M", p->name, race_rule(p->event), p->what, far - far % 10); else sprintf(b, "%s - %s - %d M", p->name, p->what, far - far % 10); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 210, b);
     place_facts(game.cursor, 220);
+    sprintf(b, "CASH %d/%d", finds_cash(), NUM_CASH); hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 8, 40, b); sprintf(b, "TIPS %d/%d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 8, 50, b);
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 231, game.target == game.cursor ? "A: ARROW OFF    STICK: MOVE    B: BACK" : "A: SHOW ME THE WAY    STICK: MOVE    B: BACK");
 }
 
@@ -232,6 +234,10 @@ bool ui_draw(const car_t *c, bool paused)
             hud_flat(); hud_box(60, 60, 260, 92, DARK); hud_box(60, 60, 260, 62, RGBA32(255, 70, 70, 255)); sprintf(b, "%s  WANTS TO RACE", EVENTS[DUEL].rival[0]); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 74, b);
             sprintf(b, "WIN %s   C RIGHT: RACE", ui_money(t, EVENTS[DUEL].prize)); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 85, b);
         } else if (game.note_t > 0) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 84, game.note);
+        else if (game.tip_t > 0) {
+            hud_flat(); hud_box(26, 64, 294, 102, DARK); hud_box(26, 64, 294, 66, GOLD); sprintf(b, "TIP %d OF %d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 76, b);
+            hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 87, TIPS[game.tip][0]); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 97, TIPS[game.tip][1]);
+        }
         sprintf(b, "REP %ld", (long)me.rep); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 38, b);
         break;
     }

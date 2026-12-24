@@ -29,6 +29,7 @@ typedef struct {
     bool arrow; float aim;      /* the way to go: an angle from the car's nose, left is positive */
     bool saved;                 /* the last save worked */
     char note[56]; float note_t;        /* news for the player, and how long it stays */
+    int tip; float tip_t;       /* the tip on screen, and how long it stays */
 } game_t;
 extern game_t game;
 

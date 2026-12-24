@@ -3,7 +3,14 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.8.0 (2026-12-23): thirty vehicles
+## 0.9.0 (2026-12-24): things to find
+
+- 48 cash holograms in the city: 36 along the streets, 12 worth more and harder to spot. A bonus for the last one
+- 24 tips as light bulb holograms, the most useful ones near the start
+- Each is there once: drive over it and it is gone for good, also after switching off. Saves of 0.7.0 and 0.8.0 carry on
+- The city map shows how many you have found
+
+## 0.8.0 (2026-12-23, 290a055): thirty vehicles
 
 - Twenty new vehicles, thirty in all, from ten makers with their own badges, Gallucci of Italy among them
 - Five classes (cars, light trucks, medium trucks, SUVs, exotics), each with tiers C, B, A and S. S is hardly quicker than A and costs a fortune

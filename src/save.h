@@ -16,7 +16,8 @@ typedef struct {
     ride_t ride[MAX_RIDES];
     float best[16]; uint8_t place[16];          /* best time (or drift score) and place, 0 for never */
     float tbest[8]; uint8_t tplace[8];                          /* the same for the raceway */
-    uint8_t spare[64];                                          /* for later steps; zero */
+    uint8_t cash_found[8], tips_found[4];                       /* what was picked up in the city, one bit each */
+    uint8_t spare[52];                                          /* for later steps; zero */
     uint32_t sum;
 } profile_t;
 _Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 2140, "the save's layout changed: raise SAVE_VERSION");

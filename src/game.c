@@ -1,6 +1,7 @@
 #include <math.h>
 #include "city.h"
 #include "game.h"
+#include "finds.h"
 #include "nav.h"
 #include "track.h"
 #include "sound.h"
@@ -163,10 +164,12 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     else game.fade = fmaxf(0, game.fade - dt * 3);
 
     if (game.note_t > 0) game.note_t -= dt;
+    else if (game.tip_t > 0 && game.mode == G_FREE && game.near < 0 && !game.duel) game.tip_t -= dt;       /* it waits while something else is in its place */
 
     static int said; static int passed;
     switch (game.mode) {
     case G_FREE: {
+        if (finds_step(car, dt)) game.saved = save_store();
         game.near = -1;
         for (int k = 0; k < NUM_PLACES; k++) { float dx = car->x - places[k].x, dz = car->z - places[k].z; if (dx * dx + dz * dz < 5.5f * 5.5f) game.near = k; }
         float rx, rz; bool out = traffic_find_rival(&rx, &rz); game.duel = game.near < 0 && out && (rx - car->x) * (rx - car->x) + (rz - car->z) * (rz - car->z) < 17 * 17;
@@ -222,12 +225,13 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     }
 
     /* and the holograms */
-    static holo_t h[NUM_PLACES + 20]; int n = 0;
+    static holo_t h[NUM_PLACES + 32]; int n = 0;
     if (game.mode == G_FREE || game.mode == G_MAP)
         for (int k = 0; k < NUM_PLACES; k++) {
             color_t c = places[k].color; if (places[k].event >= 0 && !game_may_enter(k)) c = RGBA32(110, 112, 130, 255);        /* not yet, or not in this */
             h[n++] = (holo_t){ HOLO_PLACE, places[k].icon, places[k].x, places[k].z, .r = c.r, .g = c.g, .b = c.b };
         }
+    if (game.mode == G_FREE) n += finds_holos(car, h + n, 12);
     float tx, tz; if (game.mode == G_FREE && traffic_find_rival(&tx, &tz)) h[n++] = (holo_t){ HOLO_TAG, ICON_DUEL, tx, tz, .r = 255, .g = 70, .b = 70 };
     if (game.mode == G_RACE || game.mode == G_RESULTS) {
         for (int k = race.passed; k < race.ncheck && k < race.passed + 2; k++) { const gate_t *g = &race.check[k]; bool end = k == race.ncheck - 1; h[n++] = (holo_t){ HOLO_GATE, end ? ICON_CHEQUERS : ICON_CHEVRON, g->x, g->z, g->h, g->half, .r = end ? 255 : 60, .g = 225, .b = end ? 120 : 255 }; }

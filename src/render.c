@@ -285,6 +285,9 @@ static void draw_holos(const camera_t *cam, float time)
                 panel(h->x + sinf(a) * R, h->z + cosf(a) * R, h->x + sinf(b) * R, h->z + cosf(b) * R, g + .05f, g + 2.5f, 0, 32, scroll, scroll + 40, COL(.78f * thin), COL(0));
             }
             if (d2 > 12 * 12) panel(h->x - crx * .5f, h->z - crz * .5f, h->x + crx * .5f, h->z + crz * .5f, g + 6.4f, g + 46, 0, 8, 0, 8, COL(.42f), COL(0));      /* seen from streets away */
+        } else if (h->kind == HOLO_FIND && d2 < 120 * 120) {            /* a small ring at its foot, which spreads when it is picked up */
+            float R = 1.1f + 5 * h->half, a = .85f * (1 - h->half);
+            for (int s = 0; s < 6; s++) { float p = s * 1.0472f - time, q = p + 1.0472f; panel(h->x + sinf(p) * R, h->z + cosf(p) * R, h->x + sinf(q) * R, h->z + cosf(q) * R, g + .15f, g + .95f, 0, 32, scroll, scroll + 16, COL(a), COL(0)); }
         } else if (h->kind == HOLO_FENCE && d2 < 260 * 260) {
             for (int s = 0; s < 2; s++) panel(h->x - rx * h->half, h->z - rz * h->half, h->x + rx * h->half, h->z + rz * h->half, g + .4f + s * 1.1f, g + 1.1f + s * 1.1f, scroll, scroll + 128, 0, 16, COL(.55f), COL(.95f));
         } else if (h->kind == HOLO_GATE && d2 < 260 * 260) {
@@ -303,6 +306,10 @@ static void draw_holos(const camera_t *cam, float time)
         const holo_t *h = &holos[k]; float d2 = DIST2(h), u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1 & 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h), g = city_height(h->x, h->z);
         if (d2 > 260 * 260 || h->icon >> 2 != sheet) continue;
         if (h->kind == HOLO_TAG) { float w = .75f, y = g + 2.5f + .10f * sinf(time * 5); panel(h->x - crx * w, h->z - crz * w, h->x + crx * w, h->z + crz * w, y, y + 1.5f, u, u + 31, v, v + 31, COL(1), rgba(255, 255, 255, 1)); continue; }
+        if (h->kind == HOLO_FIND) {
+            float a = time * 2.6f + h->x + h->half * 9, w = 1.0f * (1 - .6f * h->half), y = g + 1.0f + .12f * sinf(time * 3 + h->z) + 4 * h->half, c = 1 - h->half;
+            panel(h->x - sinf(a) * w, h->z - cosf(a) * w, h->x + sinf(a) * w, h->z + cosf(a) * w, y, y + w * 2, u, u + 31, v, v + 31, COL(c), rgba((h->r + 255) / 2, (h->g + 255) / 2, (h->b + 255) / 2, c)); continue;
+        }
         if (h->kind == HOLO_PLACE) {
             float a = time * 1.4f, w = 1.35f, y = g + 3.5f + .18f * sinf(time * 2);
             panel(h->x - sinf(a) * w, h->z - cosf(a) * w, h->x + sinf(a) * w, h->z + cosf(a) * w, y, y + 2.7f, u, u + 31, v, v + 31, COL(1), rgba(255, 255, 255, .95f));
