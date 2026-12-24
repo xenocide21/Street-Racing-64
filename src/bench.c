@@ -37,8 +37,9 @@ bool bench_step(car_t *c, carinput_t *in, float dt)
     int cross = SCENE[s].alongx ? streets.nx : streets.nz, from = SCENE[s].from < cross ? SCENE[s].from : cross - 2;
     float line = SCENE[s].alongx ? streets.zs[SCENE[s].street] : streets.xs[SCENE[s].street], at = (SCENE[s].alongx ? streets.xs[from] : streets.zs[from]) + 20 * SCENE[s].dir + o;
     float h = SCENE[s].alongx ? SCENE[s].dir * 1.5708f : SCENE[s].dir > 0 ? 0 : 3.14159f;
-    if (jumped) car_reset(c, 0, 0, h);
+    if (jumped) place_car(c, 0, 0, h);
     c->x = SCENE[s].alongx ? at : line + 3; c->z = SCENE[s].alongx ? line + 3 : at;
+    { ground_t g = city_surface(c->x, c->z); c->y = g.y; c->load = 1; car_tilt(&g, h, &c->tpitch, &c->troll); }
     c->h = h; c->speed = SCENE[s].v; c->vx = sinf(h) * c->speed; c->vz = cosf(h) * c->speed;
     c->spin_f += c->speed * dt / 0.31f; c->spin_r = c->spin_f; c->rpm = 4000; c->gear = 3; c->nitro_on = s == 6; c->slip = 0; c->beta = 0;
     if (s == 5) { c->slip = 1; c->beta = 0.7f; c->h = h - 0.7f; c->steer = 0.5f; }

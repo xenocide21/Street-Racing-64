@@ -229,7 +229,7 @@ for M in models:
         if mat in M: b0, bn = pk.mesh(M[mat], (0, 0, 0), SC); mr.append((MAT[mat], 0, b0, bn))
     ch.append((P.min(0), P.max(0), m0, len(mr) - m0)); 
     if (len(ch) - 1) % 10 < 4: print("model", len(ch) - 1, pk.nt - t0, "triangles", end="; " if (len(ch) - 1) % 10 < 3 else "\n")
-sec = [b"".join(struct.pack(">3f3f3fHHHH", f, r, t, *a, *b, m0, mn, rad, tri) for (a, b, m0, mn), (f, r, t, rad, tri) in zip(ch, about)), b"".join(struct.pack(">BBHHH", m, d, bn, b0 >> 16, b0 & 65535) for m, d, b0, bn in mr), pk.batch_bytes(), bytes(pk.verts), pk.idx_bytes()]
+sec = [b"".join(struct.pack(">3f3f3f4fHHHH", f, r, t, *a, *b, 0, 0, 0, 0, m0, mn, rad, tri) for (a, b, m0, mn), (f, r, t, rad, tri) in zip(ch, about)), b"".join(struct.pack(">BBHHH", m, d, bn, b0 >> 16, b0 & 65535) for m, d, b0, bn in mr), pk.batch_bytes(), bytes(pk.verts), pk.idx_bytes()]
 head = [0x53523143, len(ch), len(mr), len(pk.batches), len(pk.verts) // 32, len(pk.idx)]; off = (4 * (len(head) + 5) + 15) & ~15; offs = []; body = b""
 for s in sec: offs.append(off + len(body)); body += s + bytes(-len(s) % 16)
 h = struct.pack(">%dI" % (len(head) + 5), *head, *offs); open(ROOT + "/assets/data/cars.bin", "wb").write(h + bytes(-len(h) % 16) + body); print(len(h + body) // 1024, "KB")

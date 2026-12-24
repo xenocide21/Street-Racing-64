@@ -74,6 +74,8 @@ void sound_car(const car_t *c, const carspec_t *s, float throttle, bool paused)
     gear = c->gear;
 }
 
+void sound_land(float v) { v = fminf(.5f, v * .06f); wav64_play(wav[CH_HIT], CH_HIT); mixer_ch_set_freq(CH_HIT, 13000); mixer_ch_set_vol(CH_HIT, v, v); }
+
 void sound_play(int which) { wav64_play(ui[which], CH_UI); mixer_ch_set_vol(CH_UI, .36f, .36f); }
 
 void sound_rival(const car_t *r, float dist, float side)

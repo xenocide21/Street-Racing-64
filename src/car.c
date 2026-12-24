@@ -22,7 +22,13 @@ static float approach(float v, float to, float step) { return v < to ? fminf(v +
 
 void car_reset(car_t *c, float x, float z, float h)
 {
-    *c = (car_t){ .x = x, .z = z, .h = h, .gear = 1, .rpm = 900, .nitro = 1, .drift_end = 9 };
+    *c = (car_t){ .x = x, .z = z, .h = h, .gear = 1, .load = 1, .rpm = 900, .nitro = 1, .drift_end = 9 };
+}
+
+void car_tilt(const ground_t *g, float h, float *pitch, float *roll)
+{
+    float s = sinf(h), c = cosf(h), f = g->gx * s + g->gz * c, l = g->gx * c - g->gz * s;       /* the rise ahead and to the left */
+    *pitch = -atanf(f); *roll = atanf(l / sqrtf(1 + f * f));
 }
 
 void car_call(car_t *c, int call) { c->call = call; c->call_t = 0; if (call == CALL_PERFECT) c->boost = 0.55f; }
@@ -70,7 +76,7 @@ static void collide(car_t *c, const carspec_t *s, car_collide_fn hit)
     }
 }
 
-void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, float ground, car_collide_fn hit, float dt)
+void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, const ground_t *ground, car_collide_fn hit, float dt)
 {
     float sh = sinf(c->h), ch = cosf(c->h);
     float u = c->vx * sh + c->vz * ch;              /* forward */
@@ -78,7 +84,8 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
     float au = fabsf(u);
     c->speed = sqrtf(u * u + v * v);
     c->beta = c->speed > 3.0f ? atan2f(v, au) : 0.0f;
-    float mu = s->mu * grip;
+    static const ground_t FLAT; if (!ground) ground = &FLAT;
+    float mu = s->mu * grip * fmaxf(c->load, 0.02f);          /* no weight on the tyres, no grip */
 
     /* ---- steering: full lock asks for just past the best slip angle at any speed,
      * and the wheels turn into a slide by themselves so it can be held */
@@ -133,7 +140,7 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
     /* ---- tyres */
     float eps = 1.6f, sg = u >= 0 ? 1.0f : -1.0f;
     float af = atan2f(v + LF * c->r, au + eps) - c->steer * sg, ar = atan2f(v - LR * c->r, au + eps);
-    float Fxr = drive - sg * bf * 0.36f, Fxf = -sg * bf * 0.64f, cap = mu * Nr * 1.06f;
+    float Fxr = drive - sg * bf * 0.36f, Fxf = -sg * bf * 0.64f, cap = mu * Nr * 1.06f + 1;
     float rear = 1.0f;
     if (in->handbrake) { rear = 0.34f; Fxr = -sg * 0.42f * cap * clampf(au, 0, 1); }
     float spin = fabsf(Fxr) / cap;
@@ -172,6 +179,8 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
 
     float ax = Fu / s->mass, ay = Fv / s->mass;
     c->vx += (ax * sh + ay * ch) * dt; c->vz += (ax * ch - ay * sh) * dt;
+    /* hills pull it down, unless it is parked on one */
+    if (c->speed > 1.2f || thr > 0.05f) { float pull = 0.8f * G * fminf(c->load, 1); c->vx -= pull * ground->gx * dt; c->vz -= pull * ground->gz * dt; }
     c->r += yaw / (s->mass * 1.62f) * dt;
     c->x += c->vx * dt; c->z += c->vz * dt; c->h += c->r * dt;
     if (c->h > PI) c->h -= 2 * PI; else if (c->h < -PI) c->h += 2 * PI;
@@ -184,7 +193,16 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
     float tp = clampf(-ax * 0.0062f, -0.055f, 0.055f), tr = clampf(ay * 0.0075f / s->stiff, -0.085f, 0.085f);
     c->vpitch += ((tp - c->pitch) * 150 - c->vpitch * 13) * dt; c->pitch += c->vpitch * dt;
     c->vroll += ((tr - c->roll) * 130 - c->vroll * 11) * dt; c->roll += c->vroll * dt;
-    c->vy += ((ground - c->y) * 420 - c->vy * 26) * dt; c->y += c->vy * dt;
+
+    /* ---- up and down: springs hold the wheels to the ground, but nothing pulls down harder than gravity, so it leaps off a crest */
+    float up = c->vx * ground->gx + c->vz * ground->gz, gap = c->y - ground->y;
+    c->vy += fmaxf(-G * 1.25f, -420 * gap - 26 * (c->vy - up)) * dt; c->y += c->vy * dt;
+    if (c->y < ground->y - 0.09f) { c->y = ground->y - 0.09f; c->vy = fmaxf(c->vy, up); }
+    if (gap < 0.05f) { if (c->air > 0.18f) c->land = fmaxf(c->land, up - c->vy); c->air = 0; } else c->air += dt;
+    c->load += (clampf(1 - (gap - 0.13f) * 6, 0, 1) + clampf(-gap * 3, 0, 0.25f) - c->load) * fminf(1, 18 * dt);
+    float gp, gr; car_tilt(ground, c->h, &gp, &gr);
+    if (c->air > 0.12f) { gp = -atanf(c->vy / fmaxf(au, 6)) * 0.7f; gr = c->troll; }                /* the nose follows the leap */
+    c->tpitch += (gp - c->tpitch) * fminf(1, (c->air > 0.12f ? 3 : 14) * dt); c->troll += (gr - c->troll) * fminf(1, 14 * dt);
 
     c->boost = fmaxf(0, c->boost - dt); c->call_t += dt;
 
@@ -200,7 +218,7 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
 float car_bump(car_t *a, const carspec_t *sa, car_t *b, const carspec_t *sb)
 {
     float dx = a->x - b->x, dz = a->z - b->z, worst = 0;
-    if (dx * dx + dz * dz > 4.3f * 4.3f) return 0;
+    if (dx * dx + dz * dz > 4.3f * 4.3f || fabsf(a->y - b->y) > 1.3f) return 0;
     float as = sinf(a->h) * CAR_DISC_Z, ac = cosf(a->h) * CAR_DISC_Z, bs = sinf(b->h) * CAR_DISC_Z, bc = cosf(b->h) * CAR_DISC_Z;
     for (int i = -1; i <= 1; i += 2) for (int k = -1; k <= 1; k += 2) {
         float nx = a->x + as * i - b->x - bs * k, nz = a->z + ac * i - b->z - bc * k, d = sqrtf(nx * nx + nz * nz) + 1e-4f, pen = (2 * CAR_DISC - d) * 0.5f;

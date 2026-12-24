@@ -6,6 +6,7 @@
  */
 #include <stdbool.h>
 #include <stdint.h>
+#include "car.h"
 
 typedef struct {
     int nx, nz; float *xs, *zs;                         /* street centre lines */
@@ -13,6 +14,8 @@ typedef struct {
     int nrect, ncirc; float *rect, *circ;               /* solid boxes and round things */
     int qw, qh; uint16_t *qstart, *qlist;               /* which of them are in each 32 m square */
     int gw, gh; uint8_t *raised;                        /* the ground, 2 m squares */
+    int hw, hh; int16_t *ht;                            /* how high it is, every 8 m, in 1/128 m */
+    int ww, wh; int8_t *wall;                           /* the track has this: metres to the wall, every 4 m, in 1/4 m */
 } streets_t;
 extern streets_t streets;
 
@@ -20,6 +23,9 @@ extern streets_t streets;
 
 bool city_collide(float x, float z, float rad, float *nx, float *nz, float *depth);
 int  city_ground(float x, float z);                 /* 0 road, 1 pavement, 2 grass */
+float city_height(float x, float z);                /* of the road, without the kerb */
+ground_t city_surface(float x, float z);            /* what a car stands on */
+void place_car(car_t *c, float x, float z, float h);
 float city_half_x(int i);                           /* half width of a north-south street */
 float city_half_z(int j);
 bool city_corner(int i, int j);

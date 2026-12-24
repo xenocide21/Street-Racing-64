@@ -86,7 +86,7 @@ static const char *name_of(const row_t *w, int o) { return w->shade ? w->shade[o
 static float to100(const carspec_t *s)
 {
     car_t c; carinput_t in = { .throttle = 1 }; float t = 0; car_reset(&c, 0, 0, 0);
-    for (; t < 14 && c.speed < 27.78f; t += 1 / 30.0f) car_step(&c, s, &in, 1, 0, NULL, 1 / 30.0f);
+    for (; t < 14 && c.speed < 27.78f; t += 1 / 30.0f) car_step(&c, s, &in, 1, NULL, NULL, 1 / 30.0f);
     return t;
 }
 static carspec_t now, next; static float now100, next100;

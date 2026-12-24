@@ -14,8 +14,47 @@ int city_ground(float x, float z)
     return streets.raised[b * streets.gw + a];
 }
 
+/* the square of the height grid under a point, and where in it the point is */
+static const int16_t *square(float x, float z, float *u, float *v)
+{
+    float a = (x - streets.x0) * 0.125f, b = (z - streets.z0) * 0.125f;
+    a = a < 1 ? 1 : a > streets.hw - 3 ? streets.hw - 3 : a; b = b < 1 ? 1 : b > streets.hh - 3 ? streets.hh - 3 : b;
+    int i = a, j = b; *u = a - i; *v = b - j; return streets.ht + j * streets.hw + i;
+}
+
+float city_height(float x, float z)
+{
+    float u, v; const int16_t *h = square(x, z, &u, &v); int w = streets.hw;
+    return ((h[0] * (1 - u) + h[1] * u) * (1 - v) + (h[w] * (1 - u) + h[w + 1] * u) * v) * (1 / 128.0f);
+}
+
+ground_t city_surface(float x, float z)
+{
+    float u, v; const int16_t *h = square(x, z, &u, &v); const int w = streets.hw;
+    float a = (1 - u) * (1 - v), b = u * (1 - v), c = (1 - u) * v, d = u * v;
+    #define GX(p) ((p)[1] - (p)[-1])
+    #define GZ(p) ((p)[w] - (p)[-w])
+    return (ground_t){ (h[0] * a + h[1] * b + h[w] * c + h[w + 1] * d) * (1 / 128.0f) + (city_ground(x, z) ? 0.125f : 0),
+                       (GX(h) * a + GX(h + 1) * b + GX(h + w) * c + GX(h + w + 1) * d) * (1 / 2048.0f),
+                       (GZ(h) * a + GZ(h + 1) * b + GZ(h + w) * c + GZ(h + w + 1) * d) * (1 / 2048.0f) };
+}
+
+void place_car(car_t *c, float x, float z, float h)
+{
+    ground_t g = city_surface(x, z); car_reset(c, x, z, h); c->y = g.y; car_tilt(&g, h, &c->tpitch, &c->troll);
+}
+
 bool city_collide(float x, float z, float rad, float *nx, float *nz, float *depth)
 {
+    if (streets.wall) {
+        float a = (x - streets.x0) * 0.25f, b = (z - streets.z0) * 0.25f;
+        a = a < 0 ? 0 : a > streets.ww - 1.01f ? streets.ww - 1.01f : a; b = b < 0 ? 0 : b > streets.wh - 1.01f ? streets.wh - 1.01f : b;
+        int i = a, j = b; a -= i; b -= j; const int8_t *t = streets.wall + j * streets.ww + i, *n = t + streets.ww;
+        float d = ((t[0] * (1 - a) + t[1] * a) * (1 - b) + (n[0] * (1 - a) + n[1] * a) * b) * 0.25f;
+        if (d >= rad) { *depth = 0; return false; }
+        float gx = (t[1] - t[0]) * (1 - b) + (n[1] - n[0]) * b, gz = (n[0] - t[0]) * (1 - a) + (n[1] - t[1]) * a, l = sqrtf(gx * gx + gz * gz) + 1e-4f;
+        *nx = gx / l; *nz = gz / l; *depth = rad - d; return true;
+    }
     float best = 0;
     /* the barrier round the ring road's corners */
     float cx0 = streets.xs[0] + CITY_R, cx1 = streets.xs[streets.nx - 1] - CITY_R, cz0 = streets.zs[0] + CITY_R, cz1 = streets.zs[streets.nz - 1] - CITY_R;

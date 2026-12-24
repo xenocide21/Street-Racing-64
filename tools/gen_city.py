@@ -3,16 +3,15 @@
 colliders, the road network and the table of what can be seen from where.
 Writes assets/data/city.bin and assets/gfx/map.ia8.png. Units: metres here,
 1/16 m in the file. x is east, z is south, y is up."""
-import os, struct, sys
-import multiprocessing as mp
+import os, sys
 import numpy as np
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mesh import Mesh, Packer, MAT, MATS
+from mesh import Mesh
+import world
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 rng = np.random.default_rng(1964)
-SC = 16
 XS = [-400, -285, -140, 0, 120, 255, 380]                 # street centre lines
 ZS = [-340, -225, -110, 20, 145, 250, 350]
 AVE_X, AVE_Z = 3, 3
@@ -24,6 +23,23 @@ SHOPS = {(1, 4): ("garage", (255, 60, 45)), (4, 1): ("dealer", (90, 170, 255)), 
 PARKING, PARK = set(SHOPS), {(2, 4)}
 def hwx(i): return 11.0 if i in (0, NX - 1, AVE_X) else 7.5
 def hwz(j): return 11.0 if j in (0, NZ - 1, AVE_Z) else 7.5
+# how high each junction is, in metres; north at the top. The streets are level across, and flat where they meet, so a
+# fast car takes off at some of the crossings. Corners of the ring road match their neighbours, and the south is the sea.
+HILLS = np.array([[26, 26, 36, 25, 14, 15, 15],
+                  [26, 40, 46, 30, 12,  6, 15],
+                  [23, 27, 30, 16,  7, 10, 20],
+                  [20, 22, 13, 11,  3, 17, 20],
+                  [ 9,  9,  6,  1, 11, 16, 12],
+                  [ 0,  7,  5,  0,  3,  8,  0],
+                  [ 0,  0,  0,  0,  0,  0,  0]], float)
+def ease(v, at, half):
+    """which street v is past, and how far up the slope to the next (0..1): flat, a curve, straight, a curve, flat"""
+    k = np.clip(np.searchsorted(at, v, side="right") - 1, 0, len(at) - 2); a, b = np.array(at, float)[k], np.array(at, float)[k + 1]; h = np.array([half(q) + 4.0 for q in range(len(at))])
+    t = np.clip((v - a - h[k]) / (b - a - h[k] - h[k + 1]), 0, 1); c = .22                          # c: the share that curves, at each end
+    m = 1 / (1 - c); return k, np.where(t < c, m * t * t / (2 * c), np.where(t > 1 - c, 1 - m * (1 - t) ** 2 / (2 * c), m * (t - c / 2)))
+def ground_at(x, z):
+    x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); i, u = ease(x, XS, hwx); j, v = ease(z, ZS, hwz)
+    return (HILLS[j, i] * (1 - u) + HILLS[j, i + 1] * u) * (1 - v) + (HILLS[j + 1, i] * (1 - u) + HILLS[j + 1, i + 1] * u) * v
 def is_corner(i, j): return i in (0, NX - 1) and j in (0, NZ - 1)
 
 GREY = (200, 200, 200)
@@ -47,11 +63,13 @@ def ground(ch, mat, x0, z0, x1, z1, y=0.0, step=9.0, uv=None, c=GREY, cols=None)
         mid = xs[nx // 2]; ground(ch, mat, x0, z0, mid, z1, y, step, uv, c); ground(ch, mat, mid, z0, x1, z1, y, step, uv, c); return
     ch.mesh(mat).grid([[V(x, y, z, *uv(x, z), c) for x in xs] for z in zs])
 
-def wall(ch, mat, p0, p1, y0, y1, uv, c0, c1, lit=(1, 1), detail=False, n=1):
-    """upright rectangle; p0 is its left end as seen from the front; uv = (u0, u1, v at y1, v at y0)"""
+def wall(ch, mat, p0, p1, y0, y1, uv, c0, c1, lit=(1, 1), detail=False, n=1, level=None, tile=0):
+    """upright rectangle; p0 is its left end as seen from the front; uv = (u0, u1, v at y1, v at y0).
+    level: the building's own ground height; its top stays level then, and windows (tile texels a metre) hang from there"""
     u0, u1, vt, vb = uv; ts = np.linspace(0, 1, n + 1)
     f = lambda t, y, v, c, l: V(p0[0] + (p1[0] - p0[0]) * t, y, p0[1] + (p1[1] - p0[1]) * t, u0 + (u1 - u0) * t, v, c, l)
-    ch.mesh(mat, detail).grid([[f(t, y0, vb, c0, lit[0]) for t in ts], [f(t, y1, vt, c1, lit[1]) for t in ts]])
+    dy = [0 if level is None else float(level - ground_at(p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t)) for t in ts]
+    ch.mesh(mat, detail).grid([[f(t, y0, vb + d * tile, c0, lit[0]) for t, d in zip(ts, dy)], [f(t, y1 + d, vt, c1, lit[1]) for t, d in zip(ts, dy)]])
 
 def light(x, y, z, col, power, rad): lights.append((x, y, z, *col, power, rad))
 SODIUM = (255, 176, 92)
@@ -61,7 +79,7 @@ def road_len(ch, axis, c, hw, a, b):
     """a road along `axis` from a to b with its centre line at c, zebra crossings at the ends"""
     mat = "road4" if hw > 9 else "road2"; zc = 3.0
     ends = [(a, a + zc), (b - zc, b)]
-    n = max(2, int(round((b - a - 2 * zc) / 9.5))); al = np.linspace(a + zc, b - zc, n + 1)
+    n = max(2, int(round((b - a - 2 * zc) / 8))); al = np.linspace(a + zc, b - zc, n + 1)
     lat = np.linspace(-hw, hw, 5)
     if axis == "z":
         ch.mesh(mat).grid([[V(c + s, 0, t, s / hw * 64, (t - a) * 4) for s in lat] for t in al[::-1]])
@@ -128,6 +146,8 @@ def finish_building(b):
     if b.get("done"): return
     x0, z0, x1, z1 = b["r"]; h, ch, tint = b["h"], b["ch"], b["tint"]
     ends = {"s": ((x0, z1), (x1, z1)), "e": ((x1, z1), (x1, z0)), "n": ((x1, z0), (x0, z0)), "w": ((x0, z0), (x0, z1))}
+    level = float(ground_at((x0 + x1) / 2, (z0 + z1) / 2))
+    if h < 40: ch.mesh("flat").quad(*[V(x, h + level - float(ground_at(x, z)), z, c=(26, 25, 38), lit=0) for x, z in ((x0, z1), (x1, z1), (x1, z0), (x0, z0))])        # seen from the hills
     shop = b["dist"] in ("neon", "down") or rng.random() < .25
     uoff = int(rng.integers(0, 4)) * 16
     for s, (p, q) in ends.items():
@@ -135,20 +155,20 @@ def finish_building(b):
         pts = [(p[0] + (q[0] - p[0]) * t + dx * 1.0, p[1] + (q[1] - p[1]) * t + dz * 1.0) for t in (.04, .25, .5, .75, .96)]
         low = min(height_at(x, z, b) for x, z in pts); onroad = any(street_side(x, z) for x, z in pts)
         if low >= h: continue
-        y0 = max(low, 0 if onroad else 7.0)
+        y0 = max(low - 4 if low else 0, 0 if onroad else 7.0)            # a neighbour may stand lower
         if y0 >= h: continue
         front = s in b["front"]; dim = 1.0 if front else .72
         top = tuple(int(c * (.62 if h > 40 else .74) * dim) for c in tint); bot = tuple(int(c * dim) for c in tint)
         if y0 < 4.5:
             if front and shop:
                 mat = ["shopa", "shopb", "shopc"][rng.integers(3)]; o = int(rng.integers(2)) * 32
-                wall(ch, mat, p, q, 0, 4.5, (o, o + round(L / 8) * 32, 0, 31.5), (255, 255, 255), (255, 255, 255), (0, 0))
+                wall(ch, mat, p, q, -.1, 4.5, (o, o + round(L / 8) * 32, 0, 31.5), (255, 255, 255), (255, 255, 255), (0, 0), n=max(1, round(L / 12)))
                 gl = SHOPGLOW[mat]; n = max(1, round(L / 12))
                 for k in range(n):
                     t = (k + .5) / n; light(p[0] + (q[0] - p[0]) * t + dx * 1.2, 2.4, p[1] + (q[1] - p[1]) * t + dz * 1.2, gl, .85, 5.5)
-            else: wall(ch, "conc", p, q, 0, 4.5, (0, round(L / 4) * 16, 46, 62), tint, tint, (1, 1), n=max(1, round(L / 14)))
+            else: wall(ch, "conc", p, q, -.1, 4.5, (0, round(L / 4) * 16, 46, 62), tint, tint, (1, 1), n=max(1, round(L / 14)))
             y0 = 4.5
-        wall(ch, b["fac"], p, q, y0, h, (uoff, uoff + round(L / 4) * 16, 0, (h - y0) * 4), bot, top, (.55 if front else .35, 0))
+        wall(ch, b["fac"], p, q, y0, h, (uoff, uoff + round(L / 4) * 16, 0, (h - y0) * 4), bot, top, (.55 if front else .35, 0), n=max(1, round(L / 12)) if y0 < 9 else 1, level=level, tile=4)
         if front and b["dist"] in ("neon", "down") and h > 13:
             for k in range(1 + (L > 22 and b["dist"] == "neon")):      # blade signs over the pavement
                 if rng.random() > (.8 if b["dist"] == "neon" else .4): continue
@@ -164,7 +184,7 @@ def finish_building(b):
             wall(ch, atlas, (mx - ux, mz - uz), (mx + ux, mz + uz), 5.0, 7.3, (.5, 63.5, row * 16 + .5, row * 16 + 15.5), W3, W3, (0, 0)); light(mx + dx * 2, 4.5, mz + dz * 2, col, 1.1, 7)
         if front and 12 < h < 34 and L >= 16 and rng.random() < .3:       # rooftop billboard
             mx, mz = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2; ux, uz = (q[0] - p[0]) / L * 7, (q[1] - p[1]) / L * 7; W3 = (255, 255, 255)
-            wall(ch, ["boarda", "boardb"][rng.integers(2)], (mx - ux, mz - uz), (mx + ux, mz + uz), h + .6, h + 7.6, (.5, 63.5, .5, 31.5), W3, W3, (0, 0))
+            wall(ch, ["boarda", "boardb"][rng.integers(2)], (mx - ux, mz - uz), (mx + ux, mz + uz), h + .6 + level - float(ground_at(mx, mz)), h + 7.6 + level - float(ground_at(mx, mz)), (.5, 63.5, .5, 31.5), W3, W3, (0, 0))
     if h > 70: ch.glows.append(((x0 + x1) / 2, h + 1, (z0 + z1) / 2, (255, 40, 40), 6, 2))
 
 def row(ch, a, b, make, dist, lens=(16, 24, 24, 32)):
@@ -179,7 +199,7 @@ def pavement(ch, x0, z0, x1, z1, sides, y=CURB):
     ground(ch, "walk", x0, z0, x1, z1, y, 9, uv=lambda x, z: ((x - x0) * 8, (z - z0) * 8), cols=max(1, int(round((x1 - x0) / 9))), c=(215, 215, 220))
     for s in sides:                          # kerb faces
         p, q = {"s": ((x0, z1), (x1, z1)), "e": ((x1, z1), (x1, z0)), "n": ((x1, z0), (x0, z0)), "w": ((x0, z0), (x0, z1))}[s]
-        L = abs(p[0] - q[0]) + abs(p[1] - q[1]); wall(ch, "flat", p, q, 0, y, (0, 0, 0, 0), (110, 110, 116), (180, 180, 186), n=max(1, int(L / 18)))
+        L = abs(p[0] - q[0]) + abs(p[1] - q[1]); wall(ch, "flat", p, q, -.15, y, (0, 0, 0, 0), (110, 110, 116), (180, 180, 186), n=max(1, int(L / 18)))
 
 def garage(ch, xm, zm, tex, col):
     """a shop: three lit bays under a long sign, facing north over its forecourt"""
@@ -354,107 +374,15 @@ while True:
     OPEN = n
 for b in buildings: finish_building(b)
 
-# ---------------------------------------------------------------- baked light
-L = np.array(lights); LG = {}
-for k, l in enumerate(L): LG.setdefault((int(l[0] // 30), int(l[2] // 30)), []).append(k)
-AMB = np.array([46, 50, 92.0])
-def bake(v):
-    if v[7] == 0: return v[5]
-    gx, gz = int(v[0] // 30), int(v[2] // 30); ids = [k for a in (-1, 0, 1) for b in (-1, 0, 1) for k in LG.get((gx + a, gz + b), ())]; e = AMB.copy()
-    if ids:
-        l = L[ids]; d2 = ((l[:, :3] - np.array(v[:3])) ** 2 * (1, .35, 1)).sum(1); e += (l[:, 3:6] * (l[:, 6] / (1 + d2 / l[:, 7] ** 2) ** 1.7)[:, None]).sum(0)
-    e = 255 * (1 - np.exp(-e / 190))                       # soft shoulder: pools glow without clipping
-    k = v[7]; out = np.array(v[5][:3]) / 255 * (e * k * 1.18 + 255 * (1 - k)); return (*np.clip(out, 0, 255), 255)
-
-pk = Packer(); chunk_rec, mesh_rec, glow_rec = [], [], []
-for c in chunks:
-    vs = [v for m in c.m.values() for p in m.patches for v in p[0]]; P = np.array([v[:3] for v in vs]); lo, hi = P.min(0), P.max(0)
-    org = np.round(((lo + hi) / 2) * [1, 0, 1]); m0 = len(mesh_rec)
-    if len(c.glows): G = np.array([g[:3] for g in c.glows]); lo, hi = np.minimum(lo, G.min(0) - 1), np.maximum(hi, G.max(0) + 1)
-    for (mat, det), m in sorted(c.m.items(), key=lambda t: (MAT[t[0][0]], t[0][1])):
-        for vl, _ in m.patches:
-            for v in vl: v[5] = bake(v)
-        b0, bn = pk.mesh(m, org, SC); mesh_rec.append((MAT[mat], int(det), b0, bn))
-    c.id = len(chunk_rec); chunk_rec.append((org, lo, hi, m0, len(mesh_rec) - m0, len(glow_rec), len(c.glows))); glow_rec += c.glows
-
-# ---------------------------------------------------------------- what can be seen from where
-CM = np.full((GH, GW), -1, np.int32); PH = np.zeros((GH, GW), np.float32)
-from_ground = {}
-for c in chunks:                            # rasterise every chunk's ground
-    if c.name == "sea": continue
-    for (mat, det), m in c.m.items():
-        if mat not in ("road4", "road2", "asph", "xwalk", "bays", "walk", "grass"): continue
-        for vl, st in m.patches:
-            for s in st:
-                for a, b, d in zip(s, s[1:], s[2:]):
-                    T = np.array([[vl[k][0], vl[k][2]] for k in (a, b, d)]); q0 = np.floor((T.min(0) - (GX0, GZ0)) / GS).astype(int); q1 = np.ceil((T.max(0) - (GX0, GZ0)) / GS).astype(int)
-                    q0 = np.maximum(q0, 0); q1 = np.minimum(q1, (GW, GH)); CM[q0[1]:q1[1], q0[0]:q1[0]] = c.id
-                    if mat in ("walk",): PH[q0[1]:q1[1], q0[0]:q1[0]] = 9
-for b in buildings:
-    q = b["r"]; CM[max(0, cell(q[1], GZ0)):cell(q[3], GZ0), max(0, cell(q[0], GX0)):cell(q[2], GX0)] = b["ch"].id
-PH = np.maximum(PH, HM + (HM > 0) * 8); FAR = 430.0; CELL = 24.0
-CW, CH_ = int(np.ceil(GW * GS / CELL)), int(np.ceil(GH * GS / CELL)); NC = len(chunks); NW = (NC + 31) // 32
-
-def see(job):
-    cz = job; res = np.zeros((CW, NC), bool); A = np.linspace(0, 2 * np.pi, 640, endpoint=False); ca, sa = np.cos(A).astype(np.float32), np.sin(A).astype(np.float32); steps = np.concatenate([np.arange(1, 60, 1.5), np.arange(60, FAR, 2.0)])
-    for cx in range(CW):
-        pts = [(GX0 + (cx + a) * CELL, GZ0 + (cz + b) * CELL) for a in (0, .25, .5, .75, 1) for b in (0, .25, .5, .75, 1)]
-        pts = [p for p in pts if 0 <= (p[0] - GX0) / GS < GW - 1 and 0 <= (p[1] - GZ0) / GS < GH - 1 and OPEN[int((p[1] - GZ0) / GS), int((p[0] - GX0) / GS)]]
-        if not pts: continue
-        P = np.array(pts, np.float32); X, Z = P[:, :1], P[:, 1:]; top = np.full((len(pts), len(A)), -9.0, np.float32); eye = 3.6
-        for d in steps:
-            xi = ((X + ca * d - GX0) / GS).astype(np.int32); zi = ((Z + sa * d - GZ0) / GS).astype(np.int32); ok = (xi >= 0) & (zi >= 0) & (xi < GW) & (zi < GH)
-            xi = np.clip(xi, 0, GW - 1); zi = np.clip(zi, 0, GH - 1); vis = ok & ((PH[zi, xi] - eye) / d > top); ids = CM[zi, xi][vis]
-            if len(ids): res[cx, ids[ids >= 0]] = True
-            top = np.where(ok, np.maximum(top, (HM[zi, xi] - .5 - eye) / d * (HM[zi, xi] > 0) + -9 * (HM[zi, xi] == 0)), top)
-    return res
-
+# ================================================================ pack it
 if __name__ == "__main__":
-    with mp.Pool(4) as p: S = np.array(p.map(see, range(CH_), chunksize=1))
-    sea = next(c.id for c in chunks if c.name == "sea"); S[..., sea] = True
-    cnt = S.sum(2); print("visible chunks: mean %.0f, max %d of %d" % (cnt[cnt > 1].mean(), cnt.max(), NC))
-    bits = np.zeros((CH_, CW, NW), np.uint32)
-    for k in range(NC): bits[..., k // 32] |= S[..., k].astype(np.uint32) << np.uint32(k % 32)
-
-    # colliders, in 32 m cells
-    QC = 32.0; QW, QH = int(np.ceil(GW * GS / QC)), int(np.ceil(GH * GS / QC)); cells = [[] for _ in range(QW * QH)]
-    def put(x0, z0, x1, z1, k):
-        for a in range(max(0, int((z0 - 3 - GZ0) // QC)), min(QH - 1, int((z1 + 3 - GZ0) // QC)) + 1):
-            for b in range(max(0, int((x0 - 3 - GX0) // QC)), min(QW - 1, int((x1 + 3 - GX0) // QC)) + 1): cells[a * QW + b].append(k)
+    for b in buildings: q = b["r"]; b["cells"] = np.s_[max(0, cell(q[1], GZ0)):cell(q[3], GZ0), max(0, cell(q[0], GX0)):cell(q[2], GX0)]
+    CM = np.full((GH, GW), -1, np.int32)
+    for k, c in enumerate(chunks): c.id = k
+    for b in buildings: CM[b["cells"]] = b["ch"].id
     O = 14.0
     rects += [(XS[0] - 60, ZS[0] - O - 20, XS[-1] + 60, ZS[0] - O), (XS[0] - 60, ZS[-1] + O, XS[-1] + 60, ZS[-1] + O + 20), (XS[0] - O - 20, ZS[0] - 60, XS[0] - O, ZS[-1] + 60), (XS[-1] + O, ZS[0] - 60, XS[-1] + O + 20, ZS[-1] + 60)]
-    for k, r in enumerate(rects): put(*r, k)
-    for k, (x, z, r) in enumerate(circles): put(x, z, x, z, len(rects) + k)
-    start = np.cumsum([0] + [len(c) for c in cells]); flat = [k for c in cells for k in c]
-
-    # ground type: 0 road, 1 raised (pavement, grass), 2 m cells, for the car's ride height and grip
-    raised = np.zeros((GH, GW), np.uint8)
-    for c in chunks:
-        for (mat, det), m in c.m.items():
-            if mat not in ("walk", "grass"): continue
-            for vl, st in m.patches:
-                for s in st:
-                    for a, b, d in zip(s, s[1:], s[2:]):
-                        T = (np.array([[vl[k][0], vl[k][2]] for k in (a, b, d)]) - (GX0, GZ0)) / GS; q0 = np.maximum(np.floor(T.min(0)).astype(int), 0); q1 = np.minimum(np.ceil(T.max(0)).astype(int), (GW, GH))
-                        for zz in range(q0[1], q1[1]):
-                            for xx in range(q0[0], q1[0]):
-                                p = np.array([xx + .5, zz + .5]); e = [np.cross(np.append(T[(k + 1) % 3] - T[k], 0), np.append(p - T[k], 0))[2] for k in range(3)]
-                                if min(e) >= -1e-6 or max(e) <= 1e-6: raised[zz, xx] = 2 if mat == "grass" else 1
-
-    sec = []
-    sec.append(b"".join(struct.pack(">3f3f3fHHHH", *o, *a, *b, m0, mn, g0, gn) for o, a, b, m0, mn, g0, gn in chunk_rec))
-    sec.append(b"".join(struct.pack(">BBHHH", m, d, bn, b0 >> 16, b0 & 65535) for m, d, b0, bn in mesh_rec))
-    sec.append(pk.batch_bytes()); sec.append(bytes(pk.verts)); sec.append(pk.idx_bytes())
-    sec.append(b"".join(struct.pack(">4f3BB", x, y, z, s, *c, k) for x, y, z, c, s, k in glow_rec))
-    sec.append(bits.astype(">u4").tobytes()); sec.append(b"".join(struct.pack(">4f", *r) for r in rects)); sec.append(b"".join(struct.pack(">3f", *c) for c in circles))
-    sec.append(struct.pack(">%dH" % len(start), *start)); sec.append(struct.pack(">%dH" % len(flat), *flat)); sec.append(raised.tobytes())
-    sec.append(struct.pack(">%df" % (NX + NZ), *XS, *ZS))
-    head = [0x53523143, NC, len(mesh_rec), len(pk.batches), len(pk.verts) // 32, len(pk.idx), len(glow_rec), CW, CH_, NW, len(rects), len(circles), QW, QH, GW, GH, NX, NZ]
-    off = 4 * (len(head) + 2 + len(sec)); off = (off + 15) & ~15; offs = []; body = b""
-    for s in sec: offs.append(off + len(body)); body += s + bytes(-len(s) % 16)
-    h = struct.pack(">%dI2f%dI" % (len(head), len(sec)), *head, GX0, GZ0, *offs); os.makedirs(ROOT + "/assets/data", exist_ok=True)
-    open(ROOT + "/assets/data/city.bin", "wb").write(h + bytes(-len(h) % 16) + body)
-    print(f"{NC} chunks, {len(mesh_rec)} meshes, {len(pk.batches)} batches, {pk.nv} vertices, {pk.nt} triangles, {len(buildings)} buildings, {len(lights)} lights, {len(h + body) // 1024} KB")
+    world.write(world.World(chunks=chunks, lights=lights, rects=rects, circles=circles, HM=HM, OPEN=OPEN, CM=CM, x0=GX0, z0=GZ0, xs=XS, zs=ZS, height=ground_at, always=("sea",)), ROOT + "/assets/data/city.bin")
 
     # the minimap: 1 px = 3 m, transparent off the streets
     mpx = 3.0; W, H = 320, 288; assert (XS[-1] - GX0 + 20) / mpx < W and (ZS[-1] - GZ0 + 20) / mpx < H, "the map picture is too small for the city"; im = Image.new("LA", (W, H), (0, 0)); d = ImageDraw.Draw(im); T = lambda x, z: ((x - GX0) / mpx, (z - GZ0) / mpx)

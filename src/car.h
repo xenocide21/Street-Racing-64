@@ -25,10 +25,16 @@ extern const carspec_t CAR_TUNES[NUM_TUNES];
 
 typedef struct { float steer, throttle, brake; bool handbrake, nitro, manual, up; } carinput_t;     /* steer: +1 is left; manual: up changes gear, once a press */
 
+typedef struct { float y, gx, gz; } ground_t;     /* the ground at a point: its height and how much it rises per metre toward +x and +z */
+
 typedef struct {
     float x, z, h;          /* position, heading */
     float vx, vz, r;        /* velocity, yaw rate */
-    float y, vy;            /* ride height */
+    float y, vy;            /* the wheels' height, and how fast it changes */
+    float air;              /* seconds since the wheels left the ground, 0 on it */
+    float land;             /* how hard it just came down, m/s; whoever shows it clears it */
+    float load;             /* 0..1.3: how heavily it sits on its tyres */
+    float tpitch, troll;    /* how the ground under it tilts it */
     float pitch, roll;      /* the body on its springs */
     float vpitch, vroll;
     float steer;            /* front wheel angle */
@@ -57,8 +63,9 @@ void car_call(car_t *c, int call);
 /* true if a disc at (x, z) touches something solid; gives the push-out normal and depth */
 typedef bool (*car_collide_fn)(float x, float z, float rad, float *nx, float *nz, float *depth);
 
-void car_reset(car_t *c, float x, float z, float h);
-void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, float ground, car_collide_fn hit, float dt);
+void car_reset(car_t *c, float x, float z, float h);         /* on flat ground at height 0; the game uses place_car, in streets.h */
+void car_tilt(const ground_t *g, float h, float *pitch, float *roll);     /* how a car facing h leans on that ground */
+void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, const ground_t *ground, car_collide_fn hit, float dt);
 void car_impulse(car_t *c, const carspec_t *s, float px, float pz, float jx, float jz);    /* a shove at a world point */
 
 void car_knock(car_t *c);   /* the car touched something: a drift's points are lost */

@@ -232,7 +232,7 @@ void race_begin(int event, car_t *player, const carspec_t *spec)
         if (e->type == RT_DRAG) { r->at = race.line - 4; side = STRIP[k]; }
         if (race.nr == 1) side = 0;
         race_point(r->at, &x, &z, &h);
-        car_reset(r->c, x + cosf(h) * side, z - sinf(h) * side, h);
+        place_car(r->c, x + cosf(h) * side, z - sinf(h) * side, h);
         speeds(k);
     }
     race.state = RACE_GRID; race.clock = -4.2f; race.wrong_way = false; race.passed = 0;
@@ -277,12 +277,12 @@ void race_step(float dt, const float (*ob)[2], int nob)
         racer_t *r = &race.r[k]; drive(k, dt, ob, nob);
         if (race.state == RACE_GRID) continue;
         int n = dt * 60 + 0.5f;        /* half as often as the player's car: nobody can tell */ if (n < 1) n = 1;
-        for (int s = 0; s < n; s++) { int g = city_ground(r->c->x, r->c->z); car_step(r->c, r->spec, &r->in, g == 2 ? .74f : 1, g ? .125f : 0, city_collide, dt / n); }
+        for (int s = 0; s < n; s++) { ground_t g = city_surface(r->c->x, r->c->z); car_step(r->c, r->spec, &r->in, city_ground(r->c->x, r->c->z) == 2 ? .74f : 1, &g, city_collide, dt / n); }
         /* badly lost, and out of the player's sight: put it back on the route */
         if (r->stuck > 0 || fabsf(r->off) > 16) {
             float dx = r->c->x - p->c->x, dz = r->c->z - p->c->z;
             static float lost[RACERS]; lost[k] += dt;
-            if (lost[k] > 6 && dx * dx + dz * dz > 90 * 90) { float x, z, h, n = r->c->nitro; race_point(r->at, &x, &z, &h); car_reset(r->c, x, z, h); r->c->nitro = n; r->stuck = r->back = lost[k] = 0; }
+            if (lost[k] > 6 && dx * dx + dz * dz > 90 * 90) { float x, z, h, n = r->c->nitro; race_point(r->at, &x, &z, &h); place_car(r->c, x, z, h); r->c->nitro = n; r->stuck = r->back = lost[k] = 0; }
         }
     }
     if (race.state != RACE_GRID) for (int a = 0; a < race.nr; a++) for (int b = a + 1; b < race.nr; b++) car_bump(race.r[a].c, race.r[a].spec, race.r[b].c, race.r[b].spec);

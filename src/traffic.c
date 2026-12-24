@@ -147,7 +147,7 @@ void traffic_step(car_t *const *who, const carspec_t *const *specs, int nwho, fl
         c->spin += sqrtf(c->vx * c->vx + c->vz * c->vz) * dt / 0.31f; if (c->spin > 6.2831853f) c->spin -= 6.2831853f;
         /* against the player and the racers */
         for (int o = 0; o < nwho; o++) {
-        car_t *pl = who[o]; const carspec_t *spec = specs[o]; dx = c->x - pl->x; dz = c->z - pl->z; if (dx * dx + dz * dz > 7 * 7) continue;
+        car_t *pl = who[o]; const carspec_t *spec = specs[o]; dx = c->x - pl->x; dz = c->z - pl->z; if (dx * dx + dz * dz > 7 * 7 || pl->y - city_height(c->x, c->z) > 1.4f) continue;     /* or flying over it */
         for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2) {
             float ax = pl->x + sinf(pl->h) * CAR_DISC_Z * a, az = pl->z + cosf(pl->h) * CAR_DISC_Z * a, bx = c->x + sinf(c->h) * CAR_DISC_Z * b, bz = c->z + cosf(c->h) * CAR_DISC_Z * b;
             float nx = ax - bx, nz = az - bz, d = sqrtf(nx * nx + nz * nz) + 1e-4f;
@@ -170,8 +170,8 @@ int traffic_draw(drawcar_t *o)
 {
     int n = 0;
     for (int k = 0; k < num; k++) if (cars[k].on) {
-        tcar_t *c = &cars[k];
-        o[n++] = (drawcar_t){ .veh = c->veh, .look = c->rival ? &rival_look : &looks[c->look], .far = !c->rival, .x = c->x, .z = c->z, .y = city_ground(c->x, c->z) ? .125f : 0, .h = c->h, .brake = c->brake, .spin_f = c->spin, .spin_r = c->spin, .beam = c->loose ? 0 : .30f };
+        tcar_t *c = &cars[k]; ground_t g = city_surface(c->x, c->z); float tp, tr; car_tilt(&g, c->h, &tp, &tr);
+        o[n++] = (drawcar_t){ .veh = c->veh, .look = c->rival ? &rival_look : &looks[c->look], .far = !c->rival, .x = c->x, .z = c->z, .y = g.y, .tpitch = tp, .troll = tr, .h = c->h, .brake = c->brake, .spin_f = c->spin, .spin_r = c->spin, .beam = c->loose ? 0 : .30f };
     }
     return n;
 }

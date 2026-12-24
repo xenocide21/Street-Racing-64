@@ -1,0 +1,126 @@
+"""Turns a set of chunks into a world file for the game: bakes the street lighting, lifts everything onto the hills,
+works out what can be seen from where, and packs it all. Shared by gen_city.py and gen_track.py.
+Generators build on flat ground; HEIGHT(x, z) then says how high the ground is."""
+import os, struct
+import multiprocessing as mp
+import numpy as np
+from mesh import Packer, MAT
+
+SC = 16; GS = 2.0; CELL = 24.0; FAR = 430.0; QC = 32.0; HC = 8.0       # 1/16 m; squares of ground types, sight, colliders and heights
+GROUND = ("road4", "road2", "asph", "xwalk", "bays", "walk", "grass", "track", "kerb", "turf")
+
+class World:
+    """chunks: objects with name, m {(material, detail): Mesh}, glows. lights: (x, y, z, r, g, b, power, radius)
+    HM: how tall what stands on each 2 m square is; OPEN: squares a player can be on; CM: chunk there, or -1"""
+    def __init__(self, **k): self.rects, self.circles, self.wall, self.xs, self.zs, self.always, self.ambient = [], [], None, [], [], (), (46, 50, 92.0); self.__dict__.update(k)
+
+def bake(W):
+    L = np.array(W.lights); LG = {}
+    for k, l in enumerate(L): LG.setdefault((int(l[0] // 30), int(l[2] // 30)), []).append(k)
+    AMB = np.array(W.ambient)
+    def one(v):
+        if v[7] == 0: return v[5]
+        gx, gz = int(v[0] // 30), int(v[2] // 30); ids = [k for a in (-1, 0, 1) for b in (-1, 0, 1) for k in LG.get((gx + a, gz + b), ())]; e = AMB.copy()
+        if ids:
+            l = L[ids]; d2 = ((l[:, :3] - np.array(v[:3])) ** 2 * (1, .35, 1)).sum(1); e += (l[:, 3:6] * (l[:, 6] / (1 + d2 / l[:, 7] ** 2) ** 1.7)[:, None]).sum(0)
+        e = 255 * (1 - np.exp(-e / 190))                       # soft shoulder: pools glow without clipping
+        k = v[7]; out = np.array(v[5][:3]) / 255 * (e * k * 1.18 + 255 * (1 - k)); return (*np.clip(out, 0, 255), 255)
+    for c in W.chunks:                          # first of all, no vertex may be in two patches: it would be lit and lifted twice
+        for m in c.m.values():
+            m.patches = [([list(v) for v in vl], st) for vl, st in m.patches]
+            for vl, _ in m.patches:
+                for v in vl: v[5] = one(v)
+
+def plane_under(P, H):
+    """the flat piece of ground nearest to the real one under a chunk, nowhere above it: reflections are flipped about it"""
+    x0, x1, z0, z1 = P[:, 0].min(), P[:, 0].max(), P[:, 2].min(), P[:, 2].max(); X, Z = [a.ravel() for a in np.meshgrid(np.linspace(x0, x1, 9), np.linspace(z0, z1, 9))]
+    ox, oz = np.round((x0 + x1) / 2), np.round((z0 + z1) / 2); X = np.concatenate([X, P[:, 0]]); Z = np.concatenate([Z, P[:, 2]]); h = H(X, Z)
+    s = np.linalg.lstsq(np.stack([np.ones_like(X), X - ox, Z - oz], 1), h, rcond=None)[0]; r = s[0] + s[1] * (X - ox) + s[2] * (Z - oz) - h
+    return s[0] - max(0, np.percentile(r, 97)), s[1], s[2], ox, oz
+
+def see(cz):
+    W = _W; NC = len(W.chunks); GH, GW = W.HM.shape; res = np.zeros((W.CW, NC), bool); A = np.linspace(0, 2 * np.pi, 640, endpoint=False); ca, sa = np.cos(A).astype(np.float32), np.sin(A).astype(np.float32); steps = np.concatenate([np.arange(1, 60, 1.5), np.arange(60, FAR, 2.0)])
+    for cx in range(W.CW):
+        pts = [(W.x0 + (cx + a) * CELL, W.z0 + (cz + b) * CELL) for a in (0, .25, .5, .75, 1) for b in (0, .25, .5, .75, 1)]
+        pts = [p for p in pts if 0 <= (p[0] - W.x0) / GS < GW - 1 and 0 <= (p[1] - W.z0) / GS < GH - 1 and W.OPEN[int((p[1] - W.z0) / GS), int((p[0] - W.x0) / GS)]]
+        if not pts: continue
+        P = np.array(pts, np.float32); X, Z = P[:, :1], P[:, 1:]; top = np.full((len(pts), len(A)), -9.0, np.float32); eye = W.height(X, Z).astype(np.float32) + 3.6
+        for d in steps:
+            xi = ((X + ca * d - W.x0) / GS).astype(np.int32); zi = ((Z + sa * d - W.z0) / GS).astype(np.int32); ok = (xi >= 0) & (zi >= 0) & (xi < GW) & (zi < GH)
+            xi = np.clip(xi, 0, GW - 1); zi = np.clip(zi, 0, GH - 1); vis = ok & ((W.PA[zi, xi] - eye) / d > top); ids = W.CM[zi, xi][vis]
+            if len(ids): res[cx, ids[ids >= 0]] = True
+            top = np.where(ok, np.maximum(top, (W.HA[zi, xi] - eye) / d), top)
+    return res
+
+def write(W, path):
+    global _W
+    bake(W); H = W.height; pk = Packer(); chunk_rec, mesh_rec, glow_rec = [], [], []; GH, GW = W.HM.shape
+    if not hasattr(W, "CM"): W.CM = np.full((GH, GW), -1, np.int32)
+    PH = np.zeros((GH, GW), np.float32); raised = np.zeros((GH, GW), np.uint8) if not hasattr(W, "raised") else W.raised; given = hasattr(W, "raised"); blocks = W.CM.copy()
+    for c in W.chunks:
+        P = np.array([v[:3] for m in c.m.values() for p in m.patches for v in p[0]]); c.id = len(chunk_rec); a, bx, bz, ox, oz = plane_under(P, H) if c.name not in W.always else (0, 0, 0, *np.round((P.min(0) + P.max(0))[[0, 2]] / 2)); m0 = len(mesh_rec); org = np.array([ox, 0, oz])
+        for (mat, det), m in c.m.items():       # which chunk, and what kind of ground, is where
+            if mat not in GROUND or c.name in W.always: continue
+            kind = {"walk": 1, "grass": 2}.get(mat, 0)
+            for vl, st in m.patches:
+                for s in st:
+                    for i0, i1, i2 in zip(s, s[1:], s[2:]):
+                        T = (np.array([[vl[k][0], vl[k][2]] for k in (i0, i1, i2)]) - (W.x0, W.z0)) / GS; q0 = np.maximum(np.floor(T.min(0)).astype(int), 0); q1 = np.minimum(np.ceil(T.max(0)).astype(int), (GW, GH)); s_ = np.s_[q0[1]:q1[1], q0[0]:q1[0]]
+                        if (q1 <= q0).any(): continue
+                        W.CM[s_] = np.where(blocks[s_] < 0, c.id, W.CM[s_])
+                        if kind == 1: PH[s_] = 9
+                        if kind and not given:
+                            xx, zz = np.meshgrid(np.arange(q0[0], q1[0]) + .5, np.arange(q0[1], q1[1]) + .5); e = [(T[(k + 1) % 3][0] - T[k][0]) * (zz - T[k][1]) - (T[(k + 1) % 3][1] - T[k][1]) * (xx - T[k][0]) for k in range(3)]
+                            e = np.array(e); raised[s_][(e.min(0) >= -1e-6) | (e.max(0) <= 1e-6)] = kind
+        for m in c.m.values():                  # up onto the hills
+            for vl, _ in m.patches:
+                hs = H(np.array([v[0] for v in vl]), np.array([v[2] for v in vl])) if c.name not in W.always else np.zeros(len(vl))
+                for v, h in zip(vl, hs): v[1] += float(h)
+        P = np.array([v[:3] for m in c.m.values() for p in m.patches for v in p[0]]); lo, hi = P.min(0), P.max(0); g = H(P[:, 0], P[:, 2]) if c.name not in W.always else np.zeros(len(P))
+        F = 2 * (a + bx * (P[:, 0] - ox) + bz * (P[:, 2] - oz)) - P[:, 1]; flip = (float(F.min()), float(max(g.max(), F.max())))
+        c.glows = [(x, y + float(H(x, z)), z, *r) for x, y, z, *r in c.glows]
+        if len(c.glows): G = np.array([g[:3] for g in c.glows]); lo, hi = np.minimum(lo, G.min(0) - 1), np.maximum(hi, G.max(0) + 1)
+        for (mat, det), m in sorted(c.m.items(), key=lambda t: (MAT[t[0][0]], t[0][1])):
+            b0, bn = pk.mesh(m, org, SC); mesh_rec.append((MAT[mat], int(det), b0, bn))
+        chunk_rec.append(((ox, a, oz), lo, hi, (bx, bz, *flip), m0, len(mesh_rec) - m0, len(glow_rec), len(c.glows))); glow_rec += c.glows
+
+    # ---- what can be seen from where
+    NC = len(W.chunks); NW = (NC + 31) // 32; W.CW, CH_ = int(np.ceil(GW * GS / CELL)), int(np.ceil(GH * GS / CELL))
+    GX, GZ = np.meshgrid(W.x0 + (np.arange(GW) + .5) * GS, W.z0 + (np.arange(GH) + .5) * GS); G0 = H(GX, GZ).astype(np.float32)
+    W.PA = G0 + np.maximum(PH, W.HM + (W.HM > 0) * 8); W.HA = G0 + np.where(W.HM > 0, W.HM - 4, -.4); _W = W
+    with mp.Pool(4) as p: S = np.array(p.map(see, range(CH_), chunksize=1))
+    for c in W.chunks:
+        if c.name in W.always: S[..., c.id] = True
+    cnt = S.sum(2); print("visible chunks: mean %.0f, max %d of %d" % (cnt[cnt > 1].mean(), cnt.max(), NC))
+    bits = np.zeros((CH_, W.CW, NW), np.uint32)
+    for k in range(NC): bits[..., k // 32] |= S[..., k].astype(np.uint32) << np.uint32(k % 32)
+
+    # ---- colliders, in 32 m squares
+    QW, QH = int(np.ceil(GW * GS / QC)), int(np.ceil(GH * GS / QC)); cells = [[] for _ in range(QW * QH)]; rects, circles = W.rects, W.circles
+    def put(x0, z0, x1, z1, k):
+        for a in range(max(0, int((z0 - 3 - W.z0) // QC)), min(QH - 1, int((z1 + 3 - W.z0) // QC)) + 1):
+            for b in range(max(0, int((x0 - 3 - W.x0) // QC)), min(QW - 1, int((x1 + 3 - W.x0) // QC)) + 1): cells[a * QW + b].append(k)
+    for k, r in enumerate(rects): put(*r, k)
+    for k, (x, z, r) in enumerate(circles): put(x, z, x, z, len(rects) + k)
+    start = np.cumsum([0] + [len(c) for c in cells]); flat = [k for c in cells for k in c]
+
+    # ---- the hills, every 8 m, in 1/128 m; and for a track how far it is to the wall, every 4 m, in 1/4 m
+    HW, HH = int(np.ceil(GW * GS / HC)) + 1, int(np.ceil(GH * GS / HC)) + 1; hx, hz = np.meshgrid(W.x0 + np.arange(HW) * HC, W.z0 + np.arange(HH) * HC); hs = np.round(H(hx, hz) * 128).astype(">i2")
+    WW = WH = 0; wall = b""
+    if W.wall is not None:
+        WW, WH = int(np.ceil(GW * GS / 4)) + 1, int(np.ceil(GH * GS / 4)) + 1; hx, hz = np.meshgrid(W.x0 + np.arange(WW) * 4.0, W.z0 + np.arange(WH) * 4.0); wall = np.clip(np.round(W.wall(hx, hz) * 4), -127, 127).astype(np.int8).tobytes()
+
+    sec = []
+    sec.append(b"".join(struct.pack(">3f3f3f4fHHHH", *o, *a, *b, *r, m0, mn, g0, gn) for o, a, b, r, m0, mn, g0, gn in chunk_rec))
+    sec.append(b"".join(struct.pack(">BBHHH", m, d, bn, b0 >> 16, b0 & 65535) for m, d, b0, bn in mesh_rec))
+    sec.append(pk.batch_bytes()); sec.append(bytes(pk.verts)); sec.append(pk.idx_bytes())
+    sec.append(b"".join(struct.pack(">4f3BB", x, y, z, s, *c, k) for x, y, z, c, s, k in glow_rec))
+    sec.append(bits.astype(">u4").tobytes()); sec.append(b"".join(struct.pack(">4f", *r) for r in rects)); sec.append(b"".join(struct.pack(">3f", *c) for c in circles))
+    sec.append(struct.pack(">%dH" % len(start), *start)); sec.append(struct.pack(">%dH" % len(flat), *flat)); sec.append(raised.tobytes())
+    sec.append(struct.pack(">%df" % (len(W.xs) + len(W.zs)), *W.xs, *W.zs)); sec.append(hs.tobytes()); sec.append(wall)
+    head = [0x53523144, NC, len(mesh_rec), len(pk.batches), len(pk.verts) // 32, len(pk.idx), len(glow_rec), W.CW, CH_, NW, len(rects), len(circles), QW, QH, GW, GH, len(W.xs), len(W.zs), HW, HH, WW, WH]
+    off = 4 * (len(head) + 2 + len(sec)); off = (off + 15) & ~15; offs = []; body = b""
+    for s in sec: offs.append(off + len(body)); body += s + bytes(-len(s) % 16)
+    h = struct.pack(">%dI2f%dI" % (len(head), len(sec)), *head, W.x0, W.z0, *offs); os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "wb").write(h + bytes(-len(h) % 16) + body)
+    print(f"{NC} chunks, {len(mesh_rec)} meshes, {len(pk.batches)} batches, {pk.nv} vertices, {pk.nt} triangles, {len(W.lights)} lights, {len(h + body) // 1024} KB, ground {hs.min() / 128:.0f} to {hs.max() / 128:.0f} m")

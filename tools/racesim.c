@@ -17,11 +17,11 @@ int main(int argc, char **argv)
     FILE *f = fopen(argv[1], "rb"); if (!f) return 1;
     file = malloc(4 << 20); size_t len = fread(file, 1, 4 << 20, f); fclose(f);
     for (int k = 0; k < 40; k++) head[k] = u32(k * 4);
-    const uint32_t *h = head, *off = head + 20; streets_t *s = &streets;
+    const uint32_t *h = head, *off = head + 24; streets_t *s = &streets;
     s->nrect = h[10]; s->ncirc = h[11]; s->qw = h[12]; s->qh = h[13]; s->gw = h[14]; s->gh = h[15]; s->nx = h[16]; s->nz = h[17];
-    memcpy(&s->x0, &h[18], 4); memcpy(&s->z0, &h[19], 4);
+    memcpy(&s->x0, &h[22], 4); memcpy(&s->z0, &h[23], 4);
     s->rect = floats(off[7], s->nrect * 4); s->circ = floats(off[8], s->ncirc * 3); s->qstart = shorts(off[9], s->qw * s->qh + 1);
-    s->qlist = shorts(off[10], s->qstart[s->qw * s->qh]); s->raised = file + off[11]; s->xs = floats(off[12], s->nx + s->nz); s->zs = s->xs + s->nx; (void)len;
+    s->qlist = shorts(off[10], s->qstart[s->qw * s->qh]); s->raised = file + off[11]; s->xs = floats(off[12], s->nx + s->nz); s->zs = s->xs + s->nx; s->hw = h[18]; s->hh = h[19]; s->ht = (int16_t *)shorts(off[13], s->hw * s->hh); (void)len;
     int path = argc > 2 && atoi(argv[2]);
     for (int e = 0; e < NUM_EVENTS; e++) for (int up = 0; up <= 3; up++) {
         static car_t me; int v = argc > 3 ? atoi(argv[3]) : EVENTS[e].cls == CLASS_HEAVY ? V_PARCEL : EVENTS[e].need > 120 && e != 2 ? V_OUTLAW : V_TENSHI; if (!(EVENTS[e].cls & VEHICLES[v].cls)) continue; carspec_t spec = level_spec(v, up / 3.0f, 0);
@@ -29,7 +29,7 @@ int main(int argc, char **argv)
         if (path && !up) for (int k = 0; k < race.n; k++) printf("P %d %.1f %.1f\n", e, race.x[k], race.z[k]);
         for (float t = 0; t < 240; t += dt) {
             race_step(dt, NULL, 0); carinput_t in = { 0 }; race_autopilot(&in);
-            if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { int g = city_ground(me.x, me.z); car_step(&me, &spec, &in, g == 2 ? .74f : 1, g ? .125f : 0, city_collide, dt / 4); }
+            if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { ground_t g = city_surface(me.x, me.z); car_step(&me, &spec, &in, city_ground(me.x, me.z) == 2 ? .74f : 1, &g, city_collide, dt / 4); }
             bool all = true;
             for (int k = 0; k < race.nr; k++) { racer_t *r = &race.r[k]; if (r->c->hit > 2 && was[k] <= 2) { hits[k]++; if (path) printf("H e%d up%d r%d at %.0f of %.0f off %.1f v %.0f hit %.1f\n", e, up, k, r->at, race.end, r->off, r->c->speed * 3.6f, r->c->hit); } was[k] = r->c->hit; if (r->back > 1.05f) backs[k]++; if (!r->finish) { all = false; worst[k] = fmaxf(worst[k], fabsf(r->off)); top[k] = fmaxf(top[k], r->c->speed * 3.6f); } }
             if (all) break;

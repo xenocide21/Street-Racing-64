@@ -92,7 +92,7 @@ static void act(car_t *car)
     case DO_RACE: {
         race_begin(race_event, car, &game.spec); int t = EVENTS[race_event].type; traffic_rival(-1, NULL);
         traffic_init(t == RT_DRAG ? 0 : t == RT_DRIFT ? 3 : RACE_TRAFFIC, 70); game.mode = G_RACE; game.near = game.target = -1; game.duel = false; break; }
-    case DO_SHOP: { const place_t *p = &places[game.near]; car_reset(car, p->x, p->z, p->h); game.mode = G_SHOP; shop_open(p->shop); if (game.target == game.near) game.target = -1; break; }
+    case DO_SHOP: { const place_t *p = &places[game.near]; place_car(car, p->x, p->z, p->h); game.mode = G_SHOP; shop_open(p->shop); if (game.target == game.near) game.target = -1; break; }
     case DO_LEAVE_SHOP: game.mode = G_FREE; new_rival(car); break;
     case DO_CITY: {
         race_quit(); new_rival(car); traffic_init(TRAFFIC, 50); game.mode = G_FREE;
@@ -206,6 +206,6 @@ bool game_camera(const car_t *car, float time, camera_t *cam)
 {
     if (game.mode != G_SHOP) return false;
     float a = car->h + .42f + .38f * sinf(time * .3f), s = sinf(a), c = cosf(a), side = 2.5f;      /* aim beside the car: the menu is on the left */
-    *cam = (camera_t){ car->x + s * 7.1f, 1.75f + .35f * sinf(time * .21f), car->z + c * 7.1f, car->x - c * side, .72f, car->z + s * side, .95f, 0 };
+    *cam = (camera_t){ car->x + s * 7.1f, car->y + 1.75f + .35f * sinf(time * .21f), car->z + c * 7.1f, car->x - c * side, car->y + .72f, car->z + s * side, .95f, 0 };
     return true;
 }

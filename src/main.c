@@ -19,33 +19,39 @@ static volatile struct { uint32_t magic[2], n; float v[24]; } tele __attribute__
 
 static car_t car;
 static int view;
-static float cam_h, cam_x, cam_z, cam_y, fov, shake;
-/* for tests: make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT" starts at the first place on the map with that much
+static float cam_h, cam_x, cam_z, fov, shake;
+/* for tests: make DEFS="-DSPOT=3,196,3.14" starts at that x, z and heading;
+   make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT" starts at the first place on the map with that much
    money, and has the computer drive the player's car in races */
 static void start(void)
 {
-    car_reset(&car, 3.2f, 196, 3.14159f);
-#ifdef START_AT
-    car_reset(&car, places[START_AT].x, places[START_AT].z, places[START_AT].h);
+    place_car(&car, 3.2f, 196, 3.14159f);
+#ifdef SPOT
+    place_car(&car, SPOT);
 #endif
-    cam_h = car.h; cam_x = car.x; cam_z = car.z + 6; cam_y = 2;
+#ifdef START_AT
+    place_car(&car, places[START_AT].x, places[START_AT].z, places[START_AT].h);
+#endif
+    cam_h = car.h; cam_x = car.x; cam_z = car.z + 6;
 }
 
 static float stick(int v) { float f = v / 78.0f, a = fabsf(f); a = a < 0.09f ? 0 : (a - 0.09f) / 0.91f; a = a > 1 ? 1 : a; a = 0.45f * a + 0.55f * a * a; return f < 0 ? -a : a; }
 
 static void smoke_and_marks(const carinput_t *in, float dt)
 {
+    if (car.land > 1.5f) { sound_land(car.land); shake = fmaxf(shake, fminf(1, car.land * .16f)); for (int k = 0; k < 6; k++) { float a = k * 1.047f; fx_smoke(car.x + sinf(a), car.y + .1f, car.z + cosf(a), car.vx * .5f + sinf(a) * 2, .4f, car.vz * .5f + cosf(a) * 2, .4f, .5f, RGBA32(176, 172, 190, 120)); } }
+    car.land = 0;
     static float acc; float s = sinf(car.h), c = cosf(car.h); int g = city_ground(car.x, car.z);
     for (int w = 0; w < 2; w++) {
-        float o = w ? -.72f : .72f, x = car.x - s * 1.24f + c * o, z = car.z - c * 1.24f - s * o, m = car.slip > .25f || (in->handbrake && car.speed > 4) ? fmaxf(car.slip, .6f) : 0;
-        fx_skid(w, x, z, c, -s, g == 2 ? 0 : m, car.y);
+        float o = w ? -.72f : .72f, x = car.x - s * 1.24f + c * o, z = car.z - c * 1.24f - s * o, m = car.air < .05f && (car.slip > .25f || (in->handbrake && car.speed > 4)) ? fmaxf(car.slip, .6f) : 0;
+        fx_skid(w, x, z, c, -s, g == 2 ? 0 : m);
     }
-    acc += dt * (car.slip > .3f ? 24 * car.slip * rstats.detail : 0);
+    acc += dt * (car.slip > .3f && car.air < .05f ? 24 * car.slip * rstats.detail : 0);
     for (; acc > 1; acc -= 1) {
         float o = rand() & 1 ? .72f : -.72f, q = (rand() % 100) * .01f;
         fx_smoke(car.x - s * 1.4f + c * o, car.y + .1f, car.z - c * 1.4f - s * o, car.vx * .25f + (q - .5f) * 1.6f, .5f + q * .5f, car.vz * .25f - (q - .5f) * 1.6f, .38f, .75f + q * .4f, RGBA32(176, 172, 190, 150));
     }
-    if (car.hit > 5) for (int k = 0; k < 2; k++) { float q = (rand() % 100) * .01f - .5f, r = (rand() % 100) * .01f - .5f; fx_smoke(car.hx, .5f, car.hz, car.vx * .5f + q * 9, 2.5f + r * 3, car.vz * .5f + r * 9, .08f, .28f, RGBA32(255, 200, 90, 255)); }
+    if (car.hit > 5) for (int k = 0; k < 2; k++) { float q = (rand() % 100) * .01f - .5f, r = (rand() % 100) * .01f - .5f; fx_smoke(car.hx, car.y + .5f, car.hz, car.vx * .5f + q * 9, 2.5f + r * 3, car.vz * .5f + r * 9, .08f, .28f, RGBA32(255, 200, 90, 255)); }
 }
 
 static camera_t chase(bool back, float dt)
@@ -71,7 +77,12 @@ static camera_t chase(bool back, float dt)
     float f = 1.02f + fminf(sp, 70) * 0.0042f + (car.nitro_on ? .16f : 0); fov += (f - fov) * fminf(1, 5 * dt);
     shake = fminf(1, fmaxf(shake - dt * 3, car.hit * .06f)); float q = shake * .10f + (car.nitro_on ? .012f : 0) + fmaxf(0, sp - 45) * .0004f;
     float jx = ((rand() & 255) / 128.0f - 1) * q, jy = ((rand() & 255) / 128.0f - 1) * q;
-    return (camera_t){ cam_x + jx, V[v].up + (tall ? .5f : 0) + lift + car.y + jy, cam_z, car.x + s * ahead + jx, V[v].look + car.y + jy * 2, car.z + c * ahead, fov, view == 2 ? 0 : car.roll * -.25f };
+    /* over hills: tip with the road, stay out of it, and let the car rise and fall a little in the picture */
+    static float slope, high; float up = -tanf(car.tpitch) * cosf(h - car.h); if (car.air > .12f) up = slope;
+    slope += (up - slope) * fminf(1, (v == 2 ? 14 : 5) * dt); if (fabsf(car.y - high) > 6) { high = car.y; slope = up; }
+    high += (car.y - high) * fminf(1, (v == 2 ? 40 : 16) * dt);
+    float y = fmaxf(high + V[v].up + (tall ? .5f : 0) + lift - slope * d * .8f, city_height(cam_x, cam_z) + .9f);
+    return (camera_t){ cam_x + jx, y + jy, cam_z, car.x + s * ahead + jx, high + V[v].look + slope * ahead * .9f + jy * 2, car.z + c * ahead, fov, view == 2 ? 0 : car.roll * -.25f };
 }
 
 int main(void)
@@ -104,7 +115,7 @@ int main(void)
         if (p.start && !menu) { hi.paused = !hi.paused; p.start = false; }
         if (hi.paused) {
             if (p.b) { hi.paused = false; if (game.mode == G_RACE) game_leave_race(); else start(); }
-            else if (p.z && game.mode == G_RACE) { float x, z, h; race_point(race.r[0].at, &x, &z, &h); car_reset(&car, x, z, h); cam_h = h; hi.paused = false; }
+            else if (p.z && game.mode == G_RACE) { float x, z, h; race_point(race.r[0].at, &x, &z, &h); place_car(&car, x, z, h); cam_h = h; hi.paused = false; }
             else if (p.z) { hi.paused = false; view = 0; bench_start(); }
         } else if (bench_scene() < 0) {
             gmode_t was = game.mode; still = game_step(&car, p, j.stick_x, j.stick_y, dt);
@@ -135,8 +146,8 @@ int main(void)
                     lined_up = false;
                 }
                 if (!grid) for (acc += dt; acc >= STEP; acc -= STEP) {
-                    int g = city_ground(car.x, car.z);
-                    car_step(&car, spec, &in, g == 2 ? .74f : 1, g ? .125f : 0, city_collide, STEP);
+                    ground_t g = city_surface(car.x, car.z);
+                    car_step(&car, spec, &in, city_ground(car.x, car.z) == 2 ? .74f : 1, &g, city_collide, STEP);
                     in.up = false;
                 }
             }
@@ -160,14 +171,14 @@ int main(void)
         static look_t mine, theirs[RACERS]; static int styled = -1; int veh = me.cur; ride_t ride = me.ride[me.cur];
         if (game.mode == G_SHOP) shop_preview(&veh, &ride);
         look_of(&mine, &ride);
-        cars[n++] = (drawcar_t){ .veh = veh, .look = &mine, .x = car.x, .y = car.y, .z = car.z, .h = car.h, .pitch = car.pitch, .roll = car.roll, .steer = car.steer, .spin_f = car.spin_f, .spin_r = car.spin_r,
+        cars[n++] = (drawcar_t){ .veh = veh, .look = &mine, .x = car.x, .y = car.y, .z = car.z, .h = car.h, .pitch = car.pitch, .roll = car.roll, .tpitch = car.tpitch, .troll = car.troll, .steer = car.steer, .spin_f = car.spin_f, .spin_r = car.spin_r,
                                  .brake = in.brake || in.handbrake, .nitro = car.nitro_on, .player = true, .beam = .62f };
         if (!racing) styled = -1;
         else {
             if (styled != race.event) { styled = race.event; for (int k = 1; k < race.nr; k++) look_random(&theirs[k], race.event * 131 + k * 977, 1 + (EVENTS[race.event].need > 60) + (EVENTS[race.event].need > 140)); if (race.event == DUEL) theirs[1] = game.rival; }
             for (int k = 1; k < race.nr; k++) {
                 const car_t *c = race.r[k].c; const carinput_t *q = &race.r[k].in;
-                cars[n++] = (drawcar_t){ .veh = race.r[k].veh, .look = &theirs[k], .x = c->x, .y = c->y, .z = c->z, .h = c->h, .pitch = c->pitch, .roll = c->roll, .steer = c->steer, .spin_f = c->spin_f, .spin_r = c->spin_r,
+                cars[n++] = (drawcar_t){ .veh = race.r[k].veh, .look = &theirs[k], .x = c->x, .y = c->y, .z = c->z, .h = c->h, .pitch = c->pitch, .roll = c->roll, .tpitch = c->tpitch, .troll = c->troll, .steer = c->steer, .spin_f = c->spin_f, .spin_r = c->spin_r,
                                          .brake = q->brake > 0 || q->handbrake, .nitro = c->nitro_on, .beam = .45f };
             }
         }
