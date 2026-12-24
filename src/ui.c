@@ -121,8 +121,8 @@ static void map_screen(const car_t *c)
     char b[80]; hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 225));
     /* the part of the picture that has streets in it, 6 px around */
     const bool hills = !streets.nx;
-    const int s0 = hills ? 6 : (streets.xs[0] - streets.x0) / 3 - 6, t0 = hills ? 20 : (streets.zs[0] - streets.z0) / 3 - 6, w = hills ? 356 : (streets.xs[streets.nx - 1] - streets.xs[0]) / 3 + 38, h = hills ? 242 : (streets.zs[streets.nz - 1] - streets.zs[0]) / 3 + 12;
-    const float S = .72f, X = 160 - w * S / 2, Y = 26; mapview_t m = { X, Y, S, s0, t0, X + w * S, Y + h * S };
+    const int s0 = hills ? 6 : (streets.xs[0] - streets.x0) / 3 - 6, t0 = hills ? 20 : (streets.zs[0] - streets.z0) / 3 - 6, w = hills ? 356 : (streets.xs[streets.nx - 1] - streets.xs[0]) / 3 + 12, h = hills ? 242 : (streets.zs[streets.nz - 1] - streets.zs[0]) / 3 + 22;
+    const float S = hills ? .72f : .7f, X = 160 - w * S / 2, Y = 26; mapview_t m = { X, Y, S, s0, t0, X + w * S, Y + h * S };
     rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, PRIM, 0), (TEX0, 0, PRIM, 0))); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_mode_filter(FILTER_BILINEAR); rdpq_set_prim_color(RGBA32(90, 140, 215, 255));
     rdpq_sprite_blit(hud_map, X, Y, &(rdpq_blitparms_t){ .s0 = s0, .t0 = t0, .width = w, .height = h, .scale_x = S, .scale_y = S });
     draw_route(&m, false);
@@ -246,6 +246,10 @@ void ui_layout(int layout, float X, float Y, float S)
     for (int pass = 0; pass < 2; pass++) for (int s = 0; s < layout_sections(layout); s++) if (track_uses(layout, s) == pass) {
         rdpq_set_prim_color(pass ? RGBA32(255, 206, 70, 255) : RGBA32(74, 84, 122, 255)); int n = layout_points(layout, s);
         for (int k = 0; k < n; k += pass ? 2 : 3) { float x, z; layout_point(layout, s, k, &x, &z); x = X + x * S * .82f; z = Y + z * S; rdpq_fill_rectangle(x - 1, z - 1, x + 1 + pass, z + 1 + pass); }
+    }
+    if (l->hills) {                     /* a dot where it starts */
+        const int s = (l->part[0] < 0 ? -l->part[0] : l->part[0]) - 1; float x, z; layout_point(layout, s, l->part[0] < 0 ? layout_points(layout, s) - 1 : 0, &x, &z); x = X + x * S * .82f; z = Y + z * S;
+        hud_box(x - 2, z - 2, x + 3, z + 3, RGBA32(255, 90, 90, 255)); return;
     }
     float d = l->part[0] < 0 ? -1 : 1, x = X + TRACK_LINE_X * S * .82f, z = Y + TRACK_LINE_Z * S;
     hud_box(x - 1, z - 4, x + 1, z + 5, RGBA32(255, 255, 255, 255)); rdpq_set_prim_color(RGBA32(255, 90, 90, 255)); rdpq_triangle(&TRIFMT_FILL, (float[]){ x + d * 13, z + 8 }, (float[]){ x + d * 5, z + 4 }, (float[]){ x + d * 5, z + 12 });

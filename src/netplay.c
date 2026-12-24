@@ -88,6 +88,7 @@ static void news(car_t *c, ghost_t *g, const pk_car_t *p, float late)
     if (p->flags & CF_AIR) { c->y = p->y + p->vy * late - 4.9f * late * late; c->vy = p->vy - 9.81f * late; c->air = fmaxf(c->air, .05f); } else c->air = 0;
     const float dx = c->x - g->x, dz = c->z - g->z;
     if (dx * dx + dz * dz > 14 * 14) { c->x = g->x; c->z = g->z; c->h = g->h; c->y = p->y; }       /* too far out to glide there */
+    else if (fabsf(c->y - p->y) > 3) c->y = p->y;       /* on the road above or below */
     c->rpm = p->rpm; c->gear = p->gear; c->steer = p->steer * .01f; c->pitch = p->pitch * .002f; c->roll = p->roll * .002f; c->slip = p->slip * .01f; c->nitro_on = p->flags & CF_NITRO;
 }
 

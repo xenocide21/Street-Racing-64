@@ -3,7 +3,21 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.15.0 (2026-12-24): the campaign together, and SAVE GAME
+## 0.16.0 (2026-12-24): over the bridge, the hillside
+
+- A second area: the HILLSIDE, a neighborhood of timbered houses with an old town in the middle, switchbacks up the slopes, wide
+  curves round the outside and narrow lanes in between
+- A real bridge takes you there. It starts two blocks inside the city, passes over the next street and the ring road and goes out
+  over the bay; a ramp at the edge of the city loops up to it from the ring road. You keep your speed when the area changes
+- Forty new races on the hillside, five for each class and tier: sprints, circuits and drift. They count for chapter goals, and
+  Quickplay and NetCart have them too
+- Six new shops, the HILLSIDE GARAGE, 24 more cash holograms, and rivals of its own in the traffic
+- NetCart campaign: players can be in different areas; each area has its own traffic, and you see everybody who is in yours
+- Only the area you are in is in memory. The map shows the area you are in, with the way to the bridge
+- Everything is open for now; the hillside gets locked behind the campaign later
+- Older saves are taken over. All players need this version
+
+## 0.15.0 (2026-12-24, 8c8bf95): the campaign together, and SAVE GAME
 
 - NetCart campaign: the host picks CAMPAIGN on the players' page, and everyone drives in the host's city, each from their own save:
   own vehicles, money, rep, chapter, garage and shops

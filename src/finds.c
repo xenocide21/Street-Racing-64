@@ -6,6 +6,7 @@
 #include "hills.h"
 #include "hill_names.h"
 #include "sound.h"
+#include "streets.h"
 
 /* The save remembers each by its place in these lists: move them if you like, but add only at the end.
    All stand where a car fits: 2 m clear of anything solid. */
@@ -89,6 +90,7 @@ bool finds_step(const car_t *car, float dt)
         }
         return false;
     }
+    if (car->y > city_height(car->x, car->z) + 3) return false;     /* on the bridge, over the street */
     for (int k = 0; k < NUM_CASH; k++) if (!has(me.cash_found, k) && away2(car, CASH_AT[k]) < R2) {
         me.cash_found[k >> 3] |= 1 << (k & 7); int worth = k >= HIDDEN ? 1000 : 150 + k % 4 * 50, n = finds_cash(); me.cash += worth;
         if (n == NUM_CASH) { me.cash += ALL_CASH; sprintf(game.note, "ALL CASH FOUND: +$$%d", worth + ALL_CASH); }

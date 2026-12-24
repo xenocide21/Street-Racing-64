@@ -11,12 +11,14 @@ at six shops. The Expansion Pak is required. Progress is saved in the cartridge'
 - **Quickplay**: any race with any stock vehicle, picked from a menu, away from the campaign and its save.
 - **NetCart**: with a [NetCart](https://github.com/xenocide21/N64-NetCart) plugged in, up to four players race each other from the
   title menu, or drive the campaign together in the host's city, each from their own save. Bots take the empty places.
+- **Hillside**: a bridge leads out of the city to a neighborhood with switchbacks, wide curves and narrow lanes, with its own
+  races, shops and garage. Only the area you are in is in memory.
 - **Raceway**: one circuit whose sections open and close (roundabout, hairpins, chicane, esses, hill, straights), so the
   sponsor races run on seven layouts of 1.8 to 2.4 km. Closed roads get a red holographic fence. Each sponsor pays a bonus for
   your first win.
 - **Races**: what you drive decides which are there. The street class (cars, light trucks and exotics) and the heavy class
   (SUVs and medium trucks) each have a set for tiers C, B, A and S: ten races in the city (three sprints, three circuits, two
-  drag races with manual gears, two drift runs against scores) and four sponsor races. That makes 112. The rivals, also those
+  drag races with manual gears, two drift runs against scores), five on the hillside and four sponsor races. That makes 152. The rivals, also those
   in the traffic, are of the same class and tier. One of each kind is open from the start, the rest ask for rep.
 - **Campaign**: eight chapters. Each has a crew, goals that ask for a bit of everything (races, parts, looks, sound, rank) and a
   boss who turns up in the city once they are met. Sponsors offer one deal a chapter, for two to three times the prize.
@@ -78,7 +80,7 @@ graphics times are lower than a console's.
 2. Tiny3D: github.com/HailToDodongo/tiny3d (tested with commit `f81bd5b`), `make install` with the same `$N64_INST`
 3. `make`
 
-`make TRAFFIC=20` changes the number of cars about. `make assets` rebuilds the city, the raceway, cars, textures, music and sounds from
+`make TRAFFIC=20` changes the number of cars about. `make assets` rebuilds the city, the hillside, the raceway, cars, textures, music and sounds from
 the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 
 ## Checking without a console
@@ -101,7 +103,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 shots with vehicles, cues and camera splines. `game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
 rivals, `chapters.c` the campaign's chapters and bosses, `campaign.c` how far the player is, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
 the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c` is the ground and the walls,
-`track.c` the raceway's sections and layouts, and `tools/world.py` bakes both places. `streets.c`, `track.c`, `car.c`, `garage.c`,
+`track.c` the raceway's sections and layouts, `gen_hills.py` the hillside, `deck_plan.py` the bridge out of the city, and `tools/world.py` bakes them all. `streets.c`, `track.c`, `car.c`, `garage.c`,
 `race.c`, `chapters.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
 
 ## Notes for whoever changes the renderer
