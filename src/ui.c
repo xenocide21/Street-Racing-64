@@ -123,13 +123,13 @@ static void whole_map(const car_t *c)
 {
     static const struct { const char *name; int16_t x, y; uint8_t style; } AREA[] = {
         { "THE CITY", 107, 178, S_BLUE }, { "SR64 RACEWAY", 262, 178, S_RED }, { "THE HILLSIDE", 52, 366, S_GREEN }, { "THE HIGHWAY", 104, 299, S_GOLD }, { "THE AIRPORT", 256, 20, S_WHITE } };
-    static const struct { const char *name; int16_t x, y; } SPOT[] = { { "SPEEDWAY", 71, 57 }, { "DRAG STRIP", 238, 52 }, { "TERMINAL", 107, 95 }, { "RED BRIDGE", 164, 304 } };
+    static const struct { const char *name; int16_t x, y; } MARK[] = { { "SPEEDWAY", 71, 57 }, { "DRAG STRIP", 238, 52 }, { "TERMINAL", 107, 95 }, { "RED BRIDGE", 164, 304 } };
     const int from[] = { game.set * SET_RACES, game_sponsor(0), HILL_EVENT + game.set * SET_HILLS, HWAY_EVENT + game.set * SET_HWAY, AIR_EVENT + game.set * SET_AIR }, of[] = { SET_RACES, SET_SPONSORS, SET_HILLS, SET_HWAY, SET_AIR };
     if (!whole) { void *room = malloc(96 << 10); free(room); if (!room) { game.whole = false; return; } whole = sprite_load("rom:/gfx/worldmap.sprite"); }       /* 70 KB and a little to spare */
     whole_idle = 0; const int top = game.whole_y; char b[48];
     rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_TEX); rdpq_sprite_blit(whole, 0, 0, &(rdpq_blitparms_t){ .t0 = top, .height = 240 });
     #define SEEN(y) ((y) - top > 6 && (y) - top < 226)
-    for (int k = 0; k < 4; k++) if (SEEN(SPOT[k].y)) hud_text(F_SMALL, S_DIM, ALIGN_CENTER, SPOT[k].x, SPOT[k].y - top, SPOT[k].name);
+    for (int k = 0; k < 4; k++) if (SEEN(MARK[k].y)) hud_text(F_SMALL, S_DIM, ALIGN_CENTER, MARK[k].x, MARK[k].y - top, MARK[k].name);
     for (int k = 0; k < 5; k++) if (SEEN(AREA[k].y)) {
         hud_text(F_HEAD, AREA[k].style, ALIGN_CENTER, AREA[k].x, AREA[k].y - top, AREA[k].name);
         sprintf(b, "WON %d/%d", game_won(from[k], of[k]), of[k]); if (SEEN(AREA[k].y + 10)) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, AREA[k].x, AREA[k].y + 10 - top, b);
