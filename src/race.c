@@ -15,7 +15,7 @@ event_t EVENTS[NUM_EVENTS + 1] = {      /* saved by number: only add at the end 
     { "AVENUE QUARTER", { "BOLT", "TORCH", "HEX" },    RT_DRAG,    CLASS_STREET, 2, { { 3, 6 }, { 3, 0 } }, 1200, 0.02f, 10, 20, { V_TENSHI, V_NORDEN, V_TENSHI } },
     { "TOP END",        { "VAPOR", "GHOST", "ZERO" },   RT_DRAG,    CLASS_STREET, 2, { { 0, 3 }, { 6, 3 } }, 5000, 0.12f, 130, 50, { V_OUTLAW, V_RONIN, V_OUTLAW } },
     { "HARBOUR SLIDE",  { "KIRA", "TAO", "LUX" },      RT_DRIFT,   CLASS_ANY,    8, { { 4, 6 }, { 2, 6 }, { 2, 5 }, { 1, 5 }, { 1, 4 }, { 3, 4 }, { 3, 3 }, { 1, 3 } }, 1800, 0.10f, 15, 25, { 0 }, 0, { 1900, 1200, 600 } },
-    { "NEON SLIDE",     { "KIRA", "SAGE", "MIKO" },    RT_DRIFT,   CLASS_ANY,    8, { { 4, 3 }, { 4, 4 }, { 5, 4 }, { 5, 3 }, { 3, 3 }, { 3, 2 }, { 4, 2 }, { 4, 0 } }, 4800, 0.55f, 110, 50, { 0 }, 0, { 5200, 3700, 2200 } },
+    { "NEON SLIDE",     { "KIRA", "SAGE", "MIKO" },    RT_DRIFT,   CLASS_ANY,    8, { { 4, 3 }, { 4, 4 }, { 5, 4 }, { 5, 3 }, { 3, 3 }, { 3, 2 }, { 4, 2 }, { 4, 0 } }, 4800, 0.55f, 110, 50, { 0 }, 0, { 2400, 1600, 800 } },
     { "HEAVY HAUL",     { "TANK", "OAK", "BRICK" },    RT_SPRINT,  CLASS_HEAVY,  4, { { 5, 2 }, { 5, 0 }, { 2, 0 }, { 2, 3 } }, 3200, 0.12f, 20, 35, { V_PARCEL, V_TERRANE, V_PARCEL } },
     { "BIG RIG RING",   { "MASON", "GRIT", "STONE" },   RT_CIRCUIT, CLASS_HEAVY,  4, { { 0, 1 }, { 0, 4 }, { 2, 4 }, { 2, 1 } }, 5500, 0.40f, 90, 50, { V_TERRANE, V_HAULMASTER, V_WASP }, 2 },
     { "TONNAGE",        { "ANVIL", "DOZER", "TITAN" }, RT_DRAG,    CLASS_HEAVY,  2, { { 6, 3 }, { 0, 3 } }, 2800, 0.08f, 50, 35, { V_TERRANE, V_HAULMASTER, V_PARCEL } },
@@ -117,7 +117,7 @@ static void speeds(int who)
     for (int k = 0; k < race.n; k++) {
         int a = k > 2 ? k - 2 : 0, b = k + 2 < race.n ? k + 2 : race.n - 1;
         float bend = fabsf(wrap(race.h[b] - race.h[a])) / ((b - a) * PATH_STEP);
-        v[k] = fminf(90, sqrtf((who ? 0.61f + 0.20f * EVENTS[race.event].level : 0.74f) * s->mu * G / fmaxf(bend, 1e-4f)));
+        v[k] = fminf(90, sqrtf((who ? 0.70f + 0.23f * EVENTS[race.event].level : 0.88f) * s->mu * G / fmaxf(bend, 1e-4f)));
     }
     v[race.n - 1] = v[race.n - 2] = 0;
     int stop = drag() ? race.end / PATH_STEP + 1 : 0;       /* nobody brakes before the line of a drag race */
@@ -262,10 +262,9 @@ void race_step(float dt, const float (*ob)[2], int nob)
     race.lap = e->type == RT_CIRCUIT ? clampf(1 + (p->at - race.line) / race.lap_len, 1, e->laps) : 1;
     if (e->type == RT_DRIFT && race.state == RACE_ON) {
         /* a slide counts once it has ended well; a wall takes it away */
-        float now = p->c->drift_score; race.lost = false;
+        float now = p->c->drift_score; race.lost = p->c->lost; p->c->lost = false; if (race.lost) race.chain = 0;
         if (now > 0 && p->c->drift_end > 1.4f) { race.banked += now; p->c->drift_score = p->c->drift_time = now = race.chain = 0; }
         if (now < race.chain) { race.banked += race.chain; race.chain = 0; }
-        if (p->c->hit > 5 && now > 0) { race.lost = true; p->c->drift_score = p->c->drift_time = now = 0; race.chain = 0; }
         race.chain = now; race.score = race.banked + now;
         if (race.clock >= DRIFT_TIME && !p->finish) p->finish = race.clock;
         p->place = 1; for (int k = 0; k < RACERS - 1; k++) p->place += race.score < e->target[k];

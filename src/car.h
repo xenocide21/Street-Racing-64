@@ -42,6 +42,7 @@ typedef struct {
     float slip;             /* 0..1: how hard the rear tyres are sliding */
     float speed;            /* m/s along the ground */
     float drift_time, drift_score, drift_end;   /* the drift under way; seconds since the last one ended */
+    bool lost;              /* a drift's points just went to a knock; whoever shows it clears it */
     float boost;            /* seconds left of the kick from a perfect launch or gear change */
     int   call; float call_t;   /* how the last manual change went (CALL_...), and seconds since */
     float hit;              /* strength of the last knock, decays */
@@ -59,6 +60,8 @@ typedef bool (*car_collide_fn)(float x, float z, float rad, float *nx, float *nz
 void car_reset(car_t *c, float x, float z, float h);
 void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, float ground, car_collide_fn hit, float dt);
 void car_impulse(car_t *c, const carspec_t *s, float px, float pz, float jx, float jz);    /* a shove at a world point */
+
+void car_knock(car_t *c);   /* the car touched something: a drift's points are lost */
 
 /* two cars touching: pushes them apart and trades their momentum; returns how hard they met */
 float car_bump(car_t *a, const carspec_t *sa, car_t *b, const carspec_t *sb);

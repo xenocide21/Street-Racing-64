@@ -147,7 +147,6 @@ static void race_info(void)
     sprintf(b, "%d M TO GO", left - left % 10); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 48, b);
     if (e->type == RT_CIRCUIT) { sprintf(b, "LAP %d/%d", race.lap, e->laps); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 64, b); }
     if (e->type == RT_DRAG) rev_bar(p->c);
-    static float lost; if (race.lost) lost = race.clock + 1.2f; if (drift && race.clock < lost && lost < race.clock + 2) hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 92, "SLIDE LOST");
     if (race.state == RACE_GRID) {
         int n = ceilf(-race.clock); if (n > 3) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 100, e->type == RT_DUEL ? e->rival[0] : e->name); else { sprintf(b, "%d", n); hud_text(F_BIG, S_GOLD, ALIGN_CENTER, 160, 104, b); }
     } else if (race.clock < 1) hud_text(F_BIG, S_GREEN, ALIGN_CENTER, 160, 104, "GO!");

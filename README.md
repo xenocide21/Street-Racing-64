@@ -22,7 +22,7 @@ A ready-to-run ROM is in `builds/`.
 |---|---|
 | Stick | Steer |
 | A / B | Gas / brake, then reverse |
-| Z | Handbrake: tap it while turning to start a drift. In a drag race: shift up |
+| Z | Handbrake: tap it while turning to start a drift, then hold the gas and steer to shape it. Turning alone never starts one. In a drag race: shift up |
 | R | Nitrous |
 | C up / C down | Change camera / look back |
 | D-pad up | Stereo on or off, once you have bought one |
@@ -34,7 +34,7 @@ A ready-to-run ROM is in `builds/`.
 | Z while paused | Run the benchmark; in a race, back on the route |
 
 In a drag race, hold the revs in the green part of the bar until GO, then shift each time the bar reaches the green again.
-In a drift run a slide counts when it ends cleanly; hitting something loses it.
+A slide counts when it ends cleanly; hitting anything loses it at once.
 
 ## Benchmark
 

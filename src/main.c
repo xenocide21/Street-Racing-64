@@ -173,7 +173,8 @@ int main(void)
         }
         n += traffic_draw(cars + n);
         render_scene(&cam, cars, n, time, blur);
-        hud_draw(&car, spec, &hi);
+        if (racing && race.lost) car.lost = true;
+        hud_draw(&car, spec, &hi); car.lost = false;
         if (bench_scene() >= 0) game.fade = 0;
         ui_fade();
         render_end();

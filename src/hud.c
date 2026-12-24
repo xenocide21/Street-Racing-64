@@ -93,7 +93,9 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, cx, cy + 34, "KM/H");
     sprintf(b, "%s", c->gear == 0 ? "R" : (char[]){ '0' + c->gear, 0 }); hud_text(F_HEAD, c->rpm > s->redline * .92f ? S_RED : S_BLUE, ALIGN_CENTER, cx, cy + 5, b);
 
-    if (c->drift_score > 20 && c->drift_end < 2.2f && !(game.mode == G_RACE && race.lost)) {
+    static float gone; if (c->lost) gone = 1.1f; else if (gone > 0) gone -= 1 / 30.0f;
+    if (gone > 0) hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 92, "DRIFT LOST");
+    else if (c->drift_score > 20 && c->drift_end < 2.2f) {
         hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 92, c->drift_end > 0 ? "NICE DRIFT" : "DRIFT");
         sprintf(b, "%d", (int)c->drift_score); hud_text(F_BIG, S_WHITE, ALIGN_CENTER, 160, 116, b);
     }

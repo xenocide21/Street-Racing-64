@@ -159,6 +159,7 @@ void traffic_step(car_t *const *who, const carspec_t *const *specs, int nwho, fl
             car_impulse(pl, spec, pl->x + px, pl->z + pz, nx * j, nz * j);
             c->vx -= nx * j / 1300; c->vz -= nz * j / 1300; float rx = bx + nx * CAR_DISC - c->x, rz = bz + nz * CAR_DISC - c->z; c->r -= (rz * nx - rx * nz) * j / (1300 * 1.9f); c->r = CLAMP(c->r, -5, 5);
             if (-vn > 1.5f) c->loose = true;
+            if (-vn > 0.6f) car_knock(pl);
             if (-vn > pl->hit) { pl->hit = -vn; pl->hx = ax - nx * CAR_DISC; pl->hz = az - nz * CAR_DISC; }
         }
         }

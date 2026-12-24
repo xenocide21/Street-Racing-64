@@ -6,6 +6,7 @@
 #define LR 1.32f
 #define WHEEL_R 0.31f
 #define PI 3.14159265f
+#define SIDE 1.30f          /* extra grip sideways: city corners are tight */
 
 const carspec_t CAR_TUNES[NUM_TUNES] = {
     /*  name      mass  torque redline final  mu    brake drag  nitro shift stiff */
@@ -45,6 +46,9 @@ void car_impulse(car_t *c, const carspec_t *s, float px, float pz, float jx, flo
     c->r = clampf(c->r, -4.0f, 4.0f);
 }
 
+/* touching anything ends a drift, and its points are gone */
+void car_knock(car_t *c) { if (c->drift_score > 0) c->lost = true; c->drift_score = c->drift_time = 0; c->drift_end = 9; }
+
 static void collide(car_t *c, const carspec_t *s, car_collide_fn hit)
 {
     for (int k = 0; k < 2; k++) {
@@ -61,6 +65,7 @@ static void collide(car_t *c, const carspec_t *s, car_collide_fn hit)
         float f = clampf(-vt / (im * 2.5f), -0.10f * j, 0.10f * j);
         car_impulse(c, s, px - nx * CAR_DISC, pz - nz * CAR_DISC, nx * j + tx * f, nz * j + tz * f);
         c->r *= 0.80f;
+        if (-vn > 0.6f) car_knock(c);
         if (-vn > c->hit) { c->hit = -vn; c->hx = px - nx * CAR_DISC; c->hz = pz - nz * CAR_DISC; }
     }
 }
@@ -77,14 +82,14 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
 
     /* ---- steering: full lock asks for just past the best slip angle at any speed,
      * and the wheels turn into a slide by themselves so it can be held */
-    float lim = fminf(0.62f, atanf((LF + LR) * mu * G / fmaxf(u * u, 1.0f)) + 0.125f);
+    float lim = fminf(0.62f, atanf((LF + LR) * mu * SIDE * G / fmaxf(u * u, 1.0f)) + 0.125f);
     float want = in->steer * lim;
-    /* ---- drifting: yank the handbrake (or lose the tail) and the car goes into a slide whose
+    /* ---- drifting: yank the handbrake (or get knocked well sideways) and the car goes into a slide whose
      * angle the stick then sets; throttle keeps it going, letting go of the stick straightens it */
     bool kick = in->handbrake && fabsf(in->steer) > 0.25f && u > 8.0f;
     if (kick) c->drift = fminf(1, c->drift + 5.0f * dt);
     else if (u < 6.0f || (fabsf(c->beta) < 0.13f && fabsf(in->steer) < 0.5f) || (fabsf(c->beta) < 0.06f)) c->drift = fmaxf(0, c->drift - 3.0f * dt);
-    else if (fabsf(c->beta) > 0.24f) c->drift = fminf(1, c->drift + 2.0f * dt);
+    else if (fabsf(c->beta) > 0.24f && (c->drift > 0 || fabsf(c->beta) > 0.60f)) c->drift = fminf(1, c->drift + 2.0f * dt);
     if (u > 5.0f) want += clampf(c->beta * (0.88f - 0.25f * c->drift), -0.62f, 0.62f) * clampf((u - 5.0f) * 0.2f, 0, 1);
     c->steer = approach(c->steer, clampf(want, -0.80f, 0.80f), (2.6f + 3.4f * (fabsf(want) < fabsf(c->steer))) * dt);
 
@@ -121,7 +126,9 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
     float W = s->mass * G, bf = brake * s->brake * W * clampf(au, 0, 1);
     float acc = clampf((drive - (u > 0 ? bf : -bf)) / s->mass, -12.0f, 9.0f);
     float shiftw = s->mass * acc * 0.20f;
-    float Nf = W * 0.5f - shiftw, Nr = W * 0.5f + shiftw;
+    float Nf = W * 0.5f - shiftw, Nr = W * 0.5f + shiftw, held = 1.0f - c->drift;
+    /* cornering: more than real tyres could, and until a drift is asked for the tail stays planted whatever the pedals do */
+    float Sf = mu * SIDE * (Nf + (W * 0.5f - Nf) * 0.7f * held), Sr = mu * SIDE * (Nr + (W * 0.55f - Nr) * held);
 
     /* ---- tyres */
     float eps = 1.6f, sg = u >= 0 ? 1.0f : -1.0f;
@@ -134,21 +141,24 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
     else rear *= sqrtf(1.0f - 0.55f * spin * spin);
     /* once the tail is out the tyre keeps sliding until it is nearly straight again; throttle keeps it there */
     float slide = clampf((fabsf(ar) - 0.13f) * 4.5f, 0, 1);
-    rear *= 1.0f - slide * (0.07f + 0.15f * thr);
-    float Ff = -mu * Nf * 0.98f * tyre(af), Fr = -mu * Nr * 1.10f * rear * tyre(ar);
+    rear *= 1.0f - slide * (0.07f + 0.15f * thr) * c->drift;
+    if (!in->handbrake) rear = fmaxf(rear, 0.92f * held);
+    float Ff = -Sf * 0.98f * tyre(af), Fr = -Sr * 1.10f * rear * tyre(ar);
     c->slip = clampf(fmaxf(slide, spin > 1.0f ? fminf(1.0f, spin - 0.8f) : 0) * fminf(1, (c->speed + 3 * thr) * 0.2f), 0, 1);
 
     float cs = cosf(c->steer), ss = sinf(c->steer);
     float Fu = Fxr + Fxf * cs - Ff * ss * 0.45f * sg - s->drag * u * au - 14.0f * u;   /* 0.45: slides cost less speed than they should */
     float Fv = Fr + Ff * cs + Fxf * ss;
-    if (slide > 0 && thr > 0.3f && !in->handbrake) Fu += slide * thr * 0.16f * W;       /* and power still pulls you out of them */
+    if (slide > 0 && thr > 0.3f && !in->handbrake) Fu += slide * thr * 0.25f * W;       /* and power still pulls you out of them */
+    if (u > 6.0f) Fv += c->drift * in->steer * (0.10f + 0.16f * thr) * W * mu;          /* the stick bends the path of a drift too, not only its angle */
     float yaw = LF * Ff * cs - LR * Fr;
     if (c->drift > 0 && u > 4.0f) {
-        float hold = -in->steer * (0.16f + 0.50f * thr + 0.25f * in->handbrake), path = Fv / (s->mass * fmaxf(u, 8.0f));
+        float hold = -in->steer * (1.45f - 0.45f * fabsf(in->steer)) * (0.16f + 0.50f * thr + 0.25f * in->handbrake), path = Fv / (s->mass * fmaxf(u, 8.0f));
         float help = ((c->beta - hold) * 13.0f - (c->r - path) * 4.6f) * s->mass * 1.62f;
         yaw += (help - yaw) * 0.80f * c->drift;
     }
-    yaw -= c->r * s->mass * 1.05f * (1 - c->drift);                                       /* steadies the tail */
+    if (u > 5.0f) yaw += c->beta * s->mass * 16.0f * held;
+    yaw -= c->r * s->mass * 1.05f * held;                                                 /* steadies the tail */
     /* past about 50 degrees, help the nose back round */
     if (fabsf(c->beta) > 0.85f && u > 4.0f) yaw += (c->beta - copysignf(0.85f, c->beta)) * s->mass * 26.0f;
 
@@ -180,7 +190,7 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
 
     /* ---- drift score */
     c->drift_end += dt;
-    if (fabsf(c->beta) > 0.20f && c->speed > 9.0f && u > 0) { c->drift_time += dt; if (c->drift_time > 0.35f) c->drift_score += fabsf(c->beta) * c->speed * 22.0f * dt; c->drift_end = 0; }
+    if (c->drift > 0.3f && fabsf(c->beta) > 0.20f && c->speed > 9.0f && u > 0) { c->drift_time += dt; if (c->drift_time > 0.35f) c->drift_score += fabsf(c->beta) * c->speed * 22.0f * dt; c->drift_end = 0; }
     else if (c->drift_end > 0.9f) { c->drift_time = 0; if (c->drift_end > 3.0f) c->drift_score = 0; }
 
     c->hit = fmaxf(0, c->hit - 40 * dt);
@@ -204,6 +214,7 @@ float car_bump(car_t *a, const carspec_t *sa, car_t *b, const carspec_t *sb)
         float turn = clampf(-vn * 0.12f, 0.15f, 0.8f), ra = a->r, rb = b->r;
         car_impulse(a, sa, px, pz, nx * j, nz * j); car_impulse(b, sb, px, pz, -nx * j, -nz * j);
         a->r = ra + (a->r - ra) * turn; b->r = rb + (b->r - rb) * turn;
+        if (-vn > 0.6f) { car_knock(a); car_knock(b); }
         if (-vn > a->hit) { a->hit = -vn; a->hx = px; a->hz = pz; }
         if (-vn > b->hit) { b->hit = -vn; b->hx = px; b->hz = pz; }
         worst = fmaxf(worst, -vn);
