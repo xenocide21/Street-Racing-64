@@ -3,7 +3,16 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.13.0 (2026-12-24): After Midnight
+## 0.13.1 (2026-12-24): lighter film, clean music, runs in ares
+
+- Starts in ares. It used to hang on a black screen there, and probably would have on a console: libdragon's kernel slept through a
+  wait for the cartridge that no interrupt ends
+- The opening film is much lighter to emulate, by a third to a half in the heavy scenes: real black bars instead of painted ones,
+  and the city is drawn only as far as each shot needs
+- The static behind the title music and the film's music is gone: the music now plays at exactly the rate the game mixes at
+- Options: the label of the effects volume no longer runs into its bars
+
+## 0.13.0 (2026-12-24, a07a055): After Midnight
 
 - The game is called Street Racer 64
 - Opening film: 75 seconds, played live by the game with its own cars, streets and physics, to its own music. START skips it

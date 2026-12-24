@@ -102,7 +102,7 @@ static void line(float x, float y, const char *s, bool on)
 
 static void options(float x0, float x1, float y)
 {
-    static const char *const N[] = { "MUSIC", "ENGINES AND EFFECTS", "SPEED IN" };
+    static const char *const N[] = { "MUSIC", "EFFECTS", "SPEED IN" };
     for (int k = 0; k < 3; k++) {
         const bool on = k == row; const float v = y + k * 24; hud_flat(); hud_box(x0, v - 10, x1, v + 9, on ? LIT : RGBA32(30, 36, 62, 170));
         if (k < 2) { const int full = 10 - (k ? me.set.quiet_fx : me.set.quiet_music); for (int b = 0; b < 10; b++) hud_box(x1 - 68 + b * 6, v - 3 - b * .4f, x1 - 64 + b * 6, v + 4, b < full ? GOLD : RGBA32(74, 84, 122, 255)); }

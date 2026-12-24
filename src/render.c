@@ -551,6 +551,12 @@ static uint16_t bmesh[NUM_MATS][MAX_VIS];
 
 static const float (*sight)[2]; static int nsight;
 void render_sight(const float (*xz)[2], int n) { sight = xz; nsight = n; }
+/* how far to draw: everything, what is mirrored in the road, and the small things. The fog closes in with it */
+static float reach = FAR_M, reach_wet = MIRROR_M, reach_small = DETAIL_M;
+void render_reach(float all, float mirrored, float small) { reach = all; reach_wet = mirrored; reach_small = small; }
+/* a film's black bars, above and below: a third less picture to fill, which is half of what a frame costs an emulator */
+static int bars;
+void render_bars(int lines) { bars = lines; }
 static struct { float amount; } rain;
 void render_rain(float amount) { rain.amount = amount; }
 
@@ -587,21 +593,23 @@ static bool in_view(const chunk_t *c, bool mirror)
    slow, so the commands are recorded once for each frame buffer. */
 static rspq_block_t *blur_from(surface_t *from)
 {
-    static struct { void *buffer; rspq_block_t *b; } made[BUFFERS];
+    static struct { void *buffer; rspq_block_t *b; int bars; } made[BUFFERS * 2];
     int k = 0;
-    for (; k < BUFFERS && made[k].b; k++) if (made[k].buffer == from->buffer) return made[k].b;
-    assertf(k < BUFFERS, "more frame buffers than expected");
-    made[k].buffer = from->buffer;
+    for (; k < BUFFERS * 2 && made[k].b; k++) if (made[k].buffer == from->buffer && made[k].bars == bars) return made[k].b;
+    assertf(k < BUFFERS * 2, "more frame buffers than expected");
+    made[k].buffer = from->buffer; made[k].bars = bars;
     rspq_block_begin();
     /* two bands, going round the map and the dial so they leave no ghosts */
     static const int BAND[2][4] = { { 0, 0, 320, 142 }, { 88, 142, 134, 98 } };
     for (int i = 0; i < 2; i++) {
         const int *b = BAND[i];
-        rdpq_set_scissor(b[0], b[1], b[0] + b[2], b[1] + b[3]);
+        rdpq_set_scissor(b[0], b[1] + (i ? 0 : bars), b[0] + b[2], b[1] + b[3] - (i ? bars : 0));
         rdpq_tex_blit(from, 160, 126, &(rdpq_blitparms_t){ .cx = 160, .cy = 126, .scale_x = 1.045f, .scale_y = 1.045f, .filtering = true });
     }
     return made[k].b = rspq_block_end();
 }
+
+static void in_bars(void) { rdpq_set_scissor(0, bars, 320, 240 - bars); }
 
 /* waits for a free picture and clears its depths */
 static void frame_begin(void)
@@ -613,6 +621,7 @@ static void frame_begin(void)
     rdpq_attach(cur, zb);
     /* a plain RDP fill: rdpq_clear_z's RSP path leaves gaps in some emulators */
     rdpq_set_color_image(zb); rdpq_set_mode_fill(color_from_packed16(0xFFFC)); rdpq_fill_rectangle(0, 0, 320, 240); rdpq_set_color_image(cur);
+    if (bars) { rdpq_sync_pipe(); rdpq_set_mode_fill(RGBA32(0, 0, 0, 255)); rdpq_fill_rectangle(0, 0, 320, bars); rdpq_fill_rectangle(0, 240 - bars, 320, 240); in_bars(); }
 }
 
 void render_blank(void) { fb = (fb + 1) % BUFFERS; rstats = (rstats_t){ .detail = detail }; frame_begin(); rdpq_sync_pipe(); rdpq_set_mode_fill(RGBA32(0, 0, 0, 255)); rdpq_fill_rectangle(0, 0, 320, 240); }
@@ -626,7 +635,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     float gpu = render_gpu_ms();
     detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
     const bool dry = world_now == WORLD_TRACK;
-    const float mirror_m = dry ? 0 : MIRROR_M * detail, detail_m = DETAIL_M * (0.4f + 0.6f * detail), streak_m = mirror_m;
+    const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m;
     eye_y = cam->y; sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
     float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
     cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;
@@ -641,9 +650,9 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     T3DVec3 up = { { crx * sinf(cam->roll), cosf(cam->roll), crz * sinf(cam->roll) } };
     t3d_viewport_set_perspective(&vp, cam->fov, 320.0f / 240.0f, NEAR_M * UNITS, FAR_M * UNITS);
     t3d_viewport_look_at(&vp, &eye, &at, &up);
-    t3d_viewport_attach(&vp);
+    t3d_viewport_attach(&vp); if (bars) in_bars();
     rdpq_set_fog_color(FOG);
-    t3d_fog_set_range(70 * UNITS, FAR_M * UNITS);
+    t3d_fog_set_range(fminf(70, reach * .3f) * UNITS, reach * UNITS);
     t3d_fog_set_enabled(true);
     t3d_state_set_depth_offset(0);
     t3d_matrix_push_pos(1);
@@ -656,7 +665,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         for (uint32_t b = see[w]; b; b &= b - 1) {
             int c = w * 32 + __builtin_ctz(b); const chunk_t *k = &city.p.chunk[c];
             float dx = fmaxf(0, fmaxf(k->lo[0] - cam->x, cam->x - k->hi[0])), dz = fmaxf(0, fmaxf(k->lo[2] - cam->z, cam->z - k->hi[2])), d = dx * dx + dz * dz;
-            if (d > FAR_M * FAR_M || nvis >= MAX_VIS) continue;
+            if (d > reach * reach || nvis >= MAX_VIS) continue;
             int i = nvis++;
             for (; i > 0 && vd[i - 1] > d; i--) { vd[i] = vd[i - 1]; vis[i] = vis[i - 1]; }
             vd[i] = d; vis[i] = c;

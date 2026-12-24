@@ -37,6 +37,7 @@ extern profile_t me;
 static inline float *best_of(int event) { return &me.best[event]; }
 static inline uint8_t *place_of(int event) { return &me.place[event]; }
 
+void save_detect(void);
 bool save_load(void);       /* false: a new game */
 void save_new(void);        /* a new game in memory; the settings stay. The old one is kept until the next save_store */
 void save_quick(bool on);   /* Quickplay: `me` is somebody with nothing but stock vehicles, and nothing is saved, until it is off again */

@@ -74,9 +74,17 @@ static bool convert(profile_t *p)
     return true;
 }
 
-bool save_load(void)
+/* Looks for the save chip by writing to it with the CPU. With the kernel running, libdragon then sleeps until the cartridge
+ * bus raises an interrupt, which only happens after a DMA: on hardware, and in emulators that time the bus (ares), it never
+ * wakes up. So this runs before kernel_init, and leaves the bus idle. */
+void save_detect(void)
 {
     sram_init(); chip = sram_detect() >= SLOT(2);
+    while (*(volatile uint32_t *)0xA4600010 & 3) { }
+}
+
+bool save_load(void)
+{
     bool found = false; memset(&me, 0, sizeof me); slot = 0;
     for (int k = 0; k < 2 && chip; k++) {
         sram_read(&io, SLOT(k), sizeof io);

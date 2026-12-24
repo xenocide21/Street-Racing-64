@@ -110,6 +110,9 @@ the way through the streets, `save.c` the profile, `ui.c` those screens and `hud
 - The RDP's colour sums wrap round above 1.5, so the car's reflection texture stays under half brightness.
 - Free a recorded display list some frames after its last use (`hud_text` does), not with `rdpq_call_deferred`, and never call
   `rspq_wait` during the game: NetCart's emulator can count two signals from the RSP as one, so such calls never finish.
+- With the kernel running, no CPU writes to the cartridge bus (`io_write`, `sram_detect`, `debugf` to an ISViewer): libdragon then
+  sleeps until an interrupt that never comes. ares and a console hang on it, NetCart's emulator does not, so try a release in both.
+- Music is made at the mixer's own rate and played sample for sample; resampling folds cymbals into hiss.
 - `kernel_init` is there for a reason: waiting then happens in an idle loop that emulators skip, which makes the
   game about 13% cheaper to emulate.
 

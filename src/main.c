@@ -109,8 +109,12 @@ static void report(const car_t *car, hudinfo_t *hi, float cpu, float time)
 
 int main(void)
 {
+    save_detect();                      /* before the kernel: see there */
+#ifdef LOG
+    debug_init_isviewer();              /* make DEFS=-DLOG: not together with the kernel, for the same reason */
+#else
     kernel_init();                      /* waiting then parks the CPU in the idle thread, which emulators can skip over */
-    debug_init_isviewer(); debug_init_usblog();
+#endif
     assertf(is_memory_expanded(), "This game needs the Expansion Pak");
     dfs_init(DFS_DEFAULT_LOCATION); asset_init_compression(2);
     display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE_ANTIALIAS);

@@ -138,11 +138,12 @@ void sound_music(int which)
     if (mixer_ch_playing(CH_MUSIC)) mixer_ch_stop(CH_MUSIC);
     playing = which; if (!which) return;
     if (!score[which]) score[which] = wav64_load(which == MUSIC_FILM ? "rom:/audio/film.wav64" : "rom:/audio/title.wav64", NULL);
-    wav64_play(score[which], CH_MUSIC); vol(CH_MUSIC, .62f, .62f);
+    wav64_play(score[which], CH_MUSIC); mixer_ch_set_freq(CH_MUSIC, audio_get_frequency());        /* sample for sample: resampling folds the cymbals down into a hiss */
+    vol(CH_MUSIC, .62f, .62f);
 }
 float sound_film_time(void)
 {
     if (playing != MUSIC_FILM || !mixer_ch_playing(CH_MUSIC)) return -1;
-    return mixer_ch_get_pos(CH_MUSIC) / score[MUSIC_FILM]->wave.frequency - audio_get_buffer_length() * 3.5f / audio_get_frequency();          /* what is mixed waits in the queue first */
+    return mixer_ch_get_pos(CH_MUSIC) / audio_get_frequency() - audio_get_buffer_length() * 3.5f / audio_get_frequency();          /* what is mixed waits in the queue first */
 }
 bool sound_music_over(void) { return !mixer_ch_playing(CH_MUSIC); }

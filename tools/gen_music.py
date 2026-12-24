@@ -195,10 +195,11 @@ def title():
         if b in (3, 7): S.put(bar(b, 8), lead(E2 + 19, 1.0, 1), .07, .2, .9, **L)
     S.room(2.4, True); T0 = keep; return S.x
 
-def save(name, x, sr=22050, gain=1.0):
-    shelf = lambda f: .50 + .50 / (1 + (170 / np.maximum(f, 1e-3)) ** 2) + .75 / (1 + (1100 / np.maximum(f, 1e-3)) ** 2) + .9 / (1 + (4500 / np.maximum(f, 1e-3)) ** 2)      # leaves the drums' weight, brings out what is above it
+# at the rate the game mixes at, played one to one: any other rate is resampled, which folds the cymbals down into a hiss
+def save(name, x, sr=26000, gain=1.0, air=.6):
+    shelf = lambda f: .50 + .50 / (1 + (170 / np.maximum(f, 1e-3)) ** 2) + .75 / (1 + (1100 / np.maximum(f, 1e-3)) ** 2) + air / (1 + (4500 / np.maximum(f, 1e-3)) ** 2)      # leaves the drums' weight, brings out what is above it
     x = np.stack([filt(x[:, c], shelf) for c in (0, 1)], 1); x = np.tanh(x * gain); n = len(x); m = int(round(n * sr / SR)); out = np.stack([np.fft.irfft(np.fft.rfft(x[:, c])[:m // 2 + 1], m) * m / n for c in (0, 1)], 1); out = out / max(1, np.abs(out).max() / .97)
     w = wave.open(os.path.join(OUT, name + ".wav"), "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(sr); w.writeframes((out * 32767).astype("<i2").tobytes()); print(name, "%.2f s" % (m / sr), "rms %.3f" % np.sqrt((out ** 2).mean()))
 
 if __name__ == "__main__":
-    save("film", film(), gain=.72); save("title", title(), gain=.8)
+    save("film", film(), gain=.72); save("title", title(), gain=.8, air=.3)

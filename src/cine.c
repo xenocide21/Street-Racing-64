@@ -13,6 +13,14 @@
 #define BEAT .46875f                            /* 128 a minute: tools/gen_music.py counts in the same bars */
 #define BAR(n) (8 + (n) * 4 * BEAT)
 #define ACTORS 5
+#ifndef REACH
+#define REACH 185
+#define REACH_WET 60
+#define REACH_SMALL 60
+#endif
+#ifndef BARS
+#define BARS 28
+#endif
 #define PI 3.14159265f
 #define EAST (PI / 2)
 #define WEST (-PI / 2)
@@ -34,6 +42,7 @@ typedef struct {
     actor_t act[ACTORS]; camkey_t key[5]; int nkey;
     const float (*sight)[2]; int nsight;
     float rain, dim, flicker, shake, flare;
+    float reach;                                /* how far the city is drawn, if not REACH */
     int traffic; float clear;
     int event, skip; bool hud;                  /* of a race */
     bool flash, close;                          /* begins with a flash; ends in the dark */
@@ -73,7 +82,7 @@ static const float BAY[][2] = { { -230, 350 }, { -140, 350 }, { -60, 350 }, { 0,
 
 static const shot_t FILM[] = {
     /* ---- 1. the city sleeps */
-    { 0, FILMED, WORLD_CITY, -1, -1, .act = { { DRIVES, V_RAIJIN, L_WIDE, 116.9f, -205, 0, 50, 56, WAY({ 116.9f, -60 }, { 116.9f, 40 }), .cue = { { WAIT, 0, 5.23f } } }, { DRIVES, V_VIGILANTE, L_BLACK, 122.9f, -216, 0, 51, 57, WAY({ 122.9f, -60 }, { 122.9f, 40 }), .cue = { { WAIT, 0, 5.10f } } } },
+    { 0, FILMED, WORLD_CITY, -1, -1, .reach = 370, .act = { { DRIVES, V_RAIJIN, L_WIDE, 116.9f, -205, 0, 50, 56, WAY({ 116.9f, -60 }, { 116.9f, 40 }), .cue = { { WAIT, 0, 5.23f } } }, { DRIVES, V_VIGILANTE, L_BLACK, 122.9f, -216, 0, 51, 57, WAY({ 122.9f, -60 }, { 122.9f, 40 }), .cue = { { WAIT, 0, 5.10f } } } },
       KEYS({ 1.0f, 20, 92, 165, 125, 26, -40, 1.05f }, { 3.4f, 66, 70, 104, 124, 18, -80, 1.05f }, { 5.2f, 117, 30, 34, 120, 8, -120, 1.05f }, { 6.5f, 120, 5, -34, 120, 3, -140, 1.0f }, { 7.7f, 119.9f, .95f, -62, 119.9f, 1.5f, -130, .95f }),
       DOWNTOWN, 11, .rain = 1, .flare = 3.2f, .traffic = 6, .clear = 30, .hear = 1 },
     /* ---- 2. the gathering */
@@ -85,18 +94,18 @@ static const shot_t FILM[] = {
     { BAR(4.75), FILMED, WORLD_HALL, 4, 4, .act = { TUNER_, SEDAN_, MUSCLE_, WIDE_, { STANDS, V_IMPERATORE, L_EXOTIC, 9.2f, -9.3f, 0, .dark = true, .cue = { { LIGHTS, .47f, 9 }, { REV, .5f, .95f, 7600 } } } }, KEYS({ 0, -1.7f, .55f, 5.2f, 0, .5f, .8f, .8f }, { 1.2f, -1.0f, .5f, 4.6f, 0, .5f, .8f, .8f }), .dim = .62f, .flare = 1.1f, .hear = 4 },
     { BAR(5.35), FILMED, WORLD_HALL, -1, 2, .act = { { ROLLS, V_TENSHI, L_PURPLE, 8, 1.2f, EAST, 6, 9 }, { ROLLS, V_N60, L_SEDAN, 1, -1.2f, EAST, 6, 9 }, { ROLLS, V_VIGILANTE, L_MUSCLE, -6, 1.1f, EAST, 6, 9 }, { ROLLS, V_RAIJIN, L_WIDE, -13, -1.2f, EAST, 6, 9 }, { STANDS, V_IMPERATORE, L_EXOTIC, 9.2f, -9.3f, 0 } }, KEYS({ 0, -21, .8f, -.2f, 0, .8f, 0 }, { 1.3f, -15, 1.2f, .2f, 0, .8f, 0 }), .dim = .14f, .flicker = .3f, .hear = 3, .close = true },
     /* ---- 3. the starting line */
-    { BAR(6), FILMED, WORLD_CITY, -1, -1, .act = { LINE_ }, KEYS({ 0, 109.2f, .44f, 152.6f, 104, .62f, 147, .95f }, { 2.0f, 108.5f, .36f, 146.4f, 103.6f, .66f, 144.5f, .95f }, { 3.75f, 108.8f, .42f, 139.6f, 104, .62f, 143, .95f }), .rain = .35f, .hear = 0, .flare = .5f, .traffic = 0 },
-    { BAR(8), GAUGE, WORLD_CITY, 0, 0, .act = { { STANDS, V_VIGILANTE, L_MUSCLE, 104, 146.8f, EAST, .cue = { { REV, 0, .9f, 5600 } } } }, KEYS({ 0, 1.5f, .5f, 2, 0, .5f, 0 }), .dim = .8f, .hear = 0 },
-    { BAR(8.5), FILMED, WORLD_CITY, 0, 0, .act = { { STANDS, V_VIGILANTE, L_MUSCLE, 104, 146.8f, EAST, .cue = { { BURNOUT, 0, 9 }, { REV, 0, 9, 6100 } } }, { STANDS, V_RAIJIN, L_WIDE, 104, 143.2f, EAST }, { STANDS, V_TENSHI, L_PURPLE, 104, 150.4f, EAST } }, KEYS({ 0, 2.3f, .36f, -3.0f, .55f, .36f, -1.0f, .85f }, { .95f, 2.0f, .30f, -2.4f, .55f, .36f, -1.0f, .85f }), .rain = .3f, .hear = 0, .shake = .3f },
-    { BAR(9), GAUGE, WORLD_CITY, 1, 1, .act = { { STANDS, V_RAIJIN, L_WIDE, 104, 143.2f, EAST, .cue = { { REV, 0, .9f, 7600 } } } }, KEYS({ 0, 1.5f, .5f, 2, 0, .5f, 0 }), .dim = .8f, .hear = 0, .event = 1 },
-    { BAR(9.25), FILMED, WORLD_CITY, 1, 1, .act = { { STANDS, V_VIGILANTE, L_MUSCLE, 104, 146.8f, EAST }, { STANDS, V_RAIJIN, L_WIDE, 104, 143.2f, EAST, .cue = { { BRAKE, .16f, 9 }, { REV, 0, 9, 5000 } } }, { STANDS, V_TENSHI, L_PURPLE, 104, 150.4f, EAST }, { STANDS, V_N60, L_SEDAN, 104, 139.6f, EAST, .cue = { { BRAKE, .28f, 9 } } } }, KEYS({ 0, .9f, .55f, -4.6f, 0, .6f, -1.8f, .8f }, { .5f, .6f, .5f, -4.3f, 0, .6f, -1.8f, .8f }), .rain = .3f, .hear = 1 },
-    { BAR(9.5), FILMED, WORLD_CITY, -1, -1, .act = { LINE_ }, KEYS({ 0, 117, 2.6f, 142, 128.1f, 4.4f, 136.9f, .62f }, { 1, 118.2f, 2.8f, 141.6f, 128.1f, 4.4f, 136.9f, .56f }), .rain = .4f, .hear = 0 },
-    { BAR(10), FILMED, WORLD_CITY, -1, -1, .act = { { STANDS, V_VIGILANTE, L_MUSCLE, 104, 146.8f, EAST, .cue = { { REV, 0, 9, 6200 } } }, { STANDS, V_RAIJIN, L_WIDE, 104, 143.2f, EAST, .cue = { { REV, 0, 9, 7700 } } }, { STANDS, V_TENSHI, L_PURPLE, 104, 150.4f, EAST }, { STANDS, V_N60, L_SEDAN, 104, 139.6f, EAST } }, KEYS({ 0, 97.5f, 1.1f, 145.1f, 128, 3.4f, 146, .85f }, { .95f, 98.6f, 1.0f, 145.1f, 128, 3.2f, 146, .80f }), .rain = .4f, .hear = 1, .shake = .15f },
-    { BAR(10.375), FILMED, WORLD_CITY, -1, -1, .act = { LINE_ }, KEYS({ 0, 122.6f, 3.6f, 139.6f, 128.1f, 4.4f, 136.9f, .60f }, { .5f, 122.9f, 3.7f, 139.5f, 128.1f, 4.4f, 136.9f, .56f }), .rain = .4f, .hear = 0, .shake = .2f },
+    { BAR(6), FILMED, WORLD_CITY, -1, -1, .reach = 130, .act = { LINE_ }, KEYS({ 0, 109.2f, .44f, 152.6f, 104, .62f, 147, .95f }, { 2.0f, 108.5f, .36f, 146.4f, 103.6f, .66f, 144.5f, .95f }, { 3.75f, 108.8f, .42f, 139.6f, 104, .62f, 143, .95f }), .rain = .35f, .hear = 0, .flare = .5f, .traffic = 0 },
+    { BAR(8), GAUGE, WORLD_CITY, 0, 0, .reach = 60, .act = { { STANDS, V_VIGILANTE, L_MUSCLE, 104, 146.8f, EAST, .cue = { { REV, 0, .9f, 5600 } } } }, KEYS({ 0, 1.5f, .5f, 2, 0, .5f, 0 }), .dim = .8f, .hear = 0 },
+    { BAR(8.5), FILMED, WORLD_CITY, 0, 0, .reach = 130, .act = { { STANDS, V_VIGILANTE, L_MUSCLE, 104, 146.8f, EAST, .cue = { { BURNOUT, 0, 9 }, { REV, 0, 9, 6100 } } }, { STANDS, V_RAIJIN, L_WIDE, 104, 143.2f, EAST }, { STANDS, V_TENSHI, L_PURPLE, 104, 150.4f, EAST } }, KEYS({ 0, 2.3f, .36f, -3.0f, .55f, .36f, -1.0f, .85f }, { .95f, 2.0f, .30f, -2.4f, .55f, .36f, -1.0f, .85f }), .rain = .3f, .hear = 0, .shake = .3f },
+    { BAR(9), GAUGE, WORLD_CITY, 1, 1, .reach = 60, .act = { { STANDS, V_RAIJIN, L_WIDE, 104, 143.2f, EAST, .cue = { { REV, 0, .9f, 7600 } } } }, KEYS({ 0, 1.5f, .5f, 2, 0, .5f, 0 }), .dim = .8f, .hear = 0, .event = 1 },
+    { BAR(9.25), FILMED, WORLD_CITY, 1, 1, .reach = 130, .act = { { STANDS, V_VIGILANTE, L_MUSCLE, 104, 146.8f, EAST }, { STANDS, V_RAIJIN, L_WIDE, 104, 143.2f, EAST, .cue = { { BRAKE, .16f, 9 }, { REV, 0, 9, 5000 } } }, { STANDS, V_TENSHI, L_PURPLE, 104, 150.4f, EAST }, { STANDS, V_N60, L_SEDAN, 104, 139.6f, EAST, .cue = { { BRAKE, .28f, 9 } } } }, KEYS({ 0, .9f, .55f, -4.6f, 0, .6f, -1.8f, .8f }, { .5f, .6f, .5f, -4.3f, 0, .6f, -1.8f, .8f }), .rain = .3f, .hear = 1 },
+    { BAR(9.5), FILMED, WORLD_CITY, -1, -1, .reach = 130, .act = { LINE_ }, KEYS({ 0, 117, 2.6f, 142, 128.1f, 4.4f, 136.9f, .62f }, { 1, 118.2f, 2.8f, 141.6f, 128.1f, 4.4f, 136.9f, .56f }), .rain = .4f, .hear = 0 },
+    { BAR(10), FILMED, WORLD_CITY, -1, -1, .reach = 130, .act = { { STANDS, V_VIGILANTE, L_MUSCLE, 104, 146.8f, EAST, .cue = { { REV, 0, 9, 6200 } } }, { STANDS, V_RAIJIN, L_WIDE, 104, 143.2f, EAST, .cue = { { REV, 0, 9, 7700 } } }, { STANDS, V_TENSHI, L_PURPLE, 104, 150.4f, EAST }, { STANDS, V_N60, L_SEDAN, 104, 139.6f, EAST } }, KEYS({ 0, 97.5f, 1.1f, 145.1f, 128, 3.4f, 146, .85f }, { .95f, 98.6f, 1.0f, 145.1f, 128, 3.2f, 146, .80f }), .rain = .4f, .hear = 1, .shake = .15f },
+    { BAR(10.375), FILMED, WORLD_CITY, -1, -1, .reach = 130, .act = { LINE_ }, KEYS({ 0, 122.6f, 3.6f, 139.6f, 128.1f, 4.4f, 136.9f, .60f }, { .5f, 122.9f, 3.7f, 139.5f, 128.1f, 4.4f, 136.9f, .56f }), .rain = .4f, .hear = 0, .shake = .2f },
     { BAR(10.625), FILMED, WORLD_CITY, -1, -1, .act = { { DRIVES, V_VIGILANTE, L_MUSCLE, 104, 146.8f, EAST, 4, 90, WAY({ 250, 146.8f }), .cue = { { BURNOUT, 0, 1.1f }, { NITRO, .5f, 3 } } }, { DRIVES, V_RAIJIN, L_WIDE, 104, 143.2f, EAST, 5, 90, WAY({ 250, 143.2f }), .cue = { { BURNOUT, 0, 1.0f }, { NITRO, .3f, 3 } } }, { DRIVES, V_TENSHI, L_PURPLE, 104, 150.4f, EAST, 4, 90, WAY({ 250, 149.9f }), .cue = { { BURNOUT, 0, 1.0f }, { NITRO, .3f, 3 } } }, { DRIVES, V_N60, L_SEDAN, 104, 139.6f, EAST, 4, 90, WAY({ 250, 140.1f }), .cue = { { BURNOUT, 0, 1.0f }, { NITRO, .4f, 3 } } } },
       KEYS({ 0, 119.5f, .45f, 145.0f, 102, 1.3f, 145.2f, .80f }, { 1.6f, 119.7f, .55f, 145.0f, 102, 1.4f, 145.2f, .92f }), .rain = .3f, .hear = 1, .shake = .5f, .flare = .8f },
     /* ---- 4. own the streets */
-    { BAR(11.5), RACED, WORLD_CITY, 0, 0, .act = { { DRIVES, V_TENSHI, L_PURPLE } }, .event = 11, .skip = 330, .hud = true, .traffic = 8, .clear = 26, .flash = true },
+    { BAR(11.5), RACED, WORLD_CITY, 0, 0, .reach = 150, .act = { { DRIVES, V_TENSHI, L_PURPLE } }, .event = 11, .skip = 330, .hud = true, .traffic = 5, .clear = 26, .flash = true },
     { BAR(12.75), FILMED, WORLD_CITY, 0, -1, .act = { { DRIVES, V_RAIJIN, L_WIDE, 117.6f, 128, NORTH, 38, 62, WAY({ 117.6f, 20 }, { 118.4f, -100 }, { 118, -220 }) }, { DRIVES, V_N60, L_SEDAN, 121.6f, 126, NORTH, 38, 61, WAY({ 121.9f, 60 }, { 120.9f, -10 }, { 121.4f, -100 }, { 121, -220 }) } }, KEYS({ 0, -3.6f, .75f, 6.0f, -1.7f, .7f, 0, 1.0f }, { 1.0f, -.6f, .55f, 6.6f, -1.7f, .7f, 0, 1.0f }, { 1.9f, 1.4f, .9f, 5.6f, -1.8f, .7f, 0, 1.0f }), .hear = 0, .shake = .35f },
     { BAR(13.75), FILMED, WORLD_CITY, -1, 0, .act = { { DRIVES, V_VIGILANTE, L_MUSCLE, 253, 208, 0, 21, 24, WAY({ 253, 246 }, { 272, 253 }, { 340, 253 }), .cue = { { SLIDE, .95f, 1.7f, 1 }, { STEER, 1.7f, 2.1f, .55f } } } }, KEYS({ 0, 262.4f, .6f, 246, 0, .6f, 0, 1.0f }, { 2.4f, 266.5f, .7f, 242.8f, 0, .6f, 0, .92f }), .hear = 0, .shake = .15f, .rain = .3f },
     { BAR(15), FILMED, WORLD_CITY, 0, -1, .act = { { DRIVES, V_TENSHI, L_TUNER, -112, 23.4f, EAST, 47, 90, WAY({ -30, 23.4f }, { 20, 20.5f }, { 200, 19.5f }), .cue = { { NITRO, .25f, 3 } } }, { DRIVES, V_VIGILANTE, L_BLACK, -98, 18, EAST, 46, 50, WAY({ 240, 18 }) }, { DRIVES, V_KOMET, L_WHITE, -86, 26.4f, EAST, 46, 50, WAY({ 240, 26.4f }) } }, KEYS({ 0, .3f, 1.7f, -5.6f, 0, .9f, 6, 1.05f }, { .5f, .3f, 1.5f, -6.4f, 0, .9f, 6, 1.25f }, { 2.4f, -1.6f, 1.2f, -6.0f, .4f, .9f, 6, 1.25f }), .hear = 0, .shake = .3f },
@@ -111,13 +120,13 @@ static const shot_t FILM[] = {
     /* ---- 6. one last race */
     #define RED_  V_RAIJIN, L_BLACK
     #define BLUE_ V_TENSHI, L_TUNER
-    { BAR(26.5), FILMED, WORLD_CITY, -1, -1, .act = { { DRIVES, RED_, -196, 347.6f, EAST, 50, 58, WAY({ 200, 347.6f }) }, { DRIVES, BLUE_, -197, 352.2f, EAST, 50.4f, 58, WAY({ 200, 352.2f }) } }, KEYS({ 0, -196, 27, 432, -150, 12, 330, 1.05f }, { 1.2f, -120, 20, 420, -110, 9, 330, 1.05f }, { 2.5f, -42, 12, 402, -72, 7, 330, 1.05f }), BAY, 10, .hear = 0, .flash = true, .rain = .5f },
+    { BAR(26.5), FILMED, WORLD_CITY, -1, -1, .reach = 370, .act = { { DRIVES, RED_, -196, 347.6f, EAST, 50, 58, WAY({ 200, 347.6f }) }, { DRIVES, BLUE_, -197, 352.2f, EAST, 50.4f, 58, WAY({ 200, 352.2f }) } }, KEYS({ 0, -196, 27, 432, -150, 12, 330, 1.05f }, { 1.2f, -120, 20, 420, -110, 9, 330, 1.05f }, { 2.5f, -42, 12, 402, -72, 7, 330, 1.05f }), BAY, 10, .hear = 0, .flash = true, .rain = .5f },
     { BAR(27.75), FILMED, WORLD_CITY, 1, -1, .act = { { DRIVES, RED_, -170, 347.9f, EAST, 55, 64, WAY({ 200, 347.9f }) }, { DRIVES, BLUE_, -170.5f, 351.9f, EAST, 55, 64, WAY({ 200, 351.9f }) } }, KEYS({ 0, -3.0f, .36f, -.3f, .6f, .5f, 1.4f, 1.0f }, { 1.45f, -2.7f, .34f, .9f, .6f, .5f, 1.5f, 1.0f }), .hear = 1, .shake = .4f },
-    { BAR(28.5), FILMED, WORLD_CITY, -1, 0, .act = { { DRIVES, RED_, -92, 349, EAST, 58, 66, WAY({ 200, 348.6f }) }, { DRIVES, BLUE_, -90, 353.4f, EAST, 57, 66, WAY({ 200, 352.8f }) } }, KEYS({ 0, -36, .7f, 361.6f, 0, .6f, 1, .9f }, { 1.5f, -35, .7f, 361.6f, 0, .6f, 1, .72f }), .hear = 1, .shake = .25f, .rain = .3f, .flare = .8f },
+    { BAR(28.5), FILMED, WORLD_CITY, -1, 0, .reach = 260, .act = { { DRIVES, RED_, -92, 349, EAST, 58, 66, WAY({ 200, 348.6f }) }, { DRIVES, BLUE_, -90, 353.4f, EAST, 57, 66, WAY({ 200, 352.8f }) } }, KEYS({ 0, -36, .7f, 361.6f, 0, .6f, 1, .9f }, { 1.5f, -35, .7f, 361.6f, 0, .6f, 1, .72f }), .hear = 1, .shake = .25f, .rain = .3f, .flare = .8f },
     { BAR(29.25), FILMED, WORLD_CITY, 0, -1, .act = { { DRIVES, RED_, -60, 348, EAST, 60, 68, WAY({ 0, 349.2f }, { 200, 348 }) }, { DRIVES, BLUE_, -61.5f, 352.6f, EAST, 60, 68, WAY({ 0, 351.4f }, { 200, 352.4f }) } }, KEYS({ 0, -1.8f, 14, -4, -1.8f, 0, 1.6f, 1.0f }, { 1.45f, -1.8f, 10, -3, -1.8f, 0, 1.2f, 1.0f }), BAY, 10, .hear = 0, .shake = .2f },
-    { BAR(30), FILMED, WORLD_CITY, 1, -1, .act = { { DRIVES, RED_, -108, 348, EAST, 62, 70, WAY({ 200, 348 }) }, { DRIVES, BLUE_, -112, 352.3f, EAST, 62, 70, WAY({ 200, 352.3f }) } }, KEYS({ 0, 2.0f, .8f, -5.8f, 1.6f, 1.9f, 6, 1.15f }, { 1.45f, 2.0f, 1.2f, -5.4f, 1.6f, 2.1f, 6, 1.15f }), .hear = 1, .shake = .35f },
-    { BAR(30.75), FILMED, WORLD_CITY, 0, -1, .act = { { DRIVES, RED_, -80, 348.2f, EAST, 64, 72, WAY({ 200, 348.2f }) }, { DRIVES, BLUE_, -80.2f, 351.6f, EAST, 64.4f, 72, WAY({ 200, 351.6f }) } }, KEYS({ 0, -3.6f, .5f, 4.6f, -1.6f, .65f, 0, .95f }, { .95f, -.4f, .5f, 4.9f, -1.6f, .65f, 0, .95f }), .hear = 0, .shake = .4f, .flare = .7f },
-    { BAR(31.25), FILMED, WORLD_CITY, 1, -1, .act = { { DRIVES, RED_, -70, 348, EAST, 64, 92, WAY({ 200, 348 }), .cue = { { NITRO, .2f, 9 } } }, { DRIVES, BLUE_, -70.8f, 352, EAST, 64, 92, WAY({ 200, 352 }), .cue = { { NITRO, .14f, 9 } } } }, KEYS({ 0, 1.9f, .9f, -4.4f, 1.9f, .8f, 6, 1.1f }, { .95f, 1.9f, .7f, -5.6f, 1.9f, .8f, 6, 1.4f }), .hear = 1, .shake = .6f },
+    { BAR(30), FILMED, WORLD_CITY, 1, -1, .reach = 300, .act = { { DRIVES, RED_, -108, 348, EAST, 62, 70, WAY({ 200, 348 }) }, { DRIVES, BLUE_, -112, 352.3f, EAST, 62, 70, WAY({ 200, 352.3f }) } }, KEYS({ 0, 2.0f, .8f, -5.8f, 1.6f, 1.9f, 6, 1.15f }, { 1.45f, 2.0f, 1.2f, -5.4f, 1.6f, 2.1f, 6, 1.15f }), .hear = 1, .shake = .35f },
+    { BAR(30.75), FILMED, WORLD_CITY, 0, -1, .reach = 260, .act = { { DRIVES, RED_, -80, 348.2f, EAST, 64, 72, WAY({ 200, 348.2f }) }, { DRIVES, BLUE_, -80.2f, 351.6f, EAST, 64.4f, 72, WAY({ 200, 351.6f }) } }, KEYS({ 0, -3.6f, .5f, 4.6f, -1.6f, .65f, 0, .95f }, { .95f, -.4f, .5f, 4.9f, -1.6f, .65f, 0, .95f }), .hear = 0, .shake = .4f, .flare = .7f },
+    { BAR(31.25), FILMED, WORLD_CITY, 1, -1, .reach = 300, .act = { { DRIVES, RED_, -70, 348, EAST, 64, 92, WAY({ 200, 348 }), .cue = { { NITRO, .2f, 9 } } }, { DRIVES, BLUE_, -70.8f, 352, EAST, 64, 92, WAY({ 200, 352 }), .cue = { { NITRO, .14f, 9 } } } }, KEYS({ 0, 1.9f, .9f, -4.4f, 1.9f, .8f, 6, 1.1f }, { .95f, 1.9f, .7f, -5.6f, 1.9f, .8f, 6, 1.4f }), .hear = 1, .shake = .6f },
     { BAR(31.75), FILMED, WORLD_CITY, -1, -1, .act = { { DRIVES, RED_, 10, 347.9f, EAST, 74, 92, WAY({ 200, 347.9f }), .cue = { { NITRO, 0, 9 } } }, { DRIVES, BLUE_, 9.6f, 352.1f, EAST, 74.4f, 92, WAY({ 200, 352.1f }), .cue = { { NITRO, 0, 9 } } } }, KEYS({ 0, 82, .42f, 350, 40, 1.2f, 350, .80f }, { .94f, 82, .42f, 350, 40, 1.2f, 350, .92f }), .hear = 0, .shake = .3f, .flare = 2.6f, .finish = true },
     { BAR(32.25), NIGHT, WORLD_CITY, -1, -1, .key = { { 0, 3, 1, 180, 3, 1, 150 } }, .nkey = 1, .dim = 1, .hear = -1 },
     { BAR(34) },            /* the title takes over from here: src/front.c */
@@ -306,7 +315,8 @@ bool cine_frame(float dt)
     fx_step(dt);
 
     /* ---- the camera, and the picture */
-    camera_t cam; camera(s, t, dt, &cam); render_sight(s->sight, s->nsight); render_rain(s->rain); if (cut) render_cut();
+    const int edge = reel == FILM && s->kind != NIGHT ? BARS : 0;            /* the black bars */
+    camera_t cam; camera(s, t, dt, &cam); render_sight(s->sight, s->nsight); render_rain(s->rain); render_reach(s->reach ? s->reach : REACH, REACH_WET, REACH_SMALL); render_bars(edge); if (cut) render_cut();
     static drawcar_t cars[ACTORS + RACERS + MAX_TRAFFIC]; static look_t built, theirs[RACERS]; int n = 0; float lift = 0; if (s->kind == REVOLVES) build(&built, &lift, t);
     #define SHOW(c_) .x = (c_)->x, .y = (c_)->y, .z = (c_)->z, .h = (c_)->h, .pitch = (c_)->pitch, .roll = (c_)->roll, .tpitch = (c_)->tpitch, .troll = (c_)->troll, .steer = (c_)->steer, .spin_f = (c_)->spin_f, .spin_r = (c_)->spin_r, .nitro = (c_)->nitro_on
     if (s->kind == RACED) for (int q = 0; q < race.nr; q++) {
@@ -325,31 +335,33 @@ bool cine_frame(float dt)
     static float blur; blur = cut ? 0 : blur + ((fast ? .9f : s->on >= 0 && act[s->on].c.speed > 45 ? .3f : 0) - blur) * fminf(1, 7 * dt);
     if (s->kind != NIGHT) render_scene(&cam, cars, n, now, blur);
     else render_blank();
-    render_sight(NULL, 0); render_rain(0);
+    render_sight(NULL, 0); render_rain(0); render_reach(370, 115, 105); render_bars(0);
 
     /* ---- over it: the dials of a race, the lights going, captions */
-    rdpq_sync_pipe(); rdpq_set_scissor(0, 0, 320, 240); hud_frame();
+    rdpq_sync_pipe(); rdpq_set_scissor(0, edge, 320, 240 - edge); hud_frame();
     float dim = s->dim; if (s->flicker) { int f = now * 15; float p = pseudo(f); if (p > .72f) dim += s->flicker * (.25f + .35f * pseudo(f + 5)); if (s->from == BAR(0) && t < .5f) dim = p > .5f ? .95f : .3f; }
     if (s->kind == RACED && s->hud) {
         const float shown = cine_demo() ? 1 : t > .25f && t < 2.0f;
+        rdpq_set_scissor(0, 0, 320, 240);
         if (shown) { const gmode_t was = game.mode; game.mode = G_RACE; game.fade = 0; game_race_aim(&act[0].c, dt); hudinfo_t hi = { 0 }; hud_draw(&act[0].c, &act[0].spec, &hi); game.mode = was; }
+        rdpq_set_scissor(0, edge, 320, 240 - edge);
     }
     if (s->from == 0 && reel == FILM) {         /* out of the black, with lightning */
         dim = fmaxf(0, 1 - fmaxf(0, now - 1.2f) / 1.6f); float bolt = now < 1.2f ? 0 : 0; const float B[] = { .30f, .44f, 4.0f, 4.12f }; for (int i = 0; i < 4; i++) if (now > B[i]) bolt = fmaxf(bolt, (i < 2 ? .5f : .30f) * expf(-(now - B[i]) * 13));
         level(RGBA32(0, 0, 0, 0), dim); level(RGBA32(190, 205, 255, 0), bolt);
         if (now > 7.74f) level(RGBA32(255, 250, 236, 0), .9f * (now - 7.74f) / .26f);         /* the headlights are all there is */
-        if (now > 2.4f && now < 5.6f) hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 22, 214, "12:47 AM");
+        if (now > 2.4f && now < 5.6f) hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 22, 202, "12:47 AM");
     } else level(RGBA32(4, 4, 12, 0), dim);
     if (s->kind == GAUGE) hud_gauge(s->event, 160, 120, act[0].c.rpm / 1000, act[0].spec.redline / 1000);
     if (s->kind == REVOLVES) {
         const int q = fitted(t); const float since = t - q * 2 * BEAT; if (q && since < .22f) level(RGBA32(255, 255, 255, 0), .55f * (1 - since / .22f));
-        if (q && t < 8.9f * 2 * BEAT) { hud_flat(); hud_box(18, 200, 21, 218, RGBA32(255, 206, 70, 255)); hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 28, 214, FITTED[q - 1]); } else if (!q) hud_text(F_HEAD, S_DIM, ALIGN_LEFT, 28, 214, "STOCK");
+        if (q && t < 8.9f * 2 * BEAT) { hud_flat(); hud_box(18, 188, 21, 206, RGBA32(255, 206, 70, 255)); hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 28, 202, FITTED[q - 1]); } else if (!q) hud_text(F_HEAD, S_DIM, ALIGN_LEFT, 28, 202, "STOCK");
     }
     if (s->kind == NIGHT) hud_headlights(CLAMP((now - 69.75f) / (BAR(34) - 69.75f), 0, 1));
     if (s->flash && t < .3f) level(RGBA32(255, 250, 240, 0), .8f * (1 - t / .3f));
     const float left = reel[k + 1].from - now; if (s->close && left < .28f) level(RGBA32(0, 0, 0, 0), 1 - left / .28f);
     if (cine_demo()) { if (fmodf(now, 1.1f) < .7f) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 222, "PRESS START"); if (t < .3f) level(RGBA32(0, 0, 0, 0), 1 - t / .3f); if (left < .3f) level(RGBA32(0, 0, 0, 0), 1 - left / .3f); }
-    else if (s->kind != NIGHT) { hud_flat(); hud_box(0, 0, 320, s->hud ? 0 : 20, RGBA32(0, 0, 0, 255)); hud_box(0, s->hud ? 240 : 220, 320, 240, RGBA32(0, 0, 0, 255)); }
+    if (edge) rdpq_set_scissor(0, 0, 320, 240);
 
     /* ---- what it sounds like from where the camera is */
     const bool moving = ear && !cue(&s->act[s->hear], WAIT, t);
