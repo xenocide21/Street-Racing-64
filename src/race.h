@@ -27,6 +27,7 @@ typedef struct {
     uint8_t veh[RACERS - 1];            /* what the rivals drive */
     int laps, target[RACERS - 1];       /* of a circuit; the rivals' scores in a drift event */
     int layout, bonus;                  /* at the raceway: which way round it goes (track.h), and what the sponsor adds for the first win */
+    uint8_t cap;                        /* the highest tier that may enter; 0: any */
 } event_t;
 extern event_t EVENTS[NUM_EVENTS];
 
@@ -42,6 +43,7 @@ typedef struct {
     float at;                   /* metres along the route */
     float off;                  /* metres beside it, left is positive */
     float finish;               /* time over the line; 0 until then */
+    bool parked;                /* after the race */
     float lane, dodge, stuck, back;
     int place;                  /* 1..4 */
 } racer_t;

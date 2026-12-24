@@ -4,8 +4,14 @@
 #include <stdint.h>
 #include "car.h"
 
-enum { V_TENSHI, V_NORDEN, V_ESTATE, V_RANCHER, V_OUTLAW, V_RONIN, V_TERRANE, V_HAULMASTER, V_PARCEL, V_WASP, NUM_VEHICLES };      /* the order of tools/gen_car.py */
-enum { CLASS_STREET = 1, CLASS_HEAVY = 2, CLASS_ANY = 3 };
+enum { V_TENSHI, V_NORDEN, V_ESTATE, V_RANCHER, V_OUTLAW, V_RONIN, V_TERRANE, V_HAULMASTER, V_PARCEL, V_WASP,
+       V_GRILLO, V_ARASHI, V_N60, V_VIGILANTE, V_KOMET, V_RAIJIN, V_TANUKI, V_RIDGEBACK, V_COPPERHEAD, V_SANDSTORM,
+       V_KURIER, V_IRONSIDE, V_YAMA, V_SIDEWINDER, V_GIPFEL, V_MASTINO, V_FRECCIA, V_TEMPESTA, V_COMET, V_IMPERATORE,
+       NUM_VEHICLES };          /* saved, and the order of tools/gen_car.py: only add at the end */
+enum { MAKE_KAZE, MAKE_NORDEN, MAKE_BRANNOCK, MAKE_ORYX, MAKE_HALCYON, MAKE_WASP, MAKE_HOSHU, MAKE_STRAUBEN, MAKE_ALBARO, MAKE_GALLUCCI, NUM_MAKES };      /* the order of the badges in tools/gen_tex.py */
+enum { KIND_CAR, KIND_LIGHT, KIND_MEDIUM, KIND_SUV, KIND_EXOTIC, NUM_KINDS };
+enum { TIER_C = 1, TIER_B, TIER_A, TIER_S };
+enum { CLASS_STREET = 1, CLASS_HEAVY = 2, CLASS_ANY = 3 };       /* who races whom: SUVs and medium trucks are heavy, the rest is street */
 
 enum { PART_ENGINE, PART_TURBO, PART_TYRES, PART_BRAKES, PART_WEIGHT, PART_NITROUS, PART_GEARBOX, PART_SUSPENSION, NUM_PARTS };      /* saved: only add at the end */
 #define MAX_LEVEL 3
@@ -20,11 +26,13 @@ typedef struct {
 } ride_t;
 
 typedef struct {
-    const char *make, *model, *kind; uint8_t cls; int price, rep;       /* rep: how much it takes before the dealer sells it to you */
+    uint8_t make; const char *model, *body; uint8_t kind, tier; int price, rep;       /* rep: how much it takes before the dealer sells it to you */
     float gain;                 /* how much parts help: the better the car, the less there is left to find */
     carspec_t spec;
 } vehicle_t;
 extern const vehicle_t VEHICLES[NUM_VEHICLES];
+extern const char *const MAKE_NAME[NUM_MAKES], *const KIND_NAME[NUM_KINDS];
+int vehicle_class(int v);
 
 carspec_t spec_tune(const carspec_t *base, float gain, float power, float grip, float brakes, float weight, float nitro, float gearbox, float suspension);     /* each 0..1 */
 carspec_t ride_spec(int vehicle, const ride_t *r);

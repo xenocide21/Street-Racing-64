@@ -35,7 +35,7 @@ static T3DMat4FP *mat_n[BUFFERS], *mat_m[BUFFERS], *mat_c[BUFFERS], *mat_id;
 static T3DVertPacked *quads[BUFFERS];
 static int fb, ncarmat, nquad;
 static float detail = 1;         /* 1 is everything; eases down when the graphics chips fall behind */
-static float sx, sz;            /* the frame's origin, near the camera: keeps the RSP's fixed point exact */
+static float sx, sz, eye_y;            /* the frame's origin, near the camera: keeps the RSP's fixed point exact */
 static surface_t *cur, *last;
 static struct { surface_t *to; uint32_t began; } job[BUFFERS];
 static volatile uint32_t done_at, gpu_us;
@@ -362,7 +362,7 @@ static void car_material(int m, color_t paint, uint32_t cull)
 
 static T3DMat4FP *body_mat[MAX_CARS], *wheel_mat[MAX_CARS][4];
 
-/* cars.bin has ten models a vehicle, then the wheel (tools/gen_car.py) */
+/* cars.bin has ten models a vehicle, then the dyno's and the wheel (tools/gen_car.py). flip[] holds the height of the head and tail lamps, and how far out each is */
 enum { MODEL_NEAR, MODEL_FAR, MODEL_KIT, MODEL_WING = 4, MODEL_SCOOP = 6, MODEL_DECAL, MODELS = 10 };
 #define MODEL_WHEEL (cars_pack.nchunk - 1)
 #define MODEL_DRUM  (cars_pack.nchunk - 2)       /* the dyno's */
@@ -427,6 +427,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         float dx = d->x - cx, dz = d->z - cz; dist[k] = sqrtf(dx * dx + dz * dz);
         T3DVec3 c = { { (d->x - sx) * UNITS, (mirror ? 2 * under[k].y - d->y - 0.7f : d->y + 0.7f) * UNITS, (d->z - sz) * UNITS } };
         on[k] = dist[k] < (!mirror ? 230 : d->player ? 60 : 38) && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 3.0f * UNITS);
+        if (!d->player && !mirror && dist[k] < 2.7f && fabsf(d->y + .8f - eye_y) < 1.7f) on[k] = false;       /* the camera is inside it */
         if (!on[k]) continue;
         paint[k] = shown_paint(d->look, dx, dz, d->h);
         const ground_t *g = mirror ? &under[k] : NULL; frame_t b, q; frame(&b, d->h, d->tpitch, d->troll); frame(&q, d->h, d->pitch + d->tpitch, d->roll + d->troll);
@@ -591,7 +592,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
     const bool dry = world_now == WORLD_TRACK;
     const float mirror_m = dry ? 0 : MIRROR_M * detail, detail_m = DETAIL_M * (0.4f + 0.6f * detail), streak_m = mirror_m;
-    sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
+    eye_y = cam->y; sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
     float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
     cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;
 
@@ -704,7 +705,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     q0 = nquad;
     for (int k = 0; k < ncars; k++) {
         const drawcar_t *d = &cars[k]; float dx = d->x - cam->x, dz = d->z - cam->z; if (dx * dx + dz * dz > 100 * 100) continue;
-        float s = sinf(d->h), c = cosf(d->h), rise = 0.03f, L = 2.5f, W = 1.08f; if (d->veh == V_HAULMASTER) { L = 3.2f; W = 1.25f; } else if (d->veh == V_WASP) W = .95f;
+        float s = sinf(d->h), c = cosf(d->h), rise = 0.03f, L, W; { const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; L = (m->hi[2] - m->lo[2]) * .5f + .32f; W = m->nglow ? .95f : m->hi[0] + .16f; }
         const ground_t *g = &under[k];
         quad((const float[4][3]){ ON(-L, W), ON(-L, -W), ON(L, W), ON(L, -W) }, 16, 32, rgba(2, 2, 6, .8f));
     }
@@ -758,13 +759,14 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     for (int k = 0; k < ncars; k++) {
         const drawcar_t *d = &cars[k]; float s = sinf(d->h), c = cosf(d->h), dx = d->x - cam->x, dz = d->z - cam->z, d2 = dx * dx + dz * dz;
         if (d2 > 230 * 230) continue;
-        const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; float nose = m->hi[2] + .05f, tail = -m->lo[2] + .08f, hw = d->veh == V_WASP ? .30f : m->hi[0] * .68f, up = d->veh == V_HAULMASTER ? .52f : d->veh == V_TERRANE ? .36f : d->veh == V_RANCHER || d->veh == V_PARCEL ? .22f : 0;
+        const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; float nose = m->hi[2] + .05f, tail = -m->lo[2] + .08f, hw, head = m->flip[0], rear = m->flip[1], up = rear - .74f;
         float face = -(dx * s + dz * c) / (sqrtf(d2) + .1f);            /* +1: it is coming at us */
+        hw = m->flip[face > 0 ? 2 : 3];
         for (int side = -1; side <= 1; side += 2) {
             float ox = c * hw * side, oz = -s * hw * side, oy = tanf(d->troll) * hw * side, tip = -tanf(d->tpitch), fy = d->y + tip * nose + oy, by = d->y - tip * tail + oy;
-            if (face > 0.05f) billboard(d->x + s * nose + ox, fy + .56f + up, d->z + c * nose + oz, .85f, .85f, rgba(255, 246, 220, .95f * face), 32);
+            if (face > 0.05f) billboard(d->x + s * nose + ox, fy + head, d->z + c * nose + oz, .85f, .85f, rgba(255, 246, 220, .95f * face), 32);
             else if (face < -0.05f) {
-                billboard(d->x - s * tail + ox, by + .74f + up, d->z - c * tail + oz, d->brake ? .62f : .40f, d->brake ? .5f : .32f, rgba(255, 34, 26, (d->brake ? .95f : .5f) * -face), 32);
+                billboard(d->x - s * tail + ox, by + rear, d->z - c * tail + oz, d->brake ? .62f : .40f, d->brake ? .5f : .32f, rgba(255, 34, 26, (d->brake ? .95f : .5f) * -face), 32);
                 if (d->nitro && side > 0) { float f = .30f + .14f * sinf(time * 90); billboard(d->x - s * (tail + .1f) + c * .33f, by + .23f + up * .6f, d->z - c * (tail + .1f) - s * .33f, f + .22f, f + .16f, rgba(70, 130, 255, .95f), 32); billboard(d->x - s * (tail + .1f) + c * .33f, by + .23f + up * .6f, d->z - c * (tail + .1f) - s * .33f, f * .6f, f * .5f, rgba(225, 240, 255, 1), 32); }
             }
         }

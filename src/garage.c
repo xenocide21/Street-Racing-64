@@ -1,18 +1,42 @@
 #include "garage.h"
 
-/* The ladder: the first car with every part is about as quick as an intermediate one with none, and so on up. */
+const char *const MAKE_NAME[NUM_MAKES] = { "KAZE", "NORDEN", "BRANNOCK", "ORYX", "HALCYON", "WASP", "HOSHU", "STRAUBEN", "ALBARO", "GALLUCCI" };
+const char *const KIND_NAME[NUM_KINDS] = { "CARS", "LIGHT TRUCKS", "MEDIUM TRUCKS", "SUVS", "EXOTICS" };
+int vehicle_class(int v) { return VEHICLES[v].kind == KIND_MEDIUM || VEHICLES[v].kind == KIND_SUV ? CLASS_HEAVY : CLASS_STREET; }
+
+/* The ladder: a vehicle with every part is about as quick as one a tier up with none. S is hardly any quicker than A; it is there to be seen in. */
 const vehicle_t VEHICLES[NUM_VEHICLES] = {
-    /*                 make        model         kind          class          price  rep   gain    mass  torque redline final  mu     brake  drag   nitro shift  stiff */
-    [V_TENSHI]     = { "KAZE",     "TENSHI",     "COUPE",      CLASS_STREET,     0,   0, 1.00f, { "", 1180, 182, 7200, 4.30f, 1.16f, 0.98f, 0.44f, 2300, .17f, 1.0f } },
-    [V_NORDEN]     = { "NORDEN",   "S4",         "SEDAN",      CLASS_STREET,  4500,   0, 0.95f, { "", 1330, 225, 6900, 4.10f, 1.20f, 1.02f, 0.45f, 2500, .17f, 1.1f } },
-    [V_ESTATE]     = { "NORDEN",   "S4 ESTATE",  "WAGON",      CLASS_STREET,  6000,  20, 0.95f, { "", 1420, 262, 6800, 4.05f, 1.21f, 1.04f, 0.46f, 2700, .16f, 1.1f } },
-    [V_RANCHER]    = { "BRANNOCK", "RANCHER",    "LIGHT TRUCK", CLASS_STREET, 7500,  30, 0.95f, { "", 1480, 300, 6000, 3.90f, 1.17f, 0.98f, 0.55f, 3000, .18f, 0.9f } },
-    [V_OUTLAW]     = { "BRANNOCK", "OUTLAW",     "FASTBACK",   CLASS_STREET, 16000,  90, 0.62f, { "", 1460, 430, 6400, 3.70f, 1.38f, 1.16f, 0.45f, 3900, .14f, 1.2f } },
-    [V_RONIN]      = { "KAZE",     "RONIN",      "SPORTS CAR", CLASS_STREET, 34000, 220, 0.46f, { "", 1290, 430, 8200, 4.00f, 1.66f, 1.40f, 0.38f, 4600, .09f, 1.8f } },
-    [V_TERRANE]    = { "ORYX",     "TERRANE",    "SUV",        CLASS_HEAVY,   9000,  15, 0.90f, { "", 1950, 370, 6000, 3.95f, 1.12f, 0.96f, 0.62f, 3900, .18f, 0.8f } },
-    [V_HAULMASTER] = { "BRANNOCK", "HAULMASTER", "MEDIUM TRUCK", CLASS_HEAVY, 15000, 80, 0.75f, { "", 2650, 640, 5000, 3.90f, 1.14f, 0.96f, 0.80f, 6200, .20f, 0.8f } },
-    [V_PARCEL]     = { "HALCYON",  "PARCEL",     "VAN",        CLASS_HEAVY,   5000,   0, 1.05f, { "", 1640, 262, 6200, 4.20f, 1.10f, 0.94f, 0.66f, 3200, .18f, 0.8f } },
-    [V_WASP]       = { "WASP",     "T3",         "THREE-WHEELER", CLASS_HEAVY, 19000, 130, 0.60f, { "", 720, 158, 9200, 4.60f, 1.36f, 1.12f, 0.40f, 1900, .10f, 1.8f } },
+    /*                 make            model          body                 kind         tier      price  rep   gain   mass torque redline final mu     brake  drag  nitro  shift stiff */
+    [V_TENSHI]     = { MAKE_KAZE,      "TENSHI",     "COUPE",             KIND_CAR,    TIER_C,      0,   0, 1.00f, { "", 1180,  182, 7200, 4.30f, 1.16f, 0.98f, 0.44f,  2300, 0.17f, 1.0f } },
+    [V_NORDEN]     = { MAKE_NORDEN,    "N40",        "SEDAN",             KIND_CAR,    TIER_C,   4500,   0, 0.95f, { "", 1330,  225, 6900, 4.10f, 1.20f, 1.02f, 0.45f,  2500, 0.17f, 1.1f } },
+    [V_ESTATE]     = { MAKE_NORDEN,    "N40 ESTATE", "WAGON",             KIND_CAR,    TIER_C,   6000,  20, 0.95f, { "", 1420,  262, 6800, 4.05f, 1.21f, 1.04f, 0.46f,  2700, 0.16f, 1.1f } },
+    [V_RANCHER]    = { MAKE_BRANNOCK,  "RANCHER",    "PICKUP",            KIND_LIGHT,  TIER_C,   7500,  30, 0.95f, { "", 1480,  300, 6000, 3.90f, 1.17f, 0.98f, 0.55f,  3000, 0.18f, 0.9f } },
+    [V_OUTLAW]     = { MAKE_BRANNOCK,  "OUTLAW",     "FASTBACK",          KIND_CAR,    TIER_B,  16000,  90, 0.62f, { "", 1460,  430, 6400, 3.70f, 1.38f, 1.16f, 0.45f,  3900, 0.14f, 1.2f } },
+    [V_RONIN]      = { MAKE_KAZE,      "RONIN",      "SPORTS CAR",        KIND_CAR,    TIER_A,  34000, 220, 0.46f, { "", 1290,  430, 8200, 4.00f, 1.66f, 1.40f, 0.38f,  4600, 0.09f, 1.8f } },
+    [V_TERRANE]    = { MAKE_ORYX,      "TERRANE",    "FAMILY SUV",        KIND_SUV,    TIER_C,   9000,  15, 0.90f, { "", 1950,  370, 6000, 3.95f, 1.12f, 0.96f, 0.62f,  3900, 0.18f, 0.8f } },
+    [V_HAULMASTER] = { MAKE_BRANNOCK,  "HAULMASTER", "WORK TRUCK",        KIND_MEDIUM, TIER_B,  17000,  80, 0.66f, { "", 2650,  790, 5000, 3.90f, 1.25f, 1.05f, 0.8f,  6700, 0.18f, 0.9f } },
+    [V_PARCEL]     = { MAKE_HALCYON,   "PARCEL",     "VAN",               KIND_MEDIUM, TIER_C,   5000,   0, 1.05f, { "", 1640,  262, 6200, 4.20f, 1.10f, 0.94f, 0.66f,  3200, 0.18f, 0.8f } },
+    [V_WASP]       = { MAKE_WASP,      "T3",         "THREE-WHEELER",     KIND_EXOTIC, TIER_C,   9500,  40, 0.92f, { "",  720,  108, 9200, 4.60f, 1.22f, 1.02f, 0.4f,  1500, 0.12f, 1.6f } },
+    [V_GRILLO]     = { MAKE_ALBARO,    "GRILLO",     "HOT HATCH",         KIND_CAR,    TIER_C,   5200,  10, 0.97f, { "",  980,  158, 7400, 4.45f, 1.20f, 1.01f, 0.45f,  2000, 0.16f, 1.2f } },
+    [V_ARASHI]     = { MAKE_HOSHU,     "ARASHI",     "RALLY SEDAN",       KIND_CAR,    TIER_B,  18500, 100, 0.60f, { "", 1310,  372, 7000, 3.95f, 1.42f, 1.18f, 0.45f,  3600, 0.13f, 1.4f } },
+    [V_N60]        = { MAKE_NORDEN,    "N60",        "SPORTS SEDAN",      KIND_CAR,    TIER_B,  21000, 110, 0.60f, { "", 1620,  500, 6700, 3.60f, 1.39f, 1.20f, 0.41f,  4300, 0.12f, 1.3f } },
+    [V_VIGILANTE]  = { MAKE_BRANNOCK,  "VIGILANTE",  "MUSCLE CAR",        KIND_CAR,    TIER_A,  36000, 220, 0.46f, { "", 1640,  700, 6600, 3.55f, 1.60f, 1.36f, 0.42f,  5900, 0.1f, 1.6f } },
+    [V_KOMET]      = { MAKE_STRAUBEN,  "KOMET",      "REAR-ENGINE COUPE", KIND_CAR,    TIER_A,  42000, 240, 0.45f, { "", 1340,  425, 8300, 3.95f, 1.68f, 1.44f, 0.37f,  4750, 0.08f, 1.8f } },
+    [V_RAIJIN]     = { MAKE_KAZE,      "RAIJIN",     "SUPER COUPE",       KIND_CAR,    TIER_S, 260000, 360, 0.44f, { "", 1420,  505, 8200, 3.75f, 1.70f, 1.44f, 0.375f,  5200, 0.08f, 1.9f } },
+    [V_TANUKI]     = { MAKE_HOSHU,     "TANUKI",     "MINI TRUCK",        KIND_LIGHT,  TIER_C,   4800,   0, 1.00f, { "", 1020,  162, 7300, 4.40f, 1.15f, 0.98f, 0.5f,  2050, 0.17f, 1.0f } },
+    [V_RIDGEBACK]  = { MAKE_BRANNOCK,  "RIDGEBACK",  "FULL-SIZE PICKUP",  KIND_LIGHT,  TIER_B,  17500,  85, 0.64f, { "", 1980,  615, 5900, 3.75f, 1.33f, 1.12f, 0.56f,  5200, 0.16f, 1.0f } },
+    [V_COPPERHEAD] = { MAKE_BRANNOCK,  "COPPERHEAD", "SPORT TRUCK",       KIND_LIGHT,  TIER_A,  38000, 220, 0.46f, { "", 1690,  740, 6300, 3.60f, 1.58f, 1.35f, 0.45f,  6100, 0.1f, 1.5f } },
+    [V_SANDSTORM]  = { MAKE_ORYX,      "SANDSTORM",  "DESERT RACER",      KIND_LIGHT,  TIER_S, 230000, 350, 0.44f, { "", 1720,  790, 6400, 3.65f, 1.62f, 1.36f, 0.47f,  6400, 0.09f, 1.5f } },
+    [V_KURIER]     = { MAKE_NORDEN,    "KURIER",     "SPORT VAN",         KIND_MEDIUM, TIER_A,  39000, 210, 0.46f, { "", 2100,  790, 6200, 3.60f, 1.50f, 1.28f, 0.52f,  7300, 0.11f, 1.4f } },
+    [V_IRONSIDE]   = { MAKE_BRANNOCK,  "IRONSIDE",   "RACE TRUCK",        KIND_MEDIUM, TIER_S, 240000, 350, 0.44f, { "", 3000, 1330, 5400, 3.60f, 1.52f, 1.30f, 0.62f, 10700, 0.1f, 1.4f } },
+    [V_YAMA]       = { MAKE_HOSHU,     "YAMA",       "CROSSOVER",         KIND_SUV,    TIER_B,  18000,  80, 0.64f, { "", 1690,  500, 6200, 3.80f, 1.27f, 1.08f, 0.52f,  4500, 0.15f, 1.0f } },
+    [V_SIDEWINDER] = { MAKE_ORYX,      "SIDEWINDER", "OFF-ROADER",        KIND_SUV,    TIER_B,  19500,  95, 0.66f, { "", 1780,  545, 5900, 3.95f, 1.24f, 1.06f, 0.64f,  4900, 0.16f, 0.9f } },
+    [V_GIPFEL]     = { MAKE_STRAUBEN,  "GIPFEL",     "SPORT SUV",         KIND_SUV,    TIER_A,  44000, 230, 0.45f, { "", 2080,  790, 6400, 3.55f, 1.52f, 1.32f, 0.48f,  7200, 0.1f, 1.5f } },
+    [V_MASTINO]    = { MAKE_GALLUCCI,  "MASTINO",    "SUPER SUV",         KIND_SUV,    TIER_S, 320000, 370, 0.44f, { "", 2150,  860, 6700, 3.50f, 1.54f, 1.34f, 0.455f,  7600, 0.09f, 1.6f } },
+    [V_FRECCIA]    = { MAKE_ALBARO,    "FRECCIA",    "MID-ENGINE COUPE",  KIND_EXOTIC, TIER_B,  22000, 110, 0.60f, { "", 1060,  288, 7600, 4.10f, 1.46f, 1.22f, 0.4f,  3000, 0.13f, 1.5f } },
+    [V_TEMPESTA]   = { MAKE_GALLUCCI,  "TEMPESTA",   "SUPERCAR",          KIND_EXOTIC, TIER_A,  60000, 280, 0.44f, { "", 1360,  465, 8300, 3.90f, 1.69f, 1.44f, 0.365f,  4900, 0.08f, 1.9f } },
+    [V_COMET]      = { MAKE_HALCYON,   "COMET GT",   "ENDURANCE RACER",   KIND_EXOTIC, TIER_A,  56000, 270, 0.45f, { "", 1240,  520, 7000, 3.65f, 1.67f, 1.41f, 0.36f,  4600, 0.09f, 1.8f } },
+    [V_IMPERATORE] = { MAKE_GALLUCCI,  "IMPERATORE", "HYPERCAR",          KIND_EXOTIC, TIER_S, 750000, 420, 0.43f, { "", 1330,  490, 8600, 3.70f, 1.73f, 1.47f, 0.36f,  4950, 0.07f, 2.0f } },
 };
 
 carspec_t spec_tune(const carspec_t *b, float gain, float power, float grip, float brakes, float weight, float nitro, float gearbox, float susp)

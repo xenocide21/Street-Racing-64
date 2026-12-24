@@ -33,6 +33,7 @@ typedef struct {
 extern game_t game;
 
 extern const char *const CLASS_NAME[4];
+const char *race_rule(int event);
 bool game_may_enter(int event);         /* enough rep, and in the right class */
 void game_changed(void);                /* the player bought something: work out the car again, hand out rewards, save */
 void game_init(void);

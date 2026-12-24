@@ -8,7 +8,8 @@ from mesh import Mesh, Packer, MAT
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); SC = 64
 UV = dict(head=(0, 0, 32, 16), tail=(32, 0, 64, 16), grille=(0, 16, 32, 32), plate=(32, 16, 64, 32), wheel=(0, 32, 32, 64),
-          dark=(34, 34, 46, 46), grey=(50, 34, 62, 46), amber=(34, 50, 46, 62), white=(50, 50, 62, 62))
+          dark=(34, 34, 46, 46), grey=(50, 34, 62, 46), amber=(34, 50, 46, 62), white=(50, 50, 62, 62),
+          head1=(2, 1, 16, 15), headbar=(52, 52, 60, 60), tail1=(33, 1, 47, 15), tailbar=(33, 2, 35, 13))
 
 
 class Body:
@@ -94,19 +95,22 @@ def car(p, hi):
     rc = lambda q: (0, q[1] + .025, q[2])
     b.quad("paint", B, C, rc(C), rc(B), g=6)
     # lamps, grille, plates
-    e_ = .014; fw, fy, fz = S[0][2][0], S[0][3][1], F + e_; L = p["lamp"]
-    b.quad("parts", (fw * .40, fy - L[0] - L[1], fz), (fw * 1.0, fy - L[0] - L[1] + .02, fz - .03), (fw * .98, fy - L[0] + .01, fz - .03), (fw * .42, fy - L[0], fz), UV["head"])
-    b.quad("parts", (-fw * .5, p["sill"] + .03, fz), (fw * .5, p["sill"] + .03, fz), (fw * .46, p["sill"] + .20, fz), (-fw * .46, p["sill"] + .20, fz), UV["grille"], sym=False)
-    rw, ry, rz = S[-1][2][0], S[-1][3][1], Rr - e_
-    b.quad("parts", (rw * .99, ry - .24, rz + .02), (rw * .42, ry - .24, rz), (rw * .42, ry - .08, rz), (rw * .99, ry - .08, rz + .02), UV["tail"])
+    e_ = .014; fw, fy, fz = S[0][2][0], S[0][3][1], F + e_; L = p["lamp"]; hx, tx = p.get("headx", .40), p.get("tailx", .42)
+    b.quad("parts", (fw * hx, fy - L[0] - L[1], fz), (fw * 1.0, fy - L[0] - L[1] + .02, fz - .03), (fw * .98, fy - L[0] + .01, fz - .03), (fw * (hx + .02), fy - L[0], fz), UV[p.get("head", "head")])
+    gw, g0, g1 = p.get("grille", (.5, .03, .20)); g0 += p["sill"]; g1 += p["sill"]     # how wide, from where to where above the sill
+    b.quad("parts", (-fw * gw, g0, fz), (fw * gw, g0, fz), (fw * gw * .92, g1, fz), (-fw * gw * .92, g1, fz), UV["grille"], sym=False)
+    rw, ry, rz = S[-1][2][0], S[-1][3][1], Rr - e_; T = p.get("tails", (.08, .24))
+    b.quad("parts", (rw * .99, ry - T[1], rz + .02), (rw * tx, ry - T[1], rz), (rw * tx, ry - T[0], rz), (rw * .99, ry - T[0], rz + .02), UV[p.get("tail", "tail")])
     b.quad("parts", (.24, ry - .27, rz), (-.24, ry - .27, rz), (-.24, ry - .15, rz), (.24, ry - .15, rz), UV["plate"], sym=False)
     b.quad("parts", (rw * .9, p["sill"], rz), (-rw * .9, p["sill"], rz), (-rw * .9, p["sill"] + .13, rz), (rw * .9, p["sill"] + .13, rz), UV["dark"], sym=False)
     if not p.get("trike"):
         for a in ax: h = wr + .11; b.quad("parts", (.50, .12, a + h), (.50, .12, a - h), (.50, wr * 2 + .10, a - h), (.50, wr * 2 + .10, a + h), UV["dark"])         # wheel wells
     b.quad("parts", (-rw * .8, p["sill"] + .01, F - .1), (-rw * .8, p["sill"] + .01, Rr + .1), (rw * .8, p["sill"] + .01, Rr + .1), (rw * .8, p["sill"] + .01, F - .1), UV["dark"], sym=False)
     if "bed" in p:                          # a pickup's load bed: a dark floor inside painted walls
-        z0b, z1b, wb, yb = p["bed"]; b.quad("parts", (-wb, yb + .02, z0b), (wb, yb + .02, z0b), (wb, yb + .02, z1b), (-wb, yb + .02, z1b), UV["dark"], sym=False)
+        z0b, z1b, wb, yb = p["bed"]; b.quad("parts", (-wb, yb + .05, z0b), (wb, yb + .05, z0b), (wb, yb + .05, z1b), (-wb, yb + .05, z1b), UV["dark"], sym=False)
         if hi: b.box(wb, wb + .07, yb - .02, yb + .10, z1b, z0b); b.box(-wb, wb, yb - .02, yb + .10, z1b - .06, z1b, sym=False)
+    for what, far, sym, *q in p.get("add", ()):        # boxes that make it what it is: racks, bars, wings, stacks
+        if hi or far: b.box(*q, "paint" if what == "paint" else "parts", sym, UV.get(what))
     if hi:
         ey = p["sill"] + .02
         for sx in (.30, .40): b.quad("parts", (sx + .06, ey, rz - .03), (sx - .03, ey, rz - .03), (sx - .03, ey + .08, rz - .03), (sx + .06, ey + .08, rz - .03), UV["grey"], sym=False)    # exhausts
@@ -204,6 +208,105 @@ VEHICLES = dict(
         width=[(1.86, .80), (1.65, 1.04), (.9, 1.12), (0, 1.22), (-.7, 1.00), (-1.70, .46)],
         deck=[(1.86, .40), (1.5, .52), (.8, .70), (0, .74), (-.8, .84), (-1.70, .78)], crown=[(1.86, .01), (.8, .04), (-1.7, .02)],
         cabin=[(.86, .71, .46), (.34, 1.10, .34), (-.30, 1.12, .33), (-.98, .86, .34)], lamp=(.02, .13)),
+    GRILLO=dict(front=1.92, rear=-1.82, axles=(1.22, -1.20), sill=.18, scoop=(1.45, 1.10), head="head1", headx=.55, tail="tail1", tailx=.66, tails=(.10, .28), grille=(.46, .16, .34),
+        width=[(1.92, 1.40), (1.76, 1.58), (0, 1.64), (-1.6, 1.64), (-1.82, 1.52)],
+        deck=[(1.92, .68), (1.72, .77), (.9, .90), (0, .93), (-1.82, .97)], crown=CROWN,
+        cabin=[(.98, .91, .68), (.36, 1.40, .55), (-1.28, 1.38, .55), (-1.74, .98, .66)], lamp=(.05, .17),
+        add=[("paint", True, False, -.55, .55, 1.36, 1.41, -1.62, -1.26), ("dark", False, True, .815, .835, .42, .50, -.80, .80)]),
+    ARASHI=dict(front=2.18, rear=-2.20, axles=(1.32, -1.28), sill=.17, scoop=(1.62, 1.18), head="headbar", headx=.52, tail="tail1", tailx=.55, tails=(.08, .22), grille=(.62, .03, .28),
+        width=[(2.18, 1.50), (2.0, 1.68), (1.3, 1.78), (.6, 1.70), (-.6, 1.70), (-1.28, 1.80), (-2.0, 1.70), (-2.20, 1.58)],
+        deck=[(2.18, .62), (2.0, .71), (.95, .87), (0, .92), (-1.4, .98), (-2.20, .97)], crown=[(2.18, .01), (1.2, .04), (-2.2, .03)],
+        cabin=[(1.02, .88, .70), (.28, 1.38, .56), (-.86, 1.37, .55), (-1.48, .99, .66)], lamp=(.06, .11),
+        add=[("paint", True, True, .52, .57, .97, 1.24, -2.12, -1.94), ("paint", True, False, -.76, .76, 1.24, 1.28, -2.22, -1.90), ("dark", True, False, -.24, .24, .855, .955, 1.36, 1.62)]),
+    N60=dict(front=2.36, rear=-2.46, axles=(1.46, -1.42), sill=.18, wheel=.33, scoop=(1.75, 1.35), headx=.46, tail="tailbar", tailx=.40, tails=(.09, .20), grille=(.30, .18, .40),
+        width=[(2.36, 1.58), (2.18, 1.76), (0, 1.82), (-2.2, 1.78), (-2.46, 1.64)],
+        deck=[(2.36, .66), (2.15, .76), (1.0, .91), (0, .94), (-1.7, 1.00), (-2.46, .98)], crown=CROWN,
+        cabin=[(1.12, .92, .76), (.32, 1.41, .60), (-1.02, 1.40, .59), (-1.80, 1.00, .70)], lamp=(.05, .13),
+        add=[("dark", True, False, -.62, .62, .19, .30, 2.30, 2.385), ("paint", False, False, -.66, .66, 1.00, 1.04, -2.46, -2.32)]),
+    VIGILANTE=dict(front=2.40, rear=-2.36, axles=(1.46, -1.36), sill=.17, wheel=.36, scoop=(1.75, 1.20), head="headbar", headx=.58, tail="tailbar", tailx=.30, tails=(.07, .20), grille=(.92, .22, .40),
+        width=[(2.40, 1.68), (2.2, 1.84), (1.4, 1.92), (.3, 1.80), (-1.3, 1.98), (-2.1, 1.90), (-2.36, 1.74)],
+        deck=[(2.40, .74), (2.2, .82), (1.4, .91), (.8, .94), (0, .95), (-1.3, 1.03), (-2.1, 1.02), (-2.36, .99)], crown=[(2.40, .02), (1.4, .07), (-2.3, .02)],
+        cabin=[(.88, .95, .74), (.16, 1.32, .58), (-.72, 1.31, .57), (-1.74, 1.03, .62)], lamp=(.06, .10),
+        add=[("dark", True, False, -.80, .80, .13, .17, 2.20, 2.46), ("paint", True, False, -.78, .78, 1.01, 1.08, -2.40, -2.22), ("dark", False, True, .20, .42, .96, .985, 1.20, 1.60)]),
+    KOMET=dict(front=2.12, rear=-2.22, axles=(1.24, -1.22), sill=.15, wheel=.33, scoop=(-1.62, -1.86), head="head1", headx=.62, tail="tailbar", tailx=.05, tails=(.12, .19), grille=(.70, .04, .15),
+        width=[(2.12, 1.34), (1.9, 1.62), (1.2, 1.76), (.2, 1.70), (-1.2, 1.94), (-1.9, 1.80), (-2.22, 1.50)],
+        deck=[(2.12, .60), (1.95, .74), (1.2, .84), (.7, .85), (0, .88), (-1.2, .98), (-1.8, .92), (-2.22, .76)], crown=[(2.12, .0), (1.2, -.03), (.6, .02), (-2.2, .04)],
+        cabin=[(1.00, .86, .70), (.28, 1.28, .53), (-.42, 1.27, .52), (-1.86, .97, .54)], lamp=(.02, .22)),
+    RAIJIN=dict(front=2.36, rear=-2.32, axles=(1.44, -1.36), sill=.12, wheel=.36, scoop=(1.55, 1.15), head="headbar", headx=.55, tail="tail1", tailx=.30, tails=(.07, .24), grille=(.80, .03, .22),
+        width=[(2.36, 1.54), (2.1, 1.80), (1.4, 1.96), (.2, 1.80), (-1.35, 2.00), (-2.0, 1.92), (-2.32, 1.76)],
+        deck=[(2.36, .50), (2.1, .63), (1.44, .84), (.9, .85), (0, .88), (-1.35, .97), (-2.32, .98)], crown=[(2.3, .01), (1.3, .03), (-2.3, .02)],
+        cabin=[(.90, .86, .73), (.0, 1.20, .55), (-.62, 1.19, .54), (-1.90, .99, .58)], lamp=(.02, .09),
+        add=[("dark", True, False, -.86, .86, .08, .12, 2.10, 2.44), ("dark", True, True, .40, .45, .97, 1.20, -2.22, -2.02), ("paint", True, False, -.88, .88, 1.20, 1.245, -2.36, -2.02), ("paint", True, True, .86, .90, 1.10, 1.32, -2.38, -2.00), ("dark", False, True, .90, .985, .45, .62, -1.0, -.72)]),
+    TANUKI=dict(front=1.98, rear=-2.20, axles=(1.30, -1.32), sill=.25, wheel=.31, scoop=(1.50, 1.15), bed=(-.42, -2.08, .60, .94), head="head1", headx=.60, tail="tail1", tailx=.72, tails=(.06, .28),
+        width=[(1.98, 1.42), (1.8, 1.56), (0, 1.58), (-2.0, 1.58), (-2.20, 1.54)],
+        deck=[(1.98, .76), (1.8, .82), (.9, .90), (0, .94), (-2.20, .94)], crown=[(1.98, .02), (-.2, .02), (-.44, 0), (-2.20, 0)],
+        cabin=[(.94, .92, .65), (.46, 1.44, .54), (-.16, 1.44, .54), (-.36, .96, .64)], lamp=(.06, .17),
+        add=[("grey", True, True, .56, .60, .94, 1.42, -.54, -.50), ("grey", True, False, -.60, .60, 1.40, 1.44, -.54, -.50)]),
+    RIDGEBACK=dict(front=2.52, rear=-2.66, axles=(1.62, -1.56), sill=.36, wheel=.40, scoop=(2.0, 1.55), bed=(-.86, -2.52, .74, 1.14), headx=.60, tail="tail1", tailx=.80, tails=(.05, .34), grille=(.60, .24, .56),
+        width=[(2.52, 1.74), (2.3, 1.90), (0, 1.90), (-2.4, 1.90), (-2.66, 1.84)],
+        deck=[(2.52, 1.02), (2.3, 1.08), (1.1, 1.12), (0, 1.14), (-2.66, 1.14)], crown=[(2.5, .03), (-.5, .02), (-.88, 0), (-2.66, 0)],
+        cabin=[(1.16, 1.13, .80), (.56, 1.76, .67), (-.58, 1.76, .67), (-.80, 1.16, .79)], lamp=(.10, .20),
+        add=[("dark", True, False, -.80, .80, .40, .54, 2.50, 2.62), ("amber", False, True, .12, .20, 1.78, 1.81, .36, .46), ("dark", True, True, .70, .75, 1.14, 1.72, -.98, -.92), ("dark", True, False, -.75, .75, 1.68, 1.74, -.98, -.92)]),
+    COPPERHEAD=dict(front=2.42, rear=-2.52, axles=(1.52, -1.46), sill=.20, wheel=.37, scoop=(1.85, 1.35), bed=(-.62, -2.36, .72, 1.01), head="headbar", headx=.62, tail="tail1", tailx=.76, tails=(.05, .26), grille=(.78, .05, .30),
+        width=[(2.42, 1.66), (2.2, 1.84), (1.5, 1.92), (.3, 1.82), (-1.46, 1.98), (-2.3, 1.88), (-2.52, 1.80)],
+        deck=[(2.42, .82), (2.2, .89), (1.0, .97), (0, 1.0), (-2.52, 1.01)], crown=[(2.4, .02), (1.4, .06), (-.3, .02), (-.64, 0), (-2.52, 0)],
+        cabin=[(1.02, .98, .76), (.36, 1.48, .61), (-.34, 1.48, .61), (-.58, 1.02, .74)], lamp=(.06, .12),
+        add=[("dark", True, False, -.84, .84, .15, .20, 2.22, 2.48), ("paint", True, False, -.88, .88, 1.10, 1.14, -2.58, -2.30), ("paint", True, True, .84, .88, 1.00, 1.12, -2.52, -2.34)]),
+    SANDSTORM=dict(front=2.36, rear=-2.40, axles=(1.62, -1.56), sill=.52, wheel=.46, scoop=(1.95, 1.50), bed=(-.62, -2.28, .66, 1.22), head="head1", headx=.62, tail="tailbar", tailx=.78, tails=(.06, .20), grille=(.55, .20, .46),
+        width=[(2.36, 1.46), (2.1, 1.80), (1.6, 2.02), (.5, 1.76), (-1.0, 1.80), (-1.56, 2.04), (-2.2, 1.84), (-2.40, 1.72)],
+        deck=[(2.36, 1.02), (2.1, 1.14), (1.6, 1.24), (.9, 1.18), (0, 1.20), (-1.56, 1.24), (-2.40, 1.22)], crown=[(2.36, 0), (1.5, .0), (-.3, .02), (-.64, 0), (-2.4, 0)],
+        cabin=[(1.00, 1.19, .72), (.42, 1.74, .58), (-.36, 1.74, .58), (-.58, 1.22, .70)], lamp=(.06, .18),
+        add=[("white", True, True, .06, .24, 1.78, 1.90, .30, .38), ("white", True, True, .32, .50, 1.78, 1.90, .30, .38), ("grey", True, True, .56, .62, 1.22, 1.80, -.76, -.70), ("grey", True, False, -.62, .62, 1.76, 1.82, -.76, -.70), ("dark", True, False, -.34, .34, 1.24, 1.62, -1.94, -1.60), ("grey", True, False, -.50, .50, .42, .56, 2.34, 2.50)]),
+    KURIER=dict(front=2.40, rear=-2.62, axles=(1.66, -1.52), sill=.24, wheel=.36, scoop=(1.20, .80), headx=.64, head="headbar", tail="tail1", tailx=.80, tails=(-.34, -.04), grille=(.44, .28, .50),
+        width=[(2.40, 1.72), (2.2, 1.90), (-2.4, 1.92), (-2.62, 1.86)],
+        deck=[(2.40, .96), (2.1, 1.10), (1.5, 1.20), (0, 1.22), (-2.62, 1.22)], crown=[(2.40, .02), (-2.62, .02)],
+        cabin=[(1.86, 1.16, .84), (.96, 2.06, .76), (-2.46, 2.10, .78), (-2.60, 1.24, .88)], lamp=(.02, .20),
+        add=[("paint", True, False, -.74, .74, 2.08, 2.18, -2.74, -2.40), ("dark", True, False, -.84, .84, .20, .25, 2.20, 2.46), ("paint", True, True, .84, .90, 1.22, 1.98, -2.36, .10)]),
+    IRONSIDE=dict(front=2.86, rear=-3.02, axles=(1.90, -1.76), sill=.40, wheel=.50, scoop=(2.35, 1.85), bed=(-.78, -2.86, .82, 1.44), head="head1", headx=.68, tail="tailbar", tailx=.70, tails=(.06, .24), grille=(.62, .30, .86),
+        width=[(2.86, 1.84), (2.6, 2.04), (1.9, 2.18), (.6, 2.04), (-1.0, 2.10), (-1.76, 2.26), (-2.7, 2.14), (-3.02, 2.06)],
+        deck=[(2.86, 1.32), (2.6, 1.40), (1.4, 1.44), (0, 1.44), (-3.02, 1.44)], crown=[(2.8, .03), (-.5, .02), (-.8, 0), (-3.02, 0)],
+        cabin=[(1.36, 1.45, .88), (.90, 2.02, .74), (-.44, 2.02, .74), (-.70, 1.46, .86)], lamp=(.16, .22),
+        add=[("grey", True, True, .80, .92, 1.44, 2.36, -.98, -.86), ("grey", True, False, -.92, .92, .44, .66, 2.84, 3.00), ("amber", False, True, .10, .20, 2.05, 2.10, .74, .84), ("amber", False, True, .42, .52, 2.05, 2.10, .74, .84), ("paint", True, False, -1.02, 1.02, 1.74, 1.80, -3.10, -2.72), ("paint", True, True, .96, 1.02, 1.42, 1.76, -3.02, -2.80)]),
+    YAMA=dict(front=2.16, rear=-2.26, axles=(1.34, -1.32), sill=.30, wheel=.36, scoop=(1.70, 1.30), head="headbar", headx=.50, tail="tail1", tailx=.74, tails=(-.12, .14), grille=(.60, .10, .30),
+        width=[(2.16, 1.58), (1.98, 1.78), (0, 1.82), (-2.0, 1.80), (-2.26, 1.66)],
+        deck=[(2.16, .84), (1.96, .94), (1.0, 1.04), (0, 1.07), (-2.26, 1.10)], crown=CROWN,
+        cabin=[(1.10, 1.05, .76), (.34, 1.62, .62), (-1.36, 1.60, .60), (-2.12, 1.12, .70)], lamp=(.05, .12),
+        add=[("grey", False, True, .50, .54, 1.62, 1.68, -1.30, .20), ("paint", True, False, -.58, .58, 1.58, 1.62, -1.66, -1.34)]),
+    SIDEWINDER=dict(front=1.96, rear=-1.86, axles=(1.22, -1.16), sill=.46, wheel=.43, scoop=(1.55, 1.20), head="head1", headx=.62, tail="tailbar", tailx=.80, tails=(.08, .28), grille=(.56, .18, .50),
+        width=[(1.96, 1.52), (1.8, 1.66), (1.2, 1.78), (0, 1.66), (-1.2, 1.78), (-1.86, 1.66)],
+        deck=[(1.96, 1.08), (1.8, 1.14), (.8, 1.18), (0, 1.20), (-1.86, 1.20)], crown=[(1.96, .02), (-1.86, .02)],
+        cabin=[(.82, 1.19, .74), (.56, 1.78, .68), (-1.72, 1.78, .68), (-1.80, 1.22, .74)], lamp=(.06, .22),
+        add=[("dark", True, False, -.36, .36, .82, 1.50, -2.06, -1.88), ("grey", True, False, -.72, .72, .50, .64, 1.96, 2.12), ("white", True, True, .10, .28, 1.80, 1.92, .44, .52), ("white", True, True, .36, .54, 1.80, 1.92, .44, .52)]),
+    GIPFEL=dict(front=2.30, rear=-2.36, axles=(1.44, -1.42), sill=.28, wheel=.40, scoop=(1.80, 1.35), head="headbar", headx=.58, tail="tailbar", tailx=.06, tails=(-.02, .06), grille=(.40, .22, .50),
+        width=[(2.30, 1.70), (2.1, 1.90), (1.44, 1.98), (.2, 1.88), (-1.42, 2.00), (-2.1, 1.92), (-2.36, 1.76)],
+        deck=[(2.30, .90), (2.1, 1.00), (1.1, 1.09), (0, 1.12), (-2.36, 1.14)], crown=CROWN,
+        cabin=[(1.12, 1.10, .80), (.30, 1.62, .63), (-1.16, 1.60, .61), (-2.16, 1.15, .70)], lamp=(.06, .11),
+        add=[("dark", True, False, -.78, .78, .26, .36, 2.22, 2.35), ("paint", True, False, -.64, .64, 1.57, 1.61, -1.54, -1.14)]),
+    MASTINO=dict(front=2.34, rear=-2.34, axles=(1.46, -1.44), sill=.24, wheel=.42, scoop=(1.75, 1.35), head="headbar", headx=.56, tail="tailbar", tailx=.50, tails=(.02, .10), grille=(.86, .06, .26),
+        width=[(2.34, 1.62), (2.1, 1.90), (1.46, 2.06), (.2, 1.88), (-1.44, 2.10), (-2.1, 1.98), (-2.34, 1.80)],
+        deck=[(2.34, .78), (2.1, .90), (1.2, 1.05), (0, 1.10), (-1.44, 1.17), (-2.34, 1.17)], crown=[(2.34, .0), (1.4, .05), (-2.3, .02)],
+        cabin=[(1.16, 1.06, .78), (.20, 1.54, .61), (-.90, 1.52, .59), (-2.14, 1.18, .62)], lamp=(.03, .08),
+        add=[("dark", True, False, -.92, .92, .18, .24, 2.10, 2.42), ("dark", True, True, .55, .80, .36, .52, 2.28, 2.36), ("paint", True, False, -.72, .72, 1.19, 1.24, -2.44, -2.16), ("dark", False, True, .20, .44, 1.11, 1.135, 1.40, 1.70)]),
+    FRECCIA=dict(front=2.00, rear=-1.86, axles=(1.20, -1.12), sill=.14, wheel=.30, scoop=(-1.10, -1.36), head="headbar", headx=.60, tail="tail1", tailx=.58, tails=(.08, .24), grille=(.55, .04, .14),
+        width=[(2.00, 1.36), (1.8, 1.54), (1.2, 1.64), (0, 1.60), (-1.12, 1.68), (-1.86, 1.56)],
+        deck=[(2.00, .46), (1.8, .53), (1.2, .70), (.7, .78), (0, .82), (-1.0, .87), (-1.86, .86)], crown=[(2.0, .01), (1.0, .02), (-1.86, .02)],
+        cabin=[(.94, .75, .66), (.22, 1.14, .52), (-.42, 1.14, .52), (-.72, .87, .64)], lamp=(.02, .07),
+        add=[("paint", True, True, .56, .72, .86, 1.10, -1.20, -.60), ("dark", False, False, -.44, .44, .90, .925, -1.50, -.80)]),
+    TEMPESTA=dict(front=2.18, rear=-2.10, axles=(1.32, -1.22), sill=.11, wheel=.33, scoop=(-1.16, -1.46), head="headbar", headx=.58, tail="tail1", tailx=.64, tails=(.06, .20), grille=(.88, .03, .15),
+        width=[(2.18, 1.46), (1.95, 1.74), (1.32, 1.88), (.2, 1.76), (-1.22, 1.98), (-1.8, 1.92), (-2.10, 1.76)],
+        deck=[(2.18, .40), (1.95, .50), (1.5, .72), (1.1, .74), (0, .82), (-1.22, .93), (-2.10, .90)], crown=[(2.18, .0), (1.3, -.02), (.8, .02), (-2.1, .02)],
+        cabin=[(1.16, .73, .72), (.18, 1.11, .52), (-.38, 1.11, .51), (-1.50, .92, .52)], lamp=(.0, .08),
+        add=[("dark", True, True, .84, .96, .40, .68, -.86, -.50), ("dark", True, False, -.60, .60, .10, .24, -2.18, -2.06), ("dark", False, False, -.40, .40, .955, .975, -1.98, -1.60), ("paint", True, False, -.80, .80, .90, .95, -2.16, -1.98)]),
+    COMET=dict(front=2.14, rear=-2.10, axles=(1.24, -1.22), sill=.12, wheel=.35, scoop=(-1.34, -1.60), head="head", headx=.52, tail="tail1", tailx=.70, tails=(.10, .28), grille=(.46, .02, .16),
+        width=[(2.14, 1.42), (1.9, 1.72), (1.24, 1.88), (.1, 1.72), (-1.22, 1.94), (-1.8, 1.88), (-2.10, 1.74)],
+        deck=[(2.14, .46), (1.9, .62), (1.24, .80), (.8, .74), (0, .80), (-1.22, .92), (-1.8, .88), (-2.10, .80)], crown=[(2.14, .0), (1.2, -.05), (.7, .02), (-1.2, .0), (-2.1, .04)],
+        cabin=[(1.00, .74, .70), (.24, 1.05, .52), (-.30, 1.05, .52), (-1.76, .88, .54)], lamp=(.01, .17),
+        add=[("white", True, True, .10, .30, .52, .58, 1.98, 2.06), ("dark", True, True, .86, .95, .50, .72, -.84, -.62), ("paint", True, False, -.82, .82, .80, .92, -2.14, -2.02)]),
+    IMPERATORE=dict(front=2.34, rear=-2.20, axles=(1.42, -1.28), sill=.09, wheel=.36, scoop=(-1.18, -1.50), head="headbar", headx=.66, tail="tailbar", tailx=.12, tails=(.05, .11), grille=(.94, .02, .13),
+        width=[(2.34, 1.30), (2.0, 1.80), (1.42, 2.02), (.3, 1.80), (-.5, 1.84), (-1.28, 2.10), (-1.9, 2.04), (-2.20, 1.86)],
+        deck=[(2.34, .30), (2.0, .46), (1.55, .74), (1.42, .76), (1.0, .70), (0, .80), (-1.28, .95), (-2.20, .93)], crown=[(2.34, .02), (1.8, .03), (1.42, -.06), (.9, .02), (-1.28, .0), (-2.2, .02)],
+        cabin=[(1.30, .70, .70), (.26, 1.07, .48), (-.34, 1.08, .46), (-1.74, .95, .40)], lamp=(.01, .06),
+        add=[("dark", True, False, -.94, .94, .05, .09, 2.02, 2.46), ("dark", True, True, .88, 1.02, .30, .66, -.88, -.42), ("dark", True, True, .52, .57, .92, 1.18, -2.14, -1.96), ("paint", True, False, -.98, .98, 1.17, 1.215, -2.34, -1.92), ("paint", True, True, .95, .99, 1.04, 1.30, -2.36, -1.90), ("paint", True, False, -.02, .02, 1.00, 1.17, -2.10, -.50), ("dark", True, False, -.70, .70, .06, .22, -2.30, -2.10), ("grey", True, True, .06, .18, .56, .68, -2.26, -2.18)]),
 )
 
 def wheel():
@@ -254,11 +357,16 @@ def drum():
             m.grid([[[x, r * np.cos(an[j]), r * np.sin(an[j]), 56, 56, c, (0, np.cos(an[j]), np.sin(an[j]))] for j in (k, k + 1)] for x in (x1, x0)])
     return {"parts": m}
 
+def lamps(p):
+    """height of the head and tail lamps, how far out each is: for the glows"""
+    zs, sec = shape(p, True); f, e = sec(p["front"]), sec(p["rear"]); L, T = p["lamp"], p.get("tails", (.08, .24)); hx = p.get("headx", .40)
+    return f[3][1] - L[0] - L[1] / 2, e[3][1] - (T[0] + T[1]) / 2, f[2][0] * (hx + 1) / 2, e[2][0] * (p.get("tailx", .42) + 1) / 2
+
 models, about = [], []                      # ten models a vehicle: near, far, what the shops add; then the wheel
 for n, p in VEHICLES.items():
     models += [car(p, True), car(p, False), *extras(p)]; half = p.get("track", float(np.interp(-p["axles"][0], [-q[0] for q in p["width"]], [q[1] for q in p["width"]])) / 2 - .225)
-    about += [(*p["axles"], half, int(p.get("wheel", .31) * 1000), 1 if p.get("trike") else 0)] * 10
-models += [rig(), drum(), wheel()]; about += [(0, 0, 0, 0, 0)] * 3
+    about += [(*p["axles"], half, int(p.get("wheel", .31) * 1000), 1 if p.get("trike") else 0, lamps(p))] * 10
+models += [rig(), drum(), wheel()]; about += [(0, 0, 0, 0, 0, (0, 0, 0, 0))] * 3
 pk = Packer(); mr, ch = [], []
 for M in models:
     P = np.array([v[:3] for m in M.values() for p in m.patches for v in p[0]]); m0, t0 = len(mr), pk.nt
@@ -266,7 +374,7 @@ for M in models:
         if mat in M: b0, bn = pk.mesh(M[mat], (0, 0, 0), SC); mr.append((MAT[mat], 0, b0, bn))
     ch.append((P.min(0), P.max(0), m0, len(mr) - m0)); 
     if (len(ch) - 1) % 10 < 4: print("model", len(ch) - 1, pk.nt - t0, "triangles", end="; " if (len(ch) - 1) % 10 < 3 else "\n")
-sec = [b"".join(struct.pack(">3f3f3f4fHHHH", f, r, t, *a, *b, 0, 0, 0, 0, m0, mn, rad, tri) for (a, b, m0, mn), (f, r, t, rad, tri) in zip(ch, about)), b"".join(struct.pack(">BBHHH", m, d, bn, b0 >> 16, b0 & 65535) for m, d, b0, bn in mr), pk.batch_bytes(), bytes(pk.verts), pk.idx_bytes()]
+sec = [b"".join(struct.pack(">3f3f3f4fHHHH", f, r, t, *a, *b, *lit, m0, mn, rad, tri) for (a, b, m0, mn), (f, r, t, rad, tri, lit) in zip(ch, about)), b"".join(struct.pack(">BBHHH", m, d, bn, b0 >> 16, b0 & 65535) for m, d, b0, bn in mr), pk.batch_bytes(), bytes(pk.verts), pk.idx_bytes()]
 head = [0x53523143, len(ch), len(mr), len(pk.batches), len(pk.verts) // 32, len(pk.idx)]; off = (4 * (len(head) + 5) + 15) & ~15; offs = []; body = b""
 for s in sec: offs.append(off + len(body)); body += s + bytes(-len(s) % 16)
 h = struct.pack(">%dI" % (len(head) + 5), *head, *offs); open(ROOT + "/assets/data/cars.bin", "wb").write(h + bytes(-len(h) % 16) + body); print(len(h + body) // 1024, "KB")

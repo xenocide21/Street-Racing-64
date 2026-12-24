@@ -149,7 +149,7 @@ static void fact(int n, const char *name, const char *value, int style)
 static void results(void)
 {
     char b[48]; hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 232));
-    hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 18, 25, "DYNO RESULT"); sprintf(b, "%s %s   %s", VEHICLES[me.cur].make, VEHICLES[me.cur].model, PROFILE_NAME[mine()->profile]); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 304, 24, b);
+    hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 18, 25, "DYNO RESULT"); sprintf(b, "%s %s   %s", MAKE_NAME[VEHICLES[me.cur].make], VEHICLES[me.cur].model, PROFILE_NAME[mine()->profile]); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 304, 24, b);
     graph(18, 38, 160, 116);
     hud_flat(); hud_box(18, 168, 24, 170, GOLD); hud_box(76, 168, 82, 170, CYAN); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 28, 172, "POWER"); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 86, 172, "TORQUE"); if (last.n) hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 178, 172, "DARK: BEFORE");
     int n = 0; sprintf(b, "%d HP", (int)(run.peak_hp + .5f)); fact(n++, "PEAK POWER", b, S_GOLD); sprintf(b, "AT %d RPM", (int)(run.hp_at / 50) * 50); fact(n++, "", b, S_DIM);

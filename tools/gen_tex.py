@@ -330,6 +330,29 @@ def i_gauge(d, P):
     for a in (180, 225, 270): t = np.radians(a); d.line(P([(16 + 9 * np.cos(t), 18 + 9 * np.sin(t)), (16 + 12 * np.cos(t), 18 + 12 * np.sin(t))]), fill=200, width=2 * K)
 sheet("icons4", (i_gauge, i_gauge, i_gauge, i_gauge))
 
+# the makers' badges, 32x32 each, five to a row, in the order of src/garage.h
+K = 16; im = Image.new("RGBA", (160 * K, 64 * K), (0, 0, 0, 0)); D = ImageDraw.Draw(im)
+class Badge:
+    def __init__(s, n): s.x, s.y = n % 5 * 32, n // 5 * 32
+    def p(s, *q): return [((s.x + x) * K, (s.y + y) * K) for x, y in q]
+    def poly(s, c, *q): D.polygon(s.p(*q), fill=c)
+    def disc(s, c, x, y, r, r2=None): r2 = r2 or r; D.ellipse(s.p((x - r, y - r2), (x + r, y + r2)), fill=c)
+    def line(s, c, w, *q): D.line(s.p(*q), fill=c, width=int(w * K), joint="curve")
+    def arc(s, c, w, x, y, r, a, b): D.arc(s.p((x - r, y - r), (x + r, y + r)), a, b, fill=c, width=int(w * K))
+SILVER, WHITE, INK, GOLD_ = (200, 206, 218), (250, 250, 250), (18, 20, 28), (255, 200, 60)
+b = Badge(0); b.disc((210, 30, 40), 16, 16, 15); b.disc(WHITE, 16, 16, 12.6); [b.line((210, 30, 40), 2.6, (6 + o, y), (18, y), (24, y - 4), (26, y - 5)) for o, y in ((0, 14), (2, 19), (6, 24))]          # KAZE: wind
+b = Badge(1); b.disc(SILVER, 16, 16, 15); b.disc((24, 60, 130), 16, 16, 12.8); [b.poly(c, (16, 16), *q) for c, q in ((WHITE, ((13, 13), (16, 3), (19, 13))), (SILVER, ((19, 13), (29, 16), (19, 19))), (WHITE, ((19, 19), (16, 29), (13, 19))), (SILVER, ((13, 19), (3, 16), (13, 13))))]          # NORDEN: a compass
+b = Badge(2); b.poly(SILVER, (2, 5), (30, 5), (27, 21), (16, 30), (5, 21)); b.poly((170, 20, 26), (4.5, 7), (27.5, 7), (25, 20), (16, 27), (7, 20)); b.poly(WHITE, (7, 10), (13, 14), (19, 14), (25, 10), (21, 18), (18, 24), (14, 24), (11, 18))          # BRANNOCK: a bull
+b = Badge(3); b.disc((206, 120, 30), 16, 17, 14); b.disc(INK, 16, 17, 11.8); b.line(GOLD_, 2.4, (14, 24), (11, 12), (6, 3)); b.line(GOLD_, 2.4, (18, 24), (21, 12), (26, 3)); b.poly(GOLD_, (12, 19), (20, 19), (17.5, 27), (14.5, 27))          # ORYX: its horns
+b = Badge(4); b.poly((20, 150, 170), (16, 1), (31, 16), (16, 31), (1, 16)); b.poly(WHITE, (6, 17), (17, 8), (26, 9), (18, 13), (24, 16), (16, 17), (19, 22), (11, 20))          # HALCYON: a kingfisher
+b = Badge(5); b.poly((255, 206, 30), *[(16 + 15 * np.cos(a), 16 + 15 * np.sin(a)) for a in np.arange(6) * np.pi / 3]); [b.poly(INK, (16 - w, y), (16 + w, y), (16 + w - 1.6, y + 3.4), (16 - w + 1.6, y + 3.4)) for y, w in ((8, 9), (14.4, 12), (20.8, 8))]          # WASP: its stripes
+b = Badge(6); b.disc((24, 40, 90), 16, 16, 15); b.poly(WHITE, *[(16 + r * np.sin(a), 16 - r * np.cos(a)) for k in range(5) for r, a in ((12, k * 1.2566), (4.8, k * 1.2566 + .6283))])          # HOSHU: a star
+b = Badge(7); [b.poly(SILVER, *[(16 + x * np.cos(a) - y * np.sin(a), 16 + x * np.sin(a) + y * np.cos(a)) for x, y in ((9, -3), (15.4, -2), (15.4, 2), (9, 3))]) for a in np.arange(8) * np.pi / 4]; b.disc(SILVER, 16, 16, 12.4); b.disc(INK, 16, 16, 10); b.line((255, 80, 30), 3, (20.5, 10.5), (13, 10.5), (12, 13.5), (20, 18), (19, 21.5), (11.5, 21.5))          # STRAUBEN: a gear and an S
+b = Badge(8); b.disc((240, 240, 235), 16, 16, 15); b.poly((20, 120, 80), (3, 20), (29, 20), (25, 27), (16, 30), (7, 27)); b.disc((240, 120, 30), 16, 20, 7); b.poly((20, 120, 80), (3, 20), (29, 20), (25, 27), (16, 30), (7, 27)); [b.line((240, 120, 30), 1.8, (16 + 8.6 * np.cos(a), 20 - 8.6 * np.sin(a)), (16 + 12.6 * np.cos(a), 20 - 12.6 * np.sin(a))) for a in np.linspace(.25, np.pi - .25, 6)]          # ALBARO: dawn
+b = Badge(9); b.poly(GOLD_, (3, 1), (29, 1), (29, 18), (16, 31.5), (3, 18)); b.poly((10, 84, 52), (5, 3), (27, 3), (27, 17), (16, 28.5), (5, 17))          # GALLUCCI: a cockerel
+b.poly(WHITE, (12, 12), (18, 10), (20, 14), (21, 20), (16, 26), (10, 21)); b.disc(WHITE, 15.5, 11.5, 4.4); b.poly((225, 30, 34), (11, 8), (11.5, 4), (14, 6.2), (15.6, 3.4), (17.4, 6.2), (20, 5), (19.4, 9)); b.poly(GOLD_, (11.8, 10), (6.4, 12.4), (12, 14)); b.poly((225, 30, 34), (11.6, 14), (14, 14), (13, 19)); b.disc(INK, 14, 11, 1.1)
+save("badges.rgba16", im.resize((160, 64), Image.BOX))
+
 # ---------------------------------------------------------------- the raceway
 g = 112 + 26 * (tnoise(32, 32, 4, 91) - .5) + rng.normal(0, 9, (32, 32))
 save("track.i8", Image.fromarray(np.clip(g, 0, 255).astype(np.uint8), "L"))

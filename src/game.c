@@ -22,8 +22,13 @@ static const float SHARE[RACERS] = { 1, .5f, .25f, .1f };
 static enum { DO_NOTHING, DO_RACE, DO_SHOP, DO_RACEWAY, DO_LEAVE_SHOP, DO_CITY } wait_for;       /* happens when the screen is black */
 static int race_event; static bool fading; static void then(int what); static unsigned duel_seed = 7;
 
-static int my_class(void) { return VEHICLES[me.cur].cls; }
-bool game_may_enter(int e) { return me.rep >= EVENTS[e].need && (EVENTS[e].cls & my_class()); }
+static int my_class(void) { return vehicle_class(me.cur); }
+bool game_may_enter(int e) { return me.rep >= EVENTS[e].need && (EVENTS[e].cls & my_class()) && (!EVENTS[e].cap || VEHICLES[me.cur].tier <= EVENTS[e].cap); }
+const char *race_rule(int e)         /* who may enter, in words */
+{
+    static char b[40]; const event_t *q = &EVENTS[e]; if (!q->cap) return CLASS_NAME[q->cls];
+    sprintf(b, "%s %s", CLASS_NAME[q->cls], q->cap == TIER_C ? "C" : q->cap == TIER_B ? "C-B" : "C-A"); return b;
+}
 
 /* a new rival joins the traffic: who it is follows from the seed, so the race later gets the same one */
 static void new_rival(const car_t *car)

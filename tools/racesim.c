@@ -33,7 +33,7 @@ int main(int argc, char **argv)
     int path = argc > 2 && atoi(argv[2]);
     for (int e = argc > 4 ? atoi(argv[4]) : 0; e < NUM_EVENTS; e++) for (int up = 0; up <= 3 && e != DUEL; up++) {
         streets = EVENTS[e].layout ? track : city;
-        static car_t me; int v = argc > 3 ? atoi(argv[3]) : EVENTS[e].cls == CLASS_HEAVY ? V_PARCEL : EVENTS[e].need > 120 && e != 2 && EVENTS[e].veh[0] != V_TENSHI ? V_OUTLAW : V_TENSHI; if (!(EVENTS[e].cls & VEHICLES[v].cls)) continue; carspec_t spec = level_spec(v, up / 3.0f, 0);
+        static car_t me; int v = argc > 3 ? atoi(argv[3]) : EVENTS[e].cls == CLASS_HEAVY ? V_PARCEL : EVENTS[e].need > 120 && e != 2 && EVENTS[e].veh[0] != V_TENSHI ? V_OUTLAW : V_TENSHI; if (!(EVENTS[e].cls & vehicle_class(v))) continue; carspec_t spec = level_spec(v, up / 3.0f, 0);
         /* PROFILE=n: with real parts of that level and that profile; 0 is the one that suits the race */
         if (getenv("PROFILE")) { ride_t r = { .own = 1, .profile = atoi(getenv("PROFILE")) }; for (int k = 0; k < NUM_PARTS; k++) r.part[k] = up; static const int SUITS[NUM_RACE_TYPES] = { P_SPRINT, P_CIRCUIT, P_DRAG, P_DRIFT, P_SPRINT }; spec = tuned_spec(v, &r, SUITS[EVENTS[e].type]); }
         race_begin(e, &me, &spec); int hits[RACERS] = { 0 }, backs[RACERS] = { 0 }; float worst[RACERS] = { 0 }, top[RACERS] = { 0 }, was[RACERS] = { 0 }; const float dt = 1 / 30.0f;

@@ -7,4 +7,5 @@ void ui_minimap(int x, int y, int size, int s0, int t0);        /* routes and pl
 void ui_fade(void);
 const char *ui_money(char *b, int v);
 const char *ui_rank(float rank);         /* a letter for the driver rank */
+void ui_badge(int make, float x, float y);       /* a maker's badge, 32 px */
 #endif

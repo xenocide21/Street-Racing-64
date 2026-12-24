@@ -87,7 +87,7 @@ static void spawn(tcar_t *c, float px, float pz, float lo)
         float dx = c->x - px, dz = c->z - pz, r = sqrtf(dx * dx + dz * dz); bool clear = r > lo && r < (c->rival ? 180 : 290);
         for (int k = 0; k < num && clear; k++) if (cars[k].on && &cars[k] != c && fabsf(cars[k].x - c->x) + fabsf(cars[k].z - c->z) < 14) clear = false;
         if (!clear) continue;
-        c->on = true; c->cruise = 10.5f + rnd() * 4.5f; c->v = c->cruise; static const uint8_t KIND[] = { V_NORDEN, V_NORDEN, V_NORDEN, V_ESTATE, V_ESTATE, V_TENSHI, V_TENSHI, V_RANCHER, V_RANCHER, V_TERRANE, V_TERRANE, V_PARCEL, V_PARCEL, V_HAULMASTER, V_OUTLAW };
+        c->on = true; c->cruise = 10.5f + rnd() * 4.5f; c->v = c->cruise; static const uint8_t KIND[] = { V_NORDEN, V_NORDEN, V_NORDEN, V_ESTATE, V_ESTATE, V_TENSHI, V_TENSHI, V_RANCHER, V_RANCHER, V_TERRANE, V_TERRANE, V_PARCEL, V_PARCEL, V_HAULMASTER, V_OUTLAW, V_GRILLO, V_GRILLO, V_TANUKI, V_TANUKI, V_YAMA, V_YAMA, V_N60, V_RIDGEBACK, V_SIDEWINDER, V_KURIER, V_GIPFEL };
         c->veh = KIND[(int)(rnd() * sizeof KIND)]; c->look = rnd() * LOOKS; if (c->veh == V_HAULMASTER) c->cruise = 10;
         if (c->rival) { c->veh = rival_veh; c->cruise = 15.5f; c->lane = 0; }
         return;

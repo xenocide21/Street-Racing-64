@@ -3,7 +3,17 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.7.0 (2026-12-23): tuning shop and dyno
+## 0.8.0 (2026-12-23): thirty vehicles
+
+- Twenty new vehicles, thirty in all, from ten makers with their own badges, Gallucci of Italy among them
+- Five classes (cars, light trucks, medium trucks, SUVs, exotics), each with tiers C, B, A and S. S is hardly quicker than A and costs a fortune
+- The dealer lists one class at a time. Races up to the middle of the game are closed to the highest tiers
+- The T3 three-wheeler is an exotic now and races in the street class; the S4 is now called N40
+- Racers park after the finish instead of driving in circles
+- A rival's car no longer shows its inside when it stops on top of the camera
+- More kinds of vehicles in the traffic
+
+## 0.7.0 (2026-12-23, 0f8a890): tuning shop and dyno
 
 - New shop DIALED IN: AUTO, STREET, CIRCUIT, SPRINT, DRAG and DRIFT setups, and a CUSTOM one saved with each vehicle
 - 23 settings for suspension, brakes, engine, turbo, gears and nitrous; better parts open more of them

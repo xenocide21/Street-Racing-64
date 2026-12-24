@@ -59,7 +59,7 @@ static camera_t chase(bool back, float dt)
 {
     static const struct { float dist, up, ahead, look; } V[3] = { { 5.7f, 1.95f, 4.5f, .95f }, { 8.2f, 3.0f, 5.0f, 1.0f }, { -0.75f, 1.22f, 14, 0.95f } };
     int v = view == 2 && back ? 0 : view;                 /* looking back from the bonnet: see it from in front */
-    bool tall = me.cur == V_TERRANE || me.cur == V_HAULMASTER || me.cur == V_PARCEL; float d = V[v].dist + (tall && v != 2 ? .7f : 0), sp = car.speed;
+    bool tall = VEHICLES[me.cur].kind == KIND_MEDIUM || VEHICLES[me.cur].kind == KIND_SUV || me.cur == V_SANDSTORM || me.cur == V_RIDGEBACK; float d = V[v].dist + (tall && v != 2 ? .7f : 0), sp = car.speed;
     /* swing toward where the car is going, not just where it points: a drift shows its side */
     float slide = fabsf(car.beta) < 1.5f ? car.beta * fminf(1, fmaxf(0, sp - 3) * .25f) : 0;      /* not when rolling backwards */
     float want = car.h + slide * 0.55f, e = want - cam_h; while (e > 3.14159f) e -= 6.2831853f; while (e < -3.14159f) e += 6.2831853f;

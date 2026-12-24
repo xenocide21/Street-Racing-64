@@ -9,9 +9,10 @@ at six shops. The Expansion Pak is required. Progress is saved in the cartridge'
   sponsor races run on seven layouts of 1.8 to 2.4 km. Closed roads get a red holographic fence. Each sponsor pays a bonus for
   your first win.
 - **Races**: twelve in the city. Sprints, circuits with laps, quarter-mile drag races with manual gears, and drift runs
-  against the scores to beat. Some are for the street class (cars and the light truck), some for the heavy class (SUV,
-  medium truck, van and three-wheeler), and the drift runs take anything. Many open once you have enough rep.
-- **Vehicles**: ten, all invented, from MOTOR ROW. A fully tuned first car is about level with the next one up.
+  against the scores to beat. Some are for the street class (cars, light trucks and exotics), some for the heavy class
+  (SUVs and medium trucks), and the drift runs take anything. Many have a highest tier. Many open once you have enough rep.
+- **Vehicles**: thirty from ten makers, all invented, sold at MOTOR ROW: cars, light and medium trucks, SUVs and exotics in tiers
+  C, B, A and S. Fully tuned, a vehicle is about level with one a tier up. S is about status: hardly quicker than A, and very expensive.
 - **Shops**: REDLINE (eight performance parts), WIDEBODY (kits, wings, scoops, tyres), CHROMA (paint, effects, decals,
   rims), BASSLINE (tint, neon and a stereo that plays music as you drive), MOTOR ROW and DIALED IN.
 - **Tuning**: DIALED IN sets a vehicle up for each kind of race or your own way. AUTO picks the best setup for the parts you

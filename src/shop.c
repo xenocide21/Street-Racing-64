@@ -11,7 +11,7 @@
 /* tools/gen_city.py builds them and prints these places */
 const shop_t SHOPS[NUM_SHOPS] = {
     [SHOP_PERF]   = { "REDLINE",   "PERFORMANCE SHOP", "PARTS THAT CHANGE HOW IT DRIVES", ICON_WRENCH, -212.5f, 197, { 255, 80, 60, 255 } },
-    [SHOP_DEALER] = { "MOTOR ROW", "VEHICLE DEALER",   "TEN VEHICLES IN TWO CLASSES",     ICON_CAR, 187.5f, -168, { 110, 180, 255, 255 } },
+    [SHOP_DEALER] = { "MOTOR ROW", "VEHICLE DEALER",   "THIRTY VEHICLES, TIERS C TO S",    ICON_CAR, 187.5f, -168, { 110, 180, 255, 255 } },
     [SHOP_BODY]   = { "WIDEBODY",  "BODY SHOP",        "KITS, WINGS, SCOOPS, WIDE TYRES", ICON_WING, 315.75f, 83.75f, { 255, 110, 210, 255 } },
     [SHOP_PAINT]  = { "CHROMA",    "PAINT SHOP",       "COLOURS, EFFECTS AND DECALS",     ICON_BRUSH, -340.75f, -47.25f, { 100, 255, 180, 255 } },
     [SHOP_AUDIO]  = { "BASSLINE",  "TINT AND AUDIO",   "GLASS, NEON AND A STEREO",        ICON_SPEAKER, 61.75f, 297.75f, { 175, 120, 255, 255 } },
@@ -91,6 +91,19 @@ float shop_to100(const carspec_t *s)
     for (; t < 14 && c.speed < 27.78f; t += 1 / 30.0f) car_step(&c, s, &in, 1, NULL, NULL, 1 / 30.0f);
     return t;
 }
+static const char *const TIER_NAME[] = { "", "C", "B", "A", "S" };
+/* the dealer's vehicles of one kind, C first and the cheapest first; returns how many, and where the cursor is among them */
+static int lot(int kind, int *list, int *at)
+{
+    int n = 0; *at = 0;
+    for (int v = 0; v < NUM_VEHICLES; v++) {
+        if (VEHICLES[v].kind != kind) continue;
+        int k = n++; for (; k && VEHICLES[list[k - 1]].tier * 1000000 + VEHICLES[list[k - 1]].price > VEHICLES[v].tier * 1000000 + VEHICLES[v].price; k--) list[k] = list[k - 1];
+        list[k] = v;
+    }
+    for (int k = 0; k < n; k++) if (list[k] == row) *at = k;
+    return n;
+}
 static carspec_t now, next; static float now100, next100;
 static ride_t fresh(int v) { return (ride_t){ .own = 1, .paint = (v * 5 + 7) % COUNT(PAINT) }; }
 
@@ -131,7 +144,11 @@ bool shop_step(joypad_buttons_t p, bool nitrous, int dx, int dy, float dt)
     int n = shop == SHOP_PERF ? NUM_PARTS : NUM_VEHICLES; const row_t *w = NULL;
     if (shop != SHOP_PERF && shop != SHOP_DEALER) w = rows(&n);
     if (message && (message_t -= 1 / 30.0f) <= 0) message = NULL;
-    if (dy) { row = (row + dy + n) % n; if (w) option = *field(mine(), &w[row]); sound_play(SND_MOVE); look(); }
+    if (shop == SHOP_DEALER && (dx || dy)) {
+        int list[NUM_VEHICLES], at, kind = VEHICLES[row].kind, count = lot(kind, list, &at);
+        if (dx) { lot((kind + dx + NUM_KINDS) % NUM_KINDS, list, &at); row = list[0]; } else row = list[(at + dy + count) % count];
+        sound_play(SND_MOVE); look();
+    } else if (dy) { row = (row + dy + n) % n; if (w) option = *field(mine(), &w[row]); sound_play(SND_MOVE); look(); }
     if (w && dx) { option = (option + dx + w[row].n) % w[row].n; sound_play(SND_MOVE); look(); }
     if (p.a) {
         bool done = false;
@@ -184,15 +201,18 @@ void shop_draw(void)
         }
         line = PARTS[row].line; stats(162, &now, &next);
     } else if (shop == SHOP_DEALER) {
-        for (int k = 0; k < NUM_VEHICLES; k++) {
-            int y = 35 + k * 11; const vehicle_t *v = &VEHICLES[k]; bool sel = k == row; hud_flat(); if (sel) hud_box(16, y, 164, y + 11, RGBA32(60, 90, 160, 255));
-            hud_text(F_SMALL, sel ? S_WHITE : S_DIM, ALIGN_LEFT, 20, y + 8, v->model);
-            if (k == me.cur) sprintf(b, "YOURS"); else if (me.ride[k].own) sprintf(b, "OWNED"); else if (me.rep < v->rep) sprintf(b, "REP %d", v->rep); else ui_money(b, v->price);
-            hud_text(F_SMALL, me.ride[k].own ? S_BLUE : me.rep >= v->rep && me.cash >= v->price ? S_GREEN : S_RED, ALIGN_RIGHT, 161, y + 8, b);
+        static const uint8_t TINT_[] = { S_WHITE, S_WHITE, S_GREEN, S_BLUE, S_GOLD };
+        const vehicle_t *v = &VEHICLES[row]; int list[NUM_VEHICLES], at, n = lot(v->kind, list, &at), top = CLAMP(at - 3, 0, n > 7 ? n - 7 : 0);
+        sprintf(b, "< %s >", KIND_NAME[v->kind]); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 20, 42, b); sprintf(b, "%d OF %d", at + 1, n); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 161, 42, b);
+        for (int q = 0; q < 7 && top + q < n; q++) {
+            int k = list[top + q], y = 47 + q * 11; const vehicle_t *w = &VEHICLES[k]; bool sel = k == row; hud_flat(); if (sel) hud_box(16, y, 164, y + 11, RGBA32(60, 90, 160, 255));
+            hud_text(F_SMALL, TINT_[w->tier], ALIGN_LEFT, 20, y + 8, TIER_NAME[w->tier]); hud_text(F_SMALL, sel ? S_WHITE : S_DIM, ALIGN_LEFT, 30, y + 8, w->model);
+            if (k == me.cur) sprintf(b, "YOURS"); else if (me.ride[k].own) sprintf(b, "OWNED"); else if (me.rep < w->rep) sprintf(b, "REP %d", w->rep); else ui_money(b, w->price);
+            hud_text(F_SMALL, me.ride[k].own ? S_BLUE : me.rep >= w->rep && me.cash >= w->price ? S_GREEN : S_RED, ALIGN_RIGHT, 161, y + 8, b);
         }
-        const vehicle_t *v = &VEHICLES[row]; sprintf(b, "%s  %s", v->make, v->kind); line = b; hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 20, 154, line);
-        hud_text(F_SMALL, v->cls == CLASS_HEAVY ? S_RED : S_BLUE, ALIGN_LEFT, 20, 164, v->cls == CLASS_HEAVY ? "HEAVY CLASS" : "STREET CLASS"); line = "";
-        stats(168, &next, &next); if (me.ride[row].own) act = row == me.cur ? "B: LEAVE" : "A: DRIVE IT    B: LEAVE";
+        ui_badge(v->make, 20, 128); hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 58, 139, MAKE_NAME[v->make]); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 58, 149, v->body);
+        bool heavy = vehicle_class(row) == CLASS_HEAVY; hud_text(F_SMALL, heavy ? S_RED : S_BLUE, ALIGN_LEFT, 58, 158, heavy ? "HEAVY CLASS" : "STREET CLASS");
+        stats(168, &next, &next); if (me.ride[row].own) act = row == me.cur ? "B: LEAVE" : "A: DRIVE IT    B: LEAVE"; else act = "A: BUY  < >: CLASS  B: LEAVE";
     } else {
         int n; const row_t *w = rows(&n);
         for (int k = 0; k < n; k++) {
