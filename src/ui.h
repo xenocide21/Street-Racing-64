@@ -5,4 +5,6 @@
 bool ui_draw(const car_t *c, bool paused);              /* true: the dials are not wanted */
 void ui_minimap(int x, int y, int size, int s0, int t0);        /* routes and places; s0, t0: the map pixel in its top left */
 void ui_fade(void);
+const char *ui_money(char *b, int v);
+const char *ui_rank(float rank);         /* a letter for the driver rank */
 #endif

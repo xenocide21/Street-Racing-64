@@ -16,12 +16,14 @@ typedef struct {
     float brake;            /* braking, in g */
     float drag;             /* air drag, N per (m/s)^2 */
     float nitro;            /* extra force, N */
+    float shift;            /* seconds a gear change takes */
+    float stiff;            /* how little the body leans; 1 is stock */
 } carspec_t;
 
 enum { TUNE_STOCK, TUNE_STREET, TUNE_MAX, NUM_TUNES };
 extern const carspec_t CAR_TUNES[NUM_TUNES];
 
-typedef struct { float steer, throttle, brake; bool handbrake, nitro; } carinput_t;     /* steer: +1 is left */
+typedef struct { float steer, throttle, brake; bool handbrake, nitro, manual, up; } carinput_t;     /* steer: +1 is left; manual: up changes gear, once a press */
 
 typedef struct {
     float x, z, h;          /* position, heading */
@@ -40,9 +42,16 @@ typedef struct {
     float slip;             /* 0..1: how hard the rear tyres are sliding */
     float speed;            /* m/s along the ground */
     float drift_time, drift_score, drift_end;   /* the drift under way; seconds since the last one ended */
+    float boost;            /* seconds left of the kick from a perfect launch or gear change */
+    int   call; float call_t;   /* how the last manual change went (CALL_...), and seconds since */
     float hit;              /* strength of the last knock, decays */
     float hx, hz;           /* where it was */
 } car_t;
+
+enum { CALL_NONE, CALL_PERFECT, CALL_EARLY, CALL_LATE };
+#define LAUNCH_LO .58f       /* revs for a perfect launch, as a share of the red line */
+#define LAUNCH_HI .76f
+void car_call(car_t *c, int call);
 
 /* true if a disc at (x, z) touches something solid; gives the push-out normal and depth */
 typedef bool (*car_collide_fn)(float x, float z, float rad, float *nx, float *nz, float *depth);

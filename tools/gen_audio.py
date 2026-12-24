@@ -4,8 +4,8 @@ import os, wave
 import numpy as np
 SR = 22050; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "audio"); rng = np.random.default_rng(64)
 
-def save(name, x, peak=.85):
-    x = x / np.abs(x).max() * peak; w = wave.open(os.path.join(OUT, name + ".wav"), "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype("<i2").tobytes()); w.close()
+def save(name, x, peak=.85, sr=SR):
+    x = x / np.abs(x).max() * peak; w = wave.open(os.path.join(OUT, name + ".wav"), "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((x * 32767).astype("<i2").tobytes()); w.close()
 def spec(x, g): f = np.fft.rfftfreq(len(x), 1 / SR); return np.fft.irfft(np.fft.rfft(x) * g(f), len(x))
 def lp(fc, n=2): return lambda f: 1 / np.sqrt(1 + (f / fc) ** (2 * n))
 def hp(fc, n=2): return lambda f: 1 / np.sqrt(1 + (fc / np.maximum(f, 1e-3)) ** (2 * n))
@@ -46,4 +46,26 @@ rat = mix([(k * .035, spec(rng.standard_normal(500), lambda f: hp(1800)(f)) * np
 save("buy", mix([(0, rat / np.abs(rat).max() * .8), (.17, note(2093, .4, k=9)), (.24, note(2637, .5, k=8))], .75), .6)
 saw = (1, .5, .33, .25, .2, .16); save("win", mix([(0, note(523, .16, k=4, h=saw)), (.13, note(659, .16, k=4, h=saw)), (.26, note(784, .16, k=4, h=saw)), (.39, note(1047, .8, k=2.6, h=saw)), (.39, note(784, .8, k=2.6, h=saw)), (.39, note(659, .8, k=2.6, h=saw))], 1.2), .7)
 save("lose", mix([(0, note(392, .22, k=4, h=saw)), (.18, note(330, .22, k=4, h=saw)), (.36, note(262, .7, k=3, h=saw))], 1.1), .6)
+# ---- the car stereo: eight bars of night-drive house at 122 bpm, one seamless loop, kept at 14.7 kHz to save memory
+beat = 60 / 122; step = beat / 4; N = int(round(32 * beat * SR / 12)) * 12; song = np.zeros(N)
+def put(at, y, g):
+    i = int(at * SR) % N; idx = (i + np.arange(len(y))) % N; np.add.at(song, idx, y * g)
+def tone(f, d, cut, k, det=.004):
+    t = np.arange(int(SR * d)) / SR; x = sum(((f * m * t + p) % 1) * 2 - 1 for m, p in ((1, 0), (1 + det, .3), (1 - det, .6))); y = np.fft.irfft(np.fft.rfft(x, len(x) * 2) * lp(cut)(np.fft.rfftfreq(len(x) * 2, 1 / SR)))[:len(x)]
+    return y * np.minimum(t / .004, 1) * np.exp(-t * k) * np.minimum((d - t) / .01, 1)
+hz = lambda n: 440 * 2 ** ((n - 69) / 12); t = np.arange(int(SR * .3)) / SR
+kick = np.sin(2 * np.pi * (48 * t + 9 * (1 - np.exp(-t * 28)))) * np.exp(-t * 9); t2 = np.arange(int(SR * .2)) / SR
+clap = spec(rng.standard_normal(len(t2)), lambda f: res(1500, 1.2)(f) * hp(700)(f)) * (np.exp(-t2 * 22) + .6 * np.exp(-((t2 - .02) / .004) ** 2)); clap /= np.abs(clap).max()
+hat = lambda k: (lambda x: x / np.abs(x).max())(spec(rng.standard_normal(2600), hp(5200)) * np.exp(-np.arange(2600) / SR * k))
+CH = [(45, (57, 60, 64, 67)), (41, (57, 60, 65, 69)), (48, (55, 60, 64, 67)), (43, (55, 59, 62, 67))] * 2
+for bar, (root, chord) in enumerate(CH):
+    b0 = bar * 4 * beat
+    for q in range(4): put(b0 + q * beat, kick, 1.0); put(b0 + (q + .5) * beat, hat(26), .20)
+    for q in (1, 3): put(b0 + q * beat, clap, .42)
+    for q in range(16):
+        if q % 4 == 3 or q % 8 == 6: put(b0 + q * step, hat(70), .10)
+        if q % 4 != 0: put(b0 + q * step, tone(hz(root - 12 + (12 if q in (7, 14) else 0)), step * .95, 420, 5), .36)
+        n = chord[(q * 3 + bar) % 4] + (12 if (q + bar) % 5 == 0 else 0); put(b0 + q * step, tone(hz(n + 12), step * 1.8, 1500 + 160 * bar, 9), .085)
+    for n in chord: put(b0 + 1.5 * step, tone(hz(n), step * 5, 1300, 3.2), .10); put(b0 + 9.5 * step, tone(hz(n), step * 5, 1300, 3.2), .10)
+F = np.fft.rfft(np.tanh(song * 1.1)); M = N * 2 // 3; M -= M % 2; save("radio", np.fft.irfft(F[:M // 2 + 1], M), .8, SR * 2 // 3)
 print("sounds:", len(os.listdir(OUT)))

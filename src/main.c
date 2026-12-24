@@ -20,11 +20,7 @@ static volatile struct { uint32_t magic[2], n; float v[24]; } tele __attribute__
 static car_t car;
 static int view;
 static float cam_h, cam_x, cam_z, cam_y, fov, shake;
-static const color_t PAINTS[] = { { 235, 70, 20, 255 }, { 30, 90, 230, 255 }, { 225, 228, 236, 255 }, { 120, 20, 190, 255 }, { 250, 200, 20, 255 }, { 20, 170, 110, 255 }, { 28, 30, 40, 255 } };
-static const char *const PAINT_NAME[] = { "SUNSET ORANGE", "HARBOUR BLUE", "PEARL", "ULTRAVIOLET", "SIGNAL YELLOW", "JADE", "MIDNIGHT" };
-#define NPAINT (int)(sizeof PAINTS / sizeof PAINTS[0])
-
-/* for tests: make DEFS="-DSTART_AT=0 -DCASH=9000 -DAUTOPILOT" starts at the first place on the map with that much
+/* for tests: make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT" starts at the first place on the map with that much
    money, and has the computer drive the player's car in races */
 static void start(void)
 {
@@ -56,7 +52,7 @@ static camera_t chase(bool back, float dt)
 {
     static const struct { float dist, up, ahead, look; } V[3] = { { 5.7f, 1.95f, 4.5f, .95f }, { 8.2f, 3.0f, 5.0f, 1.0f }, { -0.75f, 1.22f, 14, 0.95f } };
     int v = view == 2 && back ? 0 : view;                 /* looking back from the bonnet: see it from in front */
-    float d = V[v].dist, sp = car.speed;
+    bool tall = me.cur == V_TERRANE || me.cur == V_HAULMASTER || me.cur == V_PARCEL; float d = V[v].dist + (tall && v != 2 ? .7f : 0), sp = car.speed;
     /* swing toward where the car is going, not just where it points: a drift shows its side */
     float slide = fabsf(car.beta) < 1.5f ? car.beta * fminf(1, fmaxf(0, sp - 3) * .25f) : 0;      /* not when rolling backwards */
     float want = car.h + slide * 0.55f, e = want - cam_h; while (e > 3.14159f) e -= 6.2831853f; while (e < -3.14159f) e += 6.2831853f;
@@ -75,7 +71,7 @@ static camera_t chase(bool back, float dt)
     float f = 1.02f + fminf(sp, 70) * 0.0042f + (car.nitro_on ? .16f : 0); fov += (f - fov) * fminf(1, 5 * dt);
     shake = fminf(1, fmaxf(shake - dt * 3, car.hit * .06f)); float q = shake * .10f + (car.nitro_on ? .012f : 0) + fmaxf(0, sp - 45) * .0004f;
     float jx = ((rand() & 255) / 128.0f - 1) * q, jy = ((rand() & 255) / 128.0f - 1) * q;
-    return (camera_t){ cam_x + jx, V[v].up + lift + car.y + jy, cam_z, car.x + s * ahead + jx, V[v].look + car.y + jy * 2, car.z + c * ahead, fov, view == 2 ? 0 : car.roll * -.25f };
+    return (camera_t){ cam_x + jx, V[v].up + (tall ? .5f : 0) + lift + car.y + jy, cam_z, car.x + s * ahead + jx, V[v].look + car.y + jy * 2, car.z + c * ahead, fov, view == 2 ? 0 : car.roll * -.25f };
 }
 
 int main(void)
@@ -89,7 +85,7 @@ int main(void)
     rdpq_init(); joypad_init(); timer_init();
     t3d_init((T3DInitParams){});         /* before anything records Tiny3D commands */
     city_load(); render_init(); hud_init(); sound_init();
-    game_init(); me.paint %= NPAINT;
+    game_init();
     start(); traffic_init(TRAFFIC, 22); fov = 1.05f;
 
     static drawcar_t cars[RACERS + MAX_TRAFFIC];
@@ -97,7 +93,8 @@ int main(void)
 #ifdef AUTOBENCH
     bench_start();                      /* make BENCH=1: goes straight into the benchmark */
 #endif
-    float acc = 0, time = 0, blur = 0, repaint = 0; uint32_t prev = get_ticks_us();
+    bool lined_up = false;
+    float acc = 0, time = 0, blur = 0; uint32_t prev = get_ticks_us();
     for (;;) {
         uint32_t now = get_ticks_us(); float dt = fminf((now - prev) * 1e-6f, 0.1f); prev = now;
         joypad_poll();
@@ -116,12 +113,12 @@ int main(void)
         }
         if (p.l) hi.perf = !hi.perf;
         if (!menu && p.c_up) view = (view + 1) % 3;
-        if (game.mode == G_FREE && !hi.paused && (p.d_left || p.d_right)) { me.paint = (me.paint + (p.d_right ? 1 : NPAINT - 1)) % NPAINT; hi.note = PAINT_NAME[me.paint]; hi.note_t = 1.6f; repaint = 3; }
-        if (repaint > 0 && (repaint -= dt) <= 0) save_store();          /* once the player has settled on one */
+        if (!menu && !hi.paused && p.d_up && me.ride[me.cur].stereo) { me.radio ^= 1; hi.note = me.radio ? "STEREO ON" : "STEREO OFF"; hi.note_t = 1.4f; }
         const carspec_t *spec = bench_scene() >= 0 ? &CAR_TUNES[TUNE_STOCK] : &game.spec;
         carinput_t in = { .steer = -stick(j.stick_x), .throttle = j.btn.a, .brake = j.btn.b, .handbrake = j.btn.z, .nitro = j.btn.r };
         if (menu) in = (carinput_t){ 0 };
-        const bool racing = race.state != RACE_OFF, grid = race.state == RACE_GRID;
+        const bool racing = race.state != RACE_OFF, grid = race.state == RACE_GRID, drag = racing && EVENTS[race.event].type == RT_DRAG;
+        if (drag) { in.manual = true; in.handbrake = false; in.up = p.z; }
 
         if (!still) {
             time += dt; hi.note_t -= dt;
@@ -132,35 +129,47 @@ int main(void)
                 if (racing) race_autopilot(&in);
 #endif
                 if (game.mode == G_RESULTS || bench_race()) race_autopilot(&in);
-                if (grid) { car.rpm += (900 + 5200 * in.throttle - car.rpm) * fminf(1, 6 * dt); acc = 0; }        /* rev all you like */
-                else for (acc += dt; acc >= STEP; acc -= STEP) {
+                if (grid) { car.rpm += (900 + (drag ? spec->redline : 5200) * in.throttle - car.rpm) * fminf(1, (drag ? 1.7f : 6) * dt); acc = 0; lined_up = true; }        /* rev all you like */
+                else {
+                    if (lined_up && drag) { float t = car.rpm / spec->redline; car_call(&car, t < LAUNCH_LO ? CALL_EARLY : t > LAUNCH_HI ? CALL_LATE : CALL_PERFECT); if (car.call == CALL_LATE) car.shift = .35f; }      /* too much: the wheels spin */
+                    lined_up = false;
+                }
+                if (!grid) for (acc += dt; acc >= STEP; acc -= STEP) {
                     int g = city_ground(car.x, car.z);
                     car_step(&car, spec, &in, g == 2 ? .74f : 1, g ? .125f : 0, city_collide, STEP);
+                    in.up = false;
                 }
             }
             static float others[MAX_TRAFFIC][2]; int nother = 0;
             if (racing) { traffic_positions(others, &nother); race_step(dt, (const float (*)[2])others, nother); }
             car_t *who[RACERS] = { &car }; const carspec_t *what[RACERS] = { spec }; int nwho = 1;
-            if (racing) for (int k = 1; k < RACERS; k++) { who[nwho] = race.r[k].c; what[nwho++] = race.r[k].spec; }
+            if (racing) for (int k = 1; k < race.nr; k++) { who[nwho] = race.r[k].c; what[nwho++] = race.r[k].spec; }
             traffic_step(who, what, nwho, dt);
             smoke_and_marks(&in, dt); fx_step(dt);
         }
         blur += ((car.nitro_on && car.speed > 12 ? 1 : fminf(.55f, fmaxf(0, car.speed - 52) * .03f)) - blur) * fminf(1, 6 * dt);
         sound_car(&car, spec, in.throttle, hi.paused || still);
         const car_t *closest = NULL; float cd = 60;
-        if (racing && !still) for (int k = 1; k < RACERS; k++) { float d = hypotf(race.r[k].c->x - car.x, race.r[k].c->z - car.z); if (d < cd) { cd = d; closest = race.r[k].c; } }
+        if (racing && !still) for (int k = 1; k < race.nr; k++) { float d = hypotf(race.r[k].c->x - car.x, race.r[k].c->z - car.z); if (d < cd) { cd = d; closest = race.r[k].c; } }
         sound_rival(closest, cd, closest ? CLAMP(((closest->z - car.z) * sinf(cam_h) - (closest->x - car.x) * cosf(cam_h)) / (cd + 4), -1, 1) : 0);
+        sound_radio(me.radio && !hi.paused && game.mode != G_SHOP ? .09f + .055f * me.ride[me.cur].stereo : game.mode == G_SHOP ? .16f : 0);
         mixer_try_play();
 
         camera_t cam; if (!game_camera(&car, get_ticks_us() * 1e-6f, &cam)) cam = chase(j.btn.c_down && !menu, dt);
         int n = 0;
-        cars[n++] = (drawcar_t){ .model = MODEL_COUPE, .x = car.x, .y = car.y, .z = car.z, .h = car.h, .pitch = car.pitch, .roll = car.roll, .steer = car.steer, .spin_f = car.spin_f, .spin_r = car.spin_r,
-                                 .paint = PAINTS[me.paint], .brake = in.brake || in.handbrake, .nitro = car.nitro_on, .player = true, .beam = .62f };
-        static const color_t RIVAL[RACERS - 1] = { { 40, 220, 120, 255 }, { 210, 40, 200, 255 }, { 240, 240, 250, 255 } };
-        if (racing) for (int k = 1; k < RACERS; k++) {
-            const car_t *c = race.r[k].c; const carinput_t *q = &race.r[k].in;
-            cars[n++] = (drawcar_t){ .model = MODEL_COUPE, .x = c->x, .y = c->y, .z = c->z, .h = c->h, .pitch = c->pitch, .roll = c->roll, .steer = c->steer, .spin_f = c->spin_f, .spin_r = c->spin_r,
-                                     .paint = RIVAL[k - 1], .brake = q->brake > 0 || q->handbrake, .nitro = c->nitro_on, .beam = .45f };
+        static look_t mine, theirs[RACERS]; static int styled = -1; int veh = me.cur; ride_t ride = me.ride[me.cur];
+        if (game.mode == G_SHOP) shop_preview(&veh, &ride);
+        look_of(&mine, &ride);
+        cars[n++] = (drawcar_t){ .veh = veh, .look = &mine, .x = car.x, .y = car.y, .z = car.z, .h = car.h, .pitch = car.pitch, .roll = car.roll, .steer = car.steer, .spin_f = car.spin_f, .spin_r = car.spin_r,
+                                 .brake = in.brake || in.handbrake, .nitro = car.nitro_on, .player = true, .beam = .62f };
+        if (!racing) styled = -1;
+        else {
+            if (styled != race.event) { styled = race.event; for (int k = 1; k < race.nr; k++) look_random(&theirs[k], race.event * 131 + k * 977, 1 + (EVENTS[race.event].need > 60) + (EVENTS[race.event].need > 140)); if (race.event == DUEL) theirs[1] = game.rival; }
+            for (int k = 1; k < race.nr; k++) {
+                const car_t *c = race.r[k].c; const carinput_t *q = &race.r[k].in;
+                cars[n++] = (drawcar_t){ .veh = race.r[k].veh, .look = &theirs[k], .x = c->x, .y = c->y, .z = c->z, .h = c->h, .pitch = c->pitch, .roll = c->roll, .steer = c->steer, .spin_f = c->spin_f, .spin_r = c->spin_r,
+                                         .brake = q->brake > 0 || q->handbrake, .nitro = c->nitro_on, .beam = .45f };
+            }
         }
         n += traffic_draw(cars + n);
         render_scene(&cam, cars, n, time, blur);

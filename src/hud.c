@@ -93,11 +93,11 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, cx, cy + 34, "KM/H");
     sprintf(b, "%s", c->gear == 0 ? "R" : (char[]){ '0' + c->gear, 0 }); hud_text(F_HEAD, c->rpm > s->redline * .92f ? S_RED : S_BLUE, ALIGN_CENTER, cx, cy + 5, b);
 
-    if (c->drift_score > 20 && c->drift_end < 2.2f) {
+    if (c->drift_score > 20 && c->drift_end < 2.2f && !(game.mode == G_RACE && race.lost)) {
         hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 92, c->drift_end > 0 ? "NICE DRIFT" : "DRIFT");
         sprintf(b, "%d", (int)c->drift_score); hud_text(F_BIG, S_WHITE, ALIGN_CENTER, 160, 116, b);
     }
-    if (i->note && i->note_t > 0 && bench_scene() < 0 && !bench_done() && game.near < 0 && game.mode == G_FREE) hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 74, i->note);
+    if (i->note && i->note_t > 0 && !game.duel && bench_scene() < 0 && !bench_done() && game.near < 0 && game.mode == G_FREE) hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 74, i->note);
     if (i->perf) {
         sprintf(b, "%.1f FPS  CPU %.1f  GRAPHICS %.1f MS", i->fps, i->cpu_ms, i->gpu_ms); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 18, 132, b);
         sprintf(b, "CHUNKS %d+%d  MESHES %d  SPRITES %d  DETAIL %d%%", rstats.chunks, rstats.reflected, rstats.meshes, rstats.sprites, (int)(rstats.detail * 100)); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 18, 142, b);
@@ -106,8 +106,8 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
         hud_flat(); hud_box(38, 40, 306, 200, RGBA32(6, 8, 20, 205)); hud_box(38, 40, 306, 42, RGBA32(90, 200, 255, 255));
         hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 62, "STREET RACING 64");
         bool racing = game.mode == G_RACE;
-        const char *const L[][2] = { { "A", "GAS" }, { "B", "BRAKE / REVERSE" }, { "Z", "HANDBRAKE: TAP IN A TURN TO DRIFT" }, { "R", "NITROUS" }, { "C LEFT", "CITY MAP: PICK A RACE OR A SHOP" }, { "C RIGHT", "ENTER A RACE OR A SHOP" },
-            { "C UP / DOWN", "CAMERA / LOOK BACK" }, { "D LEFT/RIGHT", "PAINT" }, { "L", "FRAME COUNTER" }, { "HERE: B", racing ? "LEAVE THE RACE" : "BACK TO THE START" }, { "HERE: Z", racing ? "BACK ON THE ROUTE" : "RUN THE BENCHMARK" } };
+        const char *const L[][2] = { { "A", "GAS" }, { "B", "BRAKE / REVERSE" }, { "Z", "HANDBRAKE, FOR DRIFTS. DRAG: SHIFT UP" }, { "R", "NITROUS" }, { "C LEFT", "CITY MAP: PICK A RACE OR A SHOP" }, { "C RIGHT", "ENTER A PLACE, CHALLENGE A RIVAL" },
+            { "C UP / DOWN", "CAMERA / LOOK BACK" }, { "D-PAD UP", "STEREO ON OR OFF, ONCE YOU HAVE ONE" }, { "L", "FRAME COUNTER" }, { "HERE: B", racing ? "LEAVE THE RACE" : "BACK TO THE START" }, { "HERE: Z", racing ? "BACK ON THE ROUTE" : "RUN THE BENCHMARK" } };
         for (int k = 0; k < 11; k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 80 + k * 11, L[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 124, 80 + k * 11, L[k][1]); }
     }
     if (bench_scene() >= 0) {

@@ -19,7 +19,9 @@ AVE_X, AVE_Z = 3, 3
 NX, NZ = len(XS), len(ZS)
 R = 62.0                                                  # ring road corner radius
 WALK, CURB = 5.0, 0.125
-PARKING, PARK = {(4, 1), (1, 4)}, {(2, 4)}
+# a shop stands in the middle of its lot, facing north: texture, colour of its light. src/game.c has the markers
+SHOPS = {(1, 4): ("garage", (255, 60, 45)), (4, 1): ("dealer", (90, 170, 255)), (5, 3): ("body", (255, 90, 200)), (0, 2): ("chroma", (80, 255, 170)), (3, 5): ("bassline", (150, 90, 255))}
+PARKING, PARK = set(SHOPS), {(2, 4)}
 def hwx(i): return 11.0 if i in (0, NX - 1, AVE_X) else 7.5
 def hwz(j): return 11.0 if j in (0, NZ - 1, AVE_Z) else 7.5
 def is_corner(i, j): return i in (0, NX - 1) and j in (0, NZ - 1)
@@ -179,17 +181,16 @@ def pavement(ch, x0, z0, x1, z1, sides, y=CURB):
         p, q = {"s": ((x0, z1), (x1, z1)), "e": ((x1, z1), (x1, z0)), "n": ((x1, z0), (x0, z0)), "w": ((x0, z0), (x0, z1))}[s]
         L = abs(p[0] - q[0]) + abs(p[1] - q[1]); wall(ch, "flat", p, q, 0, y, (0, 0, 0, 0), (110, 110, 116), (180, 180, 186), n=max(1, int(L / 18)))
 
-GARAGE = (1, 4)                              # the performance shop's lot; src/game.c has its marker
-def garage(ch, xm):
-    """the performance shop: three lit bays under a long sign, facing north over its forecourt"""
-    x0, x1, z0, z1, h, W3 = xm - 24, xm + 24, 208.0, 230.0, 8.0, (255, 255, 255); T = (190, 196, 214); D = (120, 124, 140)
-    wall(ch, "garage", (x1, z0), (x0, z0), 0, h, (0, 192, 0, 31.5), W3, W3, (0, 0), n=3)
+def garage(ch, xm, zm, tex, col):
+    """a shop: three lit bays under a long sign, facing north over its forecourt"""
+    x0, x1, z0, z1, h, W3 = xm - 24, xm + 24, zm + 10.5, zm + 32.5, 8.0, (255, 255, 255); T = (190, 196, 214); D = (120, 124, 140); hot = tuple(min(255, int(c * .7 + 80)) for c in col)
+    wall(ch, tex, (x1, z0), (x0, z0), 0, h, (0, 192, 0, 31.5), W3, W3, (0, 0), n=3)
     for p, q in (((x0, z0), (x0, z1)), ((x0, z1), (x1, z1)), ((x1, z1), (x1, z0))): wall(ch, "conc", p, q, 0, h, (0, round((abs(p[0] - q[0]) + abs(p[1] - q[1])) / 4) * 16, 30, 62), T, D, (1, .3), n=2)
     a, b, y = (x1 + .4, z0 - 2.6), (x0 - .4, z0 - 2.6), h - 2.6      # a canopy with a red edge
     ch.mesh("flat").quad(V(a[0], y, a[1], c=(60, 60, 70), lit=.5), V(b[0], y, b[1], c=(60, 60, 70), lit=.5), V(b[0], y, z0, c=(150, 150, 165), lit=.5), V(a[0], y, z0, c=(150, 150, 165), lit=.5))
-    wall(ch, "flat", a, b, y - .1, y + .35, (0, 0, 0, 0), (255, 50, 40), (255, 90, 70), (0, 0))
+    wall(ch, "flat", a, b, y - .1, y + .35, (0, 0, 0, 0), col, hot, (0, 0))
     for k in range(3):
-        x = x0 + 8 + 16 * k; light(x, 2.6, z0 - 2.5, (225, 238, 255), 1.5, 9); light(x, 4, z0 - 7, (255, 90, 70), .7, 9); ch.glows.append((x, y - .2, z0 - 2.4, (235, 242, 255), 3.0, 0))
+        x = x0 + 8 + 16 * k; light(x, 2.6, z0 - 2.5, (225, 238, 255), 1.5, 9); light(x, 4, z0 - 7, hot, .7, 9); ch.glows.append((x, y - .2, z0 - 2.4, (235, 242, 255), 3.0, 0))
     for x in (x0 - 3, x1 + 3):              # tyre stacks
         for dx, dz in ((0, 0), (1.0, .3)):
             for ax, az in ((.42, 0), (0, .42)): ch.mesh("flat", True).quad(V(x - ax + dx, 0, z0 - az + dz, c=(26, 26, 30)), V(x + ax + dx, 0, z0 + az + dz, c=(26, 26, 30)), V(x + ax + dx, 1.3, z0 + az + dz, c=(54, 54, 60)), V(x - ax + dx, 1.3, z0 - az + dz, c=(54, 54, 60)))
@@ -204,7 +205,7 @@ def block(i, j):
         for a, b in ((z0, z0 + 6), (z1 - 6, z1)): ground(ch, "bays", x0, a, x1, b, 0, 11, uv=lambda x, z: ((x - x0) * 11.85, (z - z0) * 4) )
         for fx in (.25, .75):
             for fz in (.3, .7): lamp(ch, x0 + (x1 - x0) * fx, z0 + (z1 - z0) * fz, 1 if fx < .5 else -1, 0, 1.5, 9)
-        if (i, j) == GARAGE: garage(Chunk("garage"), cxm)
+        garage(Chunk(f"shop{i}{j}"), cxm, czm, *SHOPS[i, j]); print("shop", SHOPS[i, j][0], "marker", cxm, czm - .5)
         return
     if (i, j) in PARK:
         ch = Chunk(f"park{i}{j}"); pavement(ch, x0, z0, x1, z0 + WALK, "n"); pavement(ch, x0, z1 - WALK, x1, z1, "s")
@@ -328,7 +329,7 @@ for i in range(NX):
             for sx, sz, c in ((1, 1, (60, 255, 150)), (-1, -1, (60, 255, 150)), (1, -1, (255, 60, 50)), (-1, 1, (255, 60, 50))):
                 x, z = XS[i] + sx * (w + .6), ZS[j] + sz * (d + .6); m = ch.mesh("flat", True); k = (60, 60, 66)
                 for ax, az in ((.08, 0), (0, .08)): m.quad(V(x - ax, 0, z - az, c=k, lit=.4), V(x + ax, 0, z + az, c=k, lit=.4), V(x + ax, 4.6, z + az, c=k, lit=.4), V(x - ax, 4.6, z - az, c=k, lit=.4))
-                ch.glows.append((x, 4.4, z, c, 1.5, 3)); light(x, 3.5, z, c, .5, 4); circles.append((x, z, .2))
+                ch.glows.append((x, 4.4, z, (i, j, 0), 1.5, 3 if sx * sz > 0 else 4)); light(x, 3.5, z, c, .5, 4); circles.append((x, z, .2))
 for i in range(NX - 1):
     for j in range(NZ - 1): block(i, j)
 rim()

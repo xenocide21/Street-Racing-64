@@ -23,4 +23,9 @@ int  city_ground(float x, float z);                 /* 0 road, 1 pavement, 2 gra
 float city_half_x(int i);                           /* half width of a north-south street */
 float city_half_z(int j);
 bool city_corner(int i, int j);
+
+/* the traffic lights */
+enum { SIGNAL_STOP, SIGNAL_AMBER, SIGNAL_GO };
+extern float signal_time;                           /* seconds; the traffic winds it on */
+int signal_at(int i, int j, bool alongx);           /* what drivers going that way see at a junction; always GO where there are none */
 #endif

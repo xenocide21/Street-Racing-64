@@ -4,11 +4,17 @@
 #include <t3d/t3d.h>
 #include "car.h"
 
-enum { MODEL_COUPE, MODEL_COUPE_LO, MODEL_SEDAN, MODEL_VAN, MODEL_WHEEL };
+/* what the shops did to a vehicle, ready to draw */
+typedef struct {
+    color_t paint, paint2;      /* the second shows at a glancing angle; the same for plain paint */
+    color_t decal_col, rims, tint, neon;        /* neon: alpha 0 for none */
+    uint8_t decal, kit, wing, scoop, wide;      /* 0 for none */
+} look_t;
 
 typedef struct {
-    int model; float x, y, z, h, pitch, roll, steer, spin_f, spin_r;
-    color_t paint; bool brake, nitro, player; float beam;
+    int veh; const look_t *look; bool far;      /* far: always the cheap model, for traffic */
+    float x, y, z, h, pitch, roll, steer, spin_f, spin_r;
+    bool brake, nitro, player; float beam;
 } drawcar_t;
 
 typedef struct { float x, y, z, tx, ty, tz, fov, roll; } camera_t;
@@ -23,9 +29,9 @@ void fx_smoke(float x, float y, float z, float vx, float vy, float vz, float siz
 void fx_skid(int wheel, float x, float z, float dx, float dz, float strength, float y);   /* wheel 0/1; strength 0 lifts the pen */
 void fx_step(float dt);
 
-/* holograms: a column of light with an icon (a place to stop), a gate across the road, arrows at a turn */
-enum { HOLO_PLACE, HOLO_GATE, HOLO_ARROWS };
-enum { ICON_FLAGS, ICON_WRENCH, ICON_CHEVRON, ICON_CHEQUERS };
+/* holograms: a column of light with an icon (a place to stop), a gate across the road, arrows at a turn, a tag over a car */
+enum { HOLO_PLACE, HOLO_GATE, HOLO_ARROWS, HOLO_TAG };
+enum { ICON_FLAGS, ICON_WRENCH, ICON_CHEVRON, ICON_CHEQUERS, ICON_LOOP, ICON_TREE, ICON_SLIDE, ICON_DUEL, ICON_CAR, ICON_BRUSH, ICON_SPEAKER, ICON_WING };      /* four to a picture: icons, icons2, icons3 */
 typedef struct { int kind, icon; float x, z, h, half; bool left; uint8_t r, g, b; } holo_t;      /* arrows: pointing left */
 void render_holos(const holo_t *h, int n);      /* what the next frames show; the array must stay put */
 

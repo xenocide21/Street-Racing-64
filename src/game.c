@@ -12,50 +12,57 @@
 
 game_t game;
 place_t places[NUM_PLACES];
-const part_t PARTS[NUM_PARTS] = {
-    [PART_ENGINE]  = { "ENGINE",  "MORE POWER AND MORE REVS",      { 1000, 2600, 6000 } },
-    [PART_TURBO]   = { "TURBO",   "POWER AND TOP SPEED",  { 1200, 3000, 7000 } },
-    [PART_TYRES]   = { "TYRES",   "FASTER THROUGH EVERY CORNER",   { 800, 2200, 5000 } },
-    [PART_BRAKES]  = { "BRAKES",  "BRAKE LATER",                   { 500, 1400, 3200 } },
-    [PART_WEIGHT]  = { "WEIGHT",  "LIGHTER DOES IT ALL BETTER", { 700, 1900, 4400 } },
-    [PART_NITROUS] = { "NITROUS", "A HARDER KICK",                 { 900, 2400, 5200 } },
-};
+const char *const CLASS_NAME[4] = { "", "STREET CLASS", "HEAVY CLASS", "ANY CLASS" };
 /* what each place pays, as a share of the prize */
 static const float SHARE[RACERS] = { 1, .5f, .25f, .1f };
 
 static enum { DO_NOTHING, DO_RACE, DO_SHOP, DO_LEAVE_SHOP, DO_CITY } wait_for;       /* happens when the screen is black */
-static int race_event; static bool fading;
+static int race_event; static bool fading; static unsigned duel_seed = 7;
 
-static carspec_t spec_of(const uint8_t *l)
+static int my_class(void) { return VEHICLES[me.cur].cls; }
+bool game_may_enter(int e) { return me.rep >= EVENTS[e].need && (EVENTS[e].cls & my_class()); }
+
+/* a new rival joins the traffic: who it is follows from the seed, so the race later gets the same one */
+static void new_rival(const car_t *car)
 {
-    const float k = 1.0f / MAX_LEVEL;
-    return spec_mix((l[PART_ENGINE] * .55f + l[PART_TURBO] * .45f) * k, l[PART_TYRES] * k, l[PART_BRAKES] * k, l[PART_WEIGHT] * k, l[PART_NITROUS] * k);
+    static const car_t NOWHERE; duel_seed = duel_seed * 1664525u + 1013904223u + me.races;
+    race_duel(car ? car : &NOWHERE, my_class(), fminf(.9f, me.rep / 400.0f), duel_seed);
+    look_t l; look_random(&l, duel_seed, 1 + me.rep / 120 > 3 ? 3 : 1 + me.rep / 120); if (!l.neon.a) l.neon = RGBA32(255, 60, 60, 255); game.rival = l; traffic_rival(EVENTS[DUEL].veh[0], &l);
 }
 
-static float to100(const carspec_t *s)
+/* the three scores each pay out three times on the way up */
+static void rewards(void)
 {
-    car_t c; carinput_t in = { .throttle = 1 }; float t = 0; car_reset(&c, 0, 0, 0);
-    for (; t < 12 && c.speed < 27.78f; t += 1 / 60.0f) car_step(&c, s, &in, 1, 0, NULL, 1 / 60.0f);
-    return t;
+    static const struct { const char *what; int at[3]; } GOAL[3] = { { "LOOKS", { 25, 60, 100 } }, { "PERFORMANCE", { 125, 160, 200 } }, { "DRIVER RANK", { 35, 60, 82 } } };
+    static const int CASH_[3] = { 800, 2500, 6000 };
+    const int v[3] = { score_looks(&me.ride[me.cur]), score_perf(&game.spec), (int)me.rank };
+    for (int g = 0; g < 3; g++) for (int k = 0; k < 3; k++) if (v[g] >= GOAL[g].at[k] && !(me.rewards >> (g * 3 + k) & 1)) {
+        me.rewards |= 1 << (g * 3 + k); me.cash += CASH_[k]; me.rep += 5 + 5 * k;
+        sprintf(game.note, "%s REWARD %d: +$$%d", GOAL[g].what, k + 1, CASH_[k]); game.note_t = 5;
+    }
 }
 
-static void look_at_part(void)
-{
-    uint8_t l[NUM_PARTS]; for (int k = 0; k < NUM_PARTS; k++) l[k] = me.part[k];
-    if (l[game.cursor] < MAX_LEVEL) l[game.cursor]++;
-    game.next = spec_of(l); game.next100 = to100(&game.next);
-}
+void game_changed(void) { game.spec = ride_spec(me.cur, &me.ride[me.cur]); rewards(); game.saved = save_store(); }
 
 void game_init(void)
 {
-    static const color_t C[NUM_EVENTS] = { { 60, 225, 255, 255 }, { 120, 255, 120, 255 }, { 255, 90, 220, 255 } };
-    for (int e = 0; e < NUM_EVENTS; e++) { places[e] = (place_t){ EVENTS[e].name, "SPRINT", ICON_FLAGS, e, .color = C[e] }; race_start_spot(e, &places[e].x, &places[e].z, &places[e].h); }
-    places[NUM_EVENTS] = (place_t){ "REDLINE", "PERFORMANCE SHOP", ICON_WRENCH, -1, -212, 197, 3.14159f, { 255, 170, 50, 255 } };      /* tools/gen_city.py builds it */
+    static const color_t C[NUM_RACE_TYPES] = { { 60, 225, 255, 255 }, { 120, 255, 120, 255 }, { 255, 200, 50, 255 }, { 255, 90, 220, 255 }, { 255, 70, 70, 255 } };
+    static const uint8_t ICON[NUM_RACE_TYPES] = { ICON_FLAGS, ICON_LOOP, ICON_TREE, ICON_SLIDE, ICON_DUEL };
+    static const char *const TYPE[NUM_RACE_TYPES] = { "SPRINT", "CIRCUIT", "DRAG", "DRIFT", "DUEL" };
+    for (int e = 0; e < NUM_EVENTS; e++) { int t = EVENTS[e].type; places[e] = (place_t){ EVENTS[e].name, TYPE[t], ICON[t], e, -1, .color = C[t] }; race_start_spot(e, &places[e].x, &places[e].z, &places[e].h); }
+    for (int k = 0; k < NUM_SHOPS; k++) places[NUM_EVENTS + k] = (place_t){ SHOPS[k].name, SHOPS[k].what, SHOPS[k].icon, -1, k, SHOPS[k].x, SHOPS[k].z, 3.14159f, SHOPS[k].color };
     save_load();
 #ifdef CASH
     me.cash = CASH;
 #endif
-    game = (game_t){ .near = -1, .target = me.races ? -1 : 0, .spec = spec_of(me.part), .fade = 1, .saved = true };
+#ifdef REP
+    me.rep = REP;
+#endif
+#ifdef RIDE
+    me.cur = RIDE; me.ride[RIDE].own = 1;
+#endif
+    game = (game_t){ .near = -1, .target = me.races ? -1 : 0, .spec = ride_spec(me.cur, &me.ride[me.cur]), .fade = 1, .saved = true };
+    new_rival(NULL);
 }
 
 bool game_drives(void) { return game.mode == G_FREE || (game.mode == G_RACE && race.state == RACE_ON); }
@@ -64,68 +71,91 @@ static void then(int what) { fading = true; wait_for = what; }
 
 static void finish_race(void)
 {
-    const racer_t *p = &race.r[0]; int e = race.event;
-    game.mode = G_RESULTS; game.shown = 0; game.place = p->place; game.prize = EVENTS[e].prize * SHARE[p->place - 1];
-    game.best = me.best[e] == 0 || p->finish < me.best[e];
-    if (game.best) me.best[e] = p->finish;
-    if (!me.place[e] || p->place < me.place[e]) me.place[e] = p->place;
-    me.cash += game.prize; me.races++; me.wins += p->place == 1; me.rep += (RACERS - p->place) * 10 * (e + 1);
-    game.saved = save_store(); sound_play(p->place == 1 ? SND_WIN : SND_LOSE);
+    const racer_t *p = &race.r[0]; int id = race.event; const event_t *e = &EVENTS[id]; bool drift = e->type == RT_DRIFT;
+    game.mode = G_RESULTS; game.shown = 0; game.place = p->place; game.best = false;
+    float share = e->type == RT_DUEL ? p->place == 1 : SHARE[p->place - 1], mark = drift ? race.score : p->finish;
+    game.prize = e->prize * share; game.rep = e->rep * share * (1 + score_looks(&me.ride[me.cur]) / 200.0f) + .5f;
+    if (id != DUEL) {
+        game.best = me.best[id] == 0 || (drift ? mark > me.best[id] : mark < me.best[id]);
+        if (game.best) me.best[id] = mark;
+        if (!me.place[id] || p->place < me.place[id]) me.place[id] = p->place;
+    }
+    /* driver rank: a running average of how races go; the harder ones reach higher */
+    float level = fminf(1, e->need / 180.0f), result = (e->type == RT_DUEL ? (p->place == 1 ? 1 : .15f) : (RACERS - p->place) / 3.0f) * (62 + 38 * level); me.rank += (result - me.rank) * .22f;
+    me.cash += game.prize; me.races++; me.wins += p->place == 1; me.rep += game.rep;
+    rewards(); game.saved = save_store(); sound_play(p->place == 1 ? SND_WIN : SND_LOSE);
 }
 
 static void act(car_t *car)
 {
-    static float bx, bz, bh;
     switch (wait_for) {
-    case DO_RACE: race_begin(race_event, car, &game.spec); traffic_init(RACE_TRAFFIC, 70); game.mode = G_RACE; game.near = game.target = -1; break;
-    case DO_SHOP: { const place_t *p = &places[game.near]; bx = car->x; bz = car->z; bh = car->h; car_reset(car, p->x, p->z, p->h); game.mode = G_SHOP; game.cursor = 0; game.t100 = to100(&game.spec); look_at_part(); if (game.target == game.near) game.target = -1; break; }
-    case DO_LEAVE_SHOP: (void)bx; (void)bz; (void)bh; game.mode = G_FREE; break;
+    case DO_RACE: {
+        race_begin(race_event, car, &game.spec); int t = EVENTS[race_event].type; traffic_rival(-1, NULL);
+        traffic_init(t == RT_DRAG ? 0 : t == RT_DRIFT ? 3 : RACE_TRAFFIC, 70); game.mode = G_RACE; game.near = game.target = -1; game.duel = false; break; }
+    case DO_SHOP: { const place_t *p = &places[game.near]; car_reset(car, p->x, p->z, p->h); game.mode = G_SHOP; shop_open(p->shop); if (game.target == game.near) game.target = -1; break; }
+    case DO_LEAVE_SHOP: game.mode = G_FREE; new_rival(car); break;
     case DO_CITY: {
-        race_quit(); traffic_init(TRAFFIC, 50); game.mode = G_FREE;
-        int owned = 0; for (int k = 0; k < NUM_PARTS; k++) owned += me.part[k];
-        if (!owned && me.cash >= PARTS[PART_BRAKES].price[0]) game.target = NUM_EVENTS;      /* first money: here is where to spend it */
+        race_quit(); new_rival(car); traffic_init(TRAFFIC, 50); game.mode = G_FREE;
+        int owned = 0; for (int k = 0; k < NUM_PARTS; k++) owned += me.ride[me.cur].part[k];
+        if (!owned && shop_can_afford_something()) game.target = NUM_EVENTS + SHOP_PERF;      /* first money: here is where to spend it */
         break; }
     default: break;
     }
     wait_for = DO_NOTHING; fading = false;
 }
 
-static void shop_step(joypad_buttons_t p, int dy)
+/* the nearest place on the map in the direction the stick was pushed */
+static int map_move(int from, int dx, int dy)
 {
-    if (dy) { game.cursor = (game.cursor + dy + NUM_PARTS) % NUM_PARTS; look_at_part(); sound_play(SND_MOVE); }
-    if (p.a) {
-        int l = me.part[game.cursor], cost = l < MAX_LEVEL ? PARTS[game.cursor].price[l] : 0;
-        if (l >= MAX_LEVEL || me.cash < cost) sound_play(SND_NO);
-        else { me.cash -= cost; me.part[game.cursor]++; game.spec = game.next; game.t100 = game.next100; look_at_part(); game.saved = save_store(); sound_play(SND_BUY); }
+    int best = from; float bd = 1e9f;
+    for (int k = 0; k < NUM_PLACES; k++) {
+        float x = places[k].x - places[from].x, z = places[k].z - places[from].z, along = x * dx + z * dy, side = fabsf(x * dy) + fabsf(z * dx);
+        if (k == from || along < 4) continue;
+        float d = along + side * 2.2f; if (d < bd) { bd = d; best = k; }
     }
-    if (p.b || p.start) then(DO_LEAVE_SHOP);
+    return best;
 }
 
 bool game_step(car_t *car, joypad_buttons_t p, int sx, int sy, float dt)
 {
     /* the stick as buttons, for the menus */
-    static int was; int now = sx > 45 || sy < -45 ? 1 : sx < -45 || sy > 45 ? -1 : 0, move = now != was ? now : 0; was = now;
-    if (p.d_down || p.d_right) move = 1;
-    if (p.d_up || p.d_left) move = -1;
+    static int wx, wy; static float held; int nx = sx > 45 ? 1 : sx < -45 ? -1 : 0, ny = sy < -45 ? 1 : sy > 45 ? -1 : 0, mx = nx != wx ? nx : 0, my = ny != wy ? ny : 0;
+    held = nx || ny ? (mx || my ? 0 : held + dt) : 0; if (held > .45f) { mx = nx; my = ny; held -= .12f; }        /* held over: keeps going */
+    wx = nx; wy = ny;
+    if (p.d_down || p.d_up) my = p.d_down ? 1 : -1;
+    if (p.d_left || p.d_right) mx = p.d_right ? 1 : -1;
+    if (my) mx = 0;
 
-    if (fading) { game.fade = fminf(1, game.fade + dt * 5); if (game.fade >= 1) act(car); p = (joypad_buttons_t){ 0 }; move = 0; }
+    if (fading) { game.fade = fminf(1, game.fade + dt * 5); if (game.fade >= 1) act(car); p = (joypad_buttons_t){ 0 }; mx = my = 0; }
     else game.fade = fmaxf(0, game.fade - dt * 3);
+
+    if (game.note_t > 0) game.note_t -= dt;
 
     static int said; static int passed;
     switch (game.mode) {
     case G_FREE: {
         game.near = -1;
         for (int k = 0; k < NUM_PLACES; k++) { float dx = car->x - places[k].x, dz = car->z - places[k].z; if (dx * dx + dz * dz < 5.5f * 5.5f) game.near = k; }
-        if (game.near >= 0 && p.c_right) { sound_play(SND_CHECK); if (places[game.near].event >= 0) { race_event = places[game.near].event; then(DO_RACE); } else then(DO_SHOP); }
+        float rx, rz; bool out = traffic_find_rival(&rx, &rz); game.duel = game.near < 0 && out && (rx - car->x) * (rx - car->x) + (rz - car->z) * (rz - car->z) < 17 * 17;
+#ifdef DUEL_ANYWHERE
+        game.duel = game.near < 0;
+#endif
+        if (game.near >= 0 && p.c_right) {
+            int e = places[game.near].event;
+            if (e < 0) { sound_play(SND_CHECK); then(DO_SHOP); }
+            else if (!game_may_enter(e)) sound_play(SND_NO);
+            else { sound_play(SND_CHECK); race_event = e; then(DO_RACE); }
+        }
+        else if (game.duel && p.c_right) { sound_play(SND_CHECK); race_duel(car, my_class(), fminf(.9f, me.rep / 400.0f), duel_seed); race_event = DUEL; then(DO_RACE); }
         else if (p.c_left) { game.mode = G_MAP; game.cursor = game.target >= 0 ? game.target : 0; sound_play(SND_MOVE); }
         said = 4; passed = 0;
         break; }
     case G_MAP:
-        if (move) { game.cursor = (game.cursor + move + NUM_PLACES) % NUM_PLACES; sound_play(SND_MOVE); }
+        if (mx || my) { int to = map_move(game.cursor, mx, my); if (to != game.cursor) { game.cursor = to; sound_play(SND_MOVE); } }
         if (p.a) { game.target = game.target == game.cursor ? -1 : game.cursor; sound_play(SND_CHECK); game.mode = G_FREE; }
         else if (p.b || p.c_left || p.start) game.mode = G_FREE;
         break;
-    case G_SHOP: shop_step(p, move); break;
+    case G_SHOP: if (shop_step(p, mx, my)) then(DO_LEAVE_SHOP); break;
     case G_RACE:
         if (race.state == RACE_GRID) { int n = ceilf(-race.clock); if (n < said && n <= 3 && n > 0) { said = n; sound_play(SND_COUNT); } if (n > 3) said = 4; }
         else if (said) { said = 0; sound_play(SND_GO); }
@@ -136,7 +166,7 @@ bool game_step(car_t *car, joypad_buttons_t p, int sx, int sy, float dt)
     case G_RESULTS:
         game.shown += dt; said = 4; passed = 0;
         if (game.shown > 1 && p.a) then(DO_CITY);
-        else if (game.shown > 1 && p.b) { race_event = race.event; then(DO_RACE); }
+        else if (game.shown > 1 && p.b && race.event != DUEL) { race_event = race.event; then(DO_RACE); }
         break;
     }
 
@@ -154,9 +184,13 @@ bool game_step(car_t *car, joypad_buttons_t p, int sx, int sy, float dt)
     }
 
     /* and the holograms */
-    static holo_t h[NUM_PLACES + 8]; int n = 0;
+    static holo_t h[NUM_PLACES + 9]; int n = 0;
     if (game.mode == G_FREE || game.mode == G_MAP)
-        for (int k = 0; k < NUM_PLACES; k++) h[n++] = (holo_t){ HOLO_PLACE, places[k].icon, places[k].x, places[k].z, .r = places[k].color.r, .g = places[k].color.g, .b = places[k].color.b };
+        for (int k = 0; k < NUM_PLACES; k++) {
+            color_t c = places[k].color; if (places[k].event >= 0 && !game_may_enter(k)) c = RGBA32(110, 112, 130, 255);        /* not yet, or not in this */
+            h[n++] = (holo_t){ HOLO_PLACE, places[k].icon, places[k].x, places[k].z, .r = c.r, .g = c.g, .b = c.b };
+        }
+    float tx, tz; if (game.mode == G_FREE && traffic_find_rival(&tx, &tz)) h[n++] = (holo_t){ HOLO_TAG, ICON_DUEL, tx, tz, .r = 255, .g = 70, .b = 70 };
     if (game.mode == G_RACE || game.mode == G_RESULTS) {
         for (int k = race.passed; k < race.ncheck && k < race.passed + 2; k++) { const gate_t *g = &race.check[k]; bool end = k == race.ncheck - 1; h[n++] = (holo_t){ HOLO_GATE, end ? ICON_CHEQUERS : ICON_CHEVRON, g->x, g->z, g->h, g->half, .r = end ? 255 : 60, .g = 225, .b = end ? 120 : 255 }; }
         for (int k = 0, m = 0; k < race.nturn && m < 2; k++) if (race.turn[k].at > race.r[0].at - 25) {
@@ -171,7 +205,7 @@ bool game_step(car_t *car, joypad_buttons_t p, int sx, int sy, float dt)
 bool game_camera(const car_t *car, float time, camera_t *cam)
 {
     if (game.mode != G_SHOP) return false;
-    float a = car->h + .42f + .38f * sinf(time * .3f), s = sinf(a), c = cosf(a), side = 2.0f;      /* aim beside the car: the menu is on the left */
+    float a = car->h + .42f + .38f * sinf(time * .3f), s = sinf(a), c = cosf(a), side = 2.5f;      /* aim beside the car: the menu is on the left */
     *cam = (camera_t){ car->x + s * 7.1f, 1.75f + .35f * sinf(time * .21f), car->z + c * 7.1f, car->x - c * side, .72f, car->z + s * side, .95f, 0 };
     return true;
 }

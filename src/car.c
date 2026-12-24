@@ -8,10 +8,10 @@
 #define PI 3.14159265f
 
 const carspec_t CAR_TUNES[NUM_TUNES] = {
-    /*  name      mass  torque redline final  mu    brake drag  nitro */
-    { "STOCK",   1180,  182,   7200,  4.30f, 1.16f, 0.98f, 0.44f, 2300 },
-    { "STREET",  1130,  245,   7800,  4.15f, 1.38f, 1.18f, 0.42f, 3400 },
-    { "MAX",     1060,  335,   8600,  4.00f, 1.66f, 1.42f, 0.42f, 4800 },
+    /*  name      mass  torque redline final  mu    brake drag  nitro shift stiff */
+    { "STOCK",   1180,  182,   7200,  4.30f, 1.16f, 0.98f, 0.44f, 2300, 0.17f, 1.0f },
+    { "STREET",  1130,  245,   7800,  4.15f, 1.38f, 1.18f, 0.42f, 3400, 0.12f, 1.4f },
+    { "MAX",     1060,  335,   8600,  4.00f, 1.66f, 1.42f, 0.42f, 4800, 0.07f, 2.0f },
 };
 static const float GEARS[] = { -3.2f, 3.10f, 2.02f, 1.46f, 1.12f, 0.89f, 0.72f };
 #define TOP_GEAR 6
@@ -23,6 +23,8 @@ void car_reset(car_t *c, float x, float z, float h)
 {
     *c = (car_t){ .x = x, .z = z, .h = h, .gear = 1, .rpm = 900, .nitro = 1, .drift_end = 9 };
 }
+
+void car_call(car_t *c, int call) { c->call = call; c->call_t = 0; if (call == CALL_PERFECT) c->boost = 0.55f; }
 
 /* torque against rpm, 0..1: strong from 3500, fading at the red line */
 static float curve(float t)
@@ -95,8 +97,12 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
     if (c->shift > 0) c->shift -= dt;
     else if (c->gear > 0) {
         float slide = fabsf(c->beta);
-        if (rpm > s->redline * 0.965f && c->gear < TOP_GEAR && slide < 0.35f) { c->gear++; c->shift = 0.17f; }
-        else if (c->gear > 1) {
+        if (in->manual && in->up && c->gear < TOP_GEAR && au > 3.0f) {
+            float t = rpm / s->redline; car_call(c, t < 0.86f ? CALL_EARLY : t > 0.975f ? CALL_LATE : CALL_PERFECT);
+            c->gear++; c->shift = s->shift;
+        }
+        else if (!in->manual && rpm > s->redline * 0.965f && c->gear < TOP_GEAR && slide < 0.35f) { c->gear++; c->shift = s->shift; }
+        else if (c->gear > 1 && (!in->manual || rpm < s->redline * 0.35f)) {
             float down = rpm * GEARS[c->gear - 1] / GEARS[c->gear];
             if (down < s->redline * (thr > 0.6f ? 0.80f : 0.50f)) { c->gear--; c->shift = 0.10f; }
         }
@@ -104,7 +110,7 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
     }
     if (c->shift <= 0) {
         ratio = GEARS[c->gear] * s->final;
-        drive = s->torque * curve(rpm / s->redline) * thr * ratio * 0.90f / WHEEL_R;
+        drive = s->torque * curve(rpm / s->redline) * thr * ratio * (c->boost > 0 ? 1.12f : 0.90f) / WHEEL_R;
         if (thr < 0.05f && au > 1.0f) drive = -(u > 0 ? 1 : -1) * 0.035f * s->mass * G * fminf(rpm / 4000.0f, 1.2f);
     }
     c->nitro_on = in->nitro && c->nitro > 0.01f && thr > 0.1f && c->gear > 0;
@@ -165,10 +171,12 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
     c->spin_f = fmodf(c->spin_f + wheel * dt, 2 * PI); c->spin_r = fmodf(c->spin_r + rwheel * dt, 2 * PI);
     float show = rpm * (1.0f + 0.22f * c->slip * thr); if (c->shift > 0 && thr > 0.1f) show *= 0.82f;
     c->rpm += (clampf(show, 900.0f + 60.0f * sinf(c->x * 7 + c->rpm), s->redline * 1.02f) - c->rpm) * fminf(1, 13 * dt);
-    float tp = clampf(-ax * 0.0062f, -0.055f, 0.055f), tr = clampf(ay * 0.0075f, -0.085f, 0.085f);
+    float tp = clampf(-ax * 0.0062f, -0.055f, 0.055f), tr = clampf(ay * 0.0075f / s->stiff, -0.085f, 0.085f);
     c->vpitch += ((tp - c->pitch) * 150 - c->vpitch * 13) * dt; c->pitch += c->vpitch * dt;
     c->vroll += ((tr - c->roll) * 130 - c->vroll * 11) * dt; c->roll += c->vroll * dt;
     c->vy += ((ground - c->y) * 420 - c->vy * 26) * dt; c->y += c->vy * dt;
+
+    c->boost = fmaxf(0, c->boost - dt); c->call_t += dt;
 
     /* ---- drift score */
     c->drift_end += dt;

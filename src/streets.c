@@ -51,3 +51,11 @@ bool city_collide(float x, float z, float rad, float *nx, float *nz, float *dept
     *depth = best;
     return best > 0;
 }
+
+float signal_time;
+int signal_at(int i, int j, bool alongx)
+{
+    if (i <= 0 || j <= 0 || i >= streets.nx - 1 || j >= streets.nz - 1) return SIGNAL_GO;
+    float t = signal_time + i * 3.7f + j * 5.3f + (alongx ? 9 : 0); t -= 18 * (int)(t / 18);
+    return t < 6.2f ? SIGNAL_GO : t < 7.8f ? SIGNAL_AMBER : SIGNAL_STOP;
+}

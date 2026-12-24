@@ -5,31 +5,34 @@
 #include "car.h"
 #include "race.h"
 #include "save.h"
+#include "shop.h"
 #include "render.h"
 
 typedef enum { G_FREE, G_MAP, G_SHOP, G_RACE, G_RESULTS } gmode_t;
 
-typedef struct { const char *name, *what; int icon, event; float x, z, h; color_t color; } place_t;     /* event: -1 for a shop */
-#define NUM_PLACES (NUM_EVENTS + 1)
+typedef struct { const char *name, *what; int icon, event, shop; float x, z, h; color_t color; } place_t;     /* event: -1 for a shop */
+#define NUM_PLACES (NUM_EVENTS + NUM_SHOPS)
 extern place_t places[NUM_PLACES];
 
 typedef struct {
     gmode_t mode;
     int near;                   /* the place the player is at, or -1 */
     int target;                 /* where the arrow points, or -1 */
-    int cursor;                 /* in the map and the shop */
+    int cursor;                 /* in the map */
+    look_t rival;               /* what the one in the traffic looks like */
+    bool duel;                  /* a rival is near enough to challenge */
     float fade;                 /* 1 is black */
-    carspec_t spec, next;       /* the player's car, and with the part under the cursor */
-    float t100, next100;        /* seconds to 100 km/h for both */
-    int prize, place; bool best; float shown;                /* results; seconds they have been up */
+    carspec_t spec;             /* the player's car */
+    int prize, rep, place; bool best; float shown;                /* results; seconds they have been up */
     bool arrow; float aim;      /* the way to go: an angle from the car's nose, left is positive */
     bool saved;                 /* the last save worked */
+    char note[56]; float note_t;        /* news for the player, and how long it stays */
 } game_t;
 extern game_t game;
 
-typedef struct { const char *name, *line; int price[MAX_LEVEL]; } part_t;
-extern const part_t PARTS[NUM_PARTS];
-
+extern const char *const CLASS_NAME[4];
+bool game_may_enter(int event);         /* enough rep, and in the right class */
+void game_changed(void);                /* the player bought something: work out the car again, hand out rewards, save */
 void game_init(void);
 /* one frame of menus and rules; says whether the world stands still */
 bool game_step(car_t *car, joypad_buttons_t press, int sx, int sy, float dt);

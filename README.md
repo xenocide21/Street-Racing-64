@@ -1,8 +1,18 @@
 # Street Racing 64
 
 An open-world night-time street racer for the Nintendo 64, built with libdragon and Tiny3D.
-Drive round a night city, race three rivals in sprints that start at the holograms, win money and spend it on parts
-at the Redline performance shop. The Expansion Pak is required. Progress is saved in the cartridge's SRAM (256 kbit).
+Drive round a night city, enter races at the holograms, challenge rivals you meet in the traffic, and spend what you win
+at five shops. The Expansion Pak is required. Progress is saved in the cartridge's SRAM (256 kbit).
+
+- **Races**: twelve of them. Sprints, circuits with laps, quarter-mile drag races with manual gears, and drift runs
+  against the scores to beat. Some are for the street class (cars and the light truck), some for the heavy class (SUV,
+  medium truck, van and three-wheeler), and the drift runs take anything. Many open once you have enough rep.
+- **Vehicles**: ten, all invented, from MOTOR ROW. A fully tuned first car is about level with the next one up.
+- **Shops**: REDLINE (eight performance parts), WIDEBODY (kits, wings, scoops, tyres), CHROMA (paint, effects, decals,
+  rims), BASSLINE (tint, neon and a stereo that plays music as you drive) and MOTOR ROW.
+- **Scores**: looks, performance and driver rank (how your races go, the latest counting most) each pay rewards on the way up.
+  Good looks also earn rep faster.
+- **Rivals**: one drives about in the traffic, marked in red. Pull up near it and press C right.
 
 A ready-to-run ROM is in `builds/`.
 
@@ -12,16 +22,19 @@ A ready-to-run ROM is in `builds/`.
 |---|---|
 | Stick | Steer |
 | A / B | Gas / brake, then reverse |
-| Z | Handbrake: tap it while turning to start a drift |
+| Z | Handbrake: tap it while turning to start a drift. In a drag race: shift up |
 | R | Nitrous |
 | C up / C down | Change camera / look back |
-| D-pad left, right | Paint |
+| D-pad up | Stereo on or off, once you have bought one |
 | L | Frame counter |
-| C left | City map: pick a race or the shop and an arrow shows the way |
-| C right | Enter the race or shop you are standing at |
+| C left | City map: pick a race or a shop and an arrow shows the way |
+| C right | Enter the race or shop you are standing at, or challenge the rival next to you |
 | Start | Pause and controls |
 | B while paused | Back to the start; in a race, leave it |
 | Z while paused | Run the benchmark; in a race, back on the route |
+
+In a drag race, hold the revs in the green part of the bar until GO, then shift each time the bar reaches the green again.
+In a drift run a slide counts when it ends cleanly; hitting something loses it.
 
 ## Benchmark
 
@@ -53,13 +66,14 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 
 - `tools/racesim.c` runs every race on a PC with a stock to a maxed car and prints times, places and crashes; the
   command is at the top of the file.
-- `make DEFS="-DSTART_AT=0 -DCASH=9000 -DAUTOPILOT"` starts at the first place on the map with that much money and lets
-  the computer drive your car in races. `SRAM=file` makes `run.js` keep the save between runs.
+- `make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT"` starts at the first place on the map with that much money and
+  rep, in vehicle 4, and lets the computer drive it in races. `-DDUEL_ANYWHERE` offers a duel without finding the rival. `SRAM=file` makes `run.js` keep the save between runs.
 
 ## Where things are
 
-`game.c` decides what is going on (city, map, shop, race, results), `race.c` has the routes and the rivals, `nav.c` finds
-the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c`, `car.c`,
+`game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
+rivals, `garage.c` the vehicles and what each part does, `shop.c` what is for sale and how it looks, `nav.c` finds
+the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c`, `car.c`, `garage.c`,
 `race.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
 
 ## Notes for whoever changes the renderer

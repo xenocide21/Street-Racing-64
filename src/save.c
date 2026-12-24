@@ -4,18 +4,38 @@
 
 /* Two copies, written in turn: if the power goes during one, the other still loads. */
 #define MAGIC 0x53523634
-#define SAVE_VERSION 1
+#define SAVE_VERSION 2
 #define SLOT(k) ((k) * 512)
+
+/* version 1, from when there was one car */
+typedef struct {
+    uint32_t magic; uint16_t version, size; uint32_t turn; int32_t cash, rep; uint16_t races, wins;
+    uint8_t part[8], paint, pad[3]; float best[16]; uint8_t place[16], spare[152]; uint32_t sum;
+} old_t;
+_Static_assert(sizeof(old_t) == 272, "version 1 is what it is");
 
 profile_t me;
 static bool chip; static int slot;
 static profile_t io __attribute__((aligned(16)));
 
-static uint32_t checksum(const profile_t *p)
+static uint32_t checksum(const void *p, size_t n)
 {
-    const uint8_t *b = (const uint8_t *)p; uint32_t s = 2166136261u;
-    for (size_t k = 0; k < offsetof(profile_t, sum); k++) s = (s ^ b[k]) * 16777619u;
+    const uint8_t *b = p; uint32_t s = 2166136261u;
+    for (size_t k = 0; k < n; k++) s = (s ^ b[k]) * 16777619u;
     return s;
+}
+
+static bool good(const profile_t *p) { return p->version == SAVE_VERSION && p->size == sizeof *p && p->sum == checksum(p, offsetof(profile_t, sum)); }
+
+/* a version 1 save becomes a version 2 one: the car and its parts are now the first of the garage */
+static bool convert(profile_t *p)
+{
+    old_t o; memcpy(&o, p, sizeof o);
+    if (o.version != 1 || o.size != sizeof o || o.sum != checksum(&o, offsetof(old_t, sum))) return false;
+    *p = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof *p, .turn = o.turn, .cash = o.cash, .rep = o.rep, .races = o.races, .wins = o.wins, .rank = o.races ? 100.0f * o.wins / o.races * .6f : 0 };
+    p->ride[0].own = 1; memcpy(p->ride[0].part, o.part, 6); p->ride[0].paint = o.paint;
+    memcpy(p->best, o.best, sizeof p->best); memcpy(p->place, o.place, sizeof p->place);
+    return true;
 }
 
 bool save_load(void)
@@ -24,18 +44,19 @@ bool save_load(void)
     bool found = false; memset(&me, 0, sizeof me); slot = 0;
     for (int k = 0; k < 2 && chip; k++) {
         sram_read(&io, SLOT(k), sizeof io);
-        if (io.magic != MAGIC || io.version != SAVE_VERSION || io.size != sizeof io || io.sum != checksum(&io)) continue;
+        if (io.magic != MAGIC || !(good(&io) || convert(&io))) continue;
         if (!found || io.turn > me.turn) { me = io; slot = k ^ 1; found = true; }
     }
     if (!found) me = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof me };
-    for (int k = 0; k < NUM_PARTS; k++) if (me.part[k] > MAX_LEVEL) me.part[k] = MAX_LEVEL;
+    me.ride[0].own = 1; if (me.cur >= NUM_VEHICLES || !me.ride[me.cur].own) me.cur = 0;
+    for (int v = 0; v < NUM_VEHICLES; v++) for (int k = 0; k < NUM_PARTS; k++) if (me.ride[v].part[k] > MAX_LEVEL) me.ride[v].part[k] = MAX_LEVEL;
     return found;
 }
 
 bool save_store(void)
 {
     if (!chip) return false;
-    me.turn++; me.sum = checksum(&me); io = me;
+    me.turn++; me.sum = checksum(&me, offsetof(profile_t, sum)); io = me;
     sram_write(&io, SLOT(slot), sizeof io); slot ^= 1;
     return true;
 }

@@ -144,6 +144,29 @@ d.rectangle([34 * K, 25 * K, 36 * K, 31 * K], fill=(250, 190, 30)); d.rectangle(
 for y in range(3): d.ellipse([51 * K, (17 + y * 4) * K, 56 * K, (21 + y * 4) * K], fill=(28, 28, 34)); d.ellipse([52.6 * K, (18.5 + y * 4) * K, 54.4 * K, (19.5 + y * 4) * K], fill=(150, 150, 160))
 save("garage.ci8", im.resize((64, 32), Image.LANCZOS).quantize(200, dither=0).convert("RGB"))
 
+# the other shops: the same 16 x 8 m bay in their own colours, each with something of its trade inside
+def shopfront(name, sign, bg, ink, edge, room, thing):
+    K = 12; im = Image.new("RGB", (64 * K, 32 * K), (30, 32, 42)); d = ImageDraw.Draw(im); B = lambda a, b, c, e: [a * K, b * K, c * K, e * K]
+    d.rectangle(B(0, 0, 64, 10), fill=bg); d.rectangle(B(0, 9, 64, 10), fill=edge); d.rectangle(B(0, 0, 64, .5), fill=edge); text(d, (2 * K, K, 62 * K, 8 * K + 6), sign, ink, 110)
+    d.rectangle(B(4, 13, 60, 31), fill=room); d.rectangle(B(4, 13, 60, 15), fill=(250, 252, 255)); d.rectangle(B(4, 27, 60, 31), fill=tuple(int(v * .6) for v in room))
+    def car(x, y, c): d.rounded_rectangle(B(x, y + 3, x + 22, y + 7), 20, fill=c); d.polygon([(q * K, r * K) for q, r in ((x + 4, y + 3), (x + 7, y), (x + 15, y), (x + 19, y + 3))], fill=tuple(int(v * .7) for v in c)); [d.ellipse(B(w - 2, y + 5, w + 2, y + 9), fill=(16, 16, 20)) for w in (x + 4, x + 18)]
+    thing(d, B, car); save(name + ".ci8", im.resize((64, 32), Image.LANCZOS).quantize(200, dither=0).convert("RGB"))
+def t_dealer(d, B, car): car(6, 20, (250, 190, 30)); car(35, 20, (40, 130, 240)); d.line(B(32, 15, 32, 31), fill=(40, 50, 60), width=10)
+def t_body(d, B, car):
+    car(8, 20, (150, 154, 164)); d.rectangle(B(36, 19, 57, 20.5), fill=(230, 60, 160)); d.rectangle(B(39, 20.5, 40.5, 24), fill=(60, 60, 70)); d.rectangle(B(52, 20.5, 53.5, 24), fill=(60, 60, 70)); d.pieslice(B(36, 22, 46, 34), 180, 360, fill=(230, 60, 160)); d.pieslice(B(38.5, 25, 43.5, 31), 180, 360, fill=(180, 184, 196))
+def t_paint(d, B, car):
+    for k, c in enumerate(((240, 50, 50), (250, 150, 30), (250, 230, 50), (60, 210, 90), (50, 140, 250), (170, 70, 240))): d.rectangle(B(6 + k * 4, 17, 9 + k * 4, 26), fill=c); d.rectangle(B(6.6 + k * 4, 16, 8.4 + k * 4, 17), fill=(90, 90, 100))
+    car(34, 19, (40, 220, 180))
+def t_audio(d, B, car):
+    for x in (6, 45):
+        d.rectangle(B(x, 16, x + 12, 30), fill=(22, 22, 30))
+        for y, q in ((17, 4), (22, 7)): d.ellipse(B(x + 6 - q / 2, y, x + 6 + q / 2, y + q), fill=(90, 90, 110), outline=(70, 240, 255), width=9)
+    car(21, 20, (110, 50, 220))
+shopfront("dealer", "MOTOR ROW", (16, 70, 170), (240, 248, 255), (120, 200, 255), (206, 214, 226), t_dealer)
+shopfront("body", "WIDEBODY", (150, 16, 100), (255, 235, 250), (255, 120, 210), (186, 176, 196), t_body)
+shopfront("chroma", "CHROMA", (12, 110, 90), (230, 255, 240), (110, 255, 190), (220, 226, 222), t_paint)
+shopfront("bassline", "BASSLINE", (60, 20, 140), (150, 255, 250), (170, 110, 255), (120, 104, 168), t_audio)
+
 # ---------------------------------------------------------------- neon signs: 4 rows of 64x16
 def neon(name, rows):
     K = 6; im = Image.new("RGB", (64 * K, 64 * K), (12, 8, 22)); 
@@ -277,3 +300,24 @@ d.polygon(P(0, 32, [(6, 3), (15, 3), (27, 16), (15, 29), (6, 29), (18, 16)]), fi
 for r in range(4):
     for c in range(4): d.rectangle([(32 + c * 8) * K, (32 + r * 8) * K, (40 + c * 8) * K, (40 + r * 8) * K], fill=255 if (r + c) % 2 else 40)
 save("icons.i8", im.resize((64, 64), Image.BOX))
+
+# four more of each: races (a loop, a drag tree, a slide, two against each other) and shops (a car, a brush, a speaker, a wing)
+def sheet(name, draw):
+    im = Image.new("L", (64 * K, 64 * K), 0); d = ImageDraw.Draw(im)
+    for n, f in enumerate(draw): f(d, lambda pts, ox=(n & 1) * 32, oy=(n >> 1) * 32: [((ox + x) * K, (oy + y) * K) for x, y in pts])
+    save(name + ".i8", im.resize((64, 64), Image.BOX))
+def i_loop(d, P): d.rounded_rectangle([c for p in P([(3, 7), (29, 25)]) for c in p], 9 * K, outline=255, width=4 * K); d.polygon(P([(12, 1), (22, 9), (12, 17)]), fill=255)
+def i_tree(d, P):
+    d.rectangle([c for p in P([(14.5, 2), (17.5, 30)]) for c in p], fill=150)
+    for k, v in enumerate((110, 160, 210, 255)):
+        for x in (8, 24): d.ellipse([c for p in P([(x - 3.2, 2 + k * 7), (x + 3.2, 8.4 + k * 7)]) for c in p], fill=v)
+def i_slide(d, P):
+    for o in (0, 9): d.line(P([(4 + o + 6 * np.sin(t / 27 * 6.28), 2 + t) for t in np.linspace(0, 27, 24)]), fill=255, width=int(3.4 * K), joint="curve")
+    d.polygon(P([(20, 5), (30, 9), (22, 17)]), fill=255)
+def i_duel(d, P):
+    for x, s in ((2, 1), (30, -1)): d.polygon(P([(x, 5), (x + s * 7, 5), (x + s * 13, 16), (x + s * 7, 27), (x, 27), (x + s * 6, 16)]), fill=255 if s > 0 else 170)
+def i_car(d, P): d.rounded_rectangle([c for p in P([(2, 14), (30, 23)]) for c in p], 3 * K, fill=255); d.polygon(P([(7, 14), (11, 7), (20, 7), (26, 14)]), fill=200); [d.ellipse([c for p in P([(x - 4, 18), (x + 4, 26)]) for c in p], fill=90, outline=255, width=K) for x in (8.5, 23.5)]
+def i_brush(d, P): d.rounded_rectangle([c for p in P([(4, 3), (26, 12)]) for c in p], 2 * K, fill=255); d.line(P([(26, 7), (29, 7), (29, 16), (16, 16), (16, 19)]), fill=200, width=2 * K, joint="curve"); d.rounded_rectangle([c for p in P([(13.5, 18), (18.5, 30)]) for c in p], K, fill=255)
+def i_speaker(d, P): d.rounded_rectangle([c for p in P([(7, 1), (25, 31)]) for c in p], 2 * K, fill=255); [d.ellipse([c for p in P([(16 - r, y - r), (16 + r, y + r)]) for c in p], fill=30, outline=190, width=K) for y, r in ((8, 3.6), (20.5, 7))]
+def i_wing(d, P): d.polygon(P([(1, 6), (31, 6), (31, 12), (1, 12)]), fill=255); [d.polygon(P([(x, 12), (x + 4, 12), (x + 5, 25), (x + 1, 25)]), fill=190) for x in (7, 20)]; d.rounded_rectangle([c for p in P([(2, 25), (30, 30)]) for c in p], 2 * K, fill=255)
+sheet("icons2", (i_loop, i_tree, i_slide, i_duel)); sheet("icons3", (i_car, i_brush, i_speaker, i_wing))

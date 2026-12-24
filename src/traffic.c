@@ -1,6 +1,8 @@
 #include <math.h>
 #include "city.h"
 #include "traffic.h"
+#include "garage.h"
+#include "shop.h"
 
 /*
  * Everyday traffic. A car follows one curve at a time: along a street in its lane, then
@@ -13,9 +15,11 @@ typedef struct {
     float p[4][2], len, t;                  /* the curve, its length, how far along (0..1) */
     int ni, nj, di, dj, lane;               /* the junction ahead and the way we are heading */
     float x, z, h, v, cruise, vx, vz, r, still, spin, sh, ch, gap;
-    int model; color_t paint;
+    int veh, look; bool rival;
 } tcar_t;
 static tcar_t cars[MAX_TRAFFIC];
+#define LOOKS 12
+static look_t looks[LOOKS], rival_look; static int rival_veh = -1;
 static int num; static float room = 22;
 static uint32_t seed = 12345;
 static float rnd(void) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) * (1.0f / 16777216.0f); }
@@ -75,22 +79,26 @@ static void place(tcar_t *c)
 
 static void spawn(tcar_t *c, float px, float pz, float lo)
 {
-    static const color_t PAINT[] = { { 200, 200, 208, 255 }, { 34, 36, 44, 255 }, { 150, 26, 30, 255 }, { 40, 70, 140, 255 }, { 180, 150, 60, 255 }, { 70, 100, 84, 255 }, { 120, 124, 134, 255 } };
     for (int tries = 0; tries < 24; tries++) {
         int i = rnd() * streets.nx, j = rnd() * streets.nz, d = rnd() * 4; static const int8_t D[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
         int e = i + D[d][0], f = j + D[d][1];
         if (e < 0 || f < 0 || e >= streets.nx || f >= streets.nz) continue;
-        *c = (tcar_t){ .lane = rnd() < .4f }; street(c, i, j, D[d][0], D[d][1]); c->t = rnd(); place(c);
-        float dx = c->x - px, dz = c->z - pz, r = sqrtf(dx * dx + dz * dz); bool clear = r > lo && r < 290;
+        *c = (tcar_t){ .lane = rnd() < .4f, .rival = c == cars && rival_veh >= 0 }; street(c, i, j, D[d][0], D[d][1]); c->t = rnd(); place(c);
+        float dx = c->x - px, dz = c->z - pz, r = sqrtf(dx * dx + dz * dz); bool clear = r > lo && r < (c->rival ? 180 : 290);
         for (int k = 0; k < num && clear; k++) if (cars[k].on && &cars[k] != c && fabsf(cars[k].x - c->x) + fabsf(cars[k].z - c->z) < 14) clear = false;
         if (!clear) continue;
-        c->on = true; c->cruise = 10.5f + rnd() * 4.5f; c->v = c->cruise; c->model = rnd() < .24f ? MODEL_VAN : rnd() < .75f ? MODEL_SEDAN : MODEL_COUPE_LO; c->paint = PAINT[(int)(rnd() * 7)];
+        c->on = true; c->cruise = 10.5f + rnd() * 4.5f; c->v = c->cruise; static const uint8_t KIND[] = { V_NORDEN, V_NORDEN, V_NORDEN, V_ESTATE, V_ESTATE, V_TENSHI, V_TENSHI, V_RANCHER, V_RANCHER, V_TERRANE, V_TERRANE, V_PARCEL, V_PARCEL, V_HAULMASTER, V_OUTLAW };
+        c->veh = KIND[(int)(rnd() * sizeof KIND)]; c->look = rnd() * LOOKS; if (c->veh == V_HAULMASTER) c->cruise = 10;
+        if (c->rival) { c->veh = rival_veh; c->cruise = 15.5f; c->lane = 0; }
         return;
     }
     c->on = false;
 }
 
-void traffic_init(int n, float clear) { room = clear; seed = 12345; num = n > MAX_TRAFFIC ? MAX_TRAFFIC : n; memset(cars, 0, sizeof cars); }
+void traffic_rival(int veh, const look_t *look) { rival_veh = veh; if (look) rival_look = *look; cars[0].on = false; }
+bool traffic_find_rival(float *x, float *z) { *x = cars[0].x; *z = cars[0].z; return num && cars[0].on && cars[0].rival && !cars[0].loose; }
+
+void traffic_init(int n, float clear) { for (int k = 0; k < LOOKS; k++) look_random(&looks[k], k * 77 + 5, 0); room = clear; seed = 12345; num = n > MAX_TRAFFIC ? MAX_TRAFFIC : n; memset(cars, 0, sizeof cars); }
 
 /* is something in the car's way? returns how far ahead */
 static float ahead(const tcar_t *c, float x, float z)
@@ -104,7 +112,7 @@ static float ahead(const tcar_t *c, float x, float z)
 void traffic_step(car_t *const *who, const carspec_t *const *specs, int nwho, float dt)
 {
     const car_t *me = who[0];
-    static int tick; tick++;
+    static int tick; tick++; signal_time += dt; if (signal_time > 18000) signal_time = 0;
     for (int k = 0; k < num; k++) {
         tcar_t *c = &cars[k];
         float dx = c->x - me->x, dz = c->z - me->z, d2 = dx * dx + dz * dz;
@@ -124,6 +132,11 @@ void traffic_step(car_t *const *who, const carspec_t *const *specs, int nwho, fl
             float gap = c->gap; for (int o = 0; o < nwho; o++) gap = fminf(gap, ahead(c, who[o]->x, who[o]->z));
             float want = c->turning ? (c->len > 40 ? 11.0f : 6.0f) : c->cruise;
             if (!c->turning && c->ni >= 0 && (1 - c->t) * c->len < 16) want = fminf(want, 8.5f);
+            /* stop at a red light, and at amber if there is room to; in a race they keep out of the way instead */
+            if (!c->turning && c->ni >= 0 && nwho == 1) {
+                float rem = (1 - c->t) * c->len; int s = rem < 30 ? signal_at(c->ni, c->nj, c->di != 0) : SIGNAL_GO;
+                if (s != SIGNAL_GO && (s == SIGNAL_STOP || rem > 11) && rem < 30) want = fminf(want, rem < 1.2f ? 0 : rem * .55f);
+            }
             if (gap < 26) want = fminf(want, fmaxf(0, (gap - 6.5f) * 0.8f));
             c->brake = want < c->v - 0.6f || c->v < 0.5f;
             c->v += CLAMP(want - c->v, -9 * dt, 2.6f * dt); c->t += c->v * dt / c->len;
@@ -157,7 +170,7 @@ int traffic_draw(drawcar_t *o)
     int n = 0;
     for (int k = 0; k < num; k++) if (cars[k].on) {
         tcar_t *c = &cars[k];
-        o[n++] = (drawcar_t){ .model = c->model, .x = c->x, .z = c->z, .y = city_ground(c->x, c->z) ? .125f : 0, .h = c->h, .paint = c->paint, .brake = c->brake, .spin_f = c->spin, .spin_r = c->spin, .beam = c->loose ? 0 : .30f };
+        o[n++] = (drawcar_t){ .veh = c->veh, .look = c->rival ? &rival_look : &looks[c->look], .far = !c->rival, .x = c->x, .z = c->z, .y = city_ground(c->x, c->z) ? .125f : 0, .h = c->h, .brake = c->brake, .spin_f = c->spin, .spin_r = c->spin, .beam = c->loose ? 0 : .30f };
     }
     return n;
 }
