@@ -447,7 +447,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         const drawcar_t *d = &cars[k];
         float dx = d->x - cx, dz = d->z - cz; dist[k] = sqrtf(dx * dx + dz * dz);
         T3DVec3 c = { { (d->x - sx) * UNITS, (mirror ? 2 * under[k].y - d->y - 0.7f : d->y + 0.7f) * UNITS, (d->z - sz) * UNITS } };
-        on[k] = dist[k] < (!mirror ? 230 : d->player || d->keep ? 60 : 38) && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 3.0f * UNITS);
+        on[k] = dist[k] < (!mirror ? 230 : d->player || d->keep ? 60 : 63 * detail - 25) && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 3.0f * UNITS);
         if (!d->player && !d->keep && !mirror && dist[k] < 2.7f && fabsf(d->y + .8f - eye_y) < 1.7f) on[k] = false;       /* the camera is inside it */
         if (!on[k]) continue;
         paint[k] = shown_paint(d->look, dx, dz, d->h);
@@ -460,7 +460,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         nwheel[k] = m->nglow ? 3 : 4;
         for (int w = 0; w < 4; w++) {
             wheel_mat[k][w] = NULL;
-            if (dist[k] > (mirror ? 14 : 60) || w >= nwheel[k]) continue;
+            if (dist[k] > (mirror ? 14 : 20 + 40 * detail) || w >= nwheel[k]) continue;
             float side = w & 1 ? -1 : 1, o = m->org[w >> 1], in = nwheel[k] == 3 && w == 2 ? -.1f * wide : track;
             /* steered, then rolled; the ones on the right are turned round */
             float a = (w < 2 ? d->steer : 0) + (side < 0 ? 3.14159f : 0), sp = (w < 2 ? d->spin_f : d->spin_r) * side, sa = sinf(a), ca = cosf(a), ss = sinf(sp), cs = cosf(sp), at[3];
@@ -488,7 +488,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         for (int k = 0; k < n; k++) {
             if (!on[k] || !body_mat[k]) continue;
             const drawcar_t *d = &cars[k]; const look_t *l = d->look; const int base = d->veh * MODELS;
-            bool far = d->far || mirror || dist[k] > (d->player || d->keep ? 45 : 24), bits = !d->far && dist[k] < (mirror ? 20 : 45);
+            bool far = d->far || mirror || dist[k] > (d->player || d->keep ? 45 : 6 + 18 * detail), bits = !d->far && dist[k] < (mirror ? 20 : d->player || d->keep ? 45 : 25 + 20 * detail);
             float scroll = (d->x + d->z) * 1.1f + d->h * 14.0f + 3200.0f;
             if (first) car_material(m, paint[k], cull);
             first = false;
@@ -683,7 +683,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     const bool dry = world_now == WORLD_TRACK;
     const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */
-    const float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach;
+    const float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach * (.8f + .2f * detail);
     eye_y = cam->y; sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
     float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
     cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;
