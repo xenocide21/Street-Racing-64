@@ -9,6 +9,7 @@ void sound_play(int which);
 enum { MUSIC_NONE, MUSIC_FILM, MUSIC_TITLE };
 void sound_music(int which);
 bool sound_music_over(void);
+float sound_film_time(void);           /* seconds into the film's music, as heard; below 0 when it is not playing */
 void sound_hush(void);                   /* every engine and effect stops */
 void sound_away(float volume, float pitch);      /* how sound_car comes across: 1, 1 at the wheel */
 void sound_levels(float music, float effects);      /* the player's settings, 0 to 1 */

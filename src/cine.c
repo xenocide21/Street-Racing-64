@@ -131,6 +131,9 @@ static const shot_t DEMO[] = {
 };
 
 /* ================================================================ playing it */
+#ifndef CINE_AT
+#define CINE_AT 0
+#endif
 static const shot_t *reel; static int shot; static bool on; static float now, clock_, acc; static uint32_t began;
 static struct { car_t c; carspec_t spec; carinput_t in; int wp; float puff, smoke, gas, spark; } act[ACTORS];
 
@@ -141,9 +144,7 @@ void cine_stop(void) { on = false; race_quit(); render_sight(NULL, 0); render_ra
 void cine_start(int which)
 {
     reel = which == CINE_DEMO ? DEMO : FILM; shot = -1; on = true; now = 0; began = get_ticks_us(); race_quit();
-#ifdef CINE_AT          /* for tests: seconds into the film */
-    if (reel == FILM) { began -= (uint32_t)(CINE_AT * 1e6f); now = CINE_AT; }
-#endif
+    if (reel == FILM) now = CINE_AT;         /* for tests: seconds into the film */
     for (const shot_t *s = reel; s[1].from; s++) if (s->kind == RACED && s->world == WORLD_TRACK) race_prepare(s->event);        /* while the screen is black */
     if (reel == FILM) sound_music(MUSIC_FILM);
 }
@@ -265,7 +266,11 @@ static void level(color_t c, float a) { if (a > .01f) { hud_flat(); hud_box(0, 0
 
 bool cine_frame(float dt)
 {
-    now = ((uint32_t)get_ticks_us() - began) * 1e-6f; int k = fmaxf(0, shot);
+    /* The film keeps time with its music, and glides back when the two drift apart: a console's sound and processor run on
+     * different clocks, and in an emulator they can differ by seconds over the length of the film. */
+    const uint32_t tick = get_ticks_us(); float step = (tick - began) * 1e-6f; began = tick;
+    const float heard = reel == FILM ? sound_film_time() : -1; if (heard >= 0) { const float off = heard + CINE_AT - now - step; step = fabsf(off) > .4f ? step + off : step + off * .08f; }
+    step = fmaxf(0, step); now += step; dt = fminf(step, .1f); int k = fmaxf(0, shot);
     while (reel[k + 1].from && now >= reel[k + 1].from) k++;
     if (!reel[k + 1].from) { if (reel == DEMO) { cine_stop(); cine_start(CINE_FILM); k = 0; now = 0; } else { on = false; race_quit(); render_sight(NULL, 0); render_rain(0); sound_away(1, 1); return false; } }
     const shot_t *s = &reel[k]; const bool cut = k != shot; if (cut) { shot = k; open_shot(s); dt = fminf(.2f, now - s->from); }
