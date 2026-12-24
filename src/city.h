@@ -11,9 +11,10 @@ enum { M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_WATER, M_OF
        M_PAINT, M_WINDOW, M_PARTS, M_HOME, M_BANNER,
        M_COTTAGE, M_TILES, M_STONE, M_PINE, M_PEAK, M_VISTA, M_VINE, M_LACQUER, M_OWL, M_BARN, NUM_MATS };
 
+enum { ALWAYS, ONLY_NEAR, ONLY_FAR, ONLY_MID };          /* from how far a mesh is drawn; the last two take turns */
 /* org[1] and flip[0], flip[1] are a plane close to the ground, height at org and slopes: reflections turn over about it. flip[2..3]: the height of the turned-over chunk */
 typedef struct { float org[3], lo[3], hi[3], flip[4]; uint16_t mesh, nmesh, glow, nglow; } chunk_t;
-typedef struct { uint8_t mat, detail; uint16_t nbatch, batch_hi, batch_lo; } cmesh_t;
+typedef struct { uint8_t mat, detail; /* ALWAYS... */ uint16_t nbatch, batch_hi, batch_lo; } cmesh_t;
 typedef struct { uint32_t vert, idx; uint16_t nv, ni; } batch_t;
 typedef struct { float x, y, z, size; uint8_t r, g, b, kind; } glow_t;      /* kind: 0 neon, 1 lamp, 2 aviation light, 3 signal for north-south streets, 4 for the others: r, g is then their junction */
 typedef struct { chunk_t *chunk; cmesh_t *mesh; rspq_block_t **block; int nchunk, nmesh; } pack_t;

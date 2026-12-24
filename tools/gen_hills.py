@@ -23,6 +23,7 @@ def V(x, y, z, u=0, v=0, c=(200, 200, 200), lit=1.0): return [float(x), float(y)
 def A(x, y, z, *r, **k): return V(x, y - float(height(x, z)), z, *r, **k)                       # at a height above the sea instead of above the ground
 def face_up(rows):
     a, b, c = rows[0][0], rows[0][1], rows[1][0]; n = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]); return rows if n > 0 else rows[::-1]
+ALWAYS, NEAR, FAR_, MID = 0, 1, 2, 3                         # which meshes a chunk shows: those near by, from afar the simpler ground instead of the exact one
 def light(x, y, z, c, p, r): lights.append((x, y, z, *c, p, r))
 def normals(L): t = np.gradient(L, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; return np.stack([t[:, 1], -t[:, 0]], 1), t       # to the left of the way it runs
 def village(x, z): x, z = np.asarray(x, float), np.asarray(z, float); return ((x + 130) / 235) ** 2 + ((z - 140) / 150) ** 2 < 1      # paved, with houses shoulder to shoulder
@@ -46,7 +47,7 @@ def lay(name, L, hw):
         keep = [k for k in idx if under[k].max() > -.3]
         if keep:
             a, b = max(0, idx.index(keep[0]) - 1), min(len(idx) - 1, idx.index(keep[-1]) + 1); rows = [[V(X[i, q], -.05 if under[i, q] < -.3 else 0, Z[i, q], (X[i, q] - ox) * 5, (Z[i, q] - oz) * 5, (188, 190, 200)) for q in range(len(wide))] for i in idx[a:b + 1]]
-            if len(rows) > 1: ch.mesh("asph").grid(face_up(rows))
+            if len(rows) > 1: ch.mesh("asph", MID).grid(face_up(rows))
         lines = [(hw - .45, .16, (225, 225, 220)), (-hw + .45, .16, (225, 225, 220))] * (hw > N) + [(.16, .09, (255, 190, 70)), (-.16, .09, (255, 190, 70))] * (hw == W) + [(0, .09, (225, 225, 220))] * (hw == M)
         for o, half, c in lines:                           # painted lines stop where another road joins
             run = []
@@ -54,7 +55,7 @@ def lay(name, L, hw):
                 p = None if i is None else L[i] + n[i] * o; ok = p is not None and sum(np.hypot(*(ROADS[m]["line"][::2] - p).T).min() < ROADS[m]["hw"] + (.6 if abs(o) > 1 else 1.5) for m in NAMES if m != name) == 0
                 if ok: run.append(i)
                 if (not ok or i == idx[-1]) and run:
-                    if len(run) > 1 and not (o == 0 and (s // 7) % 2): ch.mesh("kerb", o == 0 or half < .1).grid(face_up([[V(L[i, 0] + n[i, 0] * q, .02, L[i, 1] + n[i, 1] * q, (i - run[0]) * 4, v, c, .9) for i in run] for q, v in ((o + half, 19), (o - half, 29))]))
+                    if len(run) > 1 and not (o == 0 and (s // 7) % 2): ch.mesh("kerb", NEAR if o == 0 or half < .1 else MID).grid(face_up([[V(L[i, 0] + n[i, 0] * q, .02, L[i, 1] + n[i, 1] * q, (i - run[0]) * 4, v, c, .9) for i in run] for q, v in ((o + half, 19), (o - half, 29))]))
                     run = []
         s = e
 for name, R in ROADS.items(): lay(name, R["line"], R["hw"])
@@ -62,7 +63,7 @@ def pad(p):
     t = np.radians(p["h"]); r = np.array([np.cos(t), -np.sin(t)]); f = np.array([np.sin(t), np.cos(t)]); return lambda a, b: np.array([p["x"], p["z"]]) + r * a + f * b        # along the road, and towards it
 for p in PADS:
     q = pad(p); ch = at(p["x"], p["z"]); rows = [[q(a, b) for a in np.linspace(-PAD_W, PAD_W, 7)] for b in np.linspace(PAD_D + 1.2, -PAD_D - .6, 5)]
-    ch.mesh("asph").grid(face_up([[V(x, -.03, z, (x - p["x"]) * 5, (z - p["z"]) * 5, (170, 172, 184)) for x, z in r] for r in rows]))
+    ch.mesh("asph", MID).grid(face_up([[V(x, -.03, z, (x - p["x"]) * 5, (z - p["z"]) * 5, (170, 172, 184)) for x, z in r] for r in rows]))
 
 # ---------------------------------------------------------------- the land, cut out where the roads are
 def clipped(poly, f):
@@ -87,7 +88,7 @@ def land_mesh():
             vs, ids, strips = [], {}, []
             for ch, poly in todo + [(todo[0][0], None)]:
                 new = 0 if poly is None else sum((round(x, 2), round(z, 2)) not in ids for x, z in poly)
-                if strips and (poly is None or len(vs) + new > 56): ch.mesh(mat).add(vs, strips); vs, ids, strips = [], {}, []
+                if strips and (poly is None or len(vs) + new > 56): ch.mesh(mat, MID).add(vs, strips); vs, ids, strips = [], {}, []
                 if poly is None: break
                 m = len(poly); order = [0]; lo, hi = 1, m - 1
                 while lo <= hi:
@@ -127,8 +128,26 @@ def land_mesh():
                     while e < min(ci + n, nx) and full[j, e]: e += 1
                     k = j
                     while k < min(cj + n, nz) and full[k, i:e].all(): full[k, i:e] = False; k += 1
-                    ox, oz = np.floor(gx[i] / 32) * 32, np.floor(gz[j] / 32) * 32; ch.mesh("grass").grid([[g(gx[a], gz[b], ox, oz, "grass") for a in range(i, e + 1)] for b in range(k, j - 1, -1)]); i = e
+                    ox, oz = np.floor(gx[i] / 32) * 32, np.floor(gz[j] / 32) * 32; ch.mesh("grass", MID).grid([[g(gx[a], gz[b], ox, oz, "grass") for a in range(i, e + 1)] for b in range(k, j - 1, -1)]); i = e
 land_mesh()
+
+# ---------------------------------------------------------------- the same from afar: the roads as plain strips, the land in a coarse grid that stays below them
+for name, R in ROADS.items():
+    L, hw = R["line"], R["hw"]; n, _ = normals(L); idx = list(range(0, len(L) - 1, 4)) + [len(L) - 1]
+    for s in range(0, len(idx) - 1, 4):
+        q = idx[s:s + 5]; ch = at(*L[q[len(q) // 2]]); ch.mesh("asph", FAR_).grid(face_up([[V(*np.insert(L[i] + n[i] * w, 1, .05), w * 5, i * 5, (188, 190, 200)) for w in (hw, -hw)] for i in q]))
+def far_land(step=14.0):
+    gx, gz = np.arange(X0, X1 + 1, step), np.arange(Z0, Z1 + 1, step); GX, GZ = np.meshgrid(gx, gz); H = height(GX, GZ); low = H.copy()
+    for a in np.linspace(-step, step, 7):                # as low as the road comes near the point
+        for b in np.linspace(-step, step, 7): low = np.minimum(low, np.where(edge(GX + a, GZ + b) < 2, height(GX + a, GZ + b) - .5, H))
+    k = int(CS / step); sea = GX < coast(GZ) - 6
+    for j in range(0, len(gz) - 1, k):
+        for i in range(0, len(gx) - 1, k):
+            J, I = np.arange(j, min(j + k, len(gz) - 1) + 1), np.arange(i, min(i + k, len(gx) - 1) + 1)
+            if len(J) < 2 or len(I) < 2 or sea[np.ix_(J, I)].all(): continue
+            m = (gx[I].mean(), gz[J].mean()); town = bool(village(*m)); ox, oz = np.floor(gx[i] / 32) * 32, np.floor(gz[j] / 32) * 32
+            at(*m).mesh("walk" if town else "grass", FAR_).grid([[V(gx[a], low[b, a] - H[b, a] - .3, gz[b], (gx[a] - ox) * 4, (gz[b] - oz) * 4, (150, 146, 140) if town else shade(gx[a], gz[b])) for a in I] for b in J[::-1]])
+far_land()
 
 # ---------------------------------------------------------------- walls: stone in the village and up the lanes, crash barrier along the wide roads
 def contour(step=4.0):
@@ -162,8 +181,8 @@ for L in contour():
         e = k + 1
         while e < min(n, k + 7) and fast[e] == fast[k]: e += 1
         q = P[k:e + 1]; ch = at(*q[len(q) // 2])
-        if fast[k]: ch.mesh("barrier").grid([[V(x, y, z, i * 40, v, (225, 225, 230), .85) for i, (x, z) in enumerate(q)] for y, v in ((-.3, 31), (1.05, 1))])
-        else: ch.mesh("stone").grid([[V(x, y, z, i * 40, v, (220, 214, 210), .9) for i, (x, z) in enumerate(q)] for y, v in ((-.4, 38), (.95, 0))])
+        if fast[k]: ch.mesh("barrier", MID).grid([[V(x, y, z, i * 40, v, (225, 225, 230), .85) for i, (x, z) in enumerate(q)] for y, v in ((-.3, 31), (1.05, 1))])
+        else: ch.mesh("stone", MID).grid([[V(x, y, z, i * 40, v, (220, 214, 210), .9) for i, (x, z) in enumerate(q)] for y, v in ((-.4, 38), (.95, 0))])
         k = e
 print(nwall, "walls")
 
@@ -177,8 +196,9 @@ def house(mid, f, w, deep, h, wash, roof, front="cottage", detail=False, sign=No
     g = height(*np.array(c).T); lo, hi = float(g.min()) - .6, float(g.max()); ch = at(*mid); u = float(rng.integers(0, 2)) * 32
     for k in range(4):
         p, q = c[k], c[(k + 1) % 4]; L = np.hypot(*(q - p)); mat, uv = (sign, (0, 64, 0, 31.5)) if sign and k == 0 else (front, (u, u + round(L / 4) * 32, 64 - h * 8, 64))
-        wall(ch, mat, p, q, hi, hi + h, uv, wash, 0 if sign and k == 0 else .5 if k == 0 else .62, n=1, f=A)
-        if hi - lo > .9: wall(ch, "stone", p, q, lo, hi, (0, L * 8, 7, 7 + (hi - lo) * 8), (190, 184, 180), .8, f=A)
+        base = hi - lo > .9; light_ = 0 if sign and k == 0 else .5 if k == 0 else .62; wall(ch, mat, p, q, hi, hi + h, uv, wash, light_, MID if base else ALWAYS, f=A)
+        if base:                                           # from afar the front reaches down in place of the stone
+            wall(ch, "stone", p, q, lo, hi, (0, L * 8, 7, 7 + (hi - lo) * 8), (190, 184, 180), .8, MID, f=A); wall(ch, mat, p, q, lo, hi + h, uv, wash, light_, FAR_, f=A)
     e, y = .5, hi + h; peak = min(4.6, deep * .42)                     # the ridge runs along the road, or across it for narrow houses
     if w >= deep: a0, a1, b = c[0] - (c[1] - c[0]) / np.hypot(*(c[1] - c[0])) * e, c[1] + (c[1] - c[0]) / np.hypot(*(c[1] - c[0])) * e, c[3] - c[0]
     else: a0, a1, b = c[1] - (c[2] - c[1]) / np.hypot(*(c[2] - c[1])) * e, c[2] + (c[2] - c[1]) / np.hypot(*(c[2] - c[1])) * e, c[0] - c[1]

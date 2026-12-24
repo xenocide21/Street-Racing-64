@@ -61,6 +61,7 @@ def write(W, path):
         P = np.array([v[:3] for m in c.m.values() for p in m.patches for v in p[0]]); c.id = len(chunk_rec); a, bx, bz, ox, oz = plane_under(P, H) if c.name not in W.always else (0, 0, 0, *np.round((P.min(0) + P.max(0))[[0, 2]] / 2)); m0 = len(mesh_rec); org = np.array([ox, 0, oz])
         for (mat, det), m in c.m.items():       # which chunk, and what kind of ground, is where
             if mat not in GROUND or c.name in W.always: continue
+            if det == 2: continue                   # seen from afar only
             kind = {"walk": 1, "grass": 2}.get(mat, 0)
             for vl, st in m.patches:
                 for s in st:

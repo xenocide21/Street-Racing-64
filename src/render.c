@@ -20,6 +20,8 @@
 #define FAR_M     370.0f
 #define NEAR_M    0.8f
 #define DETAIL_M  105.0f        /* lamps, trees and signals beyond this are left out */
+#define HILLS_M   320.0f
+#define MID_M     112.0f        /* and beyond this the ground is the simpler one, where a world has that */
 #define MIRROR_M  115.0f
 #define MAX_VIS   140
 #define MAX_CARS  32
@@ -639,7 +641,9 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     float gpu = render_gpu_ms();
     detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
     const bool dry = world_now == WORLD_TRACK;
-    const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m;
+    const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
+    /* there is no end of houses to see from a hill: it looks less far, and less still when that is too much */
+    const float far_m = world_now == WORLD_HILLS ? fminf(reach, HILLS_M * (.72f + .28f * detail)) : reach;
     eye_y = cam->y; sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
     float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
     cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;
@@ -657,7 +661,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     eye_x = cam->x; eye_y = cam->y; eye_z = cam->z; { const float a = cam->tx - cam->x, b = cam->ty - cam->y, c = cam->tz - cam->z, l = 1 / sqrtf(a * a + b * b + c * c + 1e-6f); look_x = a * l; look_y = b * l; look_z = c * l; }
     t3d_viewport_attach(&vp); if (bars) in_bars();
     rdpq_set_fog_color(FOG);
-    t3d_fog_set_range(fminf(70, reach * .3f) * UNITS, reach * UNITS);
+    t3d_fog_set_range(fminf(70, far_m * .3f) * UNITS, far_m * UNITS);
     t3d_fog_set_enabled(true);
     t3d_state_set_depth_offset(0);
     t3d_matrix_push_pos(1);
@@ -670,7 +674,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         for (uint32_t b = see[w]; b; b &= b - 1) {
             int c = w * 32 + __builtin_ctz(b); const chunk_t *k = &city.p.chunk[c];
             float dx = fmaxf(0, fmaxf(k->lo[0] - cam->x, cam->x - k->hi[0])), dz = fmaxf(0, fmaxf(k->lo[2] - cam->z, cam->z - k->hi[2])), d = dx * dx + dz * dz;
-            if (d > reach * reach || nvis >= MAX_VIS) continue;
+            if (d > far_m * far_m || nvis >= MAX_VIS) continue;
             int i = nvis++;
             for (; i > 0 && vd[i - 1] > d; i--) { vd[i] = vd[i - 1]; vis[i] = vis[i - 1]; }
             vd[i] = d; vis[i] = c;
@@ -685,7 +689,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         t3d_mat4fp_set_pos(&mat_m[fb][vis[i]], (float[]){ (c->org[0] - sx) * UNITS, 2 * c->org[1] * UNITS, (c->org[2] - sz) * UNITS });
         for (int k = c->mesh; k < c->mesh + c->nmesh; k++) {
             int m = city.p.mesh[k].mat;
-            if (DEF[m].mirrored) { bmesh[m][nbucket[m]] = k; bucket[m][nbucket[m]++] = vis[i]; }
+            if (DEF[m].mirrored && city.p.mesh[k].detail != ONLY_FAR) { bmesh[m][nbucket[m]] = k; bucket[m][nbucket[m]++] = vis[i]; }
         }
         rstats.reflected++;
     }
@@ -722,10 +726,10 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         shown[vis[i]] = in_view(c, false);
         if (!shown[vis[i]]) continue;
         t3d_mat4fp_set_pos(&mat_n[fb][vis[i]], (float[]){ (c->org[0] - sx) * UNITS, 0, (c->org[2] - sz) * UNITS });
-        bool near = vd[i] < detail_m * detail_m;
+        const bool near = vd[i] < detail_m * detail_m, mid = vd[i] < mid_m * mid_m; const bool show[4] = { [ALWAYS] = true, [ONLY_NEAR] = near, [ONLY_FAR] = !mid, [ONLY_MID] = mid };
         for (int k = c->mesh; k < c->mesh + c->nmesh; k++) {
             int m = city.p.mesh[k].mat;
-            if (near || !city.p.mesh[k].detail) { bmesh[m][nbucket[m]] = k; bucket[m][nbucket[m]++] = vis[i]; }
+            if (show[city.p.mesh[k].detail]) { bmesh[m][nbucket[m]] = k; bucket[m][nbucket[m]++] = vis[i]; }
         }
         rstats.chunks++;
     }
