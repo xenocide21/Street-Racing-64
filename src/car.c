@@ -178,3 +178,27 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, fl
     c->hit = fmaxf(0, c->hit - 40 * dt);
     if (hit) collide(c, s, hit);
 }
+
+float car_bump(car_t *a, const carspec_t *sa, car_t *b, const carspec_t *sb)
+{
+    float dx = a->x - b->x, dz = a->z - b->z, worst = 0;
+    if (dx * dx + dz * dz > 4.3f * 4.3f) return 0;
+    float as = sinf(a->h) * CAR_DISC_Z, ac = cosf(a->h) * CAR_DISC_Z, bs = sinf(b->h) * CAR_DISC_Z, bc = cosf(b->h) * CAR_DISC_Z;
+    for (int i = -1; i <= 1; i += 2) for (int k = -1; k <= 1; k += 2) {
+        float nx = a->x + as * i - b->x - bs * k, nz = a->z + ac * i - b->z - bc * k, d = sqrtf(nx * nx + nz * nz) + 1e-4f, pen = (2 * CAR_DISC - d) * 0.5f;
+        if (pen <= 0) continue;
+        nx /= d; nz /= d; a->x += nx * pen; a->z += nz * pen; b->x -= nx * pen; b->z -= nz * pen;
+        float ax = as * i - nx * CAR_DISC, az = ac * i - nz * CAR_DISC, bx = bs * k + nx * CAR_DISC, bz = bc * k + nz * CAR_DISC;
+        float vn = (a->vx + a->r * az - b->vx - b->r * bz) * nx + (a->vz - a->r * ax - b->vz + b->r * bx) * nz;
+        if (vn >= 0) continue;
+        float j = -1.25f * vn / (1 / sa->mass + 1 / sb->mass), px = a->x + ax, pz = a->z + az;
+        /* a soft touch only shoves; it takes a real hit to turn a car round */
+        float turn = clampf(-vn * 0.12f, 0.15f, 0.8f), ra = a->r, rb = b->r;
+        car_impulse(a, sa, px, pz, nx * j, nz * j); car_impulse(b, sb, px, pz, -nx * j, -nz * j);
+        a->r = ra + (a->r - ra) * turn; b->r = rb + (b->r - rb) * turn;
+        if (-vn > a->hit) { a->hit = -vn; a->hx = px; a->hz = pz; }
+        if (-vn > b->hit) { b->hit = -vn; b->hx = px; b->hz = pz; }
+        worst = fmaxf(worst, -vn);
+    }
+    return worst;
+}

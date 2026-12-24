@@ -1,6 +1,8 @@
 #include <math.h>
 #include "bench.h"
 #include "city.h"
+#include "race.h"
+#include "traffic.h"
 
 #define SECONDS 5.0f
 #define SETTLE  (scene == 0 ? 2.5f : 0.5f)     /* not counted: start-up, and the jump to a new scene */
@@ -14,20 +16,26 @@ static const struct { const char *name; int street, from, dir; bool alongx; floa
     { "WATERFRONT",           0, 1,  1, false, 40 },
     { "DRIFT WITH SMOKE",     3, 3,  1, false, 14 },
     { "NITROUS BLUR",         3, 4, -1, true,  60 },
+    { "RACE, FOUR CARS",      0, 0,  1, false,  0 },
 };
 static int scene = -1; static bool finished; static float t, sum_f, sum_c, sum_g; static int n;
 
 void bench_start(void) { scene = 0; t = 0; n = 0; sum_f = sum_c = sum_g = 0; finished = false; for (int k = 0; k < BENCH_ROWS; k++) bench_row[k] = (bench_row_t){ .name = SCENE[k].name }; }
 void bench_stop(void) { scene = -1; finished = false; }
 int  bench_scene(void) { return scene; }
+bool bench_race(void) { return scene == BENCH_ROWS - 1; }
 bool bench_done(void) { return finished; }
 
 bool bench_step(car_t *c, carinput_t *in, float dt)
 {
     bool jumped = t == 0;
-    int s = scene; float d = SCENE[s].v * t, o = SCENE[s].dir * d;
-    int cross = SCENE[s].alongx ? city.nx : city.nz, from = SCENE[s].from < cross ? SCENE[s].from : cross - 2;
-    float line = SCENE[s].alongx ? city.zs[SCENE[s].street] : city.xs[SCENE[s].street], at = (SCENE[s].alongx ? city.xs[from] : city.zs[from]) + 20 * SCENE[s].dir + o;
+    int s = scene;
+    if (bench_race()) {
+        if (jumped) { race_begin(0, c, &CAR_TUNES[TUNE_STOCK]); race.clock = -0.05f; traffic_init(6, 70); }
+    } else {
+    float d = SCENE[s].v * t, o = SCENE[s].dir * d;
+    int cross = SCENE[s].alongx ? streets.nx : streets.nz, from = SCENE[s].from < cross ? SCENE[s].from : cross - 2;
+    float line = SCENE[s].alongx ? streets.zs[SCENE[s].street] : streets.xs[SCENE[s].street], at = (SCENE[s].alongx ? streets.xs[from] : streets.zs[from]) + 20 * SCENE[s].dir + o;
     float h = SCENE[s].alongx ? SCENE[s].dir * 1.5708f : SCENE[s].dir > 0 ? 0 : 3.14159f;
     if (jumped) car_reset(c, 0, 0, h);
     c->x = SCENE[s].alongx ? at : line + 3; c->z = SCENE[s].alongx ? line + 3 : at;
@@ -35,13 +43,14 @@ bool bench_step(car_t *c, carinput_t *in, float dt)
     c->spin_f += c->speed * dt / 0.31f; c->spin_r = c->spin_f; c->rpm = 4000; c->gear = 3; c->nitro_on = s == 6; c->slip = 0; c->beta = 0;
     if (s == 5) { c->slip = 1; c->beta = 0.7f; c->h = h - 0.7f; c->steer = 0.5f; }
     *in = (carinput_t){ .throttle = 1 };
+    }
     t += dt;
     if (t > SECONDS) {
         bench_row_t *r = &bench_row[s]; int k = n ? n : 1;
         r->fps = sum_f / k; r->cpu = sum_c / k; r->gpu = sum_g / k;
         debugf("BENCH %-20s fps %.2f cpu %.2f max %.2f gpu %.2f max %.2f\n", r->name, r->fps, r->cpu, r->cpu_max, r->gpu, r->gpu_max);
         t = 0; n = 0; sum_f = sum_c = sum_g = 0;
-        if (++scene == BENCH_ROWS) { scene = -1; finished = true; }
+        if (++scene == BENCH_ROWS) { scene = -1; finished = true; race_quit(); }
     }
     return jumped;
 }

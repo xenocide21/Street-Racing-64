@@ -123,6 +123,7 @@ def height_at(x, z, skip=None):
     return h
 
 def finish_building(b):
+    if b.get("done"): return
     x0, z0, x1, z1 = b["r"]; h, ch, tint = b["h"], b["ch"], b["tint"]
     ends = {"s": ((x0, z1), (x1, z1)), "e": ((x1, z1), (x1, z0)), "n": ((x1, z0), (x0, z0)), "w": ((x0, z0), (x0, z1))}
     shop = b["dist"] in ("neon", "down") or rng.random() < .25
@@ -178,6 +179,23 @@ def pavement(ch, x0, z0, x1, z1, sides, y=CURB):
         p, q = {"s": ((x0, z1), (x1, z1)), "e": ((x1, z1), (x1, z0)), "n": ((x1, z0), (x0, z0)), "w": ((x0, z0), (x0, z1))}[s]
         L = abs(p[0] - q[0]) + abs(p[1] - q[1]); wall(ch, "flat", p, q, 0, y, (0, 0, 0, 0), (110, 110, 116), (180, 180, 186), n=max(1, int(L / 18)))
 
+GARAGE = (1, 4)                              # the performance shop's lot; src/game.c has its marker
+def garage(ch, xm):
+    """the performance shop: three lit bays under a long sign, facing north over its forecourt"""
+    x0, x1, z0, z1, h, W3 = xm - 24, xm + 24, 208.0, 230.0, 8.0, (255, 255, 255); T = (190, 196, 214); D = (120, 124, 140)
+    wall(ch, "garage", (x1, z0), (x0, z0), 0, h, (0, 192, 0, 31.5), W3, W3, (0, 0), n=3)
+    for p, q in (((x0, z0), (x0, z1)), ((x0, z1), (x1, z1)), ((x1, z1), (x1, z0))): wall(ch, "conc", p, q, 0, h, (0, round((abs(p[0] - q[0]) + abs(p[1] - q[1])) / 4) * 16, 30, 62), T, D, (1, .3), n=2)
+    a, b, y = (x1 + .4, z0 - 2.6), (x0 - .4, z0 - 2.6), h - 2.6      # a canopy with a red edge
+    ch.mesh("flat").quad(V(a[0], y, a[1], c=(60, 60, 70), lit=.5), V(b[0], y, b[1], c=(60, 60, 70), lit=.5), V(b[0], y, z0, c=(150, 150, 165), lit=.5), V(a[0], y, z0, c=(150, 150, 165), lit=.5))
+    wall(ch, "flat", a, b, y - .1, y + .35, (0, 0, 0, 0), (255, 50, 40), (255, 90, 70), (0, 0))
+    for k in range(3):
+        x = x0 + 8 + 16 * k; light(x, 2.6, z0 - 2.5, (225, 238, 255), 1.5, 9); light(x, 4, z0 - 7, (255, 90, 70), .7, 9); ch.glows.append((x, y - .2, z0 - 2.4, (235, 242, 255), 3.0, 0))
+    for x in (x0 - 3, x1 + 3):              # tyre stacks
+        for dx, dz in ((0, 0), (1.0, .3)):
+            for ax, az in ((.42, 0), (0, .42)): ch.mesh("flat", True).quad(V(x - ax + dx, 0, z0 - az + dz, c=(26, 26, 30)), V(x + ax + dx, 0, z0 + az + dz, c=(26, 26, 30)), V(x + ax + dx, 1.3, z0 + az + dz, c=(54, 54, 60)), V(x - ax + dx, 1.3, z0 - az + dz, c=(54, 54, 60)))
+        circles.append((x + .5, z0 + .15, .9))
+    rects.append((x0, z0, x1, z1)); buildings.append(dict(ch=ch, r=(x0, z0, x1, z1), h=h, done=True))
+
 def block(i, j):
     x0, x1 = XS[i] + hwx(i), XS[i + 1] - hwx(i + 1); z0, z1 = ZS[j] + hwz(j), ZS[j + 1] - hwz(j + 1)
     cxm, czm = (x0 + x1) / 2, (z0 + z1) / 2; dist = district(cxm, czm)
@@ -186,6 +204,7 @@ def block(i, j):
         for a, b in ((z0, z0 + 6), (z1 - 6, z1)): ground(ch, "bays", x0, a, x1, b, 0, 11, uv=lambda x, z: ((x - x0) * 11.85, (z - z0) * 4) )
         for fx in (.25, .75):
             for fz in (.3, .7): lamp(ch, x0 + (x1 - x0) * fx, z0 + (z1 - z0) * fz, 1 if fx < .5 else -1, 0, 1.5, 9)
+        if (i, j) == GARAGE: garage(Chunk("garage"), cxm)
         return
     if (i, j) in PARK:
         ch = Chunk(f"park{i}{j}"); pavement(ch, x0, z0, x1, z0 + WALK, "n"); pavement(ch, x0, z1 - WALK, x1, z1, "s")

@@ -63,6 +63,7 @@ $(BUILD_DIR)/$(ROMNAME).dfs: $(ASSETS)
 $(BUILD_DIR)/$(ROMNAME).elf: $(SRC:src/%.c=$(BUILD_DIR)/src/%.o)
 $(ROMNAME).z64: N64_ROM_TITLE = "Street Racing 64"
 $(ROMNAME).z64: N64_ROM_EXPANSIONPAK = required
+$(ROMNAME).z64: N64_ROM_SAVETYPE = sram256k
 $(ROMNAME).z64: $(BUILD_DIR)/$(ROMNAME).dfs
 
 clean:

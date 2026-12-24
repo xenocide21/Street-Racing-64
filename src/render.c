@@ -25,7 +25,7 @@
 
 rstats_t rstats;
 static pack_t cars_pack;
-static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline;
+static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons;
 static rspq_block_t *mat_on[NUM_MATS], *mat_mirror[NUM_MATS];
 static T3DViewport vp;
 static T3DMat4FP *mat_n[BUFFERS], *mat_m[BUFFERS], *mat_c[BUFFERS], *mat_id;
@@ -46,12 +46,12 @@ static const matdef_t DEF[NUM_MATS] = {
     [M_WALK] = { "walk", K_SOLID }, [M_GRASS] = { "grass", K_SOLID }, [M_WATER] = { NULL, K_WATER },
     [M_OFFICE] = { "office", K_SOLID, 1 }, [M_GLASS] = { "glass", K_SOLID, 1 }, [M_APT] = { "apt", K_SOLID, 1 }, [M_BRICK] = { "brick", K_SOLID, 1 }, [M_CONC] = { "conc", K_SOLID, 1 },
     [M_SHOPA] = { "shopa", K_SOLID, 1 }, [M_SHOPB] = { "shopb", K_SOLID, 1 }, [M_SHOPC] = { "shopc", K_SOLID, 1 }, [M_NEONA] = { "neona", K_SOLID, 1 }, [M_NEONB] = { "neonb", K_SOLID, 1 },
-    [M_BOARDA] = { "boarda", K_SOLID, 1 }, [M_BOARDB] = { "boardb", K_SOLID, 1 }, [M_BARRIER] = { "barrier", K_SOLID, 1 }, [M_FLAT] = { NULL, K_FLAT }, [M_TREE] = { "tree", K_CUT },
+    [M_BOARDA] = { "boarda", K_SOLID, 1 }, [M_BOARDB] = { "boardb", K_SOLID, 1 }, [M_BARRIER] = { "barrier", K_SOLID, 1 }, [M_FLAT] = { NULL, K_FLAT }, [M_TREE] = { "tree", K_CUT }, [M_GARAGE] = { "garage", K_SOLID, 1 },
     [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
 };
 /* reflective ground first (over the mirrored city), then near-to-far solids */
 static const uint8_t ORDER[] = { M_WATER, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
-                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_TREE };
+                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_TREE };
 
 static sprite_t *tex(const char *name) { char b[48]; sprintf(b, "rom:/gfx/%s.sprite", name); return sprite_load(b); }
 
@@ -103,7 +103,7 @@ void render_init(void)
     vp = t3d_viewport_create_buffered(BUFFERS);
     vp.guardBandScale = 2;
     for (int m = 0; m < NUM_MATS; m++) if (DEF[m].file) spr[m] = tex(DEF[m].file);
-    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline");
+    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons = tex("icons");
     for (int m = 0; m < NUM_MATS; m++) {
         if (DEF[m].kind == K_CAR) continue;
         mat_on[m] = material(m, false);
@@ -214,6 +214,64 @@ static void billboard(float x, float y, float z, float w, float h, uint32_t c, i
     }
 }
 
+/* ---------------------------------------------------------------- holograms */
+static const holo_t *holos; static int nholo;
+void render_holos(const holo_t *h, int n) { holos = h; nholo = n; }
+
+/* an upright panel from (ax, az) to (bx, bz), its foot and its top each with their own colour */
+static void panel(float ax, float az, float bx, float bz, float y0, float y1, float u0, float u1, float v0, float v1, uint32_t foot, uint32_t top)
+{
+    if (nquad >= MAX_QUADS) return;
+    T3DVertPacked *v = &quads[fb][nquad++ * 2];
+    for (int k = 0; k < 2; k++) {
+        float y = k ? y1 : y0; qv(v[k].posA, ax, y, az); qv(v[k].posB, bx, y, bz);
+        v[k].normA = v[k].normB = 0; v[k].rgbaA = v[k].rgbaB = k ? top : foot;
+        v[k].stA[0] = u0 * 32; v[k].stB[0] = u1 * 32; v[k].stA[1] = v[k].stB[1] = (k ? v0 : v1) * 32;
+    }
+}
+
+static void draw_holos(const camera_t *cam, float time)
+{
+    if (!nholo) return;
+    int q0 = nquad; float scroll = fmodf(time * 9, 32);
+    #define DIST2(h) ((h->x - cam->x) * (h->x - cam->x) + (h->z - cam->z) * (h->z - cam->z))
+    #define COL(a) rgba(h->r, h->g, h->b, a)
+    for (int k = 0; k < nholo; k++) {
+        const holo_t *h = &holos[k]; float d2 = DIST2(h), rx = cosf(h->h), rz = -sinf(h->h);
+        if (h->kind == HOLO_PLACE) {
+            float thin = CLAMP((sqrtf(d2) - 5) / 13, .16f, 1);          /* standing in it, you want to see out */
+            if (d2 < 150 * 150) for (int s = 0; s < 12; s++) {
+                float a = s * 0.5236f + time * 0.5f, b = a + 0.5236f, R = 3.3f;
+                panel(h->x + sinf(a) * R, h->z + cosf(a) * R, h->x + sinf(b) * R, h->z + cosf(b) * R, 0.05f, 2.5f, 0, 32, scroll, scroll + 40, COL(.78f * thin), COL(0));
+            }
+            if (d2 > 12 * 12) panel(h->x - crx * .5f, h->z - crz * .5f, h->x + crx * .5f, h->z + crz * .5f, 6.4f, 46, 0, 8, 0, 8, COL(.42f), COL(0));      /* seen from streets away */
+        } else if (h->kind == HOLO_GATE && d2 < 260 * 260) {
+            for (int s = -1; s <= 1; s += 2) panel(h->x + rx * (h->half * s - .35f), h->z + rz * (h->half * s - .35f), h->x + rx * (h->half * s + .35f), h->z + rz * (h->half * s + .35f), 0, 7.4f, 0, 16, scroll, scroll + 64, COL(.9f), COL(.6f));
+            if (h->icon != ICON_CHEQUERS) panel(h->x - rx * h->half, h->z - rz * h->half, h->x + rx * h->half, h->z + rz * h->half, 5.6f, 7.4f, 0, 128, scroll, scroll + 20, COL(.35f), COL(.75f));
+        }
+    }
+    if (nquad > q0) {
+        quads_mode(NULL, true, 0); rdpq_mode_combiner(RDPQ_COMBINER1((0, 0, 0, SHADE), (TEX0, 0, SHADE, 0)));
+        rdpq_sprite_upload(TILE0, spr_holo, &(rdpq_texparms_t){ .s = { .repeats = REPEAT_INFINITE }, .t = { .repeats = REPEAT_INFINITE } });
+        t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | T3D_FLAG_TEXTURED); quads_flush(q0); quads_done();
+    }
+    q0 = nquad;
+    for (int k = 0; k < nholo; k++) {
+        const holo_t *h = &holos[k]; float d2 = DIST2(h), u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h);
+        if (d2 > 260 * 260) continue;
+        if (h->kind == HOLO_PLACE) {
+            float a = time * 1.4f, w = 1.35f, y = 3.5f + .18f * sinf(time * 2);
+            panel(h->x - sinf(a) * w, h->z - cosf(a) * w, h->x + sinf(a) * w, h->z + cosf(a) * w, y, y + 2.7f, u, u + 31, v, v + 31, COL(1), rgba(255, 255, 255, .95f));
+        } else if (h->kind == HOLO_GATE && h->icon == ICON_CHEQUERS) {
+            for (int s = 0; s < 6; s++) { float a = h->half * (s / 3.0f - 1), b = a + h->half / 3; panel(h->x + rx * a, h->z + rz * a, h->x + rx * b, h->z + rz * b, 5.0f, 7.6f, u, u + 31, v, v + 31, rgba(255, 255, 255, .9f), rgba(255, 255, 255, .9f)); }
+        } else if (h->kind == HOLO_ARROWS) for (int s = 0; s < 3; s++) {
+            int along = h->left ? 2 - s : s; float o = (s - 1) * 3.4f, w = 1.5f, glow = .45f + .55f * fmaxf(0, sinf(time * 7 - along * 1.1f));
+            panel(h->x + rx * (o - w), h->z + rz * (o - w), h->x + rx * (o + w), h->z + rz * (o + w), 1.0f, 4.0f, h->left ? u + 31 : u, h->left ? u : u + 31, v, v + 31, COL(glow), COL(glow));
+        }
+    }
+    if (nquad > q0) { quads_mode(spr_icons, true, 0); quads_flush(q0); quads_done(); }
+}
+
 /* ---------------------------------------------------------------- cars */
 static T3DMat4FP *car_matrix(float x, float y, float z, float h, float pitch, float roll, bool mirror)
 {
@@ -228,7 +286,7 @@ static T3DMat4FP *car_matrix(float x, float y, float z, float h, float pitch, fl
     return o;
 }
 
-static void car_material(int m, color_t paint, float scroll, uint32_t cull)
+static void car_material(int m, color_t paint, uint32_t cull)
 {
     rdpq_sync_pipe();
     rdpq_set_mode_standard();
@@ -243,11 +301,7 @@ static void car_material(int m, color_t paint, float scroll, uint32_t cull)
         else rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, SHADE, 0), (0, 0, 0, 1)));
     rdpq_mode_end();
     texture(spr[m], false);
-    if (m != M_PARTS) {
-        int s = (int)scroll & 31;
-        rdpq_set_tile_size(TILE0, s, 0, s + 32, 32);        /* slides the reflections along the body */
-        rdpq_set_prim_color(paint);
-    }
+    rdpq_set_prim_color(paint);
     t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_TEXTURED | cull);
 }
 
@@ -295,21 +349,21 @@ static void light_car(bool player)
 
 static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mirror)
 {
-    float reach = mirror ? 60 : 230;
+    
     uint32_t cull = mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
     bool on[MAX_CARS]; float dist[MAX_CARS];
     for (int k = 0; k < n; k++) {
         const drawcar_t *d = &cars[k];
         float dx = d->x - cx, dz = d->z - cz; dist[k] = sqrtf(dx * dx + dz * dz);
         T3DVec3 c = { { (d->x - sx) * UNITS, (mirror ? -0.7f : 0.7f) * UNITS, (d->z - sz) * UNITS } };
-        on[k] = dist[k] < reach && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 2.6f * UNITS);
+        on[k] = dist[k] < (!mirror ? 230 : d->player ? 60 : 38) && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 2.6f * UNITS);
         if (!on[k]) continue;
         body_mat[k] = car_matrix(d->x, d->y, d->z, d->h, d->pitch, d->roll, mirror);
         float sh = sinf(d->h), ch = cosf(d->h);
         const float ax[2] = { d->model == MODEL_VAN ? 1.12f : d->model == MODEL_SEDAN ? 1.34f : 1.30f, d->model == MODEL_VAN ? -1.10f : d->model == MODEL_SEDAN ? -1.32f : -1.24f };
         for (int w = 0; w < 4; w++) {
             wheel_mat[k][w] = NULL;
-            if (dist[k] > (mirror ? 30 : 80)) continue;
+            if (dist[k] > (mirror ? 14 : 60)) continue;
             float side = w & 1 ? -1 : 1, o = ax[w >> 1], in = 0.64f;
             float a = d->h + (w < 2 ? d->steer : 0) + (side < 0 ? 3.14159f : 0), sp = (w < 2 ? d->spin_f : d->spin_r) * side;
             wheel_mat[k][w] = car_matrix(d->x + sh * o + ch * in * side, d->y + 0.31f, d->z + ch * o - sh * in * side, a, sp, 0, mirror);
@@ -320,14 +374,16 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
     for (int p = 0; p < 3; p++) {
         int m = PASS[p];
         if (m != M_PARTS) t3d_state_set_vertex_fx(T3D_VERTEX_FX_SPHERICAL_UV, 32, 32);
-        bool first = true;
+        bool first = true; int slid = 0;
         for (int k = 0; k < n; k++) {
             if (!on[k] || !body_mat[k]) continue;
             const drawcar_t *d = &cars[k];
-            int model = d->model == MODEL_COUPE && (mirror || dist[k] > 45) ? MODEL_COUPE_LO : d->model;
+            int model = d->model == MODEL_COUPE && (mirror || dist[k] > (d->player ? 45 : 24)) ? MODEL_COUPE_LO : d->model;
             float scroll = (d->x + d->z) * 1.1f + d->h * 14.0f + 3200.0f;
-            if (first || m == M_PAINT) car_material(m, d->paint, d->player ? scroll : 0, cull);
+            if (first) car_material(m, d->paint, cull);
             first = false;
+            if (m == M_PAINT) rdpq_set_prim_color(d->paint);
+            if (m != M_PARTS && (d->player || slid)) { int s = d->player ? (int)scroll & 31 : 0; slid = s; rdpq_set_tile_size(TILE0, s, 0, s + 32, 32); }        /* slides the reflections along the body */
             if (lit != d->player) { lit = d->player; light_car(lit); }
             if (m == M_PARTS) t3d_state_set_depth_offset(-12);
             t3d_matrix_set(body_mat[k], true);
@@ -458,7 +514,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
 
     /* ---- what can be seen from this square of the map, nearest first */
     static int vis[MAX_VIS]; static float vd[MAX_VIS]; int nvis = 0;
-    int cx = (cam->x - city.x0) / 24.0f, cz = (cam->z - city.z0) / 24.0f;
+    int cx = (cam->x - streets.x0) / 24.0f, cz = (cam->z - streets.z0) / 24.0f;
     cx = CLAMP(cx, 0, city.cw - 1); cz = CLAMP(cz, 0, city.ch - 1);
     const uint32_t *see = city.see + (cz * city.cw + cx) * city.nw;
     for (int w = 0; w < city.nw; w++)
@@ -564,6 +620,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         float a = smoke[k].life / smoke[k].max; billboard(smoke[k].x, smoke[k].y + smoke[k].size * .5f, smoke[k].z, smoke[k].size, smoke[k].size, rgba(smoke[k].c.r, smoke[k].c.g, smoke[k].c.b, a * smoke[k].c.a / 255.0f), 32);
     }
     if (nquad > q0) { quads_mode(spr_smoke, true, 0); quads_flush(q0); quads_done(); }
+    draw_holos(cam, time);
     q0 = nquad;
     for (int i = 0; i < nvis && nquad < MAX_QUADS - 60; i++) {
         if (!shown[vis[i]]) continue;

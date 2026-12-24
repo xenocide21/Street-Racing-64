@@ -3,9 +3,11 @@
 #include "sound.h"
 #include "city.h"
 
-enum { CH_LO, CH_MID, CH_HI, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, NUM_CH };
+enum { CH_LO, CH_MID, CH_HI, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_UI, NUM_CH };
 static wav64_t *wav[NUM_CH];
-static const char *const NAME[NUM_CH] = { "engine_lo", "engine_mid", "engine_hi", "skid", "wind", "nitro", "crash", "shift" };
+static const char *const NAME[NUM_CH] = { "engine_lo", "engine_mid", "engine_hi", "skid", "wind", "nitro", "crash", "shift", "engine_mid", "move" };
+static wav64_t *ui[NUM_SND];
+static const char *const UI_NAME[NUM_SND] = { "count", "go", "check", "move", "no", "buy", "win", "lose" };
 static const float BASE[3] = { 1600, 3400, 6200 };     /* rpm each engine loop was made at */
 static float load, skid, nitro;
 static int gear = 1; static float hit;
@@ -15,9 +17,10 @@ void sound_init(void)
     audio_init(26000, 4); mixer_init(NUM_CH);
     for (int k = 0; k < NUM_CH; k++) {
         char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = wav64_load(b, NULL);
-        mixer_ch_set_limits(k, 0, k <= CH_HI ? 48000 : 32000, 0);
-        if (k < CH_HIT) wav64_set_loop(wav[k], true);
+        mixer_ch_set_limits(k, 0, k <= CH_HI || k == CH_RIVAL ? 48000 : 32000, 0);
+        if (k < CH_HIT || k == CH_RIVAL) wav64_set_loop(wav[k], true);
     }
+    for (int k = 0; k < NUM_SND; k++) { char b[40]; sprintf(b, "rom:/audio/%s.wav64", UI_NAME[k]); ui[k] = wav64_load(b, NULL); }
 }
 
 /* a loop at this volume and pitch; silent ones are stopped, since every channel costs mixing time */
@@ -50,4 +53,13 @@ void sound_car(const car_t *c, const carspec_t *s, float throttle, bool paused)
     hit = c->hit;
     if (c->gear != gear && c->gear > 1 && throttle > .3f) { wav64_play(wav[CH_SHIFT], CH_SHIFT); mixer_ch_set_vol(CH_SHIFT, .30f * m, .30f * m); }
     gear = c->gear;
+}
+
+void sound_play(int which) { wav64_play(ui[which], CH_UI); mixer_ch_set_vol(CH_UI, .42f, .42f); }
+
+void sound_rival(const car_t *r, float dist, float side)
+{
+    float v = r && dist < 60 ? .34f / (1 + dist * .10f) : 0;
+    loop(CH_RIVAL, v, r ? CLAMP(22050.0f * r->rpm / BASE[1], 4000, 47000) : 0);
+    if (v > 0.004f) mixer_ch_set_vol(CH_RIVAL, v * (1 - .6f * side), v * (1 + .6f * side));
 }

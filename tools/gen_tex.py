@@ -134,6 +134,16 @@ shops("shopa", [("RAMEN", (200, 30, 34), (255, 240, 200), (255, 196, 110), ""), 
 shops("shopb", [("TUNE", (250, 150, 20), (30, 16, 10), (180, 190, 210), "shutter"), ("BAR", (150, 20, 150), (255, 190, 255), (255, 110, 190), "")], 2)
 shops("shopc", [("CAFE", (20, 110, 80), (230, 255, 230), (255, 214, 150), ""), ("ARCADE", (70, 30, 200), (120, 255, 250), (120, 150, 255), "")], 3)
 
+K = 12; im = Image.new("RGB", (64 * K, 32 * K), (30, 32, 42)); d = ImageDraw.Draw(im)      # the performance shop: one bay of 16 x 8 m
+d.rectangle([0, 0, 64 * K, 10 * K], fill=(200, 22, 26)); d.rectangle([0, 9 * K, 64 * K, 10 * K], fill=(255, 220, 200)); d.rectangle([0, 0, 64 * K, K // 2], fill=(255, 120, 90)); text(d, (2 * K, K, 62 * K, 8 * K + 6), "REDLINE", (255, 246, 230), 110)
+d.rectangle([4 * K, 13 * K, 60 * K, 31 * K], fill=(196, 208, 224)); d.rectangle([4 * K, 13 * K, 60 * K, 15 * K], fill=(250, 252, 255)); d.rectangle([4 * K, 26 * K, 60 * K, 31 * K], fill=(120, 130, 150))
+d.rectangle([7 * K, 18 * K, 17 * K, 27 * K], fill=(210, 40, 36)); [d.line([7 * K, y * K, 17 * K, y * K], fill=(90, 14, 14), width=5) for y in (20, 22, 24)]        # tool chest
+d.rounded_rectangle([24 * K, 21 * K, 46 * K, 25 * K], 20, fill=(36, 50, 84)); d.polygon([(28 * K, 21 * K), (31 * K, 18 * K), (39 * K, 18 * K), (43 * K, 21 * K)], fill=(52, 70, 110))              # a car on a lift
+for x in (28, 42): d.ellipse([(x - 2) * K, 23 * K, (x + 2) * K, 27 * K], fill=(16, 16, 20))
+d.rectangle([34 * K, 25 * K, 36 * K, 31 * K], fill=(250, 190, 30)); d.rectangle([25 * K, 26 * K, 45 * K, 27 * K], fill=(250, 190, 30))
+for y in range(3): d.ellipse([51 * K, (17 + y * 4) * K, 56 * K, (21 + y * 4) * K], fill=(28, 28, 34)); d.ellipse([52.6 * K, (18.5 + y * 4) * K, 54.4 * K, (19.5 + y * 4) * K], fill=(150, 150, 160))
+save("garage.ci8", im.resize((64, 32), Image.LANCZOS).quantize(200, dither=0).convert("RGB"))
+
 # ---------------------------------------------------------------- neon signs: 4 rows of 64x16
 def neon(name, rows):
     K = 6; im = Image.new("RGB", (64 * K, 64 * K), (12, 8, 22)); 
@@ -250,3 +260,20 @@ for k in range(10):
     d.text((p[0] - (b[0] + b[2]) / 2, p[1] - (b[1] + b[3]) / 2), str(k), font=f, fill=col)
 save("tach.rgba32", im.resize((72, 72), Image.BOX))
 print("textures:", len(glob.glob(OUT + "/*.png")))
+
+# ---------------------------------------------------------------- holograms
+yy, xx = np.mgrid[0:32, 0:32]; w = 170 + 60 * (yy % 4 < 2) + 25 * (xx % 8 == 0)
+save("holo.i8", Image.fromarray(np.clip(w, 0, 255).astype(np.uint8), "L"))
+K = 16; im = Image.new("L", (64 * K, 64 * K), 0); d = ImageDraw.Draw(im); P = lambda ox, oy, pts: [((ox + x) * K, (oy + y) * K) for x, y in pts]
+# top left: a flag for a race; top right: a spanner for the shop; bottom left: a chevron; bottom right: chequers
+d.line(P(0, 0, [(6, 30), (6, 2)]), fill=255, width=3 * K)
+for r in range(3):
+    for c in range(3): x, y = 7.5 + c * 7.6, 3 + r * 6; w = lambda x: 1.6 * np.sin((x - 7) / 24 * 6.28); d.polygon(P(0, 0, [(x, y + w(x)), (x + 7.6, y + w(x + 7.6)), (x + 7.6, y + 6 + w(x + 7.6)), (x, y + 6 + w(x))]), fill=60 if (r + c) % 2 else 255)
+sp = Image.new("L", (32 * K, 32 * K), 0); e = ImageDraw.Draw(sp)
+e.rectangle([13 * K, 9 * K, 19 * K, 24 * K], fill=255)
+for y, s_ in ((8, -1), (24, 1)): e.ellipse([9.5 * K, (y - 6.5) * K, 22.5 * K, (y + 6.5) * K], fill=255); e.rectangle([13.4 * K, min(y, y + s_ * 8) * K, 18.6 * K, max(y, y + s_ * 8) * K], fill=0)
+im.paste(sp.rotate(-40, Image.BICUBIC), (32 * K, 0)); d = ImageDraw.Draw(im)
+d.polygon(P(0, 32, [(6, 3), (15, 3), (27, 16), (15, 29), (6, 29), (18, 16)]), fill=255)
+for r in range(4):
+    for c in range(4): d.rectangle([(32 + c * 8) * K, (32 + r * 8) * K, (40 + c * 8) * K, (40 + r * 8) * K], fill=255 if (r + c) % 2 else 40)
+save("icons.i8", im.resize((64, 64), Image.BOX))

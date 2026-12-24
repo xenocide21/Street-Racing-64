@@ -4,7 +4,7 @@ import struct
 import numpy as np
 
 MATS = ["road4", "road2", "asph", "xwalk", "bays", "walk", "grass", "water", "office", "glass", "apt", "brick", "conc",
-        "shopa", "shopb", "shopc", "neona", "neonb", "boarda", "boardb", "barrier", "flat", "tree",
+        "shopa", "shopb", "shopc", "neona", "neonb", "boarda", "boardb", "barrier", "flat", "tree", "garage",
         "paint", "window", "parts"]
 MAT = {n: i for i, n in enumerate(MATS)}
 

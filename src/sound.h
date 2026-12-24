@@ -3,4 +3,7 @@
 #include "car.h"
 void sound_init(void);
 void sound_car(const car_t *c, const carspec_t *s, float throttle, bool paused);
+enum { SND_COUNT, SND_GO, SND_CHECK, SND_MOVE, SND_NO, SND_BUY, SND_WIN, SND_LOSE, NUM_SND };
+void sound_play(int which);
+void sound_rival(const car_t *rival, float dist, float side);      /* the nearest one's engine; NULL for none. side: +1 is right */
 #endif

@@ -2,10 +2,11 @@
 #define SR_CITY_H
 #include <libdragon.h>
 #include <t3d/t3d.h>
+#include "streets.h"
 
 /* materials, in the order tools/mesh.py numbers them */
 enum { M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_WATER, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
-       M_SHOPA, M_SHOPB, M_SHOPC, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_BARRIER, M_FLAT, M_TREE,
+       M_SHOPA, M_SHOPB, M_SHOPC, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_BARRIER, M_FLAT, M_TREE, M_GARAGE,
        M_PAINT, M_WINDOW, M_PARTS, NUM_MATS };
 
 typedef struct { float org[3], lo[3], hi[3]; uint16_t mesh, nmesh, glow, nglow; } chunk_t;
@@ -16,10 +17,8 @@ typedef struct { chunk_t *chunk; cmesh_t *mesh; rspq_block_t **block; int nchunk
 
 typedef struct {
     pack_t p; glow_t *glow;
-    int cw, ch, nw, nrect, ncirc, qw, qh, gw, gh, nx, nz;
-    float x0, z0;
-    uint32_t *see; float *rect, *circ; uint16_t *qstart, *qlist; uint8_t *raised;
-    float *xs, *zs;             /* street centre lines */
+    int cw, ch, nw;             /* squares of 24 m, and words per square: */
+    uint32_t *see;              /* the chunks visible from each */
 } city_t;
 extern city_t city;
 
@@ -27,13 +26,7 @@ extern city_t city;
 #define CLAMP(v, a, b) ((v) < (a) ? (a) : (v) > (b) ? (b) : (v))
 #endif
 #define UNITS 16.0f             /* world units per metre */
-#define CITY_R 62.0f            /* ring road corner radius */
 
 void city_load(void);
 void pack_load(pack_t *p, const uint32_t *file, const uint32_t *off);
-bool city_collide(float x, float z, float rad, float *nx, float *nz, float *depth);
-int  city_ground(float x, float z);                 /* 0 road, 1 pavement, 2 grass */
-float city_half_x(int i);                           /* half width of a north-south street */
-float city_half_z(int j);
-bool city_corner(int i, int j);
 #endif

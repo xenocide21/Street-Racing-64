@@ -28,13 +28,18 @@ function png(file, w, h, rgba) {
   const p = M.stringToNewUTF8("/rom/game.z64");
   if (M._or_need_fullpath()) M._or_load(p, 0, 0); else { const d = M._malloc(rom.length); M.HEAPU8.set(rom, d); M._or_load(p, d, rom.length); }
   if (M._nc_enable) M._nc_enable(0);
+  // SRAM=file: the cartridge's save memory, loaded from the file if it exists and written back at the end
+  const sram = process.env.SRAM;
+  if (sram && fs.existsSync(sram)) M.HEAPU8.set(fs.readFileSync(sram).subarray(0, M._or_sram_size()), M._or_sram());
   const script = scriptPath && scriptPath !== "-" ? JSON.parse(fs.readFileSync(scriptPath)) : [];
   const frames = parseInt(framesArg || (script.length ? script[script.length - 1].f + 1 : 300), 10);
   const audio = [];
   let at = -1;
   const tele = () => {
     const base = M._or_ram() >> 2, n = M._or_ram_size() >> 2;
-    if (at < 0) for (let i = 0; i + 1 < n; i++) if (M.HEAPU32[base + i] === 0x53523634 && M.HEAPU32[base + i + 1] === 0x54454c45 && M.HEAPU32[base + i + 2] - 1 < 31) { at = i; break; }
+    const here = (i) => M.HEAPU32[base + i] === 0x53523634 && M.HEAPU32[base + i + 1] === 0x54454c45 && M.HEAPU32[base + i + 2] >= 1 && M.HEAPU32[base + i + 2] < 32;
+    if (at >= 0 && !here(at)) at = -1;       // that was a copy, from while the game was loading
+    if (at < 0) for (let i = 0; i + 1 < n; i++) if (here(i)) { at = i; break; }
     if (at < 0) return "no telemetry";
     const cnt = M.HEAPU32[base + at + 2], v = [];
     for (let k = 0; k < cnt; k++) v.push(+M.HEAPF32[base + at + 3 + k].toFixed(2));
@@ -60,6 +65,7 @@ function png(file, w, h, rgba) {
     if (every && f % every === 0) shot = "f" + String(f).padStart(5, "0");
     if (shot) { const w = M._or_fb_w(), h = M._or_fb_h(); png(path.join(OUT, shot + ".png"), w, h, M.HEAPU8.subarray(M._or_fb(), M._or_fb() + w * h * 4)); console.log(shot, w + "x" + h, "|", tele()); }
   }
+  if (sram) fs.writeFileSync(sram, Buffer.from(M.HEAPU8.slice(M._or_sram(), M._or_sram() + M._or_sram_size())));
   if (process.env.AUDIO) fs.writeFileSync(process.env.AUDIO, Buffer.concat(audio));       // raw 16-bit stereo
   if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, Buffer.from(M.HEAPU32.buffer, M._or_ram(), M._or_ram_size()));
   console.log(`ran ${frames} frames in ${((Date.now() - t0) / 1000).toFixed(1)}s`);

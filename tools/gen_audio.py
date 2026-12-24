@@ -31,4 +31,19 @@ n = int(SR * .55); t = np.arange(n) / SR
 save("crash", spec(rng.standard_normal(n), lp(3800)) * np.exp(-t * 13) + .9 * np.sin(2 * np.pi * (95 * t - 40 * t * t)) * np.exp(-t * 11) + .35 * sum(np.sin(2 * np.pi * f * t) * np.exp(-t * d) for f, d in ((633, 18), (1270, 24), (2110, 30))))
 save("nitro", spec(rng.standard_normal(SR), lambda f: hp(900)(f) * lp(6500)(f)) + .5 * spec(rng.standard_normal(SR), res(240, 1.5)), .7)
 n = int(SR * .16); t = np.arange(n) / SR; save("shift", spec(rng.standard_normal(n), lambda f: lp(2600)(f)) * np.exp(-t * 38) + .6 * np.sin(2 * np.pi * 120 * t) * np.exp(-t * 30), .6)
+# ---- race and menu sounds
+def note(f, d, a=.004, k=5, h=(1, .4, .18)):
+    t = np.arange(int(SR * d)) / SR; return sum(g * np.sin(2 * np.pi * f * (i + 1) * t) for i, g in enumerate(h)) * np.minimum(t / a, 1) * np.exp(-t * k) * np.minimum((d - t) / .01, 1)
+def mix(parts, d):
+    x = np.zeros(int(SR * d))
+    for at, y in parts: i = int(SR * at); y = y[:len(x) - i]; x[i:i + len(y)] += y
+    return x
+save("count", note(520, .30, k=6, h=(1, .5, .3, .15)), .6); save("go", note(1040, .7, k=3.5, h=(1, .5, .3, .15)), .7)
+save("check", mix([(0, note(1320, .12, k=12)), (.07, note(1980, .35, k=9))], .42), .5)
+save("move", note(880, .06, k=40), .35); save("no", mix([(0, note(196, .12, k=9, h=(1, .7, .5, .4))), (.12, note(165, .2, k=9, h=(1, .7, .5, .4)))], .32), .5)
+# a purchase: a ratchet, then coins
+rat = mix([(k * .035, spec(rng.standard_normal(500), lambda f: hp(1800)(f)) * np.exp(-np.arange(500) / 60)) for k in range(5)], .2)
+save("buy", mix([(0, rat / np.abs(rat).max() * .8), (.17, note(2093, .4, k=9)), (.24, note(2637, .5, k=8))], .75), .6)
+saw = (1, .5, .33, .25, .2, .16); save("win", mix([(0, note(523, .16, k=4, h=saw)), (.13, note(659, .16, k=4, h=saw)), (.26, note(784, .16, k=4, h=saw)), (.39, note(1047, .8, k=2.6, h=saw)), (.39, note(784, .8, k=2.6, h=saw)), (.39, note(659, .8, k=2.6, h=saw))], 1.2), .7)
+save("lose", mix([(0, note(392, .22, k=4, h=saw)), (.18, note(330, .22, k=4, h=saw)), (.36, note(262, .7, k=3, h=saw))], 1.1), .6)
 print("sounds:", len(os.listdir(OUT)))

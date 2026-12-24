@@ -5,48 +5,64 @@
 #include "render.h"
 #include "traffic.h"
 #include "bench.h"
+#include "game.h"
+#include "ui.h"
 
-enum { F_SMALL = 1, F_BIG, F_HEAD };
-enum { S_WHITE, S_BLUE, S_DIM, S_GOLD, S_RED };
-static sprite_t *tach, *map;
+static sprite_t *tach; sprite_t *hud_map;
 
 void hud_init(void)
 {
     static const char *const FILE_[3] = { "rom:/fonts/small.font64", "rom:/fonts/big.font64", "rom:/fonts/head.font64" };
     for (int k = 0; k < 3; k++) {
         rdpq_font_t *f = rdpq_font_load(FILE_[k]);
-        const color_t C[5] = { { 240, 246, 255, 255 }, { 90, 200, 255, 255 }, { 150, 160, 184, 255 }, { 255, 206, 70, 255 }, { 255, 80, 80, 255 } };
-        for (int s = 0; s < 5; s++) rdpq_font_style(f, s, &(rdpq_fontstyle_t){ .color = C[s], .outline_color = RGBA32(4, 6, 16, 255) });
+        const color_t C[6] = { { 240, 246, 255, 255 }, { 90, 200, 255, 255 }, { 150, 160, 184, 255 }, { 255, 206, 70, 255 }, { 255, 80, 80, 255 }, { 110, 255, 140, 255 } };
+        for (int s = 0; s < 6; s++) rdpq_font_style(f, s, &(rdpq_fontstyle_t){ .color = C[s], .outline_color = RGBA32(4, 6, 16, 255) });
         rdpq_text_register_font(F_SMALL + k, f);
     }
-    tach = sprite_load("rom:/gfx/tach.sprite"); map = sprite_load("rom:/gfx/map.sprite");
+    tach = sprite_load("rom:/gfx/tach.sprite"); hud_map = sprite_load("rom:/gfx/map.sprite");
 }
 
-static void text(int font, int style, int align, float x, float y, const char *s)
+/* Laying out a line of text costs far more than drawing it, so the layouts are kept until they go unused. */
+void hud_text(int font, int style, int align, float x, float y, const char *s)
 {
-    rdpq_text_print(&(rdpq_textparms_t){ .style_id = style, .align = align, .width = align == ALIGN_LEFT ? 290 : 200 }, font, align == ALIGN_CENTER ? x - 100 : align == ALIGN_RIGHT ? x - 200 : x, y, s);
+    static struct { rdpq_paragraph_t *p; uint32_t used; uint8_t font, style, align; char s[61]; } kept[48];
+    static uint32_t now; now++; int k = 0, old = 0;
+    if (!*s) return;
+    for (; k < 48; k++) {
+        if (kept[k].p && kept[k].font == font && kept[k].style == style && kept[k].align == align && !strcmp(kept[k].s, s)) break;
+        if (!kept[k].p || (kept[old].p && kept[k].used < kept[old].used)) old = k;
+    }
+    if (k == 48) {
+        k = old; int n = strlen(s); if (n > 60) n = 60;
+        if (kept[k].p) rdpq_paragraph_free(kept[k].p);
+        kept[k].font = font; kept[k].style = style; kept[k].align = align; memcpy(kept[k].s, s, n); kept[k].s[n] = 0;
+        kept[k].p = rdpq_paragraph_build(&(rdpq_textparms_t){ .style_id = style, .align = align, .width = align == ALIGN_LEFT ? 290 : 300 }, font, kept[k].s, &n);
+    }
+    kept[k].used = now;
+    rdpq_paragraph_render(kept[k].p, align == ALIGN_CENTER ? x - 150 : align == ALIGN_RIGHT ? x - 300 : x, y);
 }
 
-static void box(float x0, float y0, float x1, float y1, color_t c) { rdpq_set_prim_color(c); rdpq_fill_rectangle(x0, y0, x1, y1); }
-static void flat_mode(void) { rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_FLAT); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); }
+void hud_box(float x0, float y0, float x1, float y1, color_t c) { rdpq_set_prim_color(c); rdpq_fill_rectangle(x0, y0, x1, y1); }
+void hud_flat(void) { rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_FLAT); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); }
 
 #define MW 62                                   /* minimap window, px; one px is 3 m */
 static void minimap(const car_t *c)
 {
-    const int X = 18, Y = 158; float px = (c->x - city.x0) / 3.0f, pz = (c->z - city.z0) / 3.0f;
+    const int X = 18, Y = 158; float px = (c->x - streets.x0) / 3.0f, pz = (c->z - streets.z0) / 3.0f;
     int s0 = (int)px - MW / 2, t0 = (int)pz - MW / 2;
-    flat_mode(); box(X - 1, Y - 1, X + MW + 1, Y + MW + 1, RGBA32(8, 10, 24, 150));
-    int a = s0 < 0 ? 0 : s0, b = t0 < 0 ? 0 : t0, e = s0 + MW > map->width ? map->width : s0 + MW, f = t0 + MW > map->height ? map->height : t0 + MW;
+    hud_flat(); hud_box(X - 1, Y - 1, X + MW + 1, Y + MW + 1, RGBA32(8, 10, 24, 150));
+    int a = s0 < 0 ? 0 : s0, b = t0 < 0 ? 0 : t0, e = s0 + MW > hud_map->width ? hud_map->width : s0 + MW, f = t0 + MW > hud_map->height ? hud_map->height : t0 + MW;
     if (e > a && f > b) {
         rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, PRIM, 0), (TEX0, 0, PRIM, 0))); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_set_prim_color(RGBA32(110, 170, 235, 225));
-        rdpq_sprite_blit(map, X + a - s0, Y + b - t0, &(rdpq_blitparms_t){ .s0 = a, .t0 = b, .width = e - a, .height = f - b });
+        rdpq_sprite_blit(hud_map, X + a - s0, Y + b - t0, &(rdpq_blitparms_t){ .s0 = a, .t0 = b, .width = e - a, .height = f - b });
     }
-    flat_mode(); float xz[MAX_TRAFFIC][2]; int n; traffic_positions(xz, &n);
+    hud_flat(); float xz[MAX_TRAFFIC][2]; int n; traffic_positions(xz, &n);
     for (int k = 0; k < n; k++) {
-        float x = X + (xz[k][0] - city.x0) / 3 - s0, y = Y + (xz[k][1] - city.z0) / 3 - t0;
-        if (x > X + 1 && y > Y + 1 && x < X + MW - 1 && y < Y + MW - 1) box(x - 1, y - 1, x + 1, y + 1, RGBA32(255, 190, 60, 255));
+        float x = X + (xz[k][0] - streets.x0) / 3 - s0, y = Y + (xz[k][1] - streets.z0) / 3 - t0;
+        if (x > X + 1 && y > Y + 1 && x < X + MW - 1 && y < Y + MW - 1) hud_box(x - 1, y - 1, x + 1, y + 1, RGBA32(255, 190, 60, 255));
     }
-    float s = sinf(c->h), k = cosf(c->h), x = X + px - s0, y = Y + pz - t0;
+    ui_minimap(X, Y, MW, s0, t0);
+    hud_flat(); float s = sinf(c->h), k = cosf(c->h), x = X + px - s0, y = Y + pz - t0;
     rdpq_set_prim_color(RGBA32(255, 70, 90, 255));
     rdpq_triangle(&TRIFMT_FILL, (float[]){ x + s * 5, y + k * 5 }, (float[]){ x - s * 3 + k * 3, y - k * 3 - s * 3 }, (float[]){ x - s * 3 - k * 3, y - k * 3 + s * 3 });
 }
@@ -56,51 +72,53 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     char b[64];
     rdpq_sync_pipe();
     rdpq_set_scissor(0, 0, 320, 240);
+    if (ui_draw(c, i->paused)) return;
     minimap(c);
 
     const float cx = 264, cy = 184;
     rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_TEX); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
     rdpq_sprite_blit(tach, cx - 36, cy - 36, NULL);
-    flat_mode();
+    hud_flat();
     float a = (135 + 30 * c->rpm / 1000) * 0.0174533f, ux = cosf(a), uy = sinf(a);
     rdpq_set_prim_color(RGBA32(255, 90, 60, 255));
     rdpq_triangle(&TRIFMT_FILL, (float[]){ cx + ux * 30, cy + uy * 30 }, (float[]){ cx - uy * 2, cy + ux * 2 }, (float[]){ cx + uy * 2, cy - ux * 2 });
     /* nitrous bar */
-    box(cx - 31, cy + 37, cx + 31, cy + 43, RGBA32(8, 10, 24, 170)); box(cx - 30, cy + 38, cx - 30 + 60 * c->nitro, cy + 42, c->nitro_on ? RGBA32(200, 235, 255, 255) : RGBA32(60, 140, 255, 255));
-    sprintf(b, "%d", (int)(c->speed * 3.6f + 0.5f)); text(F_BIG, S_WHITE, ALIGN_CENTER, cx, cy + 24, b);
-    text(F_SMALL, S_DIM, ALIGN_CENTER, cx, cy + 34, "KM/H");
-    sprintf(b, "%s", c->gear == 0 ? "R" : (char[]){ '0' + c->gear, 0 }); text(F_HEAD, c->rpm > s->redline * .92f ? S_RED : S_BLUE, ALIGN_CENTER, cx, cy + 5, b);
+    hud_box(cx - 31, cy + 37, cx + 31, cy + 43, RGBA32(8, 10, 24, 170)); hud_box(cx - 30, cy + 38, cx - 30 + 60 * c->nitro, cy + 42, c->nitro_on ? RGBA32(200, 235, 255, 255) : RGBA32(60, 140, 255, 255));
+    sprintf(b, "%d", (int)(c->speed * 3.6f + 0.5f)); hud_text(F_BIG, S_WHITE, ALIGN_CENTER, cx, cy + 24, b);
+    hud_text(F_SMALL, S_DIM, ALIGN_CENTER, cx, cy + 34, "KM/H");
+    sprintf(b, "%s", c->gear == 0 ? "R" : (char[]){ '0' + c->gear, 0 }); hud_text(F_HEAD, c->rpm > s->redline * .92f ? S_RED : S_BLUE, ALIGN_CENTER, cx, cy + 5, b);
 
     if (c->drift_score > 20 && c->drift_end < 2.2f) {
-        text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 52, c->drift_end > 0 ? "NICE DRIFT" : "DRIFT");
-        sprintf(b, "%d", (int)c->drift_score); text(F_BIG, S_WHITE, ALIGN_CENTER, 160, 76, b);
+        hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 92, c->drift_end > 0 ? "NICE DRIFT" : "DRIFT");
+        sprintf(b, "%d", (int)c->drift_score); hud_text(F_BIG, S_WHITE, ALIGN_CENTER, 160, 116, b);
     }
-    if (i->note && i->note_t > 0 && bench_scene() < 0 && !bench_done()) text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 34, i->note);
+    if (i->note && i->note_t > 0 && bench_scene() < 0 && !bench_done() && game.near < 0 && game.mode == G_FREE) hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 74, i->note);
     if (i->perf) {
-        sprintf(b, "%.1f FPS  CPU %.1f  GRAPHICS %.1f MS", i->fps, i->cpu_ms, i->gpu_ms); text(F_SMALL, S_WHITE, ALIGN_LEFT, 18, 24, b);
-        sprintf(b, "CHUNKS %d+%d  MESHES %d  SPRITES %d  DETAIL %d%%", rstats.chunks, rstats.reflected, rstats.meshes, rstats.sprites, (int)(rstats.detail * 100)); text(F_SMALL, S_DIM, ALIGN_LEFT, 18, 34, b);
+        sprintf(b, "%.1f FPS  CPU %.1f  GRAPHICS %.1f MS", i->fps, i->cpu_ms, i->gpu_ms); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 18, 132, b);
+        sprintf(b, "CHUNKS %d+%d  MESHES %d  SPRITES %d  DETAIL %d%%", rstats.chunks, rstats.reflected, rstats.meshes, rstats.sprites, (int)(rstats.detail * 100)); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 18, 142, b);
     }
     if (i->paused) {
-        flat_mode(); box(50, 40, 270, 200, RGBA32(6, 8, 20, 205)); box(50, 40, 270, 42, RGBA32(90, 200, 255, 255));
-        text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 62, "STREET RACING 64");
-        static const char *const L[][2] = { { "A", "GAS" }, { "B", "BRAKE / REVERSE" }, { "Z", "HANDBRAKE: TAP WHILE TURNING TO DRIFT" }, { "R", "NITROUS" }, { "C UP", "CHANGE CAMERA" }, { "C DOWN", "LOOK BACK" },
-            { "D UP/DOWN", "TUNE: STOCK, STREET, MAX" }, { "D LEFT/RIGHT", "PAINT" }, { "L", "FRAME COUNTER" }, { "C LEFT", "BACK TO THE START" }, { "Z (HERE)", "RUN THE BENCHMARK" } };
-        for (int k = 0; k < 11; k++) { text(F_SMALL, S_GOLD, ALIGN_LEFT, 60, 80 + k * 11, L[k][0]); text(F_SMALL, S_WHITE, ALIGN_LEFT, 116, 80 + k * 11, L[k][1]); }
+        hud_flat(); hud_box(38, 40, 306, 200, RGBA32(6, 8, 20, 205)); hud_box(38, 40, 306, 42, RGBA32(90, 200, 255, 255));
+        hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 62, "STREET RACING 64");
+        bool racing = game.mode == G_RACE;
+        const char *const L[][2] = { { "A", "GAS" }, { "B", "BRAKE / REVERSE" }, { "Z", "HANDBRAKE: TAP IN A TURN TO DRIFT" }, { "R", "NITROUS" }, { "C LEFT", "CITY MAP: PICK A RACE OR A SHOP" }, { "C RIGHT", "ENTER A RACE OR A SHOP" },
+            { "C UP / DOWN", "CAMERA / LOOK BACK" }, { "D LEFT/RIGHT", "PAINT" }, { "L", "FRAME COUNTER" }, { "HERE: B", racing ? "LEAVE THE RACE" : "BACK TO THE START" }, { "HERE: Z", racing ? "BACK ON THE ROUTE" : "RUN THE BENCHMARK" } };
+        for (int k = 0; k < 11; k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 80 + k * 11, L[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 124, 80 + k * 11, L[k][1]); }
     }
     if (bench_scene() >= 0) {
-        sprintf(b, "BENCHMARK %d/%d", bench_scene() + 1, BENCH_ROWS); text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 34, b);
-        text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 46, bench_row[bench_scene()].name);
+        sprintf(b, "BENCHMARK %d/%d", bench_scene() + 1, BENCH_ROWS); hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 34, b);
+        hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 46, bench_row[bench_scene()].name);
     }
     if (bench_done()) {
-        flat_mode(); box(20, 40, 300, 190, RGBA32(6, 8, 20, 225)); box(20, 40, 300, 42, RGBA32(255, 206, 70, 255));
-        text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 60, "BENCHMARK");
+        hud_flat(); hud_box(20, 40, 300, 190, RGBA32(6, 8, 20, 225)); hud_box(20, 40, 300, 42, RGBA32(255, 206, 70, 255));
+        hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 60, "BENCHMARK");
         static const char *const H[] = { "FPS", "CPU", "MAX", "GPU", "MAX" }; static const int X[] = { 182, 210, 236, 264, 292 };
-        for (int k = 0; k < 5; k++) text(F_SMALL, S_BLUE, ALIGN_RIGHT, X[k], 76, H[k]);
+        for (int k = 0; k < 5; k++) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, X[k], 76, H[k]);
         for (int r = 0; r < BENCH_ROWS; r++) {
-            const bench_row_t *w = &bench_row[r]; const float v[5] = { w->fps, w->cpu, w->cpu_max, w->gpu, w->gpu_max }; int y = 90 + r * 12;
-            text(F_SMALL, S_WHITE, ALIGN_LEFT, 28, y, w->name);
-            for (int k = 0; k < 5; k++) { sprintf(b, "%.1f", v[k]); text(F_SMALL, S_WHITE, ALIGN_RIGHT, X[k], y, b); }
+            const bench_row_t *w = &bench_row[r]; const float v[5] = { w->fps, w->cpu, w->cpu_max, w->gpu, w->gpu_max }; int y = 89 + r * 11;
+            hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 28, y, w->name);
+            for (int k = 0; k < 5; k++) { sprintf(b, "%.1f", v[k]); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, X[k], y, b); }
         }
-        text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 184, "TIMES IN MS.  START: BACK TO THE GAME");
+        hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 184, "TIMES IN MS.  START: BACK TO THE GAME");
     }
 }

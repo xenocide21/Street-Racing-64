@@ -23,6 +23,12 @@ void fx_smoke(float x, float y, float z, float vx, float vy, float vz, float siz
 void fx_skid(int wheel, float x, float z, float dx, float dz, float strength, float y);   /* wheel 0/1; strength 0 lifts the pen */
 void fx_step(float dt);
 
+/* holograms: a column of light with an icon (a place to stop), a gate across the road, arrows at a turn */
+enum { HOLO_PLACE, HOLO_GATE, HOLO_ARROWS };
+enum { ICON_FLAGS, ICON_WRENCH, ICON_CHEVRON, ICON_CHEQUERS };
+typedef struct { int kind, icon; float x, z, h, half; bool left; uint8_t r, g, b; } holo_t;      /* arrows: pointing left */
+void render_holos(const holo_t *h, int n);      /* what the next frames show; the array must stay put */
+
 typedef struct { int chunks, meshes, reflected, sprites; float wait_ms, detail; } rstats_t;
 extern rstats_t rstats;
 #endif

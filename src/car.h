@@ -51,6 +51,9 @@ void car_reset(car_t *c, float x, float z, float h);
 void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, float ground, car_collide_fn hit, float dt);
 void car_impulse(car_t *c, const carspec_t *s, float px, float pz, float jx, float jz);    /* a shove at a world point */
 
+/* two cars touching: pushes them apart and trades their momentum; returns how hard they met */
+float car_bump(car_t *a, const carspec_t *sa, car_t *b, const carspec_t *sb);
+
 #define CAR_DISC 0.92f      /* two discs stand in for the body */
 #define CAR_DISC_Z 1.22f
 #endif
