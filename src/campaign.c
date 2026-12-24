@@ -11,13 +11,13 @@ static int slip = -1, slip_cash;        /* what the last boss lost to the player
 int campaign_chapter(void) { return at->chapter < CHAPTERS ? at->chapter : CHAPTERS - 1; }
 bool campaign_won(void) { return at->chapter >= CHAPTERS; }
 
-static bool counts(const goal_t *g, int e) { return e < BOSS && e != DUEL && g->types >> EVENTS[e].type & 1 && (!g->cls || EVENTS[e].cls == g->cls) && EVENTS[e].tier >= g->tier; }
+static bool counts(const goal_t *g, int e) { return e != BOSS && e != DUEL && g->types >> EVENTS[e].type & 1 && (!g->cls || EVENTS[e].cls == g->cls) && EVENTS[e].tier >= g->tier; }
 
 static int have(const goal_t *g)
 {
     const ride_t *r = &me.ride[me.cur]; int n = 0, low = MAX_LEVEL;
     switch (g->kind) {
-    case GOAL_WIN: for (int e = 0; e < BOSS; e++) if (counts(g, e) && *place_of(e) == 1) n++; return n;
+    case GOAL_WIN: for (int e = 0; e < NUM_EVENTS; e++) if (counts(g, e) && *place_of(e) == 1) n++; return n;
     case GOAL_DUEL: return at->duels;
     case GOAL_DEAL: return campaign_deal_done();
     case GOAL_LEVELS: for (int k = 0; k < NUM_PARTS; k++) n += r->part[k]; return n;
@@ -43,11 +43,11 @@ bool campaign_goal(int k, int *now)
  * the next ones open early, those that need the least rep first. They stay open until they are won. */
 bool campaign_opens(int e)
 {
-    if (campaign_won() || e >= BOSS || e == DUEL || *place_of(e) == 1) return false;
+    if (campaign_won() || e == BOSS || e == DUEL || *place_of(e) == 1) return false;
     for (int k = 0; k < GOALS; k++) {
         const goal_t *g = &CHAPTER[at->chapter].goal[k]; if (g->kind != GOAL_WIN || at->done >> k & 1 || !counts(g, e)) continue;
         int before = 0;         /* races left to win that open sooner than this one */
-        for (int o = 0; o < BOSS; o++) if (o != e && EVENTS[o].cls == EVENTS[e].cls && EVENTS[o].tier == EVENTS[e].tier && counts(g, o) && *place_of(o) != 1 && (EVENTS[o].need < EVENTS[e].need || (EVENTS[o].need == EVENTS[e].need && o < e))) before++;
+        for (int o = 0; o < NUM_EVENTS; o++) if (o != e && EVENTS[o].cls == EVENTS[e].cls && EVENTS[o].tier == EVENTS[e].tier && counts(g, o) && *place_of(o) != 1 && (EVENTS[o].need < EVENTS[e].need || (EVENTS[o].need == EVENTS[e].need && o < e))) before++;
         if (before < g->n - have(g)) return true;
     }
     return false;

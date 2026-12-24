@@ -21,6 +21,7 @@ typedef struct {
 extern streets_t streets;
 #define STREETS_FINE(head) ((head)[18] * 3 > (head)[14] ? 0.25f : 0.125f)      /* from a world file: the height grid's width beside that of the ground */
 
+#define SPUR 14.0f              /* half the bridge that goes on east from the ring road's south-east corner, where the ring turns north */
 #define CITY_R 62.0f            /* ring road corner radius */
 
 bool city_collide(float x, float z, float rad, float *nx, float *nz, float *depth);

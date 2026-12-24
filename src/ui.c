@@ -73,6 +73,7 @@ static void draw_route(const mapview_t *m, bool racing)
 
 static void draw_place(const mapview_t *m, int k, float size, bool keep)
 {
+    if (places[k].gone) return;
     float x, y; bool in = on_map(m, places[k].x, places[k].z, &x, &y, size / 2);
     if (!in && !keep) return;
     x = CLAMP(x, m->x + size / 2, m->x1 - size / 2); y = CLAMP(y, m->y + size / 2, m->y1 - size / 2);
@@ -110,6 +111,7 @@ static void place_facts(int k, float y)
         else sprintf(b, "WIN %s   BEST %s   %s", ui_money(c, e->prize), clock_(t, best), place ? PLACE[place] : "NOT RACED YET");
     } else if (k == RACEWAY) { sprintf(b, "%s SPONSOR RACES   WON %d OF %d", race_rule(game_sponsor(0)), game_won(game_sponsor(0), SET_SPONSORS), SET_SPONSORS); }
     else if (k == HOME) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) n += me.ride[v].own; sprintf(b, "%d OF %d VEHICLES. PICK ONE TO DRIVE", n, NUM_VEHICLES); }
+    else if (k == BRIDGE) sprintf(b, "%s", game.area == WORLD_HILLS ? "THE CITY, AND THE SR64 RACEWAY" : "MORE ROADS, RACES AND SHOPS. AND A GARAGE");
     else sprintf(b, "%s", SHOPS[p->shop].about);
     hud_text(F_SMALL, style, ALIGN_CENTER, 160, y, b);
 }
@@ -118,7 +120,8 @@ static void map_screen(const car_t *c)
 {
     char b[80]; hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 225));
     /* the part of the picture that has streets in it, 6 px around */
-    const int s0 = (streets.xs[0] - streets.x0) / 3 - 6, t0 = (streets.zs[0] - streets.z0) / 3 - 6, w = (streets.xs[streets.nx - 1] - streets.xs[0]) / 3 + 12, h = (streets.zs[streets.nz - 1] - streets.zs[0]) / 3 + 12;
+    const bool hills = !streets.nx;
+    const int s0 = hills ? 6 : (streets.xs[0] - streets.x0) / 3 - 6, t0 = hills ? 20 : (streets.zs[0] - streets.z0) / 3 - 6, w = hills ? 356 : (streets.xs[streets.nx - 1] - streets.xs[0]) / 3 + 38, h = hills ? 242 : (streets.zs[streets.nz - 1] - streets.zs[0]) / 3 + 12;
     const float S = .72f, X = 160 - w * S / 2, Y = 26; mapview_t m = { X, Y, S, s0, t0, X + w * S, Y + h * S };
     rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, PRIM, 0), (TEX0, 0, PRIM, 0))); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_mode_filter(FILTER_BILINEAR); rdpq_set_prim_color(RGBA32(90, 140, 215, 255));
     rdpq_sprite_blit(hud_map, X, Y, &(rdpq_blitparms_t){ .s0 = s0, .t0 = t0, .width = w, .height = h, .scale_x = S, .scale_y = S });
@@ -127,13 +130,13 @@ static void map_screen(const car_t *c)
     float x, y; on_map(&m, places[game.cursor].x, places[game.cursor].z, &x, &y, 0); hud_flat(); hud_box(x - 13, y - 13, x + 13, y + 13, places[game.cursor].color); draw_place(&m, game.cursor, 22, true); others_on_map(&m, 3);
     on_map(&m, c->x, c->z, &x, &y, 0); float s = sinf(c->h), k = cosf(c->h); hud_flat(); rdpq_set_prim_color(RGBA32(255, 70, 90, 255));
     rdpq_triangle(&TRIFMT_FILL, (float[]){ x + s * 7, y + k * 7 }, (float[]){ x - s * 4 + k * 4, y - k * 4 - s * 4 }, (float[]){ x - s * 4 - k * 4, y - k * 4 + s * 4 });
-    hud_text(F_HEAD, S_BLUE, ALIGN_LEFT, 18, 22, "CITY MAP"); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 22, ui_money(b, me.cash));
+    hud_text(F_HEAD, S_BLUE, ALIGN_LEFT, 18, 22, hills ? "HILLSIDE" : "CITY MAP"); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 22, ui_money(b, me.cash));
     sprintf(b, "REP %ld   RANK %s", (long)me.rep, ui_rank(me.rank)); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 176, 13, b); sprintf(b, "LOOKS %d   PERF %d", score_looks(&me.ride[me.cur]), game_perf()); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 176, 22, b);
     const place_t *p = &places[game.cursor];
     int far = nav.left; if (p->event >= 0) sprintf(b, "%s - %s %s - %d M", p->name, race_rule(p->event), p->what, far - far % 10); else sprintf(b, "%s - %s - %d M", p->name, p->what, far - far % 10); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 210, b);
     place_facts(game.cursor, 220);
-    sprintf(b, "CASH %d/%d", finds_cash(), NUM_CASH); hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 8, 40, b); sprintf(b, "TIPS %d/%d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 8, 50, b);
-    hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 66, game_tier()); sprintf(b, "WON %d/%d", game_won(game.set * SET_RACES, SET_RACES), SET_RACES); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 76, b);
+    sprintf(b, "CASH %d/%d", hills ? finds_hill_cash() : finds_cash(), hills ? NUM_HILL_CASH : NUM_CASH); hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 8, 40, b); if (!hills) { sprintf(b, "TIPS %d/%d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 8, 50, b); }
+    hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 66, game_tier()); sprintf(b, "WON %d/%d", game_won(game_first(), game_races()), game_races()); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 76, b);
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 231, game.target == game.cursor ? "A: ARROW OFF    R: CAMPAIGN    B: BACK" : "A: SHOW THE WAY    R: CAMPAIGN    B: BACK");
 }
 
@@ -239,9 +242,10 @@ static void results(void)
 void ui_layout(int layout, float X, float Y, float S)
 {
     const layout_t *l = &LAYOUTS[layout]; hud_flat();
-    for (int pass = 0; pass < 2; pass++) for (int s = 0; s < track_sections(); s++) if (track_uses(layout, s) == pass) {
-        rdpq_set_prim_color(pass ? RGBA32(255, 206, 70, 255) : RGBA32(74, 84, 122, 255)); int n = track_points(s);
-        for (int k = 0; k < n; k += pass ? 2 : 3) { float x, z; track_point(s, k, &x, &z); x = X + x * S * .82f; z = Y + z * S; rdpq_fill_rectangle(x - 1, z - 1, x + 1 + pass, z + 1 + pass); }
+    if (l->hills) S *= .78f;            /* the hillside is a larger place */
+    for (int pass = 0; pass < 2; pass++) for (int s = 0; s < layout_sections(layout); s++) if (track_uses(layout, s) == pass) {
+        rdpq_set_prim_color(pass ? RGBA32(255, 206, 70, 255) : RGBA32(74, 84, 122, 255)); int n = layout_points(layout, s);
+        for (int k = 0; k < n; k += pass ? 2 : 3) { float x, z; layout_point(layout, s, k, &x, &z); x = X + x * S * .82f; z = Y + z * S; rdpq_fill_rectangle(x - 1, z - 1, x + 1 + pass, z + 1 + pass); }
     }
     float d = l->part[0] < 0 ? -1 : 1, x = X + TRACK_LINE_X * S * .82f, z = Y + TRACK_LINE_Z * S;
     hud_box(x - 1, z - 4, x + 1, z + 5, RGBA32(255, 255, 255, 255)); rdpq_set_prim_color(RGBA32(255, 90, 90, 255)); rdpq_triangle(&TRIFMT_FILL, (float[]){ x + d * 13, z + 8 }, (float[]){ x + d * 5, z + 4 }, (float[]){ x + d * 5, z + 12 });

@@ -268,7 +268,8 @@ int race_vehicle(int cls, int tier, int k)
 void race_duel(const car_t *c, int cls, int tier, float hard, unsigned seed)
 {
     static const char *const NAME[] = { "JINX", "RAZOR", "ECHO", "FANG", "COBALT", "MARLOW", "SPARK", "DUSK" };
-    event_t *e = &EVENTS[DUEL]; int i = 0, j = 0, di = 0, dj = 0; float s = sinf(c->h), k = cosf(c->h), best = 1e9f;
+    event_t *e = &EVENTS[DUEL]; e->layout = streets.nx ? 0 : LAYOUT_WANDER; if (e->layout) { layout_wander(c->x, c->z, c->h, seed); goto who; }
+    int i = 0, j = 0, di = 0, dj = 0; float s = sinf(c->h), k = cosf(c->h), best = 1e9f;
     /* the street the car is on, and the junction behind it */
     for (int a = 0; a < streets.nx; a++) { float d = fabsf(streets.xs[a] - c->x) + (fabsf(s) > fabsf(k) ? 40 : 0); if (d < best) { best = d; i = a; di = 0; dj = k > 0 ? 1 : -1; } }
     for (int a = 0; a < streets.nz; a++) { float d = fabsf(streets.zs[a] - c->z) + (fabsf(k) > fabsf(s) ? 40 : 0); if (d < best) { best = d; j = a; dj = 0; di = s > 0 ? 1 : -1; } }
@@ -285,6 +286,7 @@ void race_duel(const car_t *c, int cls, int tier, float hard, unsigned seed)
         if (!IN(i + di, j + dj)) { di = -di; dj = -dj; }
     }
     #undef IN
+who:
     e->rival[0] = NAME[(int)(rnd(&seed) * 8)]; e->veh[0] = race_vehicle(cls, tier, rnd(&seed) * 5); e->cls = cls; e->tier = tier; e->hard = hard;
     static const int PAYS[] = { 0, 500, 1200, 3000, 7000 }; e->prize = PAYS[tier] * (1 + hard) / 100; e->prize *= 100; e->rep = 4 + 5 * tier + hard * 8;
 }
@@ -301,7 +303,7 @@ static carspec_t rival_level(int v, int tier, float hard, float bias)
 static void build_track(const event_t *e)
 {
     static race_t kept; static int kept_for = -1; const int which = (e->layout * 16 + (e->laps ? e->laps : 1)) * NUM_RACE_TYPES + e->type, event = race.event;
-    if (which == kept_for) { race = kept; race.event = event; } else { lay_track(e); kept = race; kept_for = which; }
+    if (which == kept_for && e->layout != LAYOUT_WANDER) { race = kept; race.event = event; } else { lay_track(e); kept = race; kept_for = which; }
 }
 
 /* works out the line of a race at the raceway beforehand, so that it begins at once */

@@ -34,7 +34,7 @@ void front_camera(const car_t *car, float time, camera_t *cam)
 /* ---------------------------------------------------------------- the lobby's lists */
 static int lot(int *list) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) if (vehicle_class(v) == pick.cls && VEHICLES[v].tier == pick.tier) list[n++] = v; return n; }
 int front_vehicle(void) { int l[NUM_VEHICLES], n = lot(l); return l[pick.veh % n]; }
-int front_race(void) { const int set = race_set(pick.cls, pick.tier); return pick.race < SET_RACES ? set * SET_RACES + pick.race : TRACK_EVENT + set * SET_SPONSORS + pick.race - SET_RACES; }
+int front_race(void) { const int set = race_set(pick.cls, pick.tier); return pick.race >= SET_RACES + SET_SPONSORS ? HILL_EVENT + set * SET_HILLS + pick.race - SET_RACES - SET_SPONSORS : pick.race < SET_RACES ? set * SET_RACES + pick.race : TRACK_EVENT + set * SET_SPONSORS + pick.race - SET_RACES; }
 static int turn(int v, int d, int n) { return (v + d + n) % n; }
 
 void front_lobby(void) { if (game.online) row = netplay.host ? (row == 4 ? 4 : 0) : row == 4 ? 4 : 3; }
@@ -117,7 +117,7 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
         if (dx && row < 4) {
             sound_play(SND_MOVE);
             if (row == 0) { pick.cls = pick.cls == CLASS_HEAVY ? CLASS_STREET : CLASS_HEAVY; pick.veh = 0; } else if (row == 1) { pick.tier = TIER_C + turn(pick.tier - TIER_C, dx, 4); pick.veh = 0; }
-            else if (row == 2) pick.race = turn(pick.race, dx, SET_RACES + SET_SPONSORS); else pick.veh = turn(pick.veh, dx, lot(l));
+            else if (row == 2) pick.race = turn(pick.race, dx, SET_RACES + SET_SPONSORS + SET_HILLS); else pick.veh = turn(pick.veh, dx, lot(l));
         }
         if (game.online) {
             netplay.pick = (netpick_t){ pick.cls, pick.tier, pick.race };
@@ -230,7 +230,7 @@ static void lobby(void)
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 24, y, N[k]); hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, 24, y + 11, now[k]); if (on) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 152, y, "<  >"); else if (game.online && !netplay.host && k < 3) hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 152, y, "HOST");
     }
     if (e->type == RT_DRIFT) sprintf(b, "DRIFT, %d TO WIN", e->target[0]); else if (e->type == RT_CIRCUIT) sprintf(b, "CIRCUIT, %d %s", e->laps, e->laps == 1 ? "LAP" : "LAPS"); else if (e->type == RT_DRAG) sprintf(b, "DRAG, %s MILE", e->dist ? "EIGHTH" : "QUARTER"); else sprintf(b, "%s", TYPE[e->type]);
-    hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 180, b); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 190, e->layout ? "AT THE RACEWAY" : "IN THE CITY");
+    hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 180, b); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 190, (const char *[]){ [IN_CITY] = "IN THE CITY", [AT_RACEWAY] = "AT THE RACEWAY", [ON_HILLS] = "ON THE HILLSIDE" }[race_venue(front_race())]);
     route(e, 267, 54, 36);
     if (game.online) {
         const bool all = netplay_all_ready(); line(28, 212, !netplay.host ? netplay.ready ? "READY!" : "READY?" : all ? "START RACE" : "WAITING", row == 4); players(186, 142, 308);

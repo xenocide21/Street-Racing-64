@@ -189,7 +189,7 @@ void shop_draw(void)
 {
     if (shop == SHOP_TUNE) { tuner_draw(); return; }
     char b[80], m[24]; const shop_t *s = &SHOPS[shop]; hud_flat(); hud_box(12, 12, 168, 230, RGBA32(6, 8, 20, 215)); hud_box(12, 12, 168, 14, s->color);
-    hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 20, 29, s->name); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 29, ui_money(b, me.cash)); sprintf(b, "REP %ld", (long)me.rep); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 40, b);
+    hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 20, 29, places[SHOP_PLACE + shop].name); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 29, ui_money(b, me.cash)); sprintf(b, "REP %ld", (long)me.rep); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 40, b);
     const char *line = "", *act = "A: BUY    B: LEAVE";
     if (shop == SHOP_PERF) {
         for (int k = 0; k < NUM_PARTS; k++) {

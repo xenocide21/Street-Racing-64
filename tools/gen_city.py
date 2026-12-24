@@ -16,6 +16,7 @@ XS = [-400, -285, -140, 0, 120, 255, 380]                 # street centre lines
 ZS = [-340, -225, -110, 20, 145, 250, 350]
 AVE_X, AVE_Z = 3, 3
 NX, NZ = len(XS), len(ZS)
+SPUR = 14.0                                               # half the bridge to the hillside
 R = 62.0                                                  # ring road corner radius
 WALK, CURB = 5.0, 0.125
 # a shop stands in the middle of its lot, facing north: texture, colour of its light. src/game.c has the markers
@@ -325,16 +326,47 @@ def rim():
             for lo, hi in ((0, 7), (6, 13)):
                 rows = [[V(*np.insert(P(t, R + s), 1, 0), s / 11 * 64, t * R * 4) for s in np.linspace(-11, 11, 5)] for t in an[lo:hi]]
                 ch.mesh("road4").grid(face_up(rows))
-            rows = [[V(*np.insert(P(t, r), 1, CURB), *(np.array(P(t, r)) - (X, Z)) * 8, (190, 190, 196)) for t in an] for r in (R + 11, R + 14)]; ch.mesh("walk").grid(face_up(rows))
-            rows = [[V(*np.insert(P(t, R + 14), 1, y), t * 76 * 8, v, (235, 235, 235)) for t in an[::-1]] for y, v in ((0, 31), (1.15, 1))]; ch.mesh("barrier").grid(rows)
+            out = sx < 0 and sz < 0; am = np.linspace(0, np.arcsin((R - SPUR) / (R + 14)), 6) if out else an          # the bridge goes on from the south-east corner
+            rows = [[V(*np.insert(P(t, r), 1, CURB), *(np.array(P(t, r)) - (X, Z)) * 8, (190, 190, 196)) for t in am] for r in (R + 11, R + 14)]; ch.mesh("walk").grid(face_up(rows))
+            rows = [[V(*np.insert(P(t, R + 14), 1, y), t * 76 * 8, v, (235, 235, 235)) for t in am[::-1]] for y, v in ((0, 31), (1.15, 1))]; ch.mesh("barrier").grid(rows)
             if b == 0 or True:
                 rows = [[V(*np.insert(P(t, r), 1, CURB if b == 0 else -.02), *(np.array(P(t, r)) - (X, Z)) * 4, (50, 70, 60)) for t in an[::2]] for r in (R + 14, R + 34)]
                 if b == 0: ch.mesh("grass").grid(face_up(rows))
-            for t in (.2, .5, .8): lx, lz = P(t * np.pi / 2, R + 13.5); lamp(ch, lx, lz, sx * np.cos(t * np.pi / 2), sz * np.sin(t * np.pi / 2))
+            for t in (.2,) if out else (.2, .5, .8): lx, lz = P(t * np.pi / 2, R + 13.5); lamp(ch, lx, lz, sx * np.cos(t * np.pi / 2), sz * np.sin(t * np.pi / 2))
             if b == 0:
                 e = 14 + 34
                 for (qx, qz, w, d) in ((X - sx * 41, Z + sz * 36, 24, 52), (X + sx * 36, Z - sz * 41, 52, 24), (X - sx * 16, Z - sz * 16, 26, 26)):
                     building(ch, qx - w / 2, qz - d / 2, qx + w / 2, qz + d / 2, ("e" if sx > 0 else "w") + ("s" if sz > 0 else "n"), "down" if w == d else "mid0")
+
+def spur():
+    """the bridge to the hillside: on east from the corner of the ring road, over the bay. The game changes to the hillside halfway"""
+    z = ZS[-1]; X = XS[-1]; near = Chunk("spur"); far = Chunk("span"); RED, DARK = (236, 84, 62), (150, 44, 44)
+    edge = lambda q: X - R + float(np.sqrt((R + 11) ** 2 - (q - (z - R)) ** 2))              # where the ring road's bend ends
+    zs = np.linspace(z + 11, z - 11, 5)
+    near.mesh("road4").grid(face_up([[V(edge(q) + (400 - edge(q)) * t, 0, q, (z - q) / 11 * 64, (edge(q) + (400 - edge(q)) * t - X) * 4) for q in zs] for t in (0, .5, 1)]))
+    near.mesh("road4").grid(face_up([[V(x, 0, q, (z - q) / 11 * 64, (x - X) * 4) for q in zs] for x in np.arange(400, 481, 10.0)]))
+    far.mesh("road4").grid(face_up([[V(x, 0, q, (z - q) / 11 * 64, (x - 480) * 1, lit=.35) for q in zs[::2]] for x in np.arange(480, 961, 60.0)]))
+    for s, a in ((-1, X - R + 61.0), (1, X - R)):                # pavement, railing, lamps
+        w = sorted((z + s * 11, z + s * 14)); ground(near, "walk", a - (3 if s < 0 else 0), w[0], 480, w[1], CURB, 12, c=(190, 190, 196)); e = z + s * 14
+        p, q = ((a, e), (480, e)); p, q = (p, q) if s < 0 else (q, p); wall(near, "barrier", p, q, 0, 1.15, (0, round((480 - a) / 4) * 32, 1, 31), (235, 235, 235), (235, 235, 235), n=9)
+        for f, g_ in (((480, e), (960, e)), ((960, e), (480, e))): wall(far, "flat", f, g_, -1.6, 1.1, (0, 0, 0, 0), DARK, RED, (0, 0), n=4)
+    for x in (352, 400, 448): lamp(near, x, z + 13.5, 0, -1)
+    for x in (424, 470): lamp(near, x, z - 13.5, 0, 1)
+    T = (540.0, 760.0); cable = lambda x: 7.5 + 38 * ((x - 650) / 110) ** 2 if T[0] <= x <= T[1] else max(1.2, 45.5 - (abs(x - 650) - 110) * .48)
+    m = far.mesh("flat")
+    for x in T:
+        for s in (1, -1):
+            zz = z + s * 14.6; far.glows.append((x, 47.6, zz, (255, 60, 50), 3.4, 2))
+            for dx, dz in ((1.3, 0), (0, 1.3)): m.quad(V(x - dx, -3, zz - dz, c=DARK, lit=0), V(x + dx, -3, zz + dz, c=DARK, lit=0), V(x + dx, 47, zz + dz, c=RED, lit=0), V(x - dx, 47, zz - dz, c=RED, lit=0))
+        for y in (10, 25, 40):
+            for a, b in ((z - 14.6, z + 14.6), (z + 14.6, z - 14.6)): wall(far, "flat", (x, a), (x, b), y, y + 2.4, (0, 0, 0, 0), RED, RED, (0, 0))
+    xs = np.arange(446, 855, 12.0)
+    for s in (1, -1):
+        zz = z + s * 14.4
+        for k, (a, b) in enumerate(zip(xs, xs[1:])):
+            for p, q in ((a, b), (b, a)): m.quad(V(p, cable(p) - .2, zz, c=(230, 120, 90), lit=0), V(q, cable(q) - .2, zz, c=(230, 120, 90), lit=0), V(q, cable(q) + .2, zz, c=(230, 120, 90), lit=0), V(p, cable(p) + .2, zz, c=(230, 120, 90), lit=0))
+            if k % 2: far.glows.append((a, cable(a) + .4, zz, (255, 226, 190), 1.6, 0))
+            if a < 800 and k % 2: m.quad(V(a - .07, 0, zz, c=(170, 96, 80), lit=0), V(a + .07, 0, zz, c=(170, 96, 80), lit=0), V(a + .07, cable(a), zz, c=(170, 96, 80), lit=0), V(a - .07, cable(a), zz, c=(170, 96, 80), lit=0))
 
 def street_side(x, z):
     """can this point be seen from a street at ground level (not inside a block)?"""
@@ -458,7 +490,7 @@ def bridge():
             for w in (.07, -.07): ch.mesh("flat", True).quad(V(x - w, 0, zz, c=c, lit=.4), V(x + w, 0, zz, c=c, lit=.4), V(x + w, y, zz, c=c, lit=.4), V(x - w, y, zz, c=c, lit=.4))
 
 by_name = {c.name: c for c in chunks}
-tunnel(); freeway(); bridge()
+tunnel(); freeway(); bridge(); spur()
 
 BGRID = {}
 for b in buildings:
@@ -487,14 +519,16 @@ if __name__ == "__main__":
     for k, c in enumerate(chunks): c.id = k
     for b in buildings: CM[b["cells"]] = b["ch"].id
     O = 14.0
-    rects += [(XS[0] - 60, ZS[0] - O - 20, XS[-1] + 60, ZS[0] - O), (XS[0] - 60, ZS[-1] + O, XS[-1] + 60, ZS[-1] + O + 20), (XS[0] - O - 20, ZS[0] - 60, XS[0] - O, ZS[-1] + 60), (XS[-1] + O, ZS[0] - 60, XS[-1] + O + 20, ZS[-1] + 60)]
-    world.write(world.World(chunks=chunks, lights=lights, rects=rects, circles=circles, HM=HM, OPEN=OPEN, CM=CM, x0=GX0, z0=GZ0, xs=XS, zs=ZS, height=ground_at, always=("sea",)), ROOT + "/assets/data/city.bin")
+    rects += [(XS[0] - 60, ZS[0] - O - 20, XS[-1] + 60, ZS[0] - O), (XS[0] - 60, ZS[-1] + O, XS[-1] + 110, ZS[-1] + O + 20), (XS[0] - O - 20, ZS[0] - 60, XS[0] - O, ZS[-1] + 60), (XS[-1] + O, ZS[0] - 60, XS[-1] + O + 20, ZS[-1] - SPUR - 4),
+              (XS[-1], ZS[-1] - SPUR - 4, XS[-1] + 110, ZS[-1] - SPUR), (XS[-1] + 84, ZS[-1] - 30, XS[-1] + 110, ZS[-1] + 30)]            # beside the bridge to the hillside, and across it
+    world.write(world.World(chunks=chunks, lights=lights, rects=rects, circles=circles, HM=HM, OPEN=OPEN, CM=CM, x0=GX0, z0=GZ0, xs=XS, zs=ZS, height=ground_at, always=("sea", "span")), ROOT + "/assets/data/city.bin")
 
     # the minimap: 1 px = 3 m, transparent off the streets
     mpx = 3.0; W, H = 320, 288; assert (XS[-1] - GX0 + 20) / mpx < W and (ZS[-1] - GZ0 + 20) / mpx < H, "the map picture is too small for the city"; im = Image.new("LA", (W, H), (0, 0)); d = ImageDraw.Draw(im); T = lambda x, z: ((x - GX0) / mpx, (z - GZ0) / mpx)
     for w, col in ((2, (60, 200)), (0, (235, 255))):
         for i in range(NX):
             for j in range(NZ - 1): a = ZS[j] + (R if is_corner(i, j) else 0); b = ZS[j + 1] - (R if is_corner(i, j + 1) else 0); q = hwx(i) * .75; p0, p1 = T(XS[i] - q, a), T(XS[i] + q, b); d.rectangle([p0[0] - w / 2, p0[1], p1[0] + w / 2, p1[1]], fill=col)
+        p0, p1 = T(XS[-1] - 20, ZS[-1] - 8), T(XS[-1] + 95, ZS[-1] + 8); d.rectangle([p0[0], p0[1] - w / 2, p1[0], p1[1] + w / 2], fill=col)          # the bridge to the hillside
         for j in range(NZ):
             for i in range(NX - 1): a = XS[i] + (R if is_corner(i, j) else 0); b = XS[i + 1] - (R if is_corner(i + 1, j) else 0); q = hwz(j) * .75; p0, p1 = T(a, ZS[j] - q), T(b, ZS[j] + q); d.rectangle([p0[0], p0[1] - w / 2, p1[0], p1[1] + w / 2], fill=col)
         for a in (0, 1):

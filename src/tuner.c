@@ -217,7 +217,7 @@ void tuner_draw(void)
     if (dyno_on()) { live_screen(); return; }
     if (state == DONE) { results(); return; }
     char b[64]; hud_flat(); hud_box(12, 12, 196, 230, DARK); hud_box(12, 12, 196, 14, SHOPS[SHOP_TUNE].color);
-    hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 20, 29, page ? GROUPS[page - 1].name : SHOPS[SHOP_TUNE].name); sprintf(b, "%s", PROFILE_NAME[mine()->profile]); if (page) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 188, 27, b);
+    hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 20, 29, page ? GROUPS[page - 1].name : places[SHOP_PLACE + SHOP_TUNE].name); sprintf(b, "%s", PROFILE_NAME[mine()->profile]); if (page) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 188, 27, b);
     if (!page) {
         int p = mine()->profile; if (!row) { hud_flat(); hud_box(16, 36, 192, 62, PICKED); }
         hud_text(F_SMALL, row ? S_BLUE : S_WHITE, ALIGN_LEFT, 20, 46, "PROFILE"); sprintf(b, row ? "%s" : "< %s >", PROFILE_NAME[p]); hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 188, 46, b); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 20, 57, PROFILE_ABOUT[p]);

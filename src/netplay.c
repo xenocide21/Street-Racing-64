@@ -10,7 +10,7 @@
 #include "tune.h"
 
 #define GAME_ID  0x53523634u    /* "SR64" */
-#define GAME_VER 2              /* raise it with any change to the packets, the races or how vehicles drive */
+#define GAME_VER 3              /* raise it with any change to the packets, the races or how vehicles drive */
 #define RATE     (1 / 15.0f)
 #define PATIENCE 12.0f          /* seconds the start waits for a console that does not answer */
 
@@ -32,6 +32,7 @@ enum { CF_BRAKE = 1, CF_NITRO = 2, CF_AIR = 4, CF_PARKED = 8, CF_STYLE = 16 };  
 typedef struct { float x, z, h; bool set; } ghost_t;      /* where a car should be; it is drawn on its way there */
 static int doing, event, lead, round_, starts, list[RACERS]; static bool in_race, has_clock; static float since, waited;
 static uint8_t begun[NET_MAX_NODES], count, ask_id, to_lead, to_ask; static bool to_yes;        /* the last race of each leader; this one's races and questions; the last answer given */
+#define OPEN_ROAD(w) ((w) == AT_CITY || (w) == AT_HILLS)
 static struct { uint8_t lead, round, racing, where; uint16_t seq; bool any; float quiet; } at_[NET_MAX_NODES];
 static float stamp[RACERS], asked_t;    /* the clock of the newest news of each car, by its number */
 static ghost_t ghost[RACERS];           /* by racer */
@@ -130,7 +131,7 @@ static void packet(int src, const uint8_t *b, int n)
         if (netplay.asking.on && p.to_lead == netplay.seat && p.to_ask == ask_id && (netplay.asking.with >> src & 1)) { if (p.yes) netplay.asking.yes |= 1 << src; else netplay.asking.no |= 1 << src; }
     } else if (b[0] == PK_ROOM && n >= (int)sizeof(pk_room_t) && !netplay.host && src == net_host()) {
         pk_room_t p; memcpy(&p, b, sizeof p); netplay.mode = p.mode == NM_CITY ? NM_CITY : NM_RACES; if (isfinite(p.weather)) netplay.sky = p.weather;
-        if (p.pick.race < SET_RACES + SET_SPONSORS && p.pick.tier >= TIER_C && p.pick.tier <= TIER_S && (p.pick.cls == CLASS_STREET || p.pick.cls == CLASS_HEAVY)) netplay.pick = p.pick;
+        if (p.pick.race < SET_RACES + SET_SPONSORS + SET_HILLS && p.pick.tier >= TIER_C && p.pick.tier <= TIER_S && (p.pick.cls == CLASS_STREET || p.pick.cls == CLASS_HEAVY)) netplay.pick = p.pick;
     } else if (b[0] == PK_RACE && n >= (int)sizeof(pk_race_t)) {
         pk_race_t p; memcpy(&p, b, sizeof p); if (p.event >= NUM_EVENTS || p.n > RACERS) return;
         bool listed = false; for (int k = 0; k < p.n; k++) listed |= p.seat[k] == netplay.seat;
@@ -154,18 +155,19 @@ static void packet(int src, const uint8_t *b, int n)
         const bool told = to_lead == src && to_ask == p.id; if (told && !to_yes) return;
         netplay.asked.on = true; netplay.asked.lead = src; netplay.asked.event = p.event; netplay.asked.paid = p.paid; netplay.asked.yes = told; asked_t = 1; if (!told) { to_lead = 255; to_ask = p.id; }
     } else if (b[0] == PK_TRAFFIC && n >= (int)offsetof(pk_flow_t, car)) {
-        static pk_flow_t p; memcpy(&p, b, n < (int)sizeof p ? n : (int)sizeof p); if (p.n > MAX_TRAFFIC || n < (int)(offsetof(pk_flow_t, car) + p.n * sizeof(pk_traffic_t)) || netplay.where != AT_CITY) return;
+        static pk_flow_t p; memcpy(&p, b, n < (int)sizeof p ? n : (int)sizeof p); if (p.n > MAX_TRAFFIC || n < (int)(offsetof(pk_flow_t, car) + p.n * sizeof(pk_traffic_t)) || !OPEN_ROAD(netplay.where) || at_[src].where != netplay.where) return;
         if (runs) { if (src > netplay.seat) return; runs = false; }              /* two of them: the lower seat stays */
         silence = 0; traffic_runs(false); traffic_unpack(p.car, p.n, fminf(trip, .3f)); if (isfinite(p.signals)) signal_time = p.signals + trip;
-    } else if (b[0] == PK_HIT && n >= (int)sizeof(pk_hit_t) && runs) {
+    } else if (b[0] == PK_HIT && n >= (int)sizeof(pk_hit_t) && runs && at_[src].where == netplay.where) {
         pk_hit_t p; memcpy(&p, b, sizeof p); for (int k = 0; k < p.n && k < 4; k++) traffic_take_hit(p.which[k], &p.car[k]);
     }
 }
 
-/* the shared traffic: whoever hears of none for a while takes it on */
+/* the shared traffic, in each area its own: whoever hears of none for a while takes it on */
 static void share_traffic(float dt)
 {
-    if (netplay.mode != NM_CITY || netplay.where != AT_CITY) { runs = false; silence = 0; traffic_runs(true); return; }
+    static netwhere_t was; if (netplay.where != was) { was = netplay.where; runs = false; silence = 0; }       /* over the bridge there is other traffic */
+    if (netplay.mode != NM_CITY || !OPEN_ROAD(netplay.where)) { runs = false; silence = 0; traffic_runs(true); return; }
     silence += dt; if (!runs && silence > .8f + .4f * netplay.seat) {
         runs = true; int others = 0; for (int s = 0; s < NET_MAX_NODES; s++) others += s != netplay.seat && netplay.player[s].here;
         if (!traffic_ran()) traffic_init(14 + 2 * others, 60);
@@ -236,7 +238,7 @@ void netplay_send(float dt, const car_t *car, const carinput_t *in, float weathe
     }
     if (since > 0) return;
     since = fmaxf(since + RATE, 0);
-    if (netplay.mode == NM_CITY && netplay.where == AT_CITY) {
+    if (netplay.mode == NM_CITY && OPEN_ROAD(netplay.where)) {
         static int turn; pk_hit_t h = { .kind = PK_HIT };
         if (runs) { if (++turn % 3 == 0) { static pk_flow_t f; f.kind = PK_TRAFFIC; f.n = traffic_pack(f.car); f.signals = signal_time; net_send(NET_BROADCAST, &f, offsetof(pk_flow_t, car) + f.n * sizeof(pk_traffic_t)); } }
         else if ((h.n = traffic_hits(h.car, h.which))) net_send(NET_BROADCAST, &h, sizeof h);
@@ -248,7 +250,7 @@ void netplay_send(float dt, const car_t *car, const carinput_t *in, float weathe
         const racer_t *r = &race.r[k]; if (r->remote) continue; const event_t *e = &EVENTS[race.event];
         if (k) p.car[p.n++] = car_of(r->c, &r->in, r->id, r->veh, CLAMP(e->tier + (e->hard > .6f), 1, 3), race.event * 131 + r->id * 977);
         pk_car_t *q = &p.car[p.n - 1]; q->flags |= r->parked * CF_PARKED; q->at = r->at; q->finish = r->finish; q->score = r->score;
-    } else { car_t c; int veh; if (netplay.where == AT_CITY && traffic_rival_car(&c, &veh)) p.car[p.n++] = car_of(&c, &(carinput_t){ 0 }, 1, veh, 2, 7 + veh); }
+    } else { car_t c; int veh; if (OPEN_ROAD(netplay.where) && traffic_rival_car(&c, &veh)) p.car[p.n++] = car_of(&c, &(carinput_t){ 0 }, 1, veh, 2, 7 + veh); }
     net_send(NET_BROADCAST, &p, offsetof(pk_cars_t, car) + p.n * sizeof(pk_car_t));
 #ifdef NETCHECK        /* for tests: where this console shows every car, and what its board says */
     if (in_race && !race.hold) {

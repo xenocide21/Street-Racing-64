@@ -61,7 +61,10 @@ bool city_collide(float x, float z, float rad, float *nx, float *nz, float *dept
     float cx0 = streets.xs[0] + CITY_R, cx1 = streets.xs[streets.nx - 1] - CITY_R, cz0 = streets.zs[0] + CITY_R, cz1 = streets.zs[streets.nz - 1] - CITY_R;
     if ((x < cx0 || x > cx1) && (z < cz0 || z > cz1)) {
         float dx = x - (x < cx0 ? cx0 : cx1), dz = z - (z < cz0 ? cz0 : cz1), r = sqrtf(dx * dx + dz * dz), lim = CITY_R + 14.0f - rad;
-        if (r > lim) { best = r - lim; *nx = -dx / r; *nz = -dz / r; }
+        if (r > lim && x > cx1 && z > cz1) {        /* the bridge leads on from here: out over it, or back round the corner, whichever is nearer */
+            const float off = z - streets.zs[streets.nz - 1], over = fabsf(off) - (SPUR - rad);
+            if (over <= 0) { } else if (over < r - lim) { best = over; *nx = 0; *nz = off > 0 ? -1 : 1; } else { best = r - lim; *nx = -dx / r; *nz = -dz / r; }
+        } else if (r > lim) { best = r - lim; *nx = -dx / r; *nz = -dz / r; }
     }
     int a = (int)((x - streets.x0) / 32.0f), b = (int)((z - streets.z0) / 32.0f);
     if (a >= 0 && b >= 0 && a < streets.qw && b < streets.qh) {
