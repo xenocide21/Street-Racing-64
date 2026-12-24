@@ -39,6 +39,11 @@ filesystem/gfx/$(call gfxname,$(1)).sprite: $(1)
 endef
 $(foreach f,$(GFX),$(eval $(call sprite_rule,$(f))))
 
+# the music plays from the cartridge as it goes, packed four to one
+filesystem/audio/film.wav64 filesystem/audio/title.wav64: filesystem/audio/%.wav64: assets/audio/%.wav
+	@mkdir -p $(dir $@)
+	@echo "    [MUSIC] $@"
+	@$(N64_AUDIOCONV) --wav-compress 1 $(if $(filter title,$*),--wav-loop true) -o $(dir $@) $<
 filesystem/audio/%.wav64: assets/audio/%.wav
 	@mkdir -p $(dir $@)
 	@echo "    [AUDIO] $@"
@@ -63,10 +68,11 @@ assets:
 	python3 tools/gen_hall.py
 	python3 tools/gen_car.py
 	python3 tools/gen_audio.py
+	python3 tools/gen_music.py
 
 $(BUILD_DIR)/$(ROMNAME).dfs: $(ASSETS)
 $(BUILD_DIR)/$(ROMNAME).elf: $(SRC:src/%.c=$(BUILD_DIR)/src/%.o)
-$(ROMNAME).z64: N64_ROM_TITLE = "Street Racing 64"
+$(ROMNAME).z64: N64_ROM_TITLE = "Street Racer 64"
 $(ROMNAME).z64: N64_ROM_EXPANSIONPAK = required
 $(ROMNAME).z64: N64_ROM_SAVETYPE = sram256k
 $(ROMNAME).z64: $(BUILD_DIR)/$(ROMNAME).dfs

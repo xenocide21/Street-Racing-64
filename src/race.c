@@ -109,8 +109,11 @@ static void build_track(const event_t *e)
         }
     }
     /* from the last section back to the first there is no gap, but its length counts */
-    memcpy(mx, race.x, sizeof mx); memcpy(mz, race.z, sizeof mz);
-    for (int pass = 0; pass < 36; pass++) {
+    /* smoothing takes a tenth of a second and more, so the last one is kept: see race_prepare */
+    static float kept[2][PATH_MAX_]; static int kept_for = -1; const int which = e->layout * 16 + laps; const bool have = which == kept_for;
+    if (have) { memcpy(race.x, kept[0], sizeof mx); memcpy(race.z, kept[1], sizeof mz); }
+    else { memcpy(mx, race.x, sizeof mx); memcpy(mz, race.z, sizeof mz); }
+    if (!have) for (int pass = 0; pass < 36; pass++) {
         int w = pass < 12 ? 6 : pass < 24 ? 3 : 1;
         for (int k = w; k < race.n - w; k++) {
             float x = .4f * race.x[k] + .3f * (race.x[k - w] + race.x[k + w]) - mx[k], z = .4f * race.z[k] + .3f * (race.z[k - w] + race.z[k + w]) - mz[k], d = x * x + z * z;
@@ -118,6 +121,7 @@ static void build_track(const event_t *e)
             race.x[k] = mx[k] + x; race.z[k] = mz[k] + z;
         }
     }
+    if (!have) { memcpy(kept[0], race.x, sizeof mx); memcpy(kept[1], race.z, sizeof mz); kept_for = which; }
     for (int k = 0; k < race.n; k++) { int a = k > 0 ? k - 1 : 0, b = k < race.n - 1 ? k + 1 : k; race.h[k] = atan2f(race.x[b] - race.x[a], race.z[b] - race.z[a]); }
     race.line = LINE_AT; race.lap_len = lap; race.end = LINE_AT + laps * lap; if (race.end > (race.n - 12) * PATH_STEP) race.end = (race.n - 12) * PATH_STEP;
     /* corners worth an arrow: where the road turns by more than about 50 degrees */
@@ -285,6 +289,9 @@ static carspec_t rival_level(int v, int tier, float hard, float bias)
     while (l > 0 && tier_of(v, &s, NULL) > tier) s = level_spec(v, l -= .04f, bias);
     return s;
 }
+
+/* works out the line of a race at the raceway beforehand, so that it begins at once */
+void race_prepare(int event) { if (EVENTS[event].layout) build_track(&EVENTS[event]); }
 
 void race_begin(int event, car_t *player, const carspec_t *spec)
 {

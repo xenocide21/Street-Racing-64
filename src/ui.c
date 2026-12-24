@@ -9,6 +9,7 @@
 #include "track.h"
 #include "traffic.h"
 #include "ui.h"
+#include "front.h"
 
 #define DARK RGBA32(6, 8, 20, 215)
 static const color_t GOLD = { 255, 206, 70, 255 };
@@ -181,6 +182,7 @@ static void results(void)
         if (drift) sprintf(b, "%d", you ? (int)race.score : e->target[who]);
         hud_text(F_SMALL, st, ALIGN_RIGHT, 240, y, drift ? b : race.r[k].finish ? clock_(t, race.r[k].finish) : "RACING");
     }
+    if (game.quick) { if (game.shown > 1) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, "A: BACK TO THE LOBBY    B: RACE AGAIN"); return; }
     int count = (game.prize + game.bonus + game.deal) * fminf(1, game.shown * .8f); char m[24]; sprintf(b, "%s   +%d REP", ui_money(m, count), game.rep); hud_text(F_HEAD, S_GREEN, ALIGN_CENTER, 160, 152, b);
     hud_text(F_SMALL, game.saved ? S_GOLD : S_RED, ALIGN_CENTER, 160, 164, !game.saved ? "NOT SAVED: NO SAVE CHIP" : game.deal ? "PAID IN FULL: YOUR SPONSOR DEAL" : game.bonus ? "SPONSOR BONUS INCLUDED" : game.best ? drift ? "NEW BEST SCORE" : "NEW BEST TIME" : "");
     sprintf(b, "REP %ld   DRIVER RANK %s (%d)", (long)me.rep, ui_rank(me.rank), (int)me.rank); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 176, b);
@@ -189,6 +191,17 @@ static void results(void)
 }
 
 /* ---------------------------------------------------------------- the raceway: its races, and the way round */
+void ui_layout(int layout, float X, float Y, float S)
+{
+    const layout_t *l = &LAYOUTS[layout]; hud_flat();
+    for (int pass = 0; pass < 2; pass++) for (int s = 0; s < track_sections(); s++) if (track_uses(layout, s) == pass) {
+        rdpq_set_prim_color(pass ? RGBA32(255, 206, 70, 255) : RGBA32(74, 84, 122, 255)); int n = track_points(s);
+        for (int k = 0; k < n; k += pass ? 2 : 3) { float x, z; track_point(s, k, &x, &z); x = X + x * S * .82f; z = Y + z * S; rdpq_fill_rectangle(x - 1, z - 1, x + 1 + pass, z + 1 + pass); }
+    }
+    float d = l->part[0] < 0 ? -1 : 1, x = X + TRACK_LINE_X * S * .82f, z = Y + TRACK_LINE_Z * S;
+    hud_box(x - 1, z - 4, x + 1, z + 5, RGBA32(255, 255, 255, 255)); rdpq_set_prim_color(RGBA32(255, 90, 90, 255)); rdpq_triangle(&TRIFMT_FILL, (float[]){ x + d * 13, z + 8 }, (float[]){ x + d * 5, z + 4 }, (float[]){ x + d * 5, z + 12 });
+}
+
 static void raceway_screen(void)
 {
     char b[80], t[24]; hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 228));
@@ -204,12 +217,7 @@ static void raceway_screen(void)
     /* the layout: closed roads dark, open ones lit, with the way they run */
     const event_t *e = &EVENTS[game_sponsor(game.pick)]; const layout_t *l = &LAYOUTS[e->layout]; const float S = .178f, X = 236, Y = 98;
     hud_flat(); hud_box(164, 35, 306, 162, RGBA32(20, 26, 50, 200));
-    for (int pass = 0; pass < 2; pass++) for (int s = 0; s < track_sections(); s++) if (track_uses(e->layout, s) == pass) {
-        rdpq_set_prim_color(pass ? RGBA32(255, 206, 70, 255) : RGBA32(74, 84, 122, 255)); int n = track_points(s);
-        for (int k = 0; k < n; k += pass ? 2 : 3) { float x, z; track_point(s, k, &x, &z); x = X + x * S * .82f; z = Y + z * S; rdpq_fill_rectangle(x - 1, z - 1, x + 1 + pass, z + 1 + pass); }
-    }
-    float d = l->part[0] < 0 ? -1 : 1, x = X + TRACK_LINE_X * S * .82f, z = Y + TRACK_LINE_Z * S;
-    hud_box(x - 1, z - 4, x + 1, z + 5, RGBA32(255, 255, 255, 255)); rdpq_set_prim_color(RGBA32(255, 90, 90, 255)); rdpq_triangle(&TRIFMT_FILL, (float[]){ x + d * 13, z + 8 }, (float[]){ x + d * 5, z + 4 }, (float[]){ x + d * 5, z + 12 });
+    ui_layout(e->layout, X, Y, S);
     hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 235, 46, l->name);
     hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 160, 177, l->about);
     if (e->type == RT_DRIFT) sprintf(b, "DRIFT, ONE LAP, %d TO WIN   WIN %s", e->target[0], ui_money(t, e->prize)); else sprintf(b, "%d %s   WIN %s", e->laps, e->laps == 1 ? "LAP" : "LAPS", ui_money(t, e->prize));
@@ -233,6 +241,7 @@ bool ui_draw(const car_t *c, bool paused)
     load_icons();
     if (paused) return false;
     switch (game.mode) {
+    case G_FRONT: front_draw(); return true;
     case G_MAP: map_screen(c); return true;
     case G_RACEWAY: raceway_screen(); return true;
     case G_HOME: home_draw(); return true;

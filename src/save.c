@@ -96,8 +96,19 @@ bool save_load(void)
     return found;
 }
 
+void save_new(void) { const settings_t set = me.set; const uint32_t turn = me.turn; me = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof me, .turn = turn, .set = set }; me.ride[0].own = 1; }
+
+static profile_t real; static bool quick;
+void save_quick(bool on)
+{
+    if (on == quick) return;
+    const settings_t set = me.set; if (on) { real = me; save_new(); } else me = real;
+    me.set = set; quick = on;
+}
+
 bool save_store(void)
 {
+    if (quick) { const settings_t set = me.set; if (!memcmp(&real.set, &set, sizeof set)) return true; profile_t now = me; me = real; me.set = set; quick = false; bool ok = save_store(); real = me; me = now; quick = true; return ok; }      /* only the settings */
     if (!chip) return false;
     me.turn++; me.sum = checksum(&me, offsetof(profile_t, sum)); io = me;
     sram_write(&io, SLOT(slot), sizeof io); slot ^= 1;

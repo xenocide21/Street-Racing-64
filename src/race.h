@@ -72,6 +72,7 @@ extern race_t race;
 
 /* where to line up for an event, and facing which way */
 void race_start_spot(int event, float *x, float *z, float *h);
+void race_prepare(int event);
 void race_begin(int event, car_t *player, const carspec_t *spec);
 /* moves the whole field this many metres down the route and lets it go (the benchmark starts at the worst place) */
 void race_skip(float by);

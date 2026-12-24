@@ -32,6 +32,7 @@ extern city_t city;             /* the world in use */
 void city_load(void);           /* all the worlds; the city is in use after it */
 enum { WORLD_CITY, WORLD_TRACK, WORLD_HALL, WORLDS };       /* the hall: the inside of the player's garage */
 extern int world_now;
+bool city_roofed(float x, float z);    /* in the tunnel or under the freeway: no rain falls there */
 void world_use(int which);      /* swaps `city` and `streets`; the renderer has render_world for its part */
 void pack_load(pack_t *p, const uint32_t *file, const uint32_t *off);
 #endif

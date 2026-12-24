@@ -1,10 +1,14 @@
-# Street Racing 64
+# Street Racer 64
 
 An open-world night-time street racer for the Nintendo 64, built with libdragon and Tiny3D.
 Drive round a night city, enter races at the holograms, challenge rivals you meet in the traffic, and spend what you win
 at six shops. The Expansion Pak is required. Progress is saved in the cartridge's SRAM (256 kbit).
 
-- **City**: 7 by 7 streets over hills up to 46 m high; fast cars leave the ground on the crests.
+- **City**: 7 by 7 streets over hills up to 46 m high; fast cars leave the ground on the crests. There is a tunnel, an elevated
+  freeway and a suspension bridge, and showers pass over now and then.
+- **Opening film**: "After Midnight", 75 seconds, played by the game itself. START skips it. The title screen shows races when
+  it is left alone.
+- **Quickplay**: any race with any stock vehicle, picked from a menu, away from the campaign and its save.
 - **Raceway**: one circuit whose sections open and close (roundabout, hairpins, chicane, esses, hill, straights), so the
   sponsor races run on seven layouts of 1.8 to 2.4 km. Closed roads get a red holographic fence. Each sponsor pays a bonus for
   your first win.
@@ -45,9 +49,7 @@ A ready-to-run ROM is in `builds/`; [CHANGELOG.md](CHANGELOG.md) says what each 
 | L | Frame counter |
 | C left | City map: pick a race or a shop and an arrow shows the way. R there opens the campaign |
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
-| Start | Pause and controls |
-| B while paused | Back to the start; in a race, leave it |
-| Z while paused | Run the benchmark; in a race, back on the route |
+| Start | Pause: controls, options, back to the start, benchmark, title screen; in a race, back on the route or leave it |
 
 YOUR GARAGE, beside the start, holds every vehicle you own: pick the one to drive there.
 
@@ -74,7 +76,7 @@ graphics times are lower than a console's.
 2. Tiny3D: github.com/HailToDodongo/tiny3d (tested with commit `f81bd5b`), `make install` with the same `$N64_INST`
 3. `make`
 
-`make TRAFFIC=20` changes the number of cars about. `make assets` rebuilds the city, the raceway, cars, textures and sounds from
+`make TRAFFIC=20` changes the number of cars about. `make assets` rebuilds the city, the raceway, cars, textures, music and sounds from
 the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 
 ## Checking without a console
@@ -86,13 +88,15 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 
 - `tools/racesim.c` runs every race on a PC with every vehicle and level of parts its tier allows and prints times, places
   and crashes; the command is at the top of the file. `tools/gen_races.py` makes the races.
+- `make DEFS="-DCINE_AT=29.5"` begins the opening film there; `-DNO_FILM` goes straight to the title
 - `make DEFS="-DCHAPTER_AT=6 -DGOALS_MET=31"` starts in chapter 7 with its goals met and the boss waiting; `-DALWAYS_WIN` wins every race
 - `make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT"` starts at the first place on the map with that much money and
   rep, in vehicle 4, and lets the computer drive it in races. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `SRAM=file` makes `run.js` keep the save between runs.
 
 ## Where things are
 
-`game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
+`front.c` is the title, its menus, the Quickplay lobby and the pause menu, `cine.c` the opening film and the demo races: a table of
+shots with vehicles, cues and camera splines. `game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
 rivals, `chapters.c` the campaign's chapters and bosses, `campaign.c` how far the player is, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
 the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c` is the ground and the walls,
 `track.c` the raceway's sections and layouts, and `tools/world.py` bakes both places. `streets.c`, `track.c`, `car.c`, `garage.c`,

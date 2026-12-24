@@ -2,7 +2,7 @@
 #define SR_HUD_H
 #include <libdragon.h>
 #include "car.h"
-#define VERSION "0.12.0"          /* the newest entry in CHANGELOG.md */
+#define VERSION "0.13.0"          /* the newest entry in CHANGELOG.md */
 void hud_init(void);
 void hud_frame(void);          /* once a frame, before any text */
 typedef struct { bool paused, perf; float fps, cpu_ms, gpu_ms, frame_ms; const char *note; float note_t; } hudinfo_t;
@@ -15,4 +15,8 @@ void hud_text(int font, int style, int align, float x, float y, const char *s);
 void hud_box(float x0, float y0, float x1, float y1, color_t c);       /* needs hud_flat */
 void hud_flat(void);
 extern sprite_t *hud_map;
+
+/* for the opening film */
+void hud_gauge(bool boost, float x, float y, float value, float red);
+void hud_headlights(float p);
 #endif

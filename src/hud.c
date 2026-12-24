@@ -7,6 +7,7 @@
 #include "bench.h"
 #include "game.h"
 #include "ui.h"
+#include "front.h"
 
 static sprite_t *tach, *dial, *maps[WORLDS]; sprite_t *hud_map;
 
@@ -61,6 +62,29 @@ void hud_text(int font, int style, int align, float x, float y, const char *s)
 void hud_box(float x0, float y0, float x1, float y1, color_t c) { rdpq_set_prim_color(c); rdpq_fill_rectangle(x0, y0, x1, y1); }
 void hud_flat(void) { rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_FLAT); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); }
 
+/* a dial that fills the screen: the tachometer, or the boost gauge */
+void hud_gauge(bool boost, float x, float y, float value, float red)
+{
+    const float k = boost ? 6.2f : 2.9f, half = (boost ? 16 : 36) * k, over = CLAMP((value / red - .8f) * 5, 0, 1); float a = boost ? 150 + 9.6f * fminf(25, value * 2.9f) : 135 + 30 * value, jig = over * .012f * ((rand() & 255) / 128.0f - 1); a = a * .0174533f + jig; const float ux = cosf(a), uy = sinf(a);
+    rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_TEX); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_mode_filter(FILTER_BILINEAR); rdpq_sprite_blit(boost ? dial : tach, x - half, y - half, &(rdpq_blitparms_t){ .scale_x = k, .scale_y = k, .filtering = true });
+    hud_flat(); const float l = half * .84f, w = half * .05f; rdpq_set_prim_color(RGBA32(120, 16, 20, 150)); rdpq_triangle(&TRIFMT_FILL, (float[]){ x + ux * l + 3, y + uy * l + 5 }, (float[]){ x - uy * w + 3, y + ux * w + 5 }, (float[]){ x + uy * w + 3, y - ux * w + 5 });
+    rdpq_set_prim_color(RGBA32(255, 90, 60, 255)); rdpq_triangle(&TRIFMT_FILL, (float[]){ x + ux * l, y + uy * l }, (float[]){ x - uy * w, y + ux * w }, (float[]){ x + uy * w, y - ux * w });
+    hud_box(x - w * 1.5f, y - w * 1.5f, x + w * 1.5f, y + w * 1.5f, RGBA32(30, 32, 44, 255));
+}
+
+/* two headlights a long way off in the dark, p from 0 to 1 as they arrive */
+void hud_headlights(float p)
+{
+    static sprite_t *glow; if (!glow) glow = sprite_load("rom:/gfx/glow.sprite"); if (p <= 0) return;
+    const float near = 1 / (1.02f - p * .98f), gap = 5.5f * near, size = .30f + .13f * near, y = 128 - 1.6f * near;
+    rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER1((0, 0, 0, PRIM), (TEX0, 0, PRIM, 0))); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_mode_filter(FILTER_BILINEAR);
+    for (int pass = 0; pass < 2; pass++) for (int s = -1; s <= 1; s += 2) {
+        const float k = size * (pass ? 1 : 3.4f), x = 160 + s * gap; rdpq_set_prim_color(pass ? RGBA32(255, 250, 235, 255) : RGBA32(150, 170, 255, (int)(110 * fminf(1, p * 4))));
+        rdpq_sprite_blit(glow, x - 16 * k, y - 16 * k, &(rdpq_blitparms_t){ .scale_x = k, .scale_y = k, .filtering = true });
+    }
+    hud_flat(); if (p > .9f) hud_box(0, 0, 320, 240, RGBA32(255, 250, 240, (int)((p - .9f) * 10 * 255)));
+}
+
 #define MW 62                                   /* minimap window, px; one px is 3 m */
 static void minimap(const car_t *c)
 {
@@ -100,15 +124,15 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     rdpq_set_prim_color(RGBA32(255, 90, 60, 255));
     rdpq_triangle(&TRIFMT_FILL, (float[]){ cx + ux * 30, cy + uy * 30 }, (float[]){ cx - uy * 2, cy + ux * 2 }, (float[]){ cx + uy * 2, cy - ux * 2 });
     if (game.psi > 0 && bench_scene() < 0) {        /* the turbo's own dial, beside it */
-        const float bx = cx - 45, by = cy - 33, psi = game.boost * game.psi; a = (150 + 9.6f * fminf(25, psi)) * 0.0174533f; ux = cosf(a); uy = sinf(a);
+        const float bx = cx - 52, by = cy + 27, psi = game.boost * game.psi; a = (150 + 9.6f * fminf(25, psi)) * 0.0174533f; ux = cosf(a); uy = sinf(a);
         rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_TEX); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_sprite_blit(dial, bx - 16, by - 16, NULL);
         hud_flat(); rdpq_set_prim_color(RGBA32(255, 235, 200, 255)); rdpq_triangle(&TRIFMT_FILL, (float[]){ bx + ux * 12, by + uy * 12 }, (float[]){ bx - uy * 1.6f, by + ux * 1.6f }, (float[]){ bx + uy * 1.6f, by - ux * 1.6f });
         sprintf(b, "%d", (int)(psi + .5f)); hud_text(F_SMALL, psi > 20 ? S_RED : S_GOLD, ALIGN_CENTER, bx, by + 13, b); hud_flat();
     }
     /* nitrous bar */
     hud_box(cx - 31, cy + 37, cx + 31, cy + 43, RGBA32(8, 10, 24, 170)); hud_box(cx - 30, cy + 38, cx - 30 + 60 * c->nitro, cy + 42, c->nitro_on ? RGBA32(200, 235, 255, 255) : RGBA32(60, 140, 255, 255));
-    sprintf(b, "%d", (int)(c->speed * 3.6f + 0.5f)); hud_text(F_BIG, S_WHITE, ALIGN_CENTER, cx, cy + 24, b);
-    hud_text(F_SMALL, S_DIM, ALIGN_CENTER, cx, cy + 34, "KM/H");
+    sprintf(b, "%d", (int)(c->speed * (me.set.mph ? 2.23694f : 3.6f) + 0.5f)); hud_text(F_BIG, S_WHITE, ALIGN_CENTER, cx, cy + 24, b);
+    hud_text(F_SMALL, S_DIM, ALIGN_CENTER, cx, cy + 34, me.set.mph ? "MPH" : "KM/H");
     sprintf(b, "%s", c->gear == 0 ? "R" : (char[]){ '0' + c->gear, 0 }); hud_text(F_HEAD, c->rpm > s->redline * .92f ? S_RED : S_BLUE, ALIGN_CENTER, cx, cy + 5, b);
 
     static float gone; if (c->lost) gone = 1.1f; else if (gone > 0) gone -= 1 / 30.0f;
@@ -122,14 +146,7 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
         sprintf(b, "%.1f FPS  CPU %.1f  GRAPHICS %.1f MS", i->fps, i->cpu_ms, i->gpu_ms); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 18, 132, b);
         sprintf(b, "CHUNKS %d+%d  MESHES %d  SPRITES %d  DETAIL %d%%", rstats.chunks, rstats.reflected, rstats.meshes, rstats.sprites, (int)(rstats.detail * 100)); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 18, 142, b);
     }
-    if (i->paused) {
-        hud_flat(); hud_box(38, 40, 306, 200, RGBA32(6, 8, 20, 205)); hud_box(38, 40, 306, 42, RGBA32(90, 200, 255, 255));
-        hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 62, "STREET RACING 64"); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 300, 52, "V" VERSION);
-        bool racing = game.mode == G_RACE;
-        const char *const L[][2] = { { "A", "GAS" }, { "B", "BRAKE / REVERSE" }, { "Z", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "R", "NITROUS" }, { "C LEFT", "CITY MAP: PICK A RACE OR A SHOP" }, { "C RIGHT", "ENTER A PLACE, CHALLENGE A RIVAL" },
-            { "C UP / DOWN", "CAMERA / LOOK BACK" }, { "D-PAD UP", "STEREO ON OR OFF, IF FITTED" }, { "L", "FRAME COUNTER" }, { "HERE: B", racing ? "LEAVE THE RACE" : "BACK TO THE START" }, { "HERE: Z", racing ? "BACK ON THE ROUTE" : "RUN THE BENCHMARK" } };
-        for (int k = 0; k < 11; k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 80 + k * 11, L[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 124, 80 + k * 11, L[k][1]); }
-    }
+    if (i->paused) pause_draw(game.mode == G_RACE);
     if (bench_scene() >= 0) {
         sprintf(b, "BENCHMARK %d/%d", bench_scene() + 1, BENCH_ROWS); hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 34, b);
         hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 46, bench_row[bench_scene()].name);

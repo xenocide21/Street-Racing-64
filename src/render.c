@@ -182,6 +182,7 @@ void fx_step(float dt)
     for (int k = 0; k < MAX_SMOKE; k++) {
         if (smoke[k].life <= 0) continue;
         smoke[k].life -= dt; smoke[k].x += smoke[k].vx * dt; smoke[k].y += smoke[k].vy * dt; smoke[k].z += smoke[k].vz * dt;
+        if (smoke[k].c.a == 255) { smoke[k].vy -= 14 * dt; continue; }         /* a spark: it falls, and stays small */
         smoke[k].size += dt * 1.6f; smoke[k].vx *= 1 - 1.6f * dt; smoke[k].vz *= 1 - 1.6f * dt;
     }
 }
@@ -433,8 +434,8 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         const drawcar_t *d = &cars[k];
         float dx = d->x - cx, dz = d->z - cz; dist[k] = sqrtf(dx * dx + dz * dz);
         T3DVec3 c = { { (d->x - sx) * UNITS, (mirror ? 2 * under[k].y - d->y - 0.7f : d->y + 0.7f) * UNITS, (d->z - sz) * UNITS } };
-        on[k] = dist[k] < (!mirror ? 230 : d->player ? 60 : 38) && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 3.0f * UNITS);
-        if (!d->player && !mirror && dist[k] < 2.7f && fabsf(d->y + .8f - eye_y) < 1.7f) on[k] = false;       /* the camera is inside it */
+        on[k] = dist[k] < (!mirror ? 230 : d->player || d->keep ? 60 : 38) && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 3.0f * UNITS);
+        if (!d->player && !d->keep && !mirror && dist[k] < 2.7f && fabsf(d->y + .8f - eye_y) < 1.7f) on[k] = false;       /* the camera is inside it */
         if (!on[k]) continue;
         paint[k] = shown_paint(d->look, dx, dz, d->h);
         const ground_t *g = mirror ? &under[k] : NULL; frame_t b, q; frame(&b, d->h, d->tpitch, d->troll); frame(&q, d->h, d->pitch + d->tpitch, d->roll + d->troll);
@@ -474,7 +475,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         for (int k = 0; k < n; k++) {
             if (!on[k] || !body_mat[k]) continue;
             const drawcar_t *d = &cars[k]; const look_t *l = d->look; const int base = d->veh * MODELS;
-            bool far = d->far || mirror || dist[k] > (d->player ? 45 : 24), bits = !d->far && dist[k] < (mirror ? 20 : 45);
+            bool far = d->far || mirror || dist[k] > (d->player || d->keep ? 45 : 24), bits = !d->far && dist[k] < (mirror ? 20 : 45);
             float scroll = (d->x + d->z) * 1.1f + d->h * 14.0f + 3200.0f;
             if (first) car_material(m, paint[k], cull);
             first = false;
@@ -548,6 +549,18 @@ static void sky(float yaw, float hy, float focal)
 static int bucket[NUM_MATS][MAX_VIS], nbucket[NUM_MATS];
 static uint16_t bmesh[NUM_MATS][MAX_VIS];
 
+static const float (*sight)[2]; static int nsight;
+void render_sight(const float (*xz)[2], int n) { sight = xz; nsight = n; }
+static struct { float amount; } rain;
+void render_rain(float amount) { rain.amount = amount; }
+
+/* the chunks that can be seen from there */
+static const uint32_t *seen_from(float x, float z)
+{
+    const int cx = CLAMP((int)((x - streets.x0) / 24.0f), 0, city.cw - 1), cz = CLAMP((int)((z - streets.z0) / 24.0f), 0, city.ch - 1);
+    return city.see + (cz * city.cw + cx) * city.nw;
+}
+
 static void city_pass(const uint8_t *order, int n, rspq_block_t **mats, T3DMat4FP *mat)
 {
     for (int o = 0; o < n; o++) {
@@ -590,6 +603,21 @@ static rspq_block_t *blur_from(surface_t *from)
     return made[k].b = rspq_block_end();
 }
 
+/* waits for a free picture and clears its depths */
+static void frame_begin(void)
+{
+    uint32_t t0 = get_ticks_us();
+    cur = display_get();
+    rstats.wait_ms = (get_ticks_us() - t0) * 1e-3f; job[fb].to = cur; job[fb].began = get_ticks_us();
+    surface_t *zb = display_get_zbuf();
+    rdpq_attach(cur, zb);
+    /* a plain RDP fill: rdpq_clear_z's RSP path leaves gaps in some emulators */
+    rdpq_set_color_image(zb); rdpq_set_mode_fill(color_from_packed16(0xFFFC)); rdpq_fill_rectangle(0, 0, 320, 240); rdpq_set_color_image(cur);
+}
+
+void render_blank(void) { fb = (fb + 1) % BUFFERS; rstats = (rstats_t){ .detail = detail }; frame_begin(); rdpq_sync_pipe(); rdpq_set_mode_fill(RGBA32(0, 0, 0, 255)); rdpq_fill_rectangle(0, 0, 320, 240); }
+void render_cut(void) { last = NULL; memset(skid, 0, sizeof skid); memset(smoke, 0, sizeof smoke); pen[0].down = pen[1].down = false; }
+
 void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float time, float blur)
 {
     fb = (fb + 1) % BUFFERS; ncarmat = nquad = 0; rstats = (rstats_t){ 0 };
@@ -603,13 +631,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
     cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;
 
-    uint32_t t0 = get_ticks_us();
-    cur = display_get();
-    rstats.wait_ms = (get_ticks_us() - t0) * 1e-3f; job[fb].to = cur; job[fb].began = get_ticks_us();
-    surface_t *zb = display_get_zbuf();
-    rdpq_attach(cur, zb);
-    /* a plain RDP fill: rdpq_clear_z's RSP path leaves gaps in some emulators */
-    rdpq_set_color_image(zb); rdpq_set_mode_fill(color_from_packed16(0xFFFC)); rdpq_fill_rectangle(0, 0, 320, 240); rdpq_set_color_image(cur);
+    frame_begin();
 
     float focal = 120.0f / tanf(cam->fov * 0.5f);
     sky(atan2f(crz, crx) , 120 + focal * fy / hl, focal);
@@ -628,9 +650,8 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
 
     /* ---- what can be seen from this square of the map, nearest first */
     static int vis[MAX_VIS]; static float vd[MAX_VIS]; int nvis = 0;
-    int cx = (cam->x - streets.x0) / 24.0f, cz = (cam->z - streets.z0) / 24.0f;
-    cx = CLAMP(cx, 0, city.cw - 1); cz = CLAMP(cz, 0, city.ch - 1);
-    const uint32_t *see = city.see + (cz * city.cw + cx) * city.nw;
+    const uint32_t *see = seen_from(cam->x, cam->z); static uint32_t all[(MAX_CHUNKS + 31) / 32];
+    if (nsight) { memset(all, 0, sizeof all); for (int k = 0; k < nsight; k++) { const uint32_t *from = seen_from(sight[k][0], sight[k][1]); for (int w = 0; w < city.nw; w++) all[w] |= from[w]; } see = all; }
     for (int w = 0; w < city.nw; w++)
         for (uint32_t b = see[w]; b; b &= b - 1) {
             int c = w * 32 + __builtin_ctz(b); const chunk_t *k = &city.p.chunk[c];
@@ -674,7 +695,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     }
     for (int k = 0; k < ncars && !dry; k++) {
         const drawcar_t *d = &cars[k]; float s = sinf(d->h), c = cosf(d->h);
-        float dx = d->x - cam->x, dz = d->z - cam->z; if (dx * dx + dz * dz > 110 * 110) continue;
+        float dx = d->x - cam->x, dz = d->z - cam->z; if (d->dark || dx * dx + dz * dz > 110 * 110) continue;
         for (int side = -1; side <= 1; side += 2) billboard(d->x - s * 2.2f + c * .6f * side, under[k].y - 1.3f, d->z - c * 2.2f - s * .6f * side, 0.4f, 1.3f, rgba(255, 30, 24, d->brake ? .75f : .34f), 32);
     }
     if (nquad > q0) { quads_mode(spr_glow, true, 0); quads_flush(q0); quads_done(); }
@@ -765,12 +786,13 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     }
     for (int k = 0; k < ncars; k++) {
         const drawcar_t *d = &cars[k]; float s = sinf(d->h), c = cosf(d->h), dx = d->x - cam->x, dz = d->z - cam->z, d2 = dx * dx + dz * dz;
-        if (d2 > 230 * 230) continue;
+        if (d->dark || d2 > 230 * 230) continue;
         const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; float nose = m->hi[2] + .05f, tail = -m->lo[2] + .08f, hw, head = m->flip[0], rear = m->flip[1], up = rear - .74f;
         float face = -(dx * s + dz * c) / (sqrtf(d2) + .1f);            /* +1: it is coming at us */
         hw = m->flip[face > 0 ? 2 : 3];
         for (int side = -1; side <= 1; side += 2) {
             float ox = c * hw * side, oz = -s * hw * side, oy = tanf(d->troll) * hw * side, tip = -tanf(d->tpitch), fy = d->y + tip * nose + oy, by = d->y - tip * tail + oy;
+            if (face > 0.05f && d->flare > 0) billboard(d->x + s * (nose + .1f) + ox, fy + head, d->z + c * (nose + .1f) + oz, d->flare, d->flare, rgba(255, 238, 205, .8f * face), 32);
             if (face > 0.05f) billboard(d->x + s * nose + ox, fy + head, d->z + c * nose + oz, .85f, .85f, rgba(255, 246, 220, .95f * face), 32);
             else if (face < -0.05f) {
                 billboard(d->x - s * tail + ox, by + rear, d->z - c * tail + oz, d->brake ? .62f : .40f, d->brake ? .5f : .32f, rgba(255, 34, 26, (d->brake ? .95f : .5f) * -face), 32);
@@ -779,6 +801,18 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         }
     }
     if (nquad > q0) { quads_mode(spr_glow, true, -40); quads_flush(q0); quads_done(); }
+    /* rain: streaks in a box that goes along with the camera, blown a little by the wind */
+    if (rain.amount > .02f) {
+        q0 = nquad; const int n = 72 * rain.amount * (.4f + .6f * detail); const float B = 15;
+        for (int k = 0; k < n && nquad < MAX_QUADS; k++) {
+            float u = k * .61803f, v = k * .75488f, w = k * .56984f + time * (1.35f + (k & 3) * .12f); u -= (int)u; v -= (int)v; w -= (int)w;
+            float x = u * B - cam->x, z = v * B - cam->z; x = (x - B * floorf(x / B)) - B / 2; z = (z - B * floorf(z / B)) - B / 2;        /* stays where it is while the camera moves */
+            float y = cam->y + 6.5f - w * 13, X = cam->x + x, Z = cam->z + z; const float t = .011f + .0016f * (fabsf(x) + fabsf(z)), H = .85f;
+            const uint32_t a = rgba(176, 196, 236, .30f), b = rgba(176, 196, 236, .02f);
+            if (nquad < MAX_QUADS) { T3DVertPacked *p = &quads[fb][nquad++ * 2]; for (int e = 0; e < 2; e++) { float o = e * .10f; qv(p[e].posA, X - crx * t + o, y + e * H, Z - crz * t); qv(p[e].posB, X + crx * t + o, y + e * H, Z + crz * t); p[e].normA = p[e].normB = 0; p[e].rgbaA = p[e].rgbaB = e ? b : a; } }
+        }
+        quads_mode(NULL, true, 0); quads_flush(q0); quads_done();
+    }
     rstats.sprites = nquad;
     t3d_matrix_pop(1);
 

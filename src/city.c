@@ -47,3 +47,6 @@ static void world_load(int which, const char *file)
 
 void world_use(int which) { world_now = which; city = cities[which]; streets = plans[which]; }
 void city_load(void) { world_load(WORLD_TRACK, "rom:/track.bin"); world_load(WORLD_HALL, "rom:/hall.bin"); world_load(WORLD_CITY, "rom:/city.bin"); world_use(WORLD_CITY); }
+
+/* the places of TUNNEL and FREEWAY in tools/gen_city.py */
+bool city_roofed(float x, float z) { return world_now == WORLD_HALL || (world_now == WORLD_CITY && ((x > -118 && x < -24 && fabsf(z + 225) < 10) || fabsf(z - 145) < 7)); }

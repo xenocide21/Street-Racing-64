@@ -3,7 +3,21 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.12.0 (2026-12-24): the campaign
+## 0.13.0 (2026-12-24): After Midnight
+
+- The game is called Street Racer 64
+- Opening film: 75 seconds, played live by the game with its own cars, streets and physics, to its own music. START skips it
+- Title screen. Leave it alone for 30 seconds and it shows three races, then the film again
+- Title menu: continue, new game (asks before it replaces a save), Quickplay, options
+- Quickplay: pick class, tier, race and a stock vehicle from a menu, race, and come back to the lobby. It never touches your save
+- Options: music, engines and effects, km/h or mph. The pause menu has them too, and a way back to the title
+- New in the city, and all of it can be driven: a tunnel, an elevated freeway and a suspension bridge along the bay
+- Rain showers pass over the city
+- The boost gauge moved to the bottom of the rev counter. Sparks fall like sparks
+- The roller doors in the garage no longer flicker
+- Saves from every earlier version still load
+
+## 0.12.0 (2026-12-24, 3f8ae1e): the campaign
 
 - Eight chapters, each with a crew, an emblem, four or five goals and a boss. The goals ask for all of it: races of every kind,
   parts, looks, sound, driver rank, a heavy vehicle, an A+ build

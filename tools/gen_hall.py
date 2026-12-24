@@ -64,8 +64,8 @@ for s in (-1, 1):                       # the ends: a roller door each
     ch = Chunk("end%d" % (s > 0)); x = s * X1; p, q = ((x, Z1), (x, -Z1)) if s < 0 else ((x, -Z1), (x, Z1))
     wall(ch, "conc", p, q, 0, H, (0, 112, 30, 62), (170, 174, 190), (140, 144, 166), n=6)
     d = lambda i, z: (x - s * i, z if s > 0 else -z)
-    wall(ch, "flat", d(.05, -4.4), d(.05, 4.4), 0, 5.0, (0, 0, 0, 0), (250, 190, 40), n=2)
-    for k in range(9): wall(ch, "flat", d(.09, -4), d(.09, 4), k * .52, k * .52 + .52, (0, 0, 0, 0), (96, 102, 124), (168, 174, 196), n=3)
+    wall(ch, "flat", d(.12, -4.4), d(.12, 4.4), 0, 5.0, (0, 0, 0, 0), (250, 190, 40), n=2)
+    for k in range(9): wall(ch, "flat", d(.40, -4), d(.40, 4), k * .52, k * .52 + .52, (0, 0, 0, 0), (96, 102, 124), (168, 174, 196), n=3)
     light(x - s * 3, 4, 0, COOL, 1.2, 7)
 
 if __name__ == "__main__":

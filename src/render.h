@@ -16,6 +16,8 @@ typedef struct {
     float x, y, z, h, pitch, roll, tpitch, troll, steer, spin_f, spin_r;
     bool brake, nitro, player; float beam;
     float lift, camber;         /* the body raised off its wheels; how far those lean in, rad */
+    bool keep;                  /* always the good model, and there even when the camera is right beside it */
+    bool dark; float flare;     /* its lights are off; the size of the glare of its headlights */
     bool rig; float drum;       /* it stands on the dyno, whose rollers have turned this far */
 } drawcar_t;
 
@@ -26,7 +28,12 @@ void render_world(int which);       /* moves to the city or the track; between f
 /* a frame: the world and the cars, then the caller draws its HUD and calls render_end */
 void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float time, float blur);
 void render_end(void);
+void render_blank(void);        /* a black frame instead of render_scene */
+void render_cut(void);          /* the next frame has nothing to do with this one: no smoke, marks or blur carry over */
 float render_gpu_ms(void);      /* graphics time of the newest finished frame */
+
+void render_sight(const float (*xz)[2], int n);     /* for a camera where no car can be: draw what these places on the ground see. n 0: go by the camera */
+void render_rain(float amount);     /* 0 to 1 */
 
 void fx_smoke(float x, float y, float z, float vx, float vy, float vz, float size, float life, color_t c);
 void fx_skid(int wheel, float x, float z, float dx, float dz, float strength);   /* wheel 0/1; strength 0 lifts the pen */

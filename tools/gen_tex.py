@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws every texture in Street Racing 64 (numpy + Pillow). Writes assets/gfx/*.png.
+"""Draws every texture in Street Racer 64 (numpy + Pillow). Writes assets/gfx/*.png.
 The file name's last part is the N64 texture format the Makefile converts it to."""
 import os, glob
 import numpy as np
@@ -425,3 +425,29 @@ def banners(name, rows):
 banners("spona", [("BRISKO", (226, 30, 48), (255, 255, 255), (255, 210, 60)), ("KUROGAI", (250, 208, 40), (20, 20, 26), (20, 20, 26))])
 banners("sponb", [("OKTANIA", (20, 120, 70), (255, 255, 255), (250, 240, 90)), ("ZENKA", (40, 24, 90), (120, 240, 255), (255, 70, 190))])
 banners("sponc", [("GRIPWORKS", (24, 26, 34), (255, 130, 30), (255, 130, 30)), ("NITRONIX", (24, 90, 220), (255, 255, 255), (160, 230, 255))])
+
+# ================================================================ the logo: chrome letters that lean into the wind, and the 64
+def logo():
+    K = 6; W, H = 256, 92
+    def letters(s, size, x, y, lean=.22, sx=1.0):
+        """a mask of these letters, leaning; x, y: the left end of the baseline"""
+        f = ImageFont.truetype(FONT, int(size * K)); m = Image.new("L", (W * K, H * K)); d = ImageDraw.Draw(m); d.text((x * K / sx, y * K), s, font=f, fill=255, anchor="ls")
+        return m.transform(m.size, Image.AFFINE, (1 / sx, lean / sx, -lean * y * K / sx, 0, 1, 0), Image.BICUBIC)
+    grow = lambda m, r: m.filter(ImageFilter.GaussianBlur(r * K / 2)).point(lambda v: 255 if v > 24 else int(v * 10))
+    def ramp(y0, y1, stops):
+        y = np.clip((np.arange(H * K) / K - y0) / (y1 - y0), 0, 1); return np.repeat(np.stack([np.interp(y, [s[0] for s in stops], [s[1][c] for s in stops]) for c in range(3)], 1)[:, None], W * K, 1)
+    CHROME = [(0, (70, 110, 190)), (.18, (190, 220, 255)), (.40, (255, 255, 255)), (.50, (228, 238, 250)), (.515, (22, 26, 54)), (.62, (66, 60, 104)), (.80, (214, 150, 160)), (.93, (255, 236, 214)), (1, (255, 255, 255))]
+    HOT = [(0, (255, 236, 150)), (.45, (255, 150, 40)), (.5, (150, 20, 40)), (.56, (220, 30, 70)), (1, (255, 70, 150))]
+    out = np.zeros((H * K, W * K, 4))
+    def lay(rgb, mask, a=1.0):
+        m = np.asarray(mask, float)[..., None] / 255 * a; old = out[..., 3:]; out[..., :3] = np.where(m + old > 0, (out[..., :3] * old * (1 - m) + np.asarray(rgb, float) * m) / np.maximum(m + old * (1 - m), 1e-6), 0); out[..., 3:] = m + old * (1 - m)
+    a = letters("STREET", 46, 8, 42, sx=1.12); b = letters("RACER", 46, 2, 82, sx=1.12); word = Image.fromarray(np.maximum(np.asarray(a), np.asarray(b))); six = letters("64", 52, 178, 82, sx=1.0)
+    for m, tops, stops, rim in ((six, ((46, 82),), HOT, (90, 6, 30)), (word, ((9, 42), (49, 82)), CHROME, (14, 18, 44))):
+        lay(rim, grow(m, 3.4)); lay((236, 244, 255) if stops is CHROME else (255, 220, 170), grow(m, 1.0))
+        face = ramp(*tops[0], stops)
+        if len(tops) > 1: low = ramp(*tops[1], stops); face[int(45.5 * K):] = low[int(45.5 * K):]
+        n = np.asarray(m.filter(ImageFilter.GaussianBlur(.8 * K)), float); gy, gx = np.gradient(n); edge = np.clip((gy * .8 + gx * .6) * K / 60, -1, 1)[..., None]       # light from the upper left on the bevel
+        lay(np.clip(face + edge * 110, 0, 255), m)
+    im = Image.fromarray(np.dstack([np.clip(out[..., :3], 0, 255), out[..., 3] * 255]).astype(np.uint8), "RGBA").resize((W, H), Image.LANCZOS)
+    save("logo.rgba32", im)
+logo()

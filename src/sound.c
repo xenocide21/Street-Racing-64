@@ -5,14 +5,18 @@
 #include "city.h"
 #include "garage.h"
 
-enum { CH_LO, CH_MID, CH_HI, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_WHISTLE, CH_BLOW, CH_RADIO, CH_UI, NUM_CH };
+enum { CH_LO, CH_MID, CH_HI, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_WHISTLE, CH_BLOW, CH_RADIO, CH_UI, CH_MUSIC, CH_MUSIC_RIGHT, NUM_CH };
 static wav64_t *wav[NUM_CH], *flutter;
-static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", "radio", "move" };        /* the engines are below */
+static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", "radio", "move", NULL, NULL };        /* the engines are below */
 static wav64_t *ui[NUM_SND];
 static const char *const UI_NAME[NUM_SND] = { "count", "go", "check", "move", "no", "buy", "win", "lose" };
 static const float BASE[3] = { 1600, 3400, 6200 };     /* rpm each engine loop was made at */
-static float load, skid, nitro;
+static float far_vol = 1, far_pitch = 1;
+static float load, skid, nitro, music = 1, effects = 1;
 static int gear = 1; static float hit;
+
+void sound_levels(float m, float e) { music = m; effects = e; }
+static void vol(int ch, float l, float r) { const float k = ch == CH_RADIO || ch == CH_MUSIC ? music : effects; mixer_ch_set_vol(ch, l * k, r * k); }
 
 /* Sounds are kept in memory but handed to the mixer in pieces, like a stream. Letting the RSP read them straight from
    memory (wave.mem, what WAV64_STREAMING_NONE sets up) adds constant high-pitched pops to looping sounds. */
@@ -60,7 +64,7 @@ void sound_init(void)
 {
     audio_init(26000, 4); mixer_init(NUM_CH);
     for (int k = 0; k < NUM_CH; k++) {
-        mixer_ch_set_limits(k, 0, NAME[k] ? 32000 : 48000, 0); if (!NAME[k]) continue;
+        mixer_ch_set_limits(k, 0, NAME[k] || k >= CH_MUSIC ? 32000 : 48000, 0); if (!NAME[k]) continue;
         char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = load_ram(b);
         if (k < CH_HIT || k == CH_WHISTLE || k == CH_RADIO) wav64_set_loop(wav[k], true);
     }
@@ -69,20 +73,20 @@ void sound_init(void)
 }
 
 /* a loop at this volume and pitch; silent ones are stopped, since every channel costs mixing time */
-static void loop_wave(waveform_t *w, int ch, float vol, float freq)
+static void loop_wave(waveform_t *w, int ch, float v, float freq)
 {
     bool on = mixer_ch_playing(ch);
-    if (vol < 0.004f) { if (on) mixer_ch_stop(ch); return; }
+    if (v < 0.004f) { if (on) mixer_ch_stop(ch); return; }
     if (!on) mixer_ch_play(ch, w);
-    mixer_ch_set_vol(ch, vol, vol);
+    vol(ch, v, v);
     if (freq > 0) mixer_ch_set_freq(ch, freq);
 }
 
-static void loop(int ch, float vol, float freq) { loop_wave(&wav[ch]->wave, ch, vol, freq); }
+static void loop(int ch, float v, float freq) { loop_wave(&wav[ch]->wave, ch, v, freq); }
 
 void sound_car(const car_t *c, int vehicle, float throttle, bool paused)
 {
-    float m = paused ? 0 : 1; my_engine(VOICE[vehicle]);
+    float m = paused ? 0 : far_vol; my_engine(VOICE[vehicle]);
     load += (throttle - load) * 0.25f;
     /* three recordings cross-faded, each kept near its own pitch */
     float w[3], r = c->rpm;
@@ -90,28 +94,28 @@ void sound_car(const car_t *c, int vehicle, float throttle, bool paused)
     w[0] = CLAMP(w[0], 0, 1); w[2] = CLAMP(w[2], 0, 1); w[1] = 1 - fmaxf(w[0], w[2]);
     for (int k = 0; k < 3; k++) {
         float v = sqrtf(w[k]) * (0.20f + 0.26f * load) * m;
-        loop_wave(&mine.w[k], k, v, CLAMP(22050.0f * r / BASE[k], 4000, 47000));
+        loop_wave(&mine.w[k], k, v, CLAMP(22050.0f * far_pitch * r / BASE[k], 4000, 47000));
     }
     float want = c->slip * fminf(1, c->speed * 0.12f); if (want < 0.12f) want = 0;
     skid += (want - skid) * 0.3f; loop(CH_SKID, skid * .30f * m, 19000 + 3500 * skid + c->speed * 40);
     float wd = fminf(1, c->speed / 60); wd *= wd * .55f * m; loop(CH_WIND, wd, 0);
     nitro += ((c->nitro_on ? 1 : 0) - nitro) * 0.2f; loop(CH_NITRO, nitro * .34f * m, 0);
-    if (c->hit > hit + 1.5f) { float v = fminf(.68f, c->hit * .07f); wav64_play(wav[CH_HIT], CH_HIT); mixer_ch_set_vol(CH_HIT, v, v); }
+    if (c->hit > hit + 1.5f) { float v = fminf(.68f, c->hit * .07f) * fminf(1, far_vol); wav64_play(wav[CH_HIT], CH_HIT); vol(CH_HIT, v, v); }
     hit = c->hit;
-    if (c->gear != gear && c->gear > 1 && throttle > .3f) { wav64_play(wav[CH_SHIFT], CH_SHIFT); mixer_ch_set_vol(CH_SHIFT, .30f * m, .30f * m); }
+    if (c->gear != gear && c->gear > 1 && throttle > .3f) { wav64_play(wav[CH_SHIFT], CH_SHIFT); vol(CH_SHIFT, .30f * m, .30f * m); }
     gear = c->gear;
 }
 
-void sound_land(float v) { v = fminf(.5f, v * .06f); wav64_play(wav[CH_HIT], CH_HIT); mixer_ch_set_freq(CH_HIT, 13000); mixer_ch_set_vol(CH_HIT, v, v); }
+void sound_land(float v) { v = fminf(.5f, v * .06f); wav64_play(wav[CH_HIT], CH_HIT); mixer_ch_set_freq(CH_HIT, 13000); vol(CH_HIT, v, v); }
 
-void sound_play(int which) { wav64_play(ui[which], CH_UI); mixer_ch_set_vol(CH_UI, .36f, .36f); }
+void sound_play(int which) { wav64_play(ui[which], CH_UI); vol(CH_UI, .36f, .36f); }
 
 void sound_rival(const car_t *r, int vehicle, float dist, float side)
 {
     static int voice; if (r && VOICE[vehicle] != voice) { voice = VOICE[vehicle]; if (mixer_ch_playing(CH_RIVAL)) mixer_ch_stop(CH_RIVAL); }
     float v = r && dist < 60 ? .34f / (1 + dist * .10f) : 0;
     loop_wave(&mid[voice], CH_RIVAL, v, r ? CLAMP(22050.0f * r->rpm / BASE[1], 4000, 47000) : 0);
-    if (v > 0.004f) mixer_ch_set_vol(CH_RIVAL, v * (1 - .6f * side), v * (1 + .6f * side));
+    if (v > 0.004f) vol(CH_RIVAL, v * (1 - .6f * side), v * (1 + .6f * side));
 }
 
 void sound_turbo(float boost, float psi, float flow)
@@ -119,7 +123,21 @@ void sound_turbo(float boost, float psi, float flow)
     static bool ready; const float much = psi / 20;
     loop(CH_WHISTLE, boost > .25f ? (boost - .25f) * .09f * much : 0, 13000 + 11000 * boost);
     if (flow > .3f && boost > .4f) ready = true;
-    if (ready && flow <= 0) { ready = false; float v = fminf(.55f, .15f + .4f * boost * much); wav64_play(psi > 17 ? flutter : wav[CH_BLOW], CH_BLOW); mixer_ch_set_vol(CH_BLOW, v, v); }
+    if (ready && flow <= 0) { ready = false; float v = fminf(.55f, .15f + .4f * boost * much); wav64_play(psi > 17 ? flutter : wav[CH_BLOW], CH_BLOW); vol(CH_BLOW, v, v); }
 }
 
 void sound_radio(float v) { loop(CH_RADIO, v, 0); }
+
+void sound_away(float v, float pitch) { far_vol = v; far_pitch = pitch; }
+void sound_hush(void) { for (int k = 0; k < CH_MUSIC; k++) if (mixer_ch_playing(k)) mixer_ch_stop(k); skid = nitro = load = 0; }
+
+static wav64_t *score[3]; static int playing;
+void sound_music(int which)
+{
+    if (which == playing && (which != MUSIC_FILM)) { if (which) vol(CH_MUSIC, .62f, .62f); return; }
+    if (mixer_ch_playing(CH_MUSIC)) mixer_ch_stop(CH_MUSIC);
+    playing = which; if (!which) return;
+    if (!score[which]) score[which] = wav64_load(which == MUSIC_FILM ? "rom:/audio/film.wav64" : "rom:/audio/title.wav64", NULL);
+    wav64_play(score[which], CH_MUSIC); vol(CH_MUSIC, .62f, .62f);
+}
+bool sound_music_over(void) { return !mixer_ch_playing(CH_MUSIC); }

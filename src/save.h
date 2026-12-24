@@ -16,6 +16,9 @@ typedef struct {
     uint8_t unseen, met, spare;     /* the chapter's opening is still to be shown; the first one was */
 } campaign_t;
 
+/* zero is how the game comes: full volume, km/h */
+typedef struct { uint8_t quiet_music, quiet_fx, mph; } settings_t;      /* the first two: steps of ten turned down */
+
 typedef struct {
     uint32_t magic; uint16_t version, size; uint32_t turn;      /* the copy with the higher turn is the newer */
     int32_t cash, rep; uint16_t races, wins;
@@ -25,7 +28,8 @@ typedef struct {
     float best[MAX_EVENTS]; uint8_t place[MAX_EVENTS];          /* best time (or drift score) and place in each race, 0 for never */
     uint8_t cash_found[8], tips_found[4];                       /* what was picked up in the city, one bit each */
     campaign_t story;
-    uint8_t spare[44];                                          /* for later steps; zero */
+    settings_t set;
+    uint8_t spare[41];                                          /* for later steps; zero */
     uint32_t sum;
 } profile_t;
 _Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 2660, "the save's layout changed: raise SAVE_VERSION");
@@ -34,5 +38,7 @@ static inline float *best_of(int event) { return &me.best[event]; }
 static inline uint8_t *place_of(int event) { return &me.place[event]; }
 
 bool save_load(void);       /* false: a new game */
+void save_new(void);        /* a new game in memory; the settings stay. The old one is kept until the next save_store */
+void save_quick(bool on);   /* Quickplay: `me` is somebody with nothing but stock vehicles, and nothing is saved, until it is off again */
 bool save_store(void);      /* false: this cartridge has nowhere to save */
 #endif

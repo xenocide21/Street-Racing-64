@@ -75,6 +75,12 @@ def wall(ch, mat, p0, p1, y0, y1, uv, c0, c1, lit=(1, 1), detail=False, n=1, lev
 def light(x, y, z, col, power, rad): lights.append((x, y, z, *col, power, rad))
 SODIUM = (255, 176, 92)
 
+# ---------------------------------------------------------------- landmarks: a street that goes through the hill, an elevated freeway, a bridge along the bay
+TUNNEL = (2, 1, -118.0, -24.0)                            # which street (from XS[i], along ZS[j]), from where to where
+FREEWAY = 4                                               # over the street along ZS[4]
+BRIDGE = (-118.0, 98.0)                                   # its towers stand here, over the road along the bay
+def in_tunnel(x, z): return TUNNEL[2] - 3 < x < TUNNEL[3] + 3 and abs(z - ZS[TUNNEL[1]]) < 13
+
 # ---------------------------------------------------------------- streets
 def road_len(ch, axis, c, hw, a, b):
     """a road along `axis` from a to b with its centre line at c, zebra crossings at the ends"""
@@ -91,6 +97,7 @@ def road_len(ch, axis, c, hw, a, b):
 
 def lamp(ch, x, z, dx, dz, arm=2.2, h=7.6):
     """street lamp leaning over the road in direction (dx, dz)"""
+    if in_tunnel(x, z): return
     m = ch.mesh("flat", True); c0, c1 = (70, 66, 74), (120, 104, 90)
     for ax, az in ((.09, 0), (0, .09)):
         m.quad(V(x - ax, 0, z - az, 0, 0, c0, .3), V(x + ax, 0, z + az, 0, 0, c0, .3), V(x + ax, h, z + az, 0, 0, c1, .3), V(x - ax, h, z - az, 0, 0, c1, .3))
@@ -103,6 +110,7 @@ def lamp(ch, x, z, dx, dz, arm=2.2, h=7.6):
 
 def tree(ch, x, z):
     m = ch.mesh("tree", True); s = rng.uniform(.85, 1.2); h, w = 7.2 * s, 1.8 * s; c = (210, 210, 210)
+    if in_tunnel(x, z): return
     for ax, az in ((w, 0), (0, w)):
         m.quad(V(x - ax, 0, z - az, 0, 63, c), V(x + ax, 0, z + az, 32, 63, c), V(x + ax, h, z + az, 32, 0, c, .7), V(x - ax, h, z - az, 0, 0, c, .7))
     circles.append((x, z, .3))
@@ -359,6 +367,98 @@ for i in range(NX - 1):
             PARKING.add((i, j))
         block(i, j)
 rim()
+
+def segment(x, j):
+    """the piece of the street along ZS[j] that x lies in: what stands on it belongs to the same chunk, so both are seen together"""
+    for i in range(1, NX - 1):
+        if abs(x - XS[i]) <= hwx(i): return by_name[f"x{i}{j}"]
+    if j not in (0, NZ - 1):
+        if x < XS[0] + hwx(0): return by_name[f"x0{j}"]
+        if x > XS[-1] - hwx(NX - 1): return by_name[f"x{NX - 1}{j}"]
+    return by_name[f"h{int(np.clip(np.searchsorted(XS, x) - 1, 0, NX - 2))}{j}"]
+def along(x0, x1, j, step):
+    """x0 to x1 in pieces that end where the street's chunks do; each with its chunk"""
+    cuts = sorted({x0, x1} | {c for i in range(1, NX - 1) for c in (XS[i] - hwx(i), XS[i] + hwx(i)) if x0 < c < x1} | ({c for c in (XS[0] + hwx(0), XS[-1] - hwx(NX - 1)) if x0 < c < x1} if j not in (0, NZ - 1) else set()))
+    for a, b in zip(cuts, cuts[1:]): yield segment((a + b) / 2, j), np.linspace(a, b, max(1, int(np.ceil((b - a) / step))) + 1)
+def strip(ch, mat, xs, prof, z, tex=4.0, lit=1.0, detail=False):
+    """a profile of (across, height, colour) drawn along a street; seen from the side that lies to the left of the way the profile runs, looking along +x"""
+    L = np.concatenate([[0], np.cumsum([np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(prof, prof[1:])])])
+    m = ch.mesh(mat, detail)
+    for k in range(len(prof) - 1):
+        for p in range(0, len(xs) - 1, 8):
+            X = xs[p:p + 9]; m.grid([[V(x, q[1], z + q[0], (x - xs[0]) * tex, l * tex, q[2], lit) for x in X] for q, l in ((prof[k], L[k]), (prof[k + 1], L[k + 1]))])
+def post(ch, x, z, r, y0, y1, c0, c1, lit=1.0, mat="flat", detail=False, rz=None):
+    """a square pillar"""
+    rz = rz or r; q = [(x - r, z + rz), (x + r, z + rz), (x + r, z - rz), (x - r, z - rz)]
+    for a, b in zip(q, q[1:] + q[:1]): wall(ch, mat, a, b, y0, y1, (0, 16, 0, (y1 - y0) * 4), c0, c1, (lit, lit), detail)
+def beam(ch, x, z0, z1, r, y0, y1, c, lit=1.0, mat="flat"):
+    """a girder across the street"""
+    for a, b in (((x - r, z0), (x - r, z1)), ((x + r, z1), (x + r, z0))): wall(ch, mat, a, b, y0, y1, (0, 32, 0, 8), c, c, (lit, lit))
+    ch.mesh(mat).quad(V(x - r, y0, z0, c=c, lit=lit), V(x + r, y0, z0, c=c, lit=lit), V(x + r, y0, z1, c=c, lit=lit), V(x - r, y0, z1, c=c, lit=lit))
+
+def tunnel():
+    i, j, x0, x1 = TUNNEL; z = ZS[j]; W, T = (206, 200, 190), (150, 140, 132)
+    for ch, xs in along(x0, x1, j, 8.5):
+        for s in (1, -1):                       # the walls lean into the roof; a bright band runs along each
+            p = [(9.5 * s, 0, T), (9.5 * s, 1.5, W)]; q = [(9.5 * s, 1.9, W), (9.5 * s, 4.3, T), (6.4 * s, 6.3, T), (0, 6.8, (120, 112, 110))]
+            band = [(9.5 * s, 1.5, (255, 170, 70)), (9.5 * s, 1.9, (255, 170, 70))]
+            for prof, mat, lit in ((p, "conc", 1), (q, "conc", 1), (band, "flat", 0)): strip(ch, mat, xs, prof if s < 0 else prof[::-1], z, lit=lit)
+        strip(ch, "conc", xs, [(12.6, 7.4, (70, 70, 84)), (-12.6, 7.4, (70, 70, 84))], z)     # its back, for whoever looks down on it
+    for k, x in enumerate(np.arange(x0 + 5, x1 - 2, 10.5)):
+        ch = segment(x, j); c = (255, 226, 178)
+        for s in (1, -1):
+            ch.mesh("flat").quad(V(x - 1.3, 6.42, z + 5.0 * s - .25, c=c, lit=0), V(x + 1.3, 6.42, z + 5.0 * s - .25, c=c, lit=0), V(x + 1.3, 6.42, z + 5.0 * s + .25, c=c, lit=0), V(x - 1.3, 6.42, z + 5.0 * s + .25, c=c, lit=0))
+        ch.glows.append((x, 6.2, z + 5.0 * (1 if k & 1 else -1), SODIUM, 1.8, 1)); light(x, 5.2, z, (255, 170, 90), 1.7, 8)
+    for x, s in ((x0, -1), (x1, 1)):            # a portal at each end: what is left of the wall round the opening
+        ch = segment(x, j); m = ch.mesh("conc"); arch = [(-9.5, 0), (-9.5, 4.3), (-6.4, 6.3), (0, 6.8), (6.4, 6.3), (9.5, 4.3), (9.5, 0)]; rim_ = [(-13, 0), (-13, 8.6), (-6.4, 9.2), (0, 9.4), (6.4, 9.2), (13, 8.6), (13, 0)]
+        A = [[V(x, y, z - a * s, -a * 4 * s, -y * 4, (176, 170, 176)) for a, y in e] for e in (arch, rim_)]; m.grid(A)
+        wall(ch, "flat", (x + s * .15, z + 13 * s), (x + s * .15, z - 13 * s), 9.0, 9.4, (0, 0, 0, 0), (255, 170, 70), (255, 200, 110), (0, 0))
+        light(x + s * 4, 6, z, (255, 180, 100), 1.2, 9)
+    for s in (1, -1): rects.append((x0, min(z + s * 9.5, z + s * 13), x1, max(z + s * 9.5, z + s * 13)))
+
+def freeway():
+    j = FREEWAY; z = ZS[j]; x0, x1 = XS[0] - 21.5, XS[-1] + 21.5; U, F, R_ = (120, 118, 132), (196, 192, 204), (150, 150, 160)
+    for ch, xs in along(x0, x1, j, 13):
+        strip(ch, "conc", xs, [(6.4, 11.6, F), (6.4, 9.6, R_), (5.2, 9.2, U), (-5.2, 9.2, U), (-6.4, 9.6, R_), (-6.4, 11.6, F)], z)
+        strip(ch, "road2", xs, [(6.2, 10.7, R_), (-6.2, 10.7, R_)], z, tex=5)
+        for s in (6.2, -6.2): strip(ch, "barrier", xs, [(s, 10.7, F), (s, 11.6, F)] if s > 0 else [(s, 11.6, F), (s, 10.7, F)], z, lit=.6)
+    for i in range(NX - 1):
+        a, b = XS[i] + hwx(i) + 15, XS[i + 1] - hwx(i + 1) - 15; n = int((b - a) // 24) + 1
+        for x in np.linspace(a, b, n):
+            ch = segment(x, j)
+            for s in (1, -1): post(ch, x, z + 8.7 * s, .62, 0, 8.4, (150, 146, 158), (176, 170, 180), mat="conc"); circles.append((x, z + 8.7 * s, .8))
+            beam(ch, x, z - 9.3, z + 9.3, .7, 8.3, 9.3, (168, 164, 176), mat="conc")
+            ch.mesh("flat").quad(V(x - .3, 8.26, z - 3, c=(210, 236, 255), lit=0), V(x + .3, 8.26, z - 3, c=(210, 236, 255), lit=0), V(x + .3, 8.26, z + 3, c=(210, 236, 255), lit=0), V(x - .3, 8.26, z + 3, c=(210, 236, 255), lit=0))
+            ch.glows.append((x, 8.1, z, (190, 225, 255), 2.6, 0)); light(x, 6.5, z, (170, 205, 255), 1.3, 8)
+    for x in (x0 + .5, x1 - .5): post(segment(x, j), x, z, 1.4, 0, 12.6, (110, 108, 120), (150, 146, 160), mat="conc", rz=7)
+
+def bridge():
+    j = NZ - 1; z = ZS[j]; a, b = BRIDGE; TOP, LOW, SIDE = 44.0, 7.5, 88.0; RED, DARK = (236, 84, 62), (150, 44, 44)
+    for x in (a, b):
+        ch = segment(x, j)
+        for s in (1, -1):
+            zz = z + (13.0 if s > 0 else -13.2) ; post(ch, x, zz, 1.25, 0, TOP + 2, DARK, RED, .55); circles.append((x, zz, 1.6)); ch.glows.append((x, TOP + 2.6, zz, (255, 60, 50), 3.4, 2))
+            light(x + 4, 5, zz - s * 2, (255, 120, 80), 1.0, 8); light(x - 4, 5, zz - s * 2, (255, 120, 80), 1.0, 8)
+        for y0, y1 in ((10, 12.4), (25, 27), (TOP - 4, TOP - 1.6)): beam(ch, x, z - 13.2, z + 13, .9, y0, y1, RED, .5)
+    def cable(x):
+        if a <= x <= b: t = (x - (a + b) / 2) / ((b - a) / 2); return LOW + (TOP - LOW) * t * t
+        t = min(abs(x - a), abs(x - b)) / SIDE; return TOP + (1.2 - TOP) * (t * (2 - t) * .35 + t * .65)
+    for s in (1, -1):
+        zz = z + (13.0 if s > 0 else -13.2)
+        for ch, xs in along(a - SIDE, b + SIDE, j, 9):
+            c = (255, 150, 110); m = ch.mesh("flat")
+            for u, v in zip(xs, xs[1:]):
+                for f in ((u, v), (v, u)): m.quad(V(f[0], cable(f[0]) - .22, zz, c=c, lit=.2), V(f[1], cable(f[1]) - .22, zz, c=c, lit=.2), V(f[1], cable(f[1]) + .22, zz, c=c, lit=.2), V(f[0], cable(f[0]) + .22, zz, c=c, lit=.2))
+        for k, x in enumerate(np.arange(a - SIDE + 9, b + SIDE - 4, 9.0)):
+            if abs(x - a) < 3 or abs(x - b) < 3: continue
+            ch = segment(x, j); y = cable(x)
+            if k % 2 == 0: ch.glows.append((x, y + .3, zz, (255, 226, 190), 1.5, 0))
+            if s < 0 and any(abs(x - XS[i]) < hwx(i) + 1 for i in range(1, NX - 1)): continue
+            c = (190, 110, 90)
+            for w in (.07, -.07): ch.mesh("flat", True).quad(V(x - w, 0, zz, c=c, lit=.4), V(x + w, 0, zz, c=c, lit=.4), V(x + w, y, zz, c=c, lit=.4), V(x - w, y, zz, c=c, lit=.4))
+
+by_name = {c.name: c for c in chunks}
+tunnel(); freeway(); bridge()
 
 BGRID = {}
 for b in buildings:

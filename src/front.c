@@ -1,0 +1,204 @@
+#include <math.h>
+#include <string.h>
+#include "front.h"
+#include "city.h"
+#include "game.h"
+#include "hud.h"
+#include "sound.h"
+#include "track.h"
+#include "ui.h"
+
+#define COUNT(a) (int)(sizeof(a) / sizeof(a[0]))
+#define DARK RGBA32(6, 8, 20, 205)
+static const color_t GOLD = { 255, 206, 70, 255 }, LIT = { 255, 206, 70, 70 };
+
+static int row; static float idle, age, shown_t = 9;
+static struct { int cls, tier, race, veh; } pick = { CLASS_STREET, TIER_B, 0, 0 };          /* the lobby's: race is 0..13 of the set, veh counts those of the class and tier */
+
+bool front_has_game(void) { return me.story.met || me.races || me.cash; }
+float front_idle(void) { return idle; }
+static bool skipped = true; bool front_skipped(void) { return skipped; }
+void front_reveal(bool film) { game_front(FRONT_TITLE); game.fade = 0; shown_t = film ? 0 : 3.2f; skipped = !film; idle = age = 0; }
+
+/* ---------------------------------------------------------------- the scene behind it */
+void front_place(car_t *car) { place_car(car, 3.2f, 196, 3.14159f); }
+
+void front_camera(const car_t *car, float time, camera_t *cam)
+{
+    /* the title goes round the car; with a menu on the left, the car stands on the right */
+    const bool menu = game.page != FRONT_TITLE; const float a = car->h + (menu ? .55f + .22f * sinf(time * .22f) : .5f + .75f * sinf(time * .13f)), r = menu ? 7.4f : 7.8f, s = sinf(a), c = cosf(a), side = menu ? 2.1f : 0;
+    *cam = (camera_t){ car->x + s * r, car->y + (menu ? 1.5f : 1.05f) + .3f * sinf(time * .19f), car->z + c * r, car->x - c * side, car->y + (menu ? .8f : 1.5f), car->z + s * side, .95f, 0 };
+}
+
+/* ---------------------------------------------------------------- the lobby's lists */
+static int lot(int *list) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) if (vehicle_class(v) == pick.cls && VEHICLES[v].tier == pick.tier) list[n++] = v; return n; }
+int front_vehicle(void) { int l[NUM_VEHICLES], n = lot(l); return l[pick.veh % n]; }
+int front_race(void) { const int set = race_set(pick.cls, pick.tier); return pick.race < SET_RACES ? set * SET_RACES + pick.race : TRACK_EVENT + set * SET_SPONSORS + pick.race - SET_RACES; }
+static int turn(int v, int d, int n) { return (v + d + n) % n; }
+
+/* ---------------------------------------------------------------- menus */
+enum { M_CONTINUE, M_NEW, M_QUICK, M_OPTIONS };
+static int menu_items(int *item) { int n = 0; if (front_has_game()) item[n++] = M_CONTINUE; item[n++] = M_NEW; item[n++] = M_QUICK; item[n++] = M_OPTIONS; return n; }
+static void go(int page, int at) { game.page = page; row = at; idle = 0; sound_play(SND_CHECK); }
+
+static bool step_options(int dx, int dy)         /* also used by the pause menu */
+{
+    if (dy) { row = turn(row, dy, 3); sound_play(SND_MOVE); }
+    if (!dx) return false;
+    if (row == 2) me.set.mph ^= 1;
+    else { uint8_t *v = row ? &me.set.quiet_fx : &me.set.quiet_music; int to = *v - dx; if (to < 0 || to > 10) return false; *v = to; }
+    sound_levels(1 - me.set.quiet_music * .1f, 1 - me.set.quiet_fx * .1f); sound_play(SND_MOVE); return true;
+}
+
+front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
+{
+    static bool changed; age += dt; shown_t += dt; idle = p.raw || dx || dy ? 0 : idle + dt;
+    switch (game.page) {
+    case FRONT_TITLE: if (p.start || p.a) skipped = true, go(FRONT_MENU, 0); break;
+    case FRONT_MENU: {
+        int item[4], n = menu_items(item); if (dy) { row = turn(row, dy, n); sound_play(SND_MOVE); }
+        if (p.b) { go(FRONT_TITLE, 0); break; }
+        if (!p.a && !p.start) break;
+        if (item[row] == M_CONTINUE) { sound_play(SND_GO); return FRONT_PLAY; }
+        if (item[row] == M_NEW) { if (front_has_game()) go(FRONT_ERASE, 0); else { sound_play(SND_GO); return FRONT_NEW; } }
+        else if (item[row] == M_QUICK) { sound_play(SND_CHECK); row = 0; return FRONT_ENTER_LOBBY; }
+        else { changed = false; go(FRONT_OPTIONS, 0); }
+        break; }
+    case FRONT_ERASE:
+        if (dy) { row ^= 1; sound_play(SND_MOVE); }
+        if (p.b || (p.a && !row)) go(FRONT_MENU, 0); else if (p.a) { sound_play(SND_GO); return FRONT_NEW; }
+        break;
+    case FRONT_OPTIONS:
+        changed |= step_options(dx, dy); if (p.b || p.a || p.start) { if (changed) save_store(); int item[4]; go(FRONT_MENU, menu_items(item) - 1); }
+        break;
+    case FRONT_LOBBY: {
+        int l[NUM_VEHICLES];
+        if (dy) { row = turn(row, dy, 5); sound_play(SND_MOVE); }
+        if (dx && row < 4) {
+            sound_play(SND_MOVE);
+            if (row == 0) { pick.cls = pick.cls == CLASS_HEAVY ? CLASS_STREET : CLASS_HEAVY; pick.veh = 0; } else if (row == 1) { pick.tier = TIER_C + turn(pick.tier - TIER_C, dx, 4); pick.veh = 0; }
+            else if (row == 2) pick.race = turn(pick.race, dx, SET_RACES + SET_SPONSORS); else pick.veh = turn(pick.veh, dx, lot(l));
+        }
+        if (p.start || (p.a && row == 4)) { sound_play(SND_GO); return FRONT_RACE; }
+        if (p.a) { row++; sound_play(SND_MOVE); } else if (p.b) { sound_play(SND_CHECK); int item[4]; row = menu_items(item) - 2; return FRONT_LEAVE_LOBBY; }
+        break; }
+    }
+    return FRONT_STAY;
+}
+
+/* ---------------------------------------------------------------- pictures */
+static void logo(float x, float y, float scale)
+{
+    static sprite_t *s; if (!s) s = sprite_load("rom:/gfx/logo.sprite");
+    rdpq_set_mode_standard(); rdpq_mode_alphacompare(40); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_mode_filter(scale == 1 ? FILTER_POINT : FILTER_BILINEAR);
+    rdpq_sprite_blit(s, x - s->width * scale / 2, y, &(rdpq_blitparms_t){ .scale_x = scale, .scale_y = scale });
+}
+
+static void line(float x, float y, const char *s, bool on)
+{
+    hud_flat(); if (on) { hud_box(x - 10, y - 13, x + 122 + (x > 30) * 60, y + 5, LIT); hud_box(x - 10, y - 13, x - 8, y + 5, GOLD); }
+    hud_text(F_HEAD, on ? S_GOLD : S_WHITE, ALIGN_LEFT, x, y, s);
+}
+
+static void options(float x0, float x1, float y)
+{
+    static const char *const N[] = { "MUSIC", "ENGINES AND EFFECTS", "SPEED IN" };
+    for (int k = 0; k < 3; k++) {
+        const bool on = k == row; const float v = y + k * 24; hud_flat(); hud_box(x0, v - 10, x1, v + 9, on ? LIT : RGBA32(30, 36, 62, 170));
+        if (k < 2) { const int full = 10 - (k ? me.set.quiet_fx : me.set.quiet_music); for (int b = 0; b < 10; b++) hud_box(x1 - 68 + b * 6, v - 3 - b * .4f, x1 - 64 + b * 6, v + 4, b < full ? GOLD : RGBA32(74, 84, 122, 255)); }
+        else hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, x1 - 8, v + 3, me.set.mph ? "MPH" : "KM/H");
+        hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, x0 + 6, v + 3, N[k]);
+    }
+}
+
+/* the way a race goes, from above */
+static void route(const event_t *e, float cx, float cy, float half)
+{
+    if (e->layout) { ui_layout(e->layout, cx, cy, half / 360); return; }
+    const float w = streets.xs[streets.nx - 1], S = half / 400, oy = (streets.zs[0] + streets.zs[streets.nz - 1]) / 2; (void)w;
+    hud_flat(); rdpq_set_prim_color(RGBA32(64, 84, 140, 255));
+    for (int k = 0; k < streets.nx; k++) rdpq_fill_rectangle(cx + streets.xs[k] * S, cy + (streets.zs[0] - oy) * S, cx + streets.xs[k] * S + 1, cy + (streets.zs[streets.nz - 1] - oy) * S + 1);
+    for (int k = 0; k < streets.nz; k++) rdpq_fill_rectangle(cx + streets.xs[0] * S, cy + (streets.zs[k] - oy) * S, cx + streets.xs[streets.nx - 1] * S + 1, cy + (streets.zs[k] - oy) * S + 1);
+    rdpq_set_prim_color(GOLD);
+    #define AT(k, a, b) const float a = cx + streets.xs[(int)e->at[(k) % e->n][0]] * S, b = cy + (streets.zs[(int)e->at[(k) % e->n][1]] - oy) * S
+    for (int k = 0; k < e->n - (e->type != RT_CIRCUIT); k++) { AT(k, x0, y0); AT(k + 1, x1, y1); rdpq_fill_rectangle(fminf(x0, x1) - .5f, fminf(y0, y1) - .5f, fmaxf(x0, x1) + 1.5f, fmaxf(y0, y1) + 1.5f); }
+    AT(0, sx, sy); rdpq_set_prim_color(RGBA32(255, 80, 90, 255)); rdpq_fill_rectangle(sx - 2, sy - 2, sx + 3, sy + 3);
+}
+
+static void lobby(void)
+{
+    static const char *const N[] = { "CLASS", "TIER", "RACE", "VEHICLE" }, *const TYPE[] = { "SPRINT", "CIRCUIT", "DRAG", "DRIFT" }; char b[64];
+    const event_t *e = &EVENTS[front_race()]; const vehicle_t *v = &VEHICLES[front_vehicle()];
+    hud_flat(); hud_box(12, 12, 160, 228, DARK); hud_box(12, 12, 160, 14, GOLD); hud_box(226, 12, 308, 96, DARK);
+    hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 20, 32, "QUICKPLAY"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, 43, "STOCK VEHICLES, ANY RACE");
+    char tier[4] = { " CBAS"[pick.tier], 0 }; const char *const now[] = { pick.cls == CLASS_HEAVY ? "HEAVY" : "STREET", tier, e->name, v->model };
+    for (int k = 0; k < 4; k++) {
+        const bool on = k == row; const float y = 62 + k * 28; hud_flat(); hud_box(16, y - 8, 156, y + 16, on ? LIT : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 8, 18, y + 16, GOLD);
+        hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 24, y, N[k]); hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, 24, y + 11, now[k]); if (on) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 152, y, "<  >");
+    }
+    if (e->type == RT_DRIFT) sprintf(b, "DRIFT, %d TO WIN", e->target[0]); else if (e->type == RT_CIRCUIT) sprintf(b, "CIRCUIT, %d %s", e->laps, e->laps == 1 ? "LAP" : "LAPS"); else if (e->type == RT_DRAG) sprintf(b, "DRAG, %s MILE", e->dist ? "EIGHTH" : "QUARTER"); else sprintf(b, "%s", TYPE[e->type]);
+    hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 180, b); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 190, e->layout ? "AT THE RACEWAY" : "IN THE CITY");
+    line(28, 212, "START RACE", row == 4);
+    route(e, 267, 54, 36);
+    sprintf(b, "%s %s", MAKE_NAME[v->make], v->model); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 302, 214, b); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 302, 225, v->body);
+}
+
+void front_draw(void)
+{
+    if (game.page == FRONT_LOBBY) { lobby(); return; }
+    if (game.page == FRONT_TITLE) {
+        /* after the film: the logo comes down out of a flash onto black, then the city comes up behind it */
+        const float t = shown_t, slam = CLAMP(t / .16f, 0, 1), ring = t > .16f && t < .8f ? (.8f - t) * 7 : 0, black = CLAMP((3.0f - t) / 1.5f, 0, 1);
+        if (black > .01f) { hud_flat(); hud_box(0, 0, 320, 240, RGBA32(0, 0, 0, (int)(black * 255))); }
+        const float k = 1 + 2.2f * (1 - slam) * (1 - slam); logo(160 + ring * sinf(t * 95), 74 - 46 * k + ring * cosf(t * 81), k);
+        const float sweep = (t - .9f) * 420 - 30; if (sweep > -30 && sweep < 330) { hud_flat(); for (int q = 0; q < 6; q++) hud_box(sweep + q * 3, 30, sweep + q * 3 + 3, 118, RGBA32(255, 255, 255, 18 + 12 * (q < 3 ? q : 5 - q))); }
+        if (t < .5f) { hud_flat(); hud_box(0, 0, 320, 240, RGBA32(255, 252, 244, (int)(255 * (1 - t / .5f)))); }
+        if (t > 1.0f && t < 6.5f) hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 142, "THE CITY IS YOURS.");
+        const float p = .5f + .5f * sinf(age * 4); if (t > 3 && p > .12f) hud_text(F_HEAD, p > .55f ? S_GOLD : S_WHITE, ALIGN_CENTER, 160, 200, "PRESS START");
+        hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 304, 228, "V" VERSION); return;
+    }
+    hud_flat(); hud_box(12, 12, 160, 228, DARK); hud_box(12, 12, 160, 14, GOLD); logo(86, 20, .5f);
+    if (game.page == FRONT_MENU) {
+        static const char *const N[] = { "CONTINUE", "NEW GAME", "QUICKPLAY", "OPTIONS" }; int item[4], n = menu_items(item); char b[64];
+        for (int k = 0; k < n; k++) line(28, 96 + k * 24, N[item[k]], k == row);
+        const char *say = "PICK A RACE AND GO"; if (item[row] == M_CONTINUE) { sprintf(b, "CHAPTER %d   REP %ld", me.story.chapter < 8 ? me.story.chapter + 1 : 8, (long)me.rep); say = b; } else if (item[row] == M_NEW) say = "START FROM NOTHING"; else if (item[row] == M_OPTIONS) say = "SOUND AND SPEED";
+        hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 202, say); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "A: CHOOSE    B: BACK");
+    } else if (game.page == FRONT_ERASE) {
+        hud_text(F_HEAD, S_RED, ALIGN_LEFT, 22, 96, "NEW GAME?"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 112, "IT REPLACES YOUR SAVE:"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 123, "VEHICLES, MONEY, REP"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 134, "AND CAMPAIGN ARE GONE.");
+        line(28, 164, "KEEP MY SAVE", row == 0); line(28, 188, "START AGAIN", row == 1);
+    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 116); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
+}
+
+/* ---------------------------------------------------------------- pause */
+static enum { P_MENU, P_CONTROLS, P_OPTIONS } leaf; static bool set_changed;
+static const char *const PAUSED[2][6] = { { "RESUME", "CONTROLS", "OPTIONS", "BACK TO THE START", "BENCHMARK", "TITLE SCREEN" }, { "RESUME", "BACK ON THE ROUTE", "CONTROLS", "OPTIONS", "LEAVE THE RACE" } };
+static const uint8_t DOES[2][6] = { { PAUSE_RESUME, 100, 101, PAUSE_START, PAUSE_BENCH, PAUSE_TITLE }, { PAUSE_RESUME, PAUSE_ROUTE, 100, 101, PAUSE_LEAVE } };
+
+void pause_open(void) { leaf = P_MENU; row = 0; set_changed = false; }
+
+pause_does_t pause_step(joypad_buttons_t p, int dx, int dy, bool racing)
+{
+    if (p.start) { if (set_changed) save_store(); return PAUSE_RESUME; }
+    if (leaf == P_CONTROLS) { if (p.a || p.b) { leaf = P_MENU; sound_play(SND_MOVE); } return PAUSE_STAY; }
+    if (leaf == P_OPTIONS) { set_changed |= step_options(dx, dy); if (p.a || p.b) { leaf = P_MENU; row = 0; sound_play(SND_MOVE); } return PAUSE_STAY; }
+    if (dy) { row = turn(row, dy, racing ? 5 : 6); sound_play(SND_MOVE); }
+    if (!p.a && !p.b) return PAUSE_STAY;
+    int d = p.b ? PAUSE_RESUME : DOES[racing][row]; sound_play(SND_CHECK);
+    if (d >= 100) { leaf = d == 100 ? P_CONTROLS : P_OPTIONS; row = 0; return PAUSE_STAY; }
+    if (set_changed) save_store();
+    return d;
+}
+
+void pause_draw(bool racing)
+{
+    hud_flat(); hud_box(38, 40, 306, 200, RGBA32(6, 8, 20, 215)); hud_box(38, 40, 306, 42, RGBA32(90, 200, 255, 255));
+    hud_text(F_HEAD, S_BLUE, ALIGN_LEFT, 48, 62, leaf == P_CONTROLS ? "CONTROLS" : leaf == P_OPTIONS ? "OPTIONS" : "PAUSED"); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 300, 54, "V" VERSION);
+    if (leaf == P_CONTROLS) {
+        static const char *const L[][2] = { { "A", "GAS" }, { "B", "BRAKE / REVERSE" }, { "Z", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "R", "NITROUS" }, { "C LEFT", "CITY MAP. THERE, R: CAMPAIGN" }, { "C RIGHT", "ENTER A PLACE, CHALLENGE A RIVAL" },
+            { "C UP / DOWN", "CAMERA / LOOK BACK" }, { "D-PAD UP", "STEREO ON OR OFF, IF FITTED" }, { "L", "FRAME COUNTER" } };
+        for (int k = 0; k < COUNT(L); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 80 + k * 12, L[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 122, 80 + k * 12, L[k][1]); }
+        return;
+    }
+    if (leaf == P_OPTIONS) { options(60, 284, 92); return; }
+    for (int k = 0; k < (racing ? 5 : 6); k++) line(64, 88 + k * 20, PAUSED[racing][k], k == row);
+}
