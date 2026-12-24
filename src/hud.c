@@ -85,10 +85,10 @@ void hud_headlights(float p)
     hud_flat(); if (p > .9f) hud_box(0, 0, 320, 240, RGBA32(255, 250, 240, (int)((p - .9f) * 10 * 255)));
 }
 
-#define MW 62                                   /* minimap window, px; one px is 3 m */
+#define MW 62                                   /* minimap window, px; one px is MAP_M metres */
 static void minimap(const car_t *c)
 {
-    const int X = 18, Y = 158; float px = (c->x - streets.x0) / 3.0f, pz = (c->z - streets.z0) / 3.0f;
+    const int X = 18, Y = 158; float px = (c->x - streets.x0) / MAP_M, pz = (c->z - streets.z0) / MAP_M;
     int s0 = (int)px - MW / 2, t0 = (int)pz - MW / 2;
     hud_flat(); hud_box(X - 1, Y - 1, X + MW + 1, Y + MW + 1, RGBA32(8, 10, 24, 150));
     int a = s0 < 0 ? 0 : s0, b = t0 < 0 ? 0 : t0, e = s0 + MW > hud_map->width ? hud_map->width : s0 + MW, f = t0 + MW > hud_map->height ? hud_map->height : t0 + MW;
@@ -98,7 +98,7 @@ static void minimap(const car_t *c)
     }
     hud_flat(); float xz[MAX_TRAFFIC][2]; int n; traffic_positions(xz, &n);
     for (int k = 0; k < n; k++) {
-        float x = X + (xz[k][0] - streets.x0) / 3 - s0, y = Y + (xz[k][1] - streets.z0) / 3 - t0;
+        float x = X + (xz[k][0] - streets.x0) / MAP_M - s0, y = Y + (xz[k][1] - streets.z0) / MAP_M - t0;
         if (x > X + 1 && y > Y + 1 && x < X + MW - 1 && y < Y + MW - 1) hud_box(x - 1, y - 1, x + 1, y + 1, RGBA32(255, 190, 60, 255));
     }
     ui_minimap(X, Y, MW, s0, t0);

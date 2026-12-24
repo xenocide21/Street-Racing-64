@@ -58,7 +58,7 @@ static void arrow(float aim, float cx, float cy)
 typedef struct { float x, y, s, s0, t0, x1, y1; } mapview_t;    /* screen corner, px per map px, first map px, far corner */
 static bool on_map(const mapview_t *m, float wx, float wz, float *x, float *y, float edge)
 {
-    *x = m->x + ((wx - streets.x0) / 3 - m->s0) * m->s; *y = m->y + ((wz - streets.z0) / 3 - m->t0) * m->s;
+    *x = m->x + ((wx - streets.x0) / MAP_M - m->s0) * m->s; *y = m->y + ((wz - streets.z0) / MAP_M - m->t0) * m->s;
     return *x > m->x + edge && *y > m->y + edge && *x < m->x1 - edge && *y < m->y1 - edge;
 }
 
@@ -111,7 +111,8 @@ static void place_facts(int k, float y)
         else sprintf(b, "WIN %s   BEST %s   %s", ui_money(c, e->prize), clock_(t, best), place ? PLACE[place] : "NOT RACED YET");
     } else if (k == RACEWAY) { sprintf(b, "%s SPONSOR RACES   WON %d OF %d", race_rule(game_sponsor(0)), game_won(game_sponsor(0), SET_SPONSORS), SET_SPONSORS); }
     else if (k == HOME) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) n += me.ride[v].own; sprintf(b, "%d OF %d VEHICLES. PICK ONE TO DRIVE", n, NUM_VEHICLES); }
-    else if (k == BRIDGE) sprintf(b, "%s", game.area == WORLD_HILLS ? "THE CITY, AND THE SR64 RACEWAY" : "MORE ROADS, RACES AND SHOPS. AND A GARAGE");
+    else if (k == BRIDGE) sprintf(b, "%s", game.area == WORLD_HIGHWAY ? "THE GATE IS STILL SHUT. IT OPENS SOON" : game.area == WORLD_HILLS ? "THE CITY, AND THE SR64 RACEWAY" : "MORE ROADS, RACES AND SHOPS. AND A GARAGE");
+    else if (k == WAY_WEST || k == WAY_EAST) sprintf(b, "%s", game.area == WORLD_CITY ? "THE RING AROUND THE CITY. LONG, FAST RACES" : k == WAY_WEST ? "INTO THE CITY FROM THE WEST" : "INTO THE CITY, CLOSE TO THE BRIDGE");
     else sprintf(b, "%s", SHOPS[p->shop].about);
     hud_text(F_SMALL, style, ALIGN_CENTER, 160, y, b);
 }
@@ -120,9 +121,9 @@ static void map_screen(const car_t *c)
 {
     char b[80]; hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 225));
     /* the part of the picture that has streets in it, 6 px around */
-    const bool hills = !streets.nx;
-    const int s0 = hills ? 6 : (streets.xs[0] - streets.x0) / 3 - 6, t0 = hills ? 20 : (streets.zs[0] - streets.z0) / 3 - 6, w = hills ? 356 : (streets.xs[streets.nx - 1] - streets.xs[0]) / 3 + 12, h = hills ? 242 : (streets.zs[streets.nz - 1] - streets.zs[0]) / 3 + 22;
-    const float S = hills ? .72f : .7f, X = 160 - w * S / 2, Y = 26; mapview_t m = { X, Y, S, s0, t0, X + w * S, Y + h * S };
+    const bool way = streets.highway, hills = !streets.nx && !way;
+    const int s0 = way ? 0 : hills ? 6 : (streets.xs[0] - streets.x0) / 3 - 6, t0 = way ? 0 : hills ? 20 : (streets.zs[0] - streets.z0) / 3 - 6, w = way ? 320 : hills ? 356 : (streets.xs[streets.nx - 1] - streets.xs[0]) / 3 + 12, h = way ? 256 : hills ? 242 : (streets.zs[streets.nz - 1] - streets.zs[0]) / 3 + 22;
+    const float S = way ? .66f : hills ? .72f : .7f, X = 160 - w * S / 2, Y = 26; mapview_t m = { X, Y, S, s0, t0, X + w * S, Y + h * S };
     rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, PRIM, 0), (TEX0, 0, PRIM, 0))); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_mode_filter(FILTER_BILINEAR); rdpq_set_prim_color(RGBA32(90, 140, 215, 255));
     rdpq_sprite_blit(hud_map, X, Y, &(rdpq_blitparms_t){ .s0 = s0, .t0 = t0, .width = w, .height = h, .scale_x = S, .scale_y = S });
     draw_route(&m, false);
@@ -130,12 +131,14 @@ static void map_screen(const car_t *c)
     float x, y; on_map(&m, places[game.cursor].x, places[game.cursor].z, &x, &y, 0); hud_flat(); hud_box(x - 13, y - 13, x + 13, y + 13, places[game.cursor].color); draw_place(&m, game.cursor, 22, true); others_on_map(&m, 3);
     on_map(&m, c->x, c->z, &x, &y, 0); float s = sinf(c->h), k = cosf(c->h); hud_flat(); rdpq_set_prim_color(RGBA32(255, 70, 90, 255));
     rdpq_triangle(&TRIFMT_FILL, (float[]){ x + s * 7, y + k * 7 }, (float[]){ x - s * 4 + k * 4, y - k * 4 - s * 4 }, (float[]){ x - s * 4 - k * 4, y - k * 4 + s * 4 });
-    hud_text(F_HEAD, S_BLUE, ALIGN_LEFT, 18, 22, hills ? "HILLSIDE" : "CITY MAP"); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 22, ui_money(b, me.cash));
+    hud_text(F_HEAD, S_BLUE, ALIGN_LEFT, 18, 22, way ? "HIGHWAY" : hills ? "HILLSIDE" : "CITY MAP"); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 22, ui_money(b, me.cash));
     sprintf(b, "REP %ld   RANK %s", (long)me.rep, ui_rank(me.rank)); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 176, 13, b); sprintf(b, "LOOKS %d   PERF %d", score_looks(&me.ride[me.cur]), game_perf()); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 176, 22, b);
     const place_t *p = &places[game.cursor];
     int far = nav.left; if (p->event >= 0) sprintf(b, "%s - %s %s - %d M", p->name, race_rule(p->event), p->what, far - far % 10); else sprintf(b, "%s - %s - %d M", p->name, p->what, far - far % 10); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 210, b);
     place_facts(game.cursor, 220);
-    sprintf(b, "CASH %d/%d", hills ? finds_hill_cash() : finds_cash(), hills ? NUM_HILL_CASH : NUM_CASH); hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 8, 40, b); if (!hills) { sprintf(b, "TIPS %d/%d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 8, 50, b); }
+    if (!way) sprintf(b, "CASH %d/%d", hills ? finds_hill_cash() : finds_cash(), hills ? NUM_HILL_CASH : NUM_CASH);
+    if (!way) hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 8, 40, b);
+    if (!hills && !way) { sprintf(b, "TIPS %d/%d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 8, 50, b); }
     hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 66, game_tier()); sprintf(b, "WON %d/%d", game_won(game_first(), game_races()), game_races()); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 76, b);
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 231, game.target == game.cursor ? "A: ARROW OFF    R: CAMPAIGN    B: BACK" : "A: SHOW THE WAY    R: CAMPAIGN    B: BACK");
 }
@@ -242,12 +245,13 @@ static void results(void)
 void ui_layout(int layout, float X, float Y, float S)
 {
     const layout_t *l = &LAYOUTS[layout]; hud_flat();
-    if (l->hills) S *= .78f;            /* the hillside is a larger place */
+    if (l->hills) S *= .78f;            /* the hillside is a larger place, and the highway goes round all of it */
+    if (l->highway) S *= .44f;
     for (int pass = 0; pass < 2; pass++) for (int s = 0; s < layout_sections(layout); s++) if (track_uses(layout, s) == pass) {
         rdpq_set_prim_color(pass ? RGBA32(255, 206, 70, 255) : RGBA32(74, 84, 122, 255)); int n = layout_points(layout, s);
         for (int k = 0; k < n; k += pass ? 2 : 3) { float x, z; layout_point(layout, s, k, &x, &z); x = X + x * S * .82f; z = Y + z * S; rdpq_fill_rectangle(x - 1, z - 1, x + 1 + pass, z + 1 + pass); }
     }
-    if (l->hills) {                     /* a dot where it starts */
+    if (layout_net(layout) >= 0) {      /* a dot where it starts */
         const int s = (l->part[0] < 0 ? -l->part[0] : l->part[0]) - 1; float x, z; layout_point(layout, s, l->part[0] < 0 ? layout_points(layout, s) - 1 : 0, &x, &z); x = X + x * S * .82f; z = Y + z * S;
         hud_box(x - 2, z - 2, x + 3, z + 3, RGBA32(255, 90, 90, 255)); return;
     }
@@ -333,8 +337,9 @@ bool ui_draw(const car_t *c, bool paused)
 
 void ui_arrival(int world)
 {
-    const bool hills = world == WORLD_HILLS; rdpq_sync_pipe(); hud_flat(); hud_box(60, 131, 260, 132, hills ? RGBA32(120, 220, 150, 255) : RGBA32(90, 200, 255, 255));
-    hud_text(F_BIG, 0, 1, 160, 124, hills ? "THE HILLSIDE" : "DOWNTOWN"); hud_text(F_SMALL, 2, 1, 160, 146, hills ? "ACROSS THE BRIDGE" : "BACK OVER THE BRIDGE");
+    static const struct { const char *name, *from; color_t c; } A[WORLDS] = { [WORLD_CITY] = { "DOWNTOWN", "BACK IN THE CITY", { 90, 200, 255, 255 } }, [WORLD_TRACK] = { "SR64 RACEWAY", "BACK IN THE CITY", { 90, 200, 255, 255 } },
+        [WORLD_HILLS] = { "THE HILLSIDE", "ACROSS THE BRIDGE", { 120, 220, 150, 255 } }, [WORLD_HIGHWAY] = { "THE HIGHWAY", "ALL AROUND THE CITY", { 255, 190, 70, 255 } } };
+    rdpq_sync_pipe(); hud_flat(); hud_box(60, 131, 260, 132, A[world].c); hud_text(F_BIG, 0, 1, 160, 124, A[world].name); hud_text(F_SMALL, 2, 1, 160, 146, A[world].from);
 }
 
 void ui_fade(void)

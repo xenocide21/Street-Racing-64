@@ -10,18 +10,20 @@
 
 typedef enum { G_FREE, G_MAP, G_SHOP, G_RACE, G_RESULTS, G_RACEWAY, G_HOME, G_STORY, G_FRONT } gmode_t;
 
-typedef struct { const char *name, *what; int icon, event, shop; float x, z, h; color_t color; bool gone; } place_t;     /* event: -1 for a shop, the raceway, the garage or the bridge; gone: not in this area */
+typedef struct { const char *name, *what; int icon, event, shop; float x, z, h; color_t color; bool gone; } place_t;     /* event: -1 for a shop, the raceway, the garage or a way to another area; gone: not in this area */
 #define SHOP_PLACE SET_RACES            /* the first shop; the races of the vehicle's set come before */
-#define NUM_PLACES (SET_RACES + NUM_SHOPS + 4)
-#define RACEWAY (NUM_PLACES - 4)
-#define HOME (NUM_PLACES - 3)           /* the player's garage, one in each area */
-#define BRIDGE (NUM_PLACES - 2)         /* the way to the other area: driving over it is enough */
+#define NUM_PLACES (SET_RACES + NUM_SHOPS + 6)
+#define RACEWAY (NUM_PLACES - 6)
+#define HOME (NUM_PLACES - 5)           /* the player's garage, one in each area */
+#define BRIDGE (NUM_PLACES - 4)         /* the way between the city and the hillside: driving over it is enough. On the highway: the airport */
+#define WAY_WEST (NUM_PLACES - 3)       /* and those between the city and the highway */
+#define WAY_EAST (NUM_PLACES - 2)
 #define BOSS_PLACE (NUM_PLACES - 1)     /* only there while the chapter's boss waits: go by game.places */
 extern place_t places[NUM_PLACES];
 
 typedef struct {
     gmode_t mode;
-    int area;                   /* where the player drives about: WORLD_CITY or WORLD_HILLS */
+    int area;                   /* where the player drives about: WORLD_CITY, WORLD_HILLS or WORLD_HIGHWAY */
     int places;                 /* how many there are now */
     int page;                   /* of the campaign, see campaign.h; or of the menus, see front.h */
     bool online;                /* with others, over NetCart: always from its lobby */
@@ -50,6 +52,7 @@ const char *race_rule(int event);
 bool game_may_enter(int event);         /* enough rep, and of the class and tier */
 int game_sponsor(int k);                /* the event of the k-th sponsor race on offer */
 int game_won(int first, int n);         /* how many of these events were won */
+void game_arrive(car_t *car);            /* puts the car where one comes into the area */
 void game_go(int area);                 /* at once: for the benchmark, and tests */
 const char *game_tier(void);            /* "STREET B+": what the player is driving */
 void game_changed(void);                /* the player bought something: work out the car again, hand out rewards, save */

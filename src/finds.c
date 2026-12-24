@@ -90,7 +90,7 @@ bool finds_step(const car_t *car, float dt)
         }
         return false;
     }
-    if (car->y > city_height(car->x, car->z) + 3) return false;     /* on the bridge, over the street */
+    if (game.area != WORLD_CITY || car->y > city_height(car->x, car->z) + 3) return false;     /* on the bridge, over the street */
     for (int k = 0; k < NUM_CASH; k++) if (!has(me.cash_found, k) && away2(car, CASH_AT[k]) < R2) {
         me.cash_found[k >> 3] |= 1 << (k & 7); int worth = k >= HIDDEN ? 1000 : 150 + k % 4 * 50, n = finds_cash(); me.cash += worth;
         if (n == NUM_CASH) { me.cash += ALL_CASH; sprintf(game.note, "ALL CASH FOUND: +$$%d", worth + ALL_CASH); }
@@ -116,6 +116,7 @@ int finds_holos(const car_t *car, holo_t *h, int max)
         for (int k = 0; k < NUM_HILL_CASH && n < max; k++) if (!has(me.hill_cash, k) && away2(car, hill_cash_at(k)) < FAR2) h[n++] = holo(true, hill_cash_at(k)[0], hill_cash_at(k)[1], 0);
         return n;
     }
+    if (game.area != WORLD_CITY) return n;
     for (int k = 0; k < NUM_CASH && n < max; k++) if (!has(me.cash_found, k) && away2(car, CASH_AT[k]) < FAR2) h[n++] = holo(true, CASH_AT[k][0], CASH_AT[k][1], 0);
     for (int k = 0; k < NUM_TIPS && n < max; k++) if (!has(me.tips_found, k) && away2(car, TIP_AT[k]) < FAR2) h[n++] = holo(false, TIP_AT[k][0], TIP_AT[k][1], 0);
     return n;

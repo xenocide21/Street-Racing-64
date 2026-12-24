@@ -10,7 +10,7 @@
 #include "tune.h"
 
 #define GAME_ID  0x53523634u    /* "SR64" */
-#define GAME_VER 3              /* raise it with any change to the packets, the races or how vehicles drive */
+#define GAME_VER 4              /* raise it with any change to the packets, the races or how vehicles drive */
 #define RATE     (1 / 15.0f)
 #define PATIENCE 12.0f          /* seconds the start waits for a console that does not answer */
 
@@ -32,7 +32,7 @@ enum { CF_BRAKE = 1, CF_NITRO = 2, CF_AIR = 4, CF_PARKED = 8, CF_STYLE = 16 };  
 typedef struct { float x, z, h; bool set; } ghost_t;      /* where a car should be; it is drawn on its way there */
 static int doing, event, lead, round_, starts, list[RACERS]; static bool in_race, has_clock; static float since, waited;
 static uint8_t begun[NET_MAX_NODES], count, ask_id, to_lead, to_ask; static bool to_yes;        /* the last race of each leader; this one's races and questions; the last answer given */
-#define OPEN_ROAD(w) ((w) == AT_CITY || (w) == AT_HILLS)
+#define OPEN_ROAD(w) ((w) == AT_CITY || (w) == AT_HILLS || (w) == AT_HIGHWAY)
 static struct { uint8_t lead, round, racing, where; uint16_t seq; bool any; float quiet; } at_[NET_MAX_NODES];
 static float stamp[RACERS], asked_t;    /* the clock of the newest news of each car, by its number */
 static ghost_t ghost[RACERS];           /* by racer */
@@ -132,7 +132,7 @@ static void packet(int src, const uint8_t *b, int n)
         if (netplay.asking.on && p.to_lead == netplay.seat && p.to_ask == ask_id && (netplay.asking.with >> src & 1)) { if (p.yes) netplay.asking.yes |= 1 << src; else netplay.asking.no |= 1 << src; }
     } else if (b[0] == PK_ROOM && n >= (int)sizeof(pk_room_t) && !netplay.host && src == net_host()) {
         pk_room_t p; memcpy(&p, b, sizeof p); netplay.mode = p.mode == NM_CITY ? NM_CITY : NM_RACES; if (isfinite(p.weather)) netplay.sky = p.weather;
-        if (p.pick.race < SET_RACES + SET_SPONSORS + SET_HILLS && p.pick.tier >= TIER_C && p.pick.tier <= TIER_S && (p.pick.cls == CLASS_STREET || p.pick.cls == CLASS_HEAVY)) netplay.pick = p.pick;
+        if (p.pick.race < SET_RACES + SET_SPONSORS + SET_HILLS + SET_HWAY && p.pick.tier >= TIER_C && p.pick.tier <= TIER_S && (p.pick.cls == CLASS_STREET || p.pick.cls == CLASS_HEAVY)) netplay.pick = p.pick;
     } else if (b[0] == PK_RACE && n >= (int)sizeof(pk_race_t)) {
         pk_race_t p; memcpy(&p, b, sizeof p); if (p.event >= NUM_EVENTS || p.n > RACERS) return;
         bool listed = false; for (int k = 0; k < p.n; k++) listed |= p.seat[k] == netplay.seat;

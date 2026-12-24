@@ -21,7 +21,7 @@
 #include "traffic.h"
 
 typedef enum { NM_NONE, NM_RACES, NM_CITY } netmode_t;
-typedef enum { AT_NOWHERE, AT_CITY, AT_TRACK, AT_HILLS } netwhere_t;              /* where others can see this player */
+typedef enum { AT_NOWHERE, AT_CITY, AT_TRACK, AT_HILLS, AT_HIGHWAY } netwhere_t;              /* where others can see this player */
 
 typedef struct { bool here, ready, racing, free; int veh; netwhere_t where; ride_t ride; char name[17]; } netplayer_t;       /* one seat, while a session runs */
 typedef struct { uint8_t cls, tier, race; } netpick_t;          /* what the host has picked in the lobby */

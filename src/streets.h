@@ -20,6 +20,7 @@ typedef struct {
     int ww, wh; int8_t *wall;                           /* the track has this: metres to the wall, every 4 m, in 1/4 m */
 } streets_t;
 extern streets_t streets;
+#define MAP_M (streets.highway ? 6 : 3)        /* metres to a pixel of the world's map */
 #define STREETS_FINE(head) ((head)[18] * 3 > (head)[14] ? 0.25f : 0.125f)      /* from a world file: the height grid's width beside that of the ground */
 
 #define CITY_R 62.0f            /* ring road corner radius */
