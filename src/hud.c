@@ -36,7 +36,7 @@ static void minimap(const car_t *c)
     const int X = 18, Y = 158; float px = (c->x - city.x0) / 3.0f, pz = (c->z - city.z0) / 3.0f;
     int s0 = (int)px - MW / 2, t0 = (int)pz - MW / 2;
     flat_mode(); box(X - 1, Y - 1, X + MW + 1, Y + MW + 1, RGBA32(8, 10, 24, 150));
-    int a = s0 < 0 ? 0 : s0, b = t0 < 0 ? 0 : t0, e = s0 + MW > 288 ? 288 : s0 + MW, f = t0 + MW > 256 ? 256 : t0 + MW;
+    int a = s0 < 0 ? 0 : s0, b = t0 < 0 ? 0 : t0, e = s0 + MW > map->width ? map->width : s0 + MW, f = t0 + MW > map->height ? map->height : t0 + MW;
     if (e > a && f > b) {
         rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, PRIM, 0), (TEX0, 0, PRIM, 0))); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_set_prim_color(RGBA32(110, 170, 235, 225));
         rdpq_sprite_blit(map, X + a - s0, Y + b - t0, &(rdpq_blitparms_t){ .s0 = a, .t0 = b, .width = e - a, .height = f - b });
