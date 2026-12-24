@@ -12,16 +12,34 @@ static const float BASE[3] = { 1600, 3400, 6200 };     /* rpm each engine loop w
 static float load, skid, nitro;
 static int gear = 1; static float hit;
 
+/* Sounds are kept in memory but handed to the mixer in pieces, like a stream. Letting the RSP read them straight from
+   memory (wave.mem, what WAV64_STREAMING_NONE sets up) adds constant high-pitched pops to looping sounds. */
+static void ram_read(void *ctx, samplebuffer_t *sbuf, int wpos, int wlen, bool seeking)
+{
+    const int16_t *src = ctx;
+    while (wlen > 0) {
+        int n = wlen < SAMPLEBUFFER_MARGIN_UNITS ? wlen : SAMPLEBUFFER_MARGIN_UNITS;
+        memcpy(samplebuffer_append(sbuf, n), src + wpos, n * 2);
+        wpos += n; wlen -= n;
+    }
+}
+static wav64_t *load_ram(const char *f)
+{
+    wav64_t *w = wav64_load(f, &(wav64_loadparms_t){ .streaming_mode = WAV64_STREAMING_NONE });
+    w->wave.ctx = w->wave.mem; w->wave.mem = NULL; w->wave.read = ram_read;
+    return w;
+}
+
 /* every sound stays in memory (600 KB): reading them from the cartridge as they play cost about 1 ms a frame each */
 void sound_init(void)
 {
     audio_init(26000, 4); mixer_init(NUM_CH);
     for (int k = 0; k < NUM_CH; k++) {
-        char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = wav64_load(b, &(wav64_loadparms_t){ .streaming_mode = WAV64_STREAMING_NONE });
+        char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = load_ram(b);
         mixer_ch_set_limits(k, 0, k <= CH_HI || k == CH_RIVAL ? 48000 : 32000, 0);
         if (k < CH_HIT || k == CH_RIVAL) wav64_set_loop(wav[k], true);
     }
-    for (int k = 0; k < NUM_SND; k++) { char b[40]; sprintf(b, "rom:/audio/%s.wav64", UI_NAME[k]); ui[k] = wav64_load(b, &(wav64_loadparms_t){ .streaming_mode = WAV64_STREAMING_NONE }); }
+    for (int k = 0; k < NUM_SND; k++) { char b[40]; sprintf(b, "rom:/audio/%s.wav64", UI_NAME[k]); ui[k] = load_ram(b); }
 }
 
 /* a loop at this volume and pitch; silent ones are stopped, since every channel costs mixing time */
