@@ -23,7 +23,7 @@ gfxname = $(firstword $(subst ., ,$(basename $(notdir $(1)))))
 SPRITES := $(foreach f,$(GFX),filesystem/gfx/$(call gfxname,$(f)).sprite)
 SOUNDS := $(patsubst assets/audio/%.wav,filesystem/audio/%.wav64,$(wildcard assets/audio/*.wav))
 FONTS := filesystem/fonts/small.font64 filesystem/fonts/big.font64 filesystem/fonts/head.font64
-ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/track.bin filesystem/cars.bin
+ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/track.bin filesystem/hall.bin filesystem/cars.bin
 
 all: $(ROMNAME).z64
 .PHONY: all clean assets
@@ -57,6 +57,7 @@ assets:
 	python3 tools/gen_tex.py
 	python3 tools/gen_city.py
 	python3 tools/gen_track.py
+	python3 tools/gen_hall.py
 	python3 tools/gen_car.py
 	python3 tools/gen_audio.py
 

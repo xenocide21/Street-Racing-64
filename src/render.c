@@ -21,7 +21,7 @@
 #define DETAIL_M  105.0f        /* lamps, trees and signals beyond this are left out */
 #define MIRROR_M  115.0f
 #define MAX_VIS   140
-#define MAX_CARS  24
+#define MAX_CARS  32
 #define MAX_QUADS 400
 
 rstats_t rstats;
@@ -51,12 +51,12 @@ static const matdef_t DEF[NUM_MATS] = {
     [M_SHOPA] = { "shopa", K_SOLID, 1 }, [M_SHOPB] = { "shopb", K_SOLID, 1 }, [M_SHOPC] = { "shopc", K_SOLID, 1 }, [M_NEONA] = { "neona", K_SOLID, 1 }, [M_NEONB] = { "neonb", K_SOLID, 1 },
     [M_BOARDA] = { "boarda", K_SOLID, 1 }, [M_BOARDB] = { "boardb", K_SOLID, 1 }, [M_BARRIER] = { "barrier", K_SOLID, 1 }, [M_FLAT] = { NULL, K_FLAT }, [M_TREE] = { "tree", K_CUT }, [M_GARAGE] = { "garage", K_SOLID, 1 },
     [M_DEALER] = { "dealer", K_SOLID, 1 }, [M_BODY] = { "body", K_SOLID, 1 }, [M_CHROMA] = { "chroma", K_SOLID, 1 }, [M_BASSLINE] = { "bassline", K_SOLID, 1 },
-    [M_TRACK] = { "track", K_DECK }, [M_KERB] = { "kerb", K_DECK }, [M_STAND] = { "stand", K_SOLID }, [M_SPONA] = { "spona", K_SOLID }, [M_SPONB] = { "sponb", K_SOLID }, [M_SPONC] = { "sponc", K_SOLID }, [M_TUNER] = { "tuner", K_SOLID, 1 },
+    [M_TRACK] = { "track", K_DECK }, [M_KERB] = { "kerb", K_DECK }, [M_STAND] = { "stand", K_SOLID }, [M_SPONA] = { "spona", K_SOLID }, [M_SPONB] = { "sponb", K_SOLID }, [M_SPONC] = { "sponc", K_SOLID }, [M_TUNER] = { "tuner", K_SOLID, 1 }, [M_HOME] = { "home", K_SOLID, 1 }, [M_BANNER] = { "banner", K_SOLID, 1 },
     [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
 };
 /* reflective ground first (over the mirrored city), then near-to-far solids */
 static const uint8_t ORDER[] = { M_TRACK, M_KERB, M_WATER, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
-                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_TREE };
+                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_BANNER, M_TREE };
 
 static sprite_t *tex(const char *name) { char b[48]; sprintf(b, "rom:/gfx/%s.sprite", name); return sprite_load(b); }
 
@@ -132,7 +132,7 @@ void render_init(void)
         mat_c[b] = malloc_uncached(sizeof(T3DMat4FP) * MAX_CARS * 6);
         quads[b] = malloc_uncached(sizeof(T3DVertPacked) * 2 * MAX_QUADS);
     }
-    matrices(WORLD_TRACK); matrices(WORLD_CITY); render_world(WORLD_CITY);
+    matrices(WORLD_TRACK); matrices(WORLD_HALL); matrices(WORLD_CITY); render_world(WORLD_CITY);
 }
 
 /* Each world keeps its own matrices, so changing worlds never has to wait for the frames under way. */

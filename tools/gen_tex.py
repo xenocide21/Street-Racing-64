@@ -169,6 +169,8 @@ def t_tuner(d, B, car):
     d.rectangle(B(6, 16, 24, 28), fill=(16, 22, 34)); d.line([(8 * 12 + t * 14 * 12, (26 - 8 * np.sin(t * 2.2)) * 12) for t in np.linspace(0, 1, 20)], fill=(80, 230, 255), width=10); d.line([(8 * 12 + t * 14 * 12, (26 - 7 * t ** 1.5) * 12) for t in np.linspace(0, 1, 20)], fill=(255, 190, 50), width=10)      # a dyno's screen
     d.rectangle(B(29, 28, 58, 30), fill=(60, 64, 76)); d.rectangle(B(29, 28, 58, 28.5), fill=(250, 190, 30)); car(33, 19, (240, 90, 30))
 shopfront("tuner", "DIALED IN", (214, 120, 12), (30, 18, 6), (255, 220, 140), (190, 196, 206), t_tuner)
+def t_home(d, B, car): car(5, 20, (220, 60, 40)); car(36, 20, (60, 170, 110)); d.rectangle(B(29, 17, 34, 30), fill=(190, 36, 32)); [d.line(B(29, y, 34, y), fill=(80, 14, 12), width=6) for y in (20, 23, 26)]
+shopfront("home", "GARAGE", (34, 36, 46), (255, 226, 150), (255, 206, 90), (226, 214, 190), t_home)
 shopfront("bassline", "BASSLINE", (60, 20, 140), (150, 255, 250), (170, 110, 255), (120, 104, 168), t_audio)
 
 # ---------------------------------------------------------------- neon signs: 4 rows of 64x16
@@ -334,7 +336,8 @@ def i_cash(d, P):
 def i_tip(d, P):
     d.ellipse([c for p in P([(6, 1), (26, 21)]) for c in p], fill=255); d.polygon(P([(9.5, 17), (22.5, 17), (20, 24), (12, 24)]), fill=255); [d.rounded_rectangle([c for p in P([(12, y), (20, y + 2)]) for c in p], K, fill=190) for y in (25.2, 28.4)]
     d.line(P([(12, 10), (14.5, 13.5), (16, 10), (17.5, 13.5), (20, 10)]), fill=40, width=int(1.6 * K), joint="curve"); d.line(P([(16, 13), (16, 23)]), fill=40, width=int(1.4 * K))
-sheet("icons4", (i_gauge, i_cash, i_tip, i_gauge))
+def i_home(d, P): d.polygon(P([(1, 14), (16, 2), (31, 14)]), fill=255); d.rectangle([c for p in P([(4, 13), (28, 30)]) for c in p], fill=255); d.rectangle([c for p in P([(8, 17), (24, 30)]) for c in p], fill=40); [d.rectangle([c for p in P([(8, y), (24, y + 1.6)]) for c in p], fill=190) for y in (18.5, 22, 25.5)]
+sheet("icons4", (i_gauge, i_cash, i_tip, i_home))
 
 # the makers' badges, 32x32 each, five to a row, in the order of src/garage.h
 K = 16; im = Image.new("RGBA", (160 * K, 64 * K), (0, 0, 0, 0)); D = ImageDraw.Draw(im)
@@ -358,6 +361,11 @@ b = Badge(8); b.disc((240, 240, 235), 16, 16, 15); b.poly((20, 120, 80), (3, 20)
 b = Badge(9); b.poly(GOLD_, (3, 1), (29, 1), (29, 18), (16, 31.5), (3, 18)); b.poly((10, 84, 52), (5, 3), (27, 3), (27, 17), (16, 28.5), (5, 17))          # GALLUCCI: a cockerel
 b.poly(WHITE, (12, 12), (18, 10), (20, 14), (21, 20), (16, 26), (10, 21)); b.disc(WHITE, 15.5, 11.5, 4.4); b.poly((225, 30, 34), (11, 8), (11.5, 4), (14, 6.2), (15.6, 3.4), (17.4, 6.2), (20, 5), (19.4, 9)); b.poly(GOLD_, (11.8, 10), (6.4, 12.4), (12, 14)); b.poly((225, 30, 34), (11.6, 14), (14, 14), (13, 19)); b.disc(INK, 14, 11, 1.1)
 save("badges.rgba16", im.resize((160, 64), Image.BOX))
+# two cloths for the garage's walls: the cockerel, and the game's own
+ban = Image.new("RGBA", (64 * K, 32 * K), (120, 14, 20, 255)); d = ImageDraw.Draw(ban); d.rectangle([32 * K, 0, 64 * K, 32 * K], fill=(16, 22, 44, 255)); [d.rectangle([(x + .5) * K, .5 * K, (x + 31.5) * K, 31.5 * K], outline=GOLD_ + (255,), width=K) for x in (0, 32)]
+bird = im.crop((128 * K, 32 * K, 160 * K, 64 * K)).resize((27 * K, 27 * K), Image.LANCZOS); ban.paste(bird, (int(2.5 * K), int(2.5 * K)), bird)
+f = ImageFont.truetype(os.path.join(ROOT, "assets/fonts/SairaStencilOne-Regular.ttf"), 14 * K); d.text((48 * K, 10 * K), "SR", font=f, fill=(90, 200, 255, 255), anchor="mm"); d.text((48 * K, 22 * K), "64", font=f, fill=GOLD_ + (255,), anchor="mm")
+save("banner.rgba16", ban.resize((64, 32), Image.BOX))
 
 # ---------------------------------------------------------------- the raceway
 g = 112 + 26 * (tnoise(32, 32, 4, 91) - .5) + rng.normal(0, 9, (32, 32))

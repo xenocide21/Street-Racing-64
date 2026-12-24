@@ -2,6 +2,7 @@
 #include "city.h"
 #include "game.h"
 #include "finds.h"
+#include "home.h"
 #include "hud.h"
 #include "nav.h"
 #include "track.h"
@@ -98,6 +99,7 @@ static void place_facts(int k, float y)
         else if (e->type == RT_DRIFT && best > 0) sprintf(b, "WIN %s   BEST %d   %s", ui_money(c, e->prize), (int)best, PLACE[place]);
         else sprintf(b, "WIN %s   BEST %s   %s", ui_money(c, e->prize), clock_(t, best), place ? PLACE[place] : "NOT RACED YET");
     } else if (k == RACEWAY) { int won = 0; for (int e = 0; e < TRACK_EVENTS; e++) won += me.tplace[e] == 1; sprintf(b, "SPONSOR RACES   WON %d OF %d", won, TRACK_EVENTS); }
+    else if (k == HOME) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) n += me.ride[v].own; sprintf(b, "%d OF %d VEHICLES. PICK ONE TO DRIVE", n, NUM_VEHICLES); }
     else sprintf(b, "%s", SHOPS[p->shop].about);
     hud_text(F_SMALL, style, ALIGN_CENTER, 160, y, b);
 }
@@ -221,6 +223,7 @@ bool ui_draw(const car_t *c, bool paused)
     switch (game.mode) {
     case G_MAP: map_screen(c); return true;
     case G_RACEWAY: raceway_screen(); return true;
+    case G_HOME: home_draw(); return true;
     case G_SHOP: shop_draw(); if (game.note_t > 0) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 302, 224, game.note); return true;
     case G_RESULTS: results(); return true;
     case G_RACE: race_info(); break;

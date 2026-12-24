@@ -3,7 +3,13 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.9.0 (2026-12-24): things to find
+## 0.10.0 (2026-12-24): your garage
+
+- A garage of your own beside the start. Inside is a hall with room for all thirty vehicles: every one you own stands there as you built it
+- Look along the row, see how each one compares, take one and drive out in it
+- The Gallucci cockerel hangs on its walls
+
+## 0.9.0 (2026-12-24, 582b045): things to find
 
 - 48 cash holograms in the city: 36 along the streets, 12 worth more and harder to spot. A bonus for the last one
 - 24 tips as light bulb holograms, the most useful ones near the start

@@ -19,8 +19,9 @@ NX, NZ = len(XS), len(ZS)
 R = 62.0                                                  # ring road corner radius
 WALK, CURB = 5.0, 0.125
 # a shop stands in the middle of its lot, facing north: texture, colour of its light. src/game.c has the markers
-SHOPS = {(1, 4): ("garage", (255, 60, 45)), (4, 1): ("dealer", (90, 170, 255)), (5, 3): ("body", (255, 90, 200)), (0, 2): ("chroma", (80, 255, 170)), (3, 5): ("bassline", (150, 90, 255)), (2, 1): ("tuner", (255, 170, 40))}
+SHOPS = {(1, 4): ("garage", (255, 60, 45)), (4, 1): ("dealer", (90, 170, 255)), (5, 3): ("body", (255, 90, 200)), (0, 2): ("chroma", (80, 255, 170)), (3, 5): ("bassline", (150, 90, 255)), (2, 1): ("tuner", (255, 170, 40)), (3, 4): ("home", (255, 206, 110))}
 PARKING, PARK = set(SHOPS), {(2, 4)}
+LATER = {(3, 4)}                                          # lots that came after the city was built: the dice still fall for the houses there, so all the others stay as they were
 def hwx(i): return 11.0 if i in (0, NX - 1, AVE_X) else 7.5
 def hwz(j): return 11.0 if j in (0, NZ - 1, AVE_Z) else 7.5
 # how high each junction is, in metres; north at the top. The streets are level across, and flat where they meet, so a
@@ -351,7 +352,12 @@ for i in range(NX):
                 for ax, az in ((.08, 0), (0, .08)): m.quad(V(x - ax, 0, z - az, c=k, lit=.4), V(x + ax, 0, z + az, c=k, lit=.4), V(x + ax, 4.6, z + az, c=k, lit=.4), V(x - ax, 4.6, z - az, c=k, lit=.4))
                 ch.glows.append((x, 4.4, z, (i, j, 0), 1.5, 3 if sx * sz > 0 else 4)); light(x, 3.5, z, c, .5, 4); circles.append((x, z, .2))
 for i in range(NX - 1):
-    for j in range(NZ - 1): block(i, j)
+    for j in range(NZ - 1):
+        if (i, j) in LATER:
+            PARKING.discard((i, j)); lists = (chunks, lights, rects, circles, buildings); n = [len(l) for l in lists]; block(i, j)
+            for l, k in zip(lists, n): del l[k:]
+            PARKING.add((i, j))
+        block(i, j)
 rim()
 
 BGRID = {}

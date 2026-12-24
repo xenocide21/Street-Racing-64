@@ -8,11 +8,12 @@
 #include "shop.h"
 #include "render.h"
 
-typedef enum { G_FREE, G_MAP, G_SHOP, G_RACE, G_RESULTS, G_RACEWAY } gmode_t;
+typedef enum { G_FREE, G_MAP, G_SHOP, G_RACE, G_RESULTS, G_RACEWAY, G_HOME } gmode_t;
 
-typedef struct { const char *name, *what; int icon, event, shop; float x, z, h; color_t color; } place_t;     /* event: -1 for a shop or the raceway */
-#define NUM_PLACES (CITY_EVENTS + NUM_SHOPS + 1)
-#define RACEWAY (NUM_PLACES - 1)
+typedef struct { const char *name, *what; int icon, event, shop; float x, z, h; color_t color; } place_t;     /* event: -1 for a shop, the raceway or the garage */
+#define NUM_PLACES (CITY_EVENTS + NUM_SHOPS + 2)
+#define RACEWAY (NUM_PLACES - 2)
+#define HOME (NUM_PLACES - 1)           /* the player's garage */
 extern place_t places[NUM_PLACES];
 
 typedef struct {
@@ -43,5 +44,5 @@ bool game_step(car_t *car, joypad_buttons_t press, bool nitrous, int sx, int sy,
 bool game_drives(void);         /* the player has the wheel */
 void game_leave_race(void);
 int game_perf(void);            /* the vehicle's performance score */
-bool game_camera(const car_t *car, float time, camera_t *cam);      /* the shop has its own */
+bool game_camera(const car_t *car, float time, camera_t *cam);      /* the shop and the garage have their own */
 #endif

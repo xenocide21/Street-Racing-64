@@ -44,6 +44,8 @@ A ready-to-run ROM is in `builds/`; [CHANGELOG.md](CHANGELOG.md) says what each 
 | B while paused | Back to the start; in a race, leave it |
 | Z while paused | Run the benchmark; in a race, back on the route |
 
+YOUR GARAGE, beside the start, holds every vehicle you own: pick the one to drive there.
+
 Green holograms in the city are cash and light bulbs are tips. Each can be picked up once; the map counts them.
 
 In a drag race, hold the revs in the green part of the bar until GO, then shift each time the bar reaches the green again.

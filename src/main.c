@@ -9,6 +9,7 @@
 #include "tuner.h"
 #include "game.h"
 #include "ui.h"
+#include "home.h"
 
 #ifndef TRAFFIC
 #define TRAFFIC 14
@@ -100,7 +101,7 @@ int main(void)
     game_init();
     start(); traffic_init(TRAFFIC, 22); fov = 1.05f;
 
-    static drawcar_t cars[RACERS + MAX_TRAFFIC];
+    static drawcar_t cars[RACERS + MAX_TRAFFIC + NUM_VEHICLES];
     hudinfo_t hi = { .note = "PRESS START FOR CONTROLS", .note_t = 6 };
 #ifdef AUTOBENCH
     bench_start();                      /* make BENCH=1: goes straight into the benchmark */
@@ -120,7 +121,7 @@ int main(void)
             else if (p.z) { hi.paused = false; view = 0; bench_start(); }
         } else if (bench_scene() < 0) {
             gmode_t was = game.mode; still = game_step(&car, p, j.btn.r, j.stick_x, j.stick_y, dt);
-            if (was != game.mode && (game.mode == G_RACE || game.mode == G_SHOP || was == G_SHOP)) cam_h = car.h;
+            if (was != game.mode && (game.mode == G_RACE || game.mode == G_SHOP || was == G_SHOP || was == G_HOME)) cam_h = car.h;
             if (was == G_RESULTS && game.mode == G_RACE) cam_h = car.h;
         }
         if (p.l) hi.perf = !hi.perf;
@@ -166,7 +167,7 @@ int main(void)
         const car_t *closest = NULL; float cd = 60;
         if (racing && !still) for (int k = 1; k < race.nr; k++) { float d = hypotf(race.r[k].c->x - car.x, race.r[k].c->z - car.z); if (d < cd) { cd = d; closest = race.r[k].c; } }
         sound_rival(closest, cd, closest ? CLAMP(((closest->z - car.z) * sinf(cam_h) - (closest->x - car.x) * cosf(cam_h)) / (cd + 4), -1, 1) : 0);
-        sound_radio(me.radio && !hi.paused && game.mode != G_SHOP ? .09f + .055f * me.ride[me.cur].stereo : game.mode == G_SHOP && !pull ? .16f : 0);
+        sound_radio(me.radio && !hi.paused && game.mode != G_SHOP && game.mode != G_HOME ? .09f + .055f * me.ride[me.cur].stereo : (game.mode == G_SHOP || game.mode == G_HOME) && !pull ? .16f : 0);
         mixer_try_play();
 
         const float time_now = get_ticks_us() * 1e-6f; camera_t cam; if (!game_camera(&car, time_now, &cam)) cam = chase(j.btn.c_down && !menu, dt);
@@ -186,7 +187,8 @@ int main(void)
                                          .brake = q->brake > 0 || q->handbrake, .nitro = c->nitro_on, .beam = .45f };
             }
         }
-        n += traffic_draw(cars + n);
+        if (game.mode == G_HOME) n = home_cars(cars);
+        else n += traffic_draw(cars + n);
         render_scene(&cam, cars, n, time, blur);
         if (racing && race.lost) car.lost = true;
         hud_frame(); hud_draw(&car, spec, &hi); car.lost = false;

@@ -2,6 +2,7 @@
 #include "city.h"
 #include "game.h"
 #include "finds.h"
+#include "home.h"
 #include "nav.h"
 #include "track.h"
 #include "sound.h"
@@ -20,7 +21,7 @@ const char *const CLASS_NAME[4] = { "", "STREET CLASS", "HEAVY CLASS", "ANY CLAS
 /* what each place pays, as a share of the prize */
 static const float SHARE[RACERS] = { 1, .5f, .25f, .1f };
 
-static enum { DO_NOTHING, DO_RACE, DO_SHOP, DO_RACEWAY, DO_LEAVE_SHOP, DO_CITY } wait_for;       /* happens when the screen is black */
+static enum { DO_NOTHING, DO_RACE, DO_SHOP, DO_RACEWAY, DO_HOME, DO_LEAVE_HOME, DO_LEAVE_SHOP, DO_CITY } wait_for;       /* happens when the screen is black */
 static int race_event; static bool fading; static void then(int what); static unsigned duel_seed = 7;
 
 static int my_class(void) { return vehicle_class(me.cur); }
@@ -70,6 +71,7 @@ void game_init(void)
     for (int e = 0; e < CITY_EVENTS; e++) { int t = EVENTS[e].type; places[e] = (place_t){ EVENTS[e].name, TYPE[t], ICON[t], e, -1, .color = C[t] }; race_start_spot(e, &places[e].x, &places[e].z, &places[e].h); }
     for (int k = 0; k < NUM_SHOPS; k++) places[CITY_EVENTS + k] = (place_t){ SHOPS[k].name, SHOPS[k].what, SHOPS[k].icon, -1, k, SHOPS[k].x, SHOPS[k].z, 3.14159f, SHOPS[k].color };
     places[RACEWAY] = (place_t){ "SR64 RACEWAY", "SPONSOR RACES", ICON_CHEQUERS, -1, -1, streets.xs[streets.nx - 1] - 6, 82, 3.14159f, { 255, 206, 70, 255 } };
+    places[HOME] = (place_t){ "YOUR GARAGE", "ALL YOUR VEHICLES", ICON_HOME, -1, -1, 61.75f, 197, 3.14159f, { 255, 206, 110, 255 } };
     save_load();
 #ifdef CASH
     me.cash = CASH;
@@ -79,6 +81,9 @@ void game_init(void)
 #endif
 #ifdef START_PARTS
     for (int k = 0; k < NUM_PARTS; k++) me.ride[0].part[k] = START_PARTS;
+#endif
+#ifdef OWN      /* the first so many vehicles, dressed up a little */
+    for (int v = 0; v < OWN; v++) me.ride[v] = (ride_t){ .own = 1, .paint = (v * 5 + 3) % 12, .wing = v % 3, .kit = v % 4 == 1 };
 #endif
 #ifdef RIDE
     me.cur = RIDE; me.ride[RIDE].own = 1;
@@ -126,6 +131,8 @@ static void act(car_t *car)
         traffic_init(t == RT_DRAG || world == WORLD_TRACK ? 0 : t == RT_DRIFT ? 3 : RACE_TRAFFIC, 70); game.mode = G_RACE; game.near = game.target = -1; game.duel = false; break; }
     case DO_SHOP: { const place_t *p = &places[game.near]; place_car(car, p->x, p->z, p->h); game.mode = G_SHOP; shop_open(p->shop); if (game.target == game.near) game.target = -1; break; }
     case DO_RACEWAY: game.mode = G_RACEWAY; if (game.target == RACEWAY) game.target = -1; break;
+    case DO_HOME: render_world(WORLD_HALL); home_open(); game.mode = G_HOME; if (game.target == HOME) game.target = -1; break;
+    case DO_LEAVE_HOME: { const place_t *p = &places[HOME]; render_world(WORLD_CITY); place_car(car, p->x, p->z, p->h); set_up(-1); new_rival(car); traffic_init(TRAFFIC, 50); game.mode = G_FREE; break; }
     case DO_LEAVE_SHOP: game.mode = G_FREE; new_rival(car); break;
     case DO_CITY: {
         if (world_now == WORLD_TRACK) { render_world(WORLD_CITY); place_car(car, places[RACEWAY].x, places[RACEWAY].z, places[RACEWAY].h); }
@@ -178,7 +185,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
 #endif
         if (game.near >= 0 && p.c_right) {
             int e = places[game.near].event;
-            if (e < 0) { sound_play(SND_CHECK); then(game.near == RACEWAY ? DO_RACEWAY : DO_SHOP); }
+            if (e < 0) { sound_play(SND_CHECK); then(game.near == RACEWAY ? DO_RACEWAY : game.near == HOME ? DO_HOME : DO_SHOP); }
             else if (!game_may_enter(e)) sound_play(SND_NO);
             else { sound_play(SND_CHECK); race_event = e; then(DO_RACE); }
         }
@@ -196,6 +203,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         if (p.b || p.start) { sound_play(SND_MOVE); game.mode = G_FREE; }
         else if (p.a) { if (!game_may_enter(TRACK_EVENT + game.pick)) sound_play(SND_NO); else { sound_play(SND_CHECK); race_event = TRACK_EVENT + game.pick; then(DO_RACE); } }
         break;
+    case G_HOME: if (home_step(p, mx, my, dt)) then(DO_LEAVE_HOME); break;
     case G_SHOP: if (shop_step(p, nitrous, mx, my, dt)) then(DO_LEAVE_SHOP); break;
     case G_RACE:
         if (race.state == RACE_GRID) { int n = ceilf(-race.clock); if (n < said && n <= 3 && n > 0) { said = n; sound_play(SND_COUNT); } if (n > 3) said = 4; }
@@ -242,11 +250,12 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         }
     }
     render_holos(h, n);
-    return game.mode == G_MAP || game.mode == G_SHOP || game.mode == G_RACEWAY;
+    return game.mode == G_MAP || game.mode == G_SHOP || game.mode == G_RACEWAY || game.mode == G_HOME;
 }
 
 bool game_camera(const car_t *car, float time, camera_t *cam)
 {
+    if (game.mode == G_HOME) { home_camera(time, cam); return true; }
     if (game.mode != G_SHOP) return false;
     if (shop_tuning()) { dyno_camera(car, time, cam); return true; }
     float a = car->h + .42f + .38f * sinf(time * .3f), s = sinf(a), c = cosf(a), side = 2.5f;      /* aim beside the car: the menu is on the left */

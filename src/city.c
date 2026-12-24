@@ -46,4 +46,4 @@ static void world_load(int which, const char *file)
 }
 
 void world_use(int which) { world_now = which; city = cities[which]; streets = plans[which]; }
-void city_load(void) { world_load(WORLD_TRACK, "rom:/track.bin"); world_load(WORLD_CITY, "rom:/city.bin"); world_use(WORLD_CITY); }
+void city_load(void) { world_load(WORLD_TRACK, "rom:/track.bin"); world_load(WORLD_HALL, "rom:/hall.bin"); world_load(WORLD_CITY, "rom:/city.bin"); world_use(WORLD_CITY); }

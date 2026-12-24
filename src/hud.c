@@ -19,7 +19,7 @@ void hud_init(void)
         for (int s = 0; s < 6; s++) rdpq_font_style(f, s, &(rdpq_fontstyle_t){ .color = C[s], .outline_color = RGBA32(4, 6, 16, 255) });
         rdpq_text_register_font(F_SMALL + k, f);
     }
-    tach = sprite_load("rom:/gfx/tach.sprite"); maps[WORLD_CITY] = hud_map = sprite_load("rom:/gfx/map.sprite"); maps[WORLD_TRACK] = sprite_load("rom:/gfx/trackmap.sprite");
+    tach = sprite_load("rom:/gfx/tach.sprite"); maps[WORLD_HALL] = maps[WORLD_CITY] = hud_map = sprite_load("rom:/gfx/map.sprite"); maps[WORLD_TRACK] = sprite_load("rom:/gfx/trackmap.sprite");
 }
 
 /* Display lists that are no longer drawn are freed a few frames later, when nothing can still be reading them. (rdpq_call_deferred
