@@ -51,7 +51,7 @@ A ready-to-run ROM is in `builds/`; [CHANGELOG.md](CHANGELOG.md) says what each 
 | L | Frame counter |
 | C left | City map: pick a race or a shop and an arrow shows the way. R there opens the campaign |
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
-| Start | Pause: controls, options, back to the start, benchmark, title screen; in a race, back on the route or leave it |
+| Start | Pause: save game, controls, options, back to the start, benchmark, title screen; in a race, back on the route or leave it |
 
 YOUR GARAGE, beside the start, holds every vehicle you own: pick the one to drive there.
 
