@@ -246,6 +246,7 @@ static void race_info(void)
         if (race.trap > 0 && race.clock < race.trap_at + 2) { sprintf(b, "%d", (int)race.trap); hud_text(F_BIG, S_GREEN, ALIGN_CENTER, 160, 104, b); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 116, "KM/H THROUGH THE TRAP"); }
     }
     if (race.hold) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 100, "WAITING FOR PLAYERS");
+    else if (race.state == RACE_DONE && race.clock > p->finish + 1) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 100, "WAITING FOR THE OTHERS");
     else if (race.state == RACE_GRID) {
         int n = ceilf(-race.clock); if (n > 3) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 100, race.event == DUEL || race.event == BOSS ? e->rival[0] : e->name); else { sprintf(b, "%d", n); hud_text(F_BIG, S_GOLD, ALIGN_CENTER, 160, 104, b); }
     } else if (race.clock < 1) hud_text(F_BIG, S_GREEN, ALIGN_CENTER, 160, 104, "GO!");

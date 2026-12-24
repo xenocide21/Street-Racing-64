@@ -227,6 +227,18 @@ void game_leave_race(void) { fading = true; wait_for = game.quick ? DO_LOBBY : D
 static void then(int what) { fading = true; wait_for = what; }
 
 static bool beaten;            /* the race just won was against the boss: the story goes on after the results */
+
+/* The others' news may be on its way. In a speed trap run for money the slower ones can still score, so everybody gets to come in first, within reason. */
+static bool all_in(void)
+{
+    const float since = race.clock - race.r[0].finish;
+    if (!game.joined) return true;
+    if (since <= .5f) return false;
+    if (game.quick || !netplay.paid || EVENTS[race.event].type != RT_SPEED || since > 20) return true;
+    for (int k = 1; k < race.nr; k++) if (!race.r[k].finish) return false;
+    return true;
+}
+
 static void finish_race(void)
 {
 #ifdef ALWAYS_WIN        /* for tests */
@@ -453,7 +465,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         else if (said) { said = 0; sound_play(SND_GO); }
         if (race.passed > passed && race.passed < race.ncheck) sound_play(SND_CHECK);
         passed = race.passed;
-        if (race.state == RACE_DONE && (!game.joined || race.clock > race.r[0].finish + .5f)) finish_race();         /* the others' news may be on its way */
+        if (race.state == RACE_DONE && all_in()) finish_race();
         break;
     case G_RESULTS:
         game.shown += dt; said = 4; passed = 0; if (game.quick || game.friendly) game.place = race.r[0].place;      /* news of who was first can come late */
