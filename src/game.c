@@ -286,6 +286,9 @@ static void act(car_t *car)
     case DO_PLAY: case DO_NEW:
         if (wait_for == DO_NEW) save_new();
         begin(); front_place(car); game.online = netplay.on && netplay.mode == NM_CITY; if (game.online) place_car(car, car->x, car->z + 7 * netplay.seat, car->h);      /* one behind the other */
+#ifdef CITY_ON          /* for tests: a shared city begins in this area */
+        if (game.online) go_to(CITY_ON);
+#endif
 #ifdef CITY_AT          /* for tests: a shared city begins at this place */
         if (game.online) place_car(car, places[CITY_AT].x + 3 * netplay.seat, places[CITY_AT].z, places[CITY_AT].h);
 #endif

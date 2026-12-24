@@ -13,12 +13,15 @@ at six shops. The Expansion Pak is required. Progress is saved in the cartridge'
   title menu, or drive the campaign together in the host's city, each from their own save. Bots take the empty places.
 - **Hillside**: a bridge leads out of the city to a neighborhood with switchbacks, wide curves and narrow lanes, with its own
   races, shops and garage. Only the area you are in is in memory.
+- **Highway**: a five kilometer ring around the city, three lanes each way, with ramps, a tunnel and a stretch along the bay.
+  Two ways lead there from the city, one of them near the bridge. The airport's gate is there too, still closed.
 - **Raceway**: one circuit whose sections open and close (roundabout, hairpins, chicane, esses, hill, straights), so the
   sponsor races run on seven layouts of 1.8 to 2.4 km. Closed roads get a red holographic fence. Each sponsor pays a bonus for
   your first win.
 - **Races**: what you drive decides which are there. The street class (cars, light trucks and exotics) and the heavy class
   (SUVs and medium trucks) each have a set for tiers C, B, A and S: ten races in the city (three sprints, three circuits, two
-  drag races with manual gears, two drift runs against scores), five on the hillside and four sponsor races. That makes 152. The rivals, also those
+  drag races with manual gears, two drift runs against scores), five on the hillside, five on the
+  highway and four sponsor races. That makes 192. The rivals, also those
   in the traffic, are of the same class and tier. One of each kind is open from the start, the rest ask for rep.
 - **Campaign**: eight chapters. Each has a crew, goals that ask for a bit of everything (races, parts, looks, sound, rank) and a
   boss who turns up in the city once they are met. Sponsors offer one deal a chapter, for two to three times the prize.
@@ -80,7 +83,7 @@ graphics times are lower than a console's.
 2. Tiny3D: github.com/HailToDodongo/tiny3d (tested with commit `f81bd5b`), `make install` with the same `$N64_INST`
 3. `make`
 
-`make TRAFFIC=20` changes the number of cars about. `make assets` rebuilds the city, the hillside, the raceway, cars, textures, music and sounds from
+`make TRAFFIC=20` changes the number of cars about. `make assets` rebuilds the city, the hillside, the highway, the raceway, cars, textures, music and sounds from
 the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 
 ## Checking without a console
@@ -95,7 +98,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 - `make DEFS="-DCINE_AT=29.5"` begins the opening film there; `-DNO_FILM` goes straight to the title
 - `make DEFS="-DCHAPTER_AT=6 -DGOALS_MET=31"` starts in chapter 7 with its goals met and the boss waiting; `-DALWAYS_WIN` wins every race
 - `make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT"` starts at the first place on the map with that much money and
-  rep, in vehicle 4, and lets the computer drive it in races. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `SRAM=file` makes `run.js` keep the save between runs.
+  rep, in vehicle 4, and lets the computer drive it in races. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `-DSTART_HIGHWAY` and `-DSTART_HILLS` start in those areas, and `-DTOUR=60` stops at each of their roads for that many frames. `SRAM=file` makes `run.js` keep the save between runs.
 
 ## Where things are
 
@@ -103,7 +106,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 shots with vehicles, cues and camera splines. `game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
 rivals, `chapters.c` the campaign's chapters and bosses, `campaign.c` how far the player is, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
 the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c` is the ground and the walls,
-`track.c` the raceway's sections and layouts, `gen_hills.py` the hillside, `deck_plan.py` the bridge out of the city, and `tools/world.py` bakes them all. `streets.c`, `track.c`, `car.c`, `garage.c`,
+`track.c` the raceway's sections and layouts, `roads.c` the hillside's and the highway's roads, `gen_hills.py` the hillside, `gen_highway.py` and `highway_plan.py` the highway, `deck_plan.py` the bridge out of the city, and `tools/world.py` bakes them all. `streets.c`, `track.c`, `car.c`, `garage.c`,
 `race.c`, `chapters.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
 
 ## Notes for whoever changes the renderer

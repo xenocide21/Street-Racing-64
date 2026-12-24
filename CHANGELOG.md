@@ -3,7 +3,20 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.16.0 (2026-12-24): over the bridge, the hillside
+## 0.17.0 (2026-12-24): the highway
+
+- A third area: the HIGHWAY, a five kilometer ring around the city with three lanes each way, on-ramps and off-ramps, a tunnel
+  through the hill, a stretch along the bay, and the skyline in the middle
+- Two ways between it and the city, one close to the bridge and one on the other side of town. Look for the HIGHWAY signs at the edge
+  of the city. You keep your speed. The gate to the airport stands too, but is still closed
+- Forty new races on it, five for each class and tier: long sprints and laps around the whole ring, among fast traffic
+- Quickplay, the map and NetCart know the highway as well
+- The bridge: the rails join up at both ends, and the houses there stand on the ground
+- Fixed: a crash that could leave some builds black at the start in ares and the ares core, depending on nothing but luck
+- More memory left after the opening film
+- Older saves keep working. All players need this version
+
+## 0.16.0 (2026-12-24, e6d6ce9): over the bridge, the hillside
 
 - A second area: the HILLSIDE, a neighborhood of timbered houses with an old town in the middle, switchbacks up the slopes, wide
   curves round the outside and narrow lanes in between
