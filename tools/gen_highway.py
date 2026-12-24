@@ -220,7 +220,7 @@ for d in DECKS:
 ROW = dict(DOWNTOWN=0, BRIDGE=1, AIRPORT=2, EXIT=3)
 def panel(ch, mid, right, y, w, h, row, f=A):
     """right: to the right of whoever reads it"""
-    a, b = mid - right * w, mid + right * w; wall(ch, "signs", b, a, y, y + h, (63.5, .5, row * 16 + .5, row * 16 + 15.5), W3, 0, f=f); wall(ch, "flat", a, b, y, y + h, (0, 0, 0, 0), (40, 44, 50), 0, f=f)
+    a, b = mid - right * w, mid + right * w; wall(ch, "signs", a, b, y, y + h, (.5, 63.5, row * 16 + .5, row * 16 + 15.5), W3, 0, f=f); wall(ch, "flat", b, a, y, y + h, (0, 0, 0, 0), (40, 44, 50), 0, f=f)
 def gantry(s, way, rows):
     s = int(s) % LEN; v = -OFF * way; t = TAN[s] * way; right = np.array([-t[1], t[0]]); c = ring(s, v); ch = at(*c); g = float(height(*c)); lo, hi = c - right * (HALF + 1.7), c + right * (HALF + 3.2)
     for p in (lo, hi):

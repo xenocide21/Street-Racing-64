@@ -50,9 +50,12 @@ static void start(void)
     cam_h = car.h; cam_x = car.x; cam_z = car.z + 6;
 }
 
-#ifdef TOUR              /* for tests: with START_HILLS, stops at every road for TOUR frames */
+#ifdef TOUR              /* for tests: with START_HILLS or START_HIGHWAY, stops at every road for TOUR frames; TOUR_FROM: leaves out so many stops */
+#ifndef TOUR_FROM
+#define TOUR_FROM 0
+#endif
 #include "roads.h"
-static void tour(void) { static int n; const int k = n++ / TOUR; if (n % TOUR == 1) { const int r = k % road_count(); float x, z, h; road_at(r, road_length(r) * (k / road_count() & 1 ? .8f : .45f), road_half(r) * .4f, &x, &z, &h); place_car(&car, x, z, h); cam_h = h; } }
+static void tour(void) { static int n; const int k = n++ / TOUR + TOUR_FROM; if (n % TOUR == 1) { const int r = k % road_count(); float x, z, h; road_at(r, road_length(r) * (k / road_count() & 1 ? .8f : .45f), road_half(r) * .4f, &x, &z, &h); place_car(&car, x, z, h); cam_h = h; } }
 #endif
 static float stick(int v) { float f = v / 78.0f, a = fabsf(f); a = a < 0.09f ? 0 : (a - 0.09f) / 0.91f; a = a > 1 ? 1 : a; a = 0.45f * a + 0.55f * a * a; return f < 0 ? -a : a; }
 
