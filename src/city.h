@@ -7,7 +7,7 @@
 /* materials, in the order tools/mesh.py numbers them */
 enum { M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_WATER, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
        M_SHOPA, M_SHOPB, M_SHOPC, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_BARRIER, M_FLAT, M_TREE, M_GARAGE,
-       M_DEALER, M_BODY, M_CHROMA, M_BASSLINE,
+       M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_TRACK, M_KERB, M_STAND, M_SPONA, M_SPONB, M_SPONC,
        M_PAINT, M_WINDOW, M_PARTS, NUM_MATS };
 
 /* org[1] and flip[0], flip[1] are a plane close to the ground, height at org and slopes: reflections turn over about it. flip[2..3]: the height of the turned-over chunk */
@@ -22,13 +22,16 @@ typedef struct {
     int cw, ch, nw;             /* squares of 24 m, and words per square: */
     uint32_t *see;              /* the chunks visible from each */
 } city_t;
-extern city_t city;
+extern city_t city;             /* the world in use */
 
 #ifndef CLAMP
 #define CLAMP(v, a, b) ((v) < (a) ? (a) : (v) > (b) ? (b) : (v))
 #endif
 #define UNITS 16.0f             /* world units per metre */
 
-void city_load(void);
+void city_load(void);           /* both worlds; the city is in use after it */
+enum { WORLD_CITY, WORLD_TRACK, WORLDS };
+extern int world_now;
+void world_use(int which);      /* swaps `city` and `streets`; the renderer has render_world for its part */
 void pack_load(pack_t *p, const uint32_t *file, const uint32_t *off);
 #endif

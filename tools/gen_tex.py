@@ -321,3 +321,26 @@ def i_brush(d, P): d.rounded_rectangle([c for p in P([(4, 3), (26, 12)]) for c i
 def i_speaker(d, P): d.rounded_rectangle([c for p in P([(7, 1), (25, 31)]) for c in p], 2 * K, fill=255); [d.ellipse([c for p in P([(16 - r, y - r), (16 + r, y + r)]) for c in p], fill=30, outline=190, width=K) for y, r in ((8, 3.6), (20.5, 7))]
 def i_wing(d, P): d.polygon(P([(1, 6), (31, 6), (31, 12), (1, 12)]), fill=255); [d.polygon(P([(x, 12), (x + 4, 12), (x + 5, 25), (x + 1, 25)]), fill=190) for x in (7, 20)]; d.rounded_rectangle([c for p in P([(2, 25), (30, 30)]) for c in p], 2 * K, fill=255)
 sheet("icons2", (i_loop, i_tree, i_slide, i_duel)); sheet("icons3", (i_car, i_brush, i_speaker, i_wing))
+
+# ---------------------------------------------------------------- the raceway
+g = 112 + 26 * (tnoise(32, 32, 4, 91) - .5) + rng.normal(0, 9, (32, 32))
+save("track.i8", Image.fromarray(np.clip(g, 0, 255).astype(np.uint8), "L"))
+g = np.zeros((64, 32, 3)); g[:16, :16] = (216, 40, 36); g[:16, 16:] = (238, 238, 240); g[16:32] = (226, 226, 230); g[32:] = (24, 24, 28); g[32:, :16] = (236, 236, 238); g[40:48] = g[40:48, ::-1]; g[56:] = g[56:, ::-1]
+g[14:16] *= .7; g[:2] *= .85; save("kerb.ci4", quant(Image.fromarray(np.clip(g + rng.normal(0, 5, (64, 32, 1)), 0, 255).astype(np.uint8)), 16))
+im = Image.new("RGB", (64, 32), (30, 32, 46)); d = ImageDraw.Draw(im)         # a crowd: two rows of heads and shirts
+for row in (0, 1):
+    y = 16 * row; d.rectangle([0, y + 13, 63, y + 15], fill=(74, 78, 100))
+    for x in range(0, 64, 5):
+        if rng.random() < .12: continue
+        c = [(220, 60, 60), (240, 200, 60), (70, 130, 230), (235, 235, 240), (60, 180, 110), (200, 90, 200), (60, 62, 80)][rng.integers(7)]; o = int(rng.integers(0, 3)); s = [(236, 190, 150), (190, 130, 90), (120, 80, 60)][rng.integers(3)]
+        d.rectangle([x, y + 6 + o, x + 3, y + 13], fill=c); d.rectangle([x + 1, y + 2 + o, x + 2, y + 5 + o], fill=s)
+        if rng.random() < .3: d.rectangle([x, y + 1 + o, x, y + 7 + o], fill=c)
+save("stand.ci8", im.quantize(120, dither=0).convert("RGB"))
+def banners(name, rows):
+    K = 8; im = Image.new("RGB", (64 * K, 32 * K)); d = ImageDraw.Draw(im)
+    for n, (s, bg, ink, bar) in enumerate(rows):
+        y = 16 * n * K; d.rectangle([0, y, 64 * K, y + 16 * K], fill=bg); d.polygon([(0, y), (9 * K, y), (5 * K, y + 16 * K), (0, y + 16 * K)], fill=bar); d.rectangle([0, y + 14 * K, 64 * K, y + 16 * K - 1], fill=bar); text(d, (10 * K, y + 2 * K, 62 * K, y + 13 * K), s, ink, 100)
+    save(name + ".ci8", im.resize((64, 32), Image.LANCZOS).quantize(200, dither=0).convert("RGB"))
+banners("spona", [("BRISKO", (226, 30, 48), (255, 255, 255), (255, 210, 60)), ("KUROGAI", (250, 208, 40), (20, 20, 26), (20, 20, 26))])
+banners("sponb", [("OKTANIA", (20, 120, 70), (255, 255, 255), (250, 240, 90)), ("ZENKA", (40, 24, 90), (120, 240, 255), (255, 70, 190))])
+banners("sponc", [("GRIPWORKS", (24, 26, 34), (255, 130, 30), (255, 130, 30)), ("NITRONIX", (24, 90, 220), (255, 255, 255), (160, 230, 255))])

@@ -8,10 +8,11 @@
 #include "shop.h"
 #include "render.h"
 
-typedef enum { G_FREE, G_MAP, G_SHOP, G_RACE, G_RESULTS } gmode_t;
+typedef enum { G_FREE, G_MAP, G_SHOP, G_RACE, G_RESULTS, G_RACEWAY } gmode_t;
 
-typedef struct { const char *name, *what; int icon, event, shop; float x, z, h; color_t color; } place_t;     /* event: -1 for a shop */
-#define NUM_PLACES (NUM_EVENTS + NUM_SHOPS)
+typedef struct { const char *name, *what; int icon, event, shop; float x, z, h; color_t color; } place_t;     /* event: -1 for a shop or the raceway */
+#define NUM_PLACES (CITY_EVENTS + NUM_SHOPS + 1)
+#define RACEWAY (NUM_PLACES - 1)
 extern place_t places[NUM_PLACES];
 
 typedef struct {
@@ -23,7 +24,8 @@ typedef struct {
     bool duel;                  /* a rival is near enough to challenge */
     float fade;                 /* 1 is black */
     carspec_t spec;             /* the player's car */
-    int prize, rep, place; bool best; float shown;                /* results; seconds they have been up */
+    int pick;                   /* in the raceway's list */
+    int prize, bonus, rep, place; bool best; float shown;                /* results; seconds they have been up */
     bool arrow; float aim;      /* the way to go: an angle from the car's nose, left is positive */
     bool saved;                 /* the last save worked */
     char note[56]; float note_t;        /* news for the player, and how long it stays */

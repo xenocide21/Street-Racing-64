@@ -8,9 +8,12 @@
 #include "garage.h"
 
 #define RACERS     4
-#define NUM_EVENTS 12
-#define DUEL       NUM_EVENTS           /* the event made up when a rival is challenged in traffic */
-#define PATH_MAX_  1000
+#define CITY_EVENTS 12
+#define DUEL        CITY_EVENTS         /* the event made up when a rival is challenged in traffic */
+#define TRACK_EVENT (DUEL + 1)          /* the first of the sponsors' races at the raceway */
+#define TRACK_EVENTS 8
+#define NUM_EVENTS  (TRACK_EVENT + TRACK_EVENTS)
+#define PATH_MAX_  2000
 #define PATH_STEP  4.0f         /* metres between points of a route */
 
 typedef enum { RT_SPRINT, RT_CIRCUIT, RT_DRAG, RT_DRIFT, RT_DUEL, NUM_RACE_TYPES } race_type_t;
@@ -23,11 +26,13 @@ typedef struct {
     int need, rep;                      /* rep needed to enter; rep for a win */
     uint8_t veh[RACERS - 1];            /* what the rivals drive */
     int laps, target[RACERS - 1];       /* of a circuit; the rivals' scores in a drift event */
+    int layout, bonus;                  /* at the raceway: which way round it goes (track.h), and what the sponsor adds for the first win */
 } event_t;
-extern event_t EVENTS[NUM_EVENTS + 1];
+extern event_t EVENTS[NUM_EVENTS];
 
-#define CHECKS 16
+#define CHECKS 20
 #define DRIFT_TIME 80.0f        /* seconds a drift run may take */
+#define DRIFT_TIME_TRACK 150.0f
 typedef struct { float at, x, z, h, half; } gate_t;       /* a line across the road; half its width */
 
 typedef enum { RACE_OFF, RACE_GRID, RACE_ON, RACE_DONE } race_state_t;
@@ -46,8 +51,9 @@ typedef struct {
     float clock;                /* below zero: the countdown */
     int n; float x[PATH_MAX_], z[PATH_MAX_], h[PATH_MAX_];      /* the route */
     float line, end;            /* start and finish, in metres along it */
-    int nturn; struct { float at, x, z, in, out, half; } turn[24];     /* sharp corners, for the arrows */
+    int nturn; struct { float at, x, z, in, out, half; } turn[48];     /* sharp corners, for the arrows */
     int ncheck, passed; gate_t check[CHECKS];                   /* checkpoints; the last is the finish */
+    int nfence; gate_t fence[12];       /* across the sections of the raceway that are closed */
     racer_t r[RACERS];
     bool wrong_way;
     int lap; float lap_len;     /* counts from 1 */
@@ -58,6 +64,8 @@ extern race_t race;
 /* where to line up for an event, and facing which way */
 void race_start_spot(int event, float *x, float *z, float *h);
 void race_begin(int event, car_t *player, const carspec_t *spec);
+/* moves the whole field this many metres down the route and lets it go (the benchmark starts at the worst place) */
+void race_skip(float by);
 void race_quit(void);
 /* one frame: works out places and drives the rivals (the caller moves the player's car). Obstacles are other traffic. */
 void race_step(float dt, const float (*obstacle)[2], int nobstacle);

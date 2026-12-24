@@ -34,7 +34,7 @@ ground_t city_surface(float x, float z)
     float a = (1 - u) * (1 - v), b = u * (1 - v), c = (1 - u) * v, d = u * v;
     #define GX(p) ((p)[1] - (p)[-1])
     #define GZ(p) ((p)[w] - (p)[-w])
-    return (ground_t){ (h[0] * a + h[1] * b + h[w] * c + h[w + 1] * d) * (1 / 128.0f) + (city_ground(x, z) ? 0.125f : 0),
+    return (ground_t){ (h[0] * a + h[1] * b + h[w] * c + h[w + 1] * d) * (1 / 128.0f) + (!streets.wall && city_ground(x, z) ? 0.125f : 0),
                        (GX(h) * a + GX(h + 1) * b + GX(h + w) * c + GX(h + w + 1) * d) * (1 / 2048.0f),
                        (GZ(h) * a + GZ(h + 1) * b + GZ(h + w) * c + GZ(h + w + 1) * d) * (1 / 2048.0f) };
 }

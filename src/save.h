@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include "garage.h"
 
-#define MAX_EVENTS 16
+#define MAX_EVENTS 13            /* the city's, and the duel's unused place; the raceway's are kept apart */
 #define MAX_RIDES  12
 
 typedef struct {
@@ -14,12 +14,15 @@ typedef struct {
     uint8_t cur, radio; uint16_t rewards;                       /* which vehicle; the stereo is on; milestones paid out, one bit each */
     float rank;                                                 /* 0..100: how well races go, the newest counting most */
     ride_t ride[MAX_RIDES];
-    float best[MAX_EVENTS]; uint8_t place[MAX_EVENTS];          /* best time (or drift score) and place, 0 for never */
-    uint8_t spare[76];                                          /* for later steps; zero */
+    float best[16]; uint8_t place[16];          /* best time (or drift score) and place, 0 for never */
+    float tbest[8]; uint8_t tplace[8];                          /* the same for the raceway */
+    uint8_t spare[36];                                          /* for later steps; zero */
     uint32_t sum;
 } profile_t;
 _Static_assert(sizeof(ride_t) == 24 && sizeof(profile_t) == 480, "the save's layout changed: raise SAVE_VERSION");
 extern profile_t me;
+static inline float *best_of(int event) { return event < MAX_EVENTS ? &me.best[event] : &me.tbest[event - MAX_EVENTS]; }
+static inline uint8_t *place_of(int event) { return event < MAX_EVENTS ? &me.place[event] : &me.tplace[event - MAX_EVENTS]; }
 
 bool save_load(void);       /* false: a new game */
 bool save_store(void);      /* false: this cartridge has nowhere to save */

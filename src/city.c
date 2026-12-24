@@ -28,16 +28,22 @@ void pack_load(pack_t *p, const uint32_t *f, const uint32_t *off)
     }
 }
 
-void city_load(void)
+static city_t cities[WORLDS]; static streets_t plans[WORLDS];
+int world_now;
+
+static void world_load(int which, const char *file)
 {
-    uint32_t *f = asset_load("rom:/city.bin", NULL);
+    uint32_t *f = asset_load(file, NULL);
     const char *base = (const char *)f; const float *corner = (const float *)f + 22;
-    assertf(f[0] == 0x53523144, "bad city file");
+    assertf(f[0] == 0x53523144, "bad world file");
     const uint32_t *off = f + 24;
     streets = (streets_t){ .x0 = corner[0], .z0 = corner[1], .nrect = f[10], .ncirc = f[11], .qw = f[12], .qh = f[13], .gw = f[14], .gh = f[15], .nx = f[16], .nz = f[17], .hw = f[18], .hh = f[19], .ww = f[20], .wh = f[21],
         .rect = (float *)(base + off[7]), .circ = (float *)(base + off[8]), .qstart = (uint16_t *)(base + off[9]), .qlist = (uint16_t *)(base + off[10]), .raised = (uint8_t *)(base + off[11]),
         .xs = (float *)(base + off[12]), .zs = (float *)(base + off[12]) + f[16], .ht = (int16_t *)(base + off[13]), .wall = f[20] ? (int8_t *)(base + off[14]) : NULL };
     city = (city_t){ .cw = f[7], .ch = f[8], .nw = f[9], .see = (uint32_t *)(base + off[6]), .glow = (glow_t *)(base + off[5]), .foot = malloc(f[6] * sizeof(float)) };
     for (unsigned k = 0; k < f[6]; k++) city.foot[k] = city_height(city.glow[k].x, city.glow[k].z);
-    pack_load(&city.p, f, off);
+    pack_load(&city.p, f, off); cities[which] = city; plans[which] = streets;
 }
+
+void world_use(int which) { world_now = which; city = cities[which]; streets = plans[which]; }
+void city_load(void) { world_load(WORLD_TRACK, "rom:/track.bin"); world_load(WORLD_CITY, "rom:/city.bin"); world_use(WORLD_CITY); }

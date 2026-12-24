@@ -2,11 +2,12 @@
 #include <string.h>
 #include "race.h"
 #include "streets.h"
+#include "track.h"
 
 #define G 9.81f
 #define PI 3.14159265f
 
-event_t EVENTS[NUM_EVENTS + 1] = {      /* saved by number: only add at the end */
+event_t EVENTS[NUM_EVENTS] = {      /* saved by number: only add at the end */
     { "DOWNTOWN DASH",  { "VEGA", "ROOK", "DELTA" },   RT_SPRINT,  CLASS_STREET, 5, { { 3, 4 }, { 3, 2 }, { 1, 2 }, { 1, 5 }, { 4, 5 } }, 1500, 0.00f, 0, 20, { V_TENSHI, V_TENSHI, V_TENSHI } },
     { "RING RUNNER",    { "NOVA", "KNOX", "SABLE" },   RT_SPRINT,  CLASS_STREET, 4, { { 0, 5 }, { 0, 0 }, { 6, 0 }, { 6, 4 } }, 3000, 0.34f, 40, 35, { V_NORDEN, V_ESTATE, V_TENSHI } },
     { "NEON ZIGZAG",    { "JINX", "ONYX", "BLAZE" },   RT_SPRINT,  CLASS_STREET, 7, { { 5, 5 }, { 5, 4 }, { 3, 4 }, { 3, 2 }, { 2, 2 }, { 2, 1 }, { 5, 1 } }, 6000, 0.70f, 150, 60, { V_TENSHI, V_NORDEN, V_RANCHER } },
@@ -15,11 +16,19 @@ event_t EVENTS[NUM_EVENTS + 1] = {      /* saved by number: only add at the end 
     { "AVENUE QUARTER", { "BOLT", "TORCH", "HEX" },    RT_DRAG,    CLASS_STREET, 2, { { 3, 6 }, { 3, 0 } }, 1200, 0.02f, 10, 20, { V_TENSHI, V_NORDEN, V_TENSHI } },
     { "TOP END",        { "VAPOR", "GHOST", "ZERO" },   RT_DRAG,    CLASS_STREET, 2, { { 0, 3 }, { 6, 3 } }, 5000, 0.12f, 130, 50, { V_OUTLAW, V_RONIN, V_OUTLAW } },
     { "HARBOUR SLIDE",  { "KIRA", "TAO", "LUX" },      RT_DRIFT,   CLASS_ANY,    8, { { 4, 6 }, { 2, 6 }, { 2, 5 }, { 1, 5 }, { 1, 4 }, { 3, 4 }, { 3, 3 }, { 1, 3 } }, 1800, 0.10f, 15, 25, { 0 }, 0, { 1900, 1200, 600 } },
-    { "NEON SLIDE",     { "KIRA", "SAGE", "MIKO" },    RT_DRIFT,   CLASS_ANY,    8, { { 4, 3 }, { 4, 4 }, { 5, 4 }, { 5, 3 }, { 3, 3 }, { 3, 2 }, { 4, 2 }, { 4, 0 } }, 4800, 0.55f, 110, 50, { 0 }, 0, { 2400, 1600, 800 } },
+    { "NEON SLIDE",     { "KIRA", "SAGE", "MIKO" },    RT_DRIFT,   CLASS_ANY,    8, { { 4, 3 }, { 4, 4 }, { 5, 4 }, { 5, 3 }, { 3, 3 }, { 3, 2 }, { 4, 2 }, { 4, 0 } }, 4800, 0.55f, 110, 50, { 0 }, 0, { 1700, 1100, 600 } },
     { "HEAVY HAUL",     { "TANK", "OAK", "BRICK" },    RT_SPRINT,  CLASS_HEAVY,  4, { { 5, 2 }, { 5, 0 }, { 2, 0 }, { 2, 3 } }, 3200, 0.12f, 20, 35, { V_PARCEL, V_TERRANE, V_PARCEL } },
     { "BIG RIG RING",   { "MASON", "GRIT", "STONE" },   RT_CIRCUIT, CLASS_HEAVY,  4, { { 0, 1 }, { 0, 4 }, { 2, 4 }, { 2, 1 } }, 5500, 0.40f, 90, 50, { V_TERRANE, V_HAULMASTER, V_WASP }, 2 },
     { "TONNAGE",        { "ANVIL", "DOZER", "TITAN" }, RT_DRAG,    CLASS_HEAVY,  2, { { 6, 3 }, { 0, 3 } }, 2800, 0.08f, 50, 35, { V_TERRANE, V_HAULMASTER, V_PARCEL } },
     { "STREET DUEL",    { "RIVAL", "", "" },           RT_DUEL,    CLASS_ANY },
+    { "BRISKO COLA CUP",     { "COLT", "IVY", "RUSH" },      RT_CIRCUIT, CLASS_STREET, .prize = 3500,  .level = 0.15f, .need = 30,  .rep = 35,  .veh = { V_TENSHI, V_NORDEN, V_ESTATE },   .laps = 2, .layout = LAYOUT_CLUB,       .bonus = 3000 },
+    { "KUROGAI TIRE SLIDE",  { "KIRA", "TAO", "MIKO" },      RT_DRIFT,   CLASS_ANY,    .prize = 4500,  .level = 0.30f, .need = 60,  .rep = 40,  .laps = 1, .target = { 4200, 3000, 1800 }, .layout = LAYOUT_SWITCHBACK, .bonus = 4000 },
+    { "OKTANIA TRUCK TROPHY", { "TANK", "GRIT", "TITAN" },   RT_CIRCUIT, CLASS_HEAVY,  .prize = 6000,  .level = 0.25f, .need = 80,  .rep = 45,  .veh = { V_PARCEL, V_TERRANE, V_HAULMASTER }, .laps = 2, .layout = LAYOUT_CLUB_BACK, .bonus = 5000 },
+    { "ZENKA AUDIO NIGHT",   { "NOVA", "ECHO", "SABLE" },    RT_CIRCUIT, CLASS_STREET, .prize = 7000,  .level = 0.45f, .need = 110, .rep = 50,  .veh = { V_NORDEN, V_TENSHI, V_RANCHER },  .laps = 2, .layout = LAYOUT_HILL,       .bonus = 6000 },
+    { "GRIPWORKS CHALLENGE", { "JINX", "BLAZE", "PIKE" },    RT_CIRCUIT, CLASS_STREET, .prize = 8500,  .level = 0.65f, .need = 150, .rep = 60,  .veh = { V_TENSHI, V_NORDEN, V_ESTATE },   .laps = 2, .layout = LAYOUT_SWITCHBACK, .bonus = 8000 },
+    { "NITRONIX 200",        { "GHOST", "VAPOR", "RAZOR" },  RT_CIRCUIT, CLASS_STREET, .prize = 11000, .level = 0.30f, .need = 200, .rep = 70,  .veh = { V_OUTLAW, V_OUTLAW, V_RONIN },    .laps = 2, .layout = LAYOUT_HILL_BACK,  .bonus = 10000 },
+    { "GALLUCCI TROPHY",     { "ENZA", "MARCO", "LUCA" },    RT_CIRCUIT, CLASS_STREET, .prize = 15000, .level = 0.50f, .need = 260, .rep = 85,  .veh = { V_RONIN, V_OUTLAW, V_RONIN },     .laps = 2, .layout = LAYOUT_TOUR,       .bonus = 15000 },
+    { "RACEWAY GRAND PRIX",  { "ACE", "ZERO", "DUKE" },      RT_CIRCUIT, CLASS_STREET, .prize = 20000, .level = 0.80f, .need = 320, .rep = 100, .veh = { V_RONIN, V_RONIN, V_OUTLAW },     .laps = 2, .layout = LAYOUT_GRAND_PRIX, .bonus = 25000 },
 };
 race_t race;
 static car_t rival[RACERS - 1];
@@ -39,6 +48,7 @@ static void ends(const event_t *e, float *ax, float *az, float *dx, float *dz)
 #define LINE_AT 28.0f           /* the start line, this far into the route: the grid lines up behind it */
 void race_start_spot(int event, float *x, float *z, float *h)
 {
+    if (EVENTS[event].layout) { float s = LAYOUTS[EVENTS[event].layout].part[0] < 0 ? -1 : 1; *x = TRACK_LINE_X - s * 8; *z = TRACK_LINE_Z; *h = s * PI / 2; return; }
     float ax, az, dx, dz; ends(&EVENTS[event], &ax, &az, &dx, &dz);
     *x = ax + dx * (LINE_AT - 8); *z = az + dz * (LINE_AT - 8); *h = atan2f(dx, dz);
 }
@@ -60,6 +70,7 @@ static void straight(float x0, float z0, float x1, float z1)
 
 /* The line a driver takes: in from the outside of the road, clip the inside corner, out to the outside.
    For half widths a and b, 3 m from the kerb and 2.6 m from the corner, one circle does all three. */
+static void gates(const event_t *e);
 static void build(const event_t *e)
 {
     /* a circuit is driven as one long route: its corners once a lap, then on past the line */
@@ -96,14 +107,71 @@ static void build(const event_t *e)
         for (int k = race.n - 80; k < race.n; k++) { float qx = race.x[k] - race.x[line], qz = race.z[k] - race.z[line], d = qx * qx + qz * qz; if (d < bd) { bd = d; best = k; } }
         race.end = best * PATH_STEP; race.lap_len = (race.end - race.line) / e->laps;
     }
+    gates(e);
+}
+
+/* the raceway: its sections one after another, once a lap, and then the shortest way through them that stays on the road */
+static void build_track(const event_t *e)
+{
+    static float mx[PATH_MAX_], mz[PATH_MAX_]; const signed char *part = LAYOUTS[e->layout].part; const int laps = e->laps ? e->laps : 1;
+    race.n = race.nturn = race.nfence = 0; left = 0;
+    float px = 0, pz = 0, skip = 0, lap = 0, last = 0, from = 0; bool first = true;
+    for (int l = 0; l <= laps; l++) for (int s = 0; s < 14 && part[s]; s++) {
+        int id = (part[s] < 0 ? -part[s] : part[s]) - 1, n = track_points(id);
+        if (l == laps && s) break;                          /* and on past the line */
+        for (int k = 0; k < n; k++) {
+            float x, z; track_point(id, part[s] < 0 ? n - 1 - k : k, &x, &z);
+            if (first) { px = x; pz = z; first = false; from = x; skip = fabsf(TRACK_LINE_X - x) - LINE_AT; continue; }
+            float d = sqrtf((x - px) * (x - px) + (z - pz) * (z - pz)); if (l == 0) lap += d;
+            if (skip > 0) { if (d < skip) { skip -= d; px = x; pz = z; continue; } px += (x - px) * skip / d; pz += (z - pz) * skip / d; skip = 0; }
+            if (l == laps) { last += d; if (last > fabsf(TRACK_LINE_X - from) + 70) break; }
+            straight(px, pz, x, z); px = x; pz = z;
+        }
+    }
+    /* from the last section back to the first there is no gap, but its length counts */
+    memcpy(mx, race.x, sizeof mx); memcpy(mz, race.z, sizeof mz);
+    for (int pass = 0; pass < 36; pass++) {
+        int w = pass < 12 ? 6 : pass < 24 ? 3 : 1;
+        for (int k = w; k < race.n - w; k++) {
+            float x = .4f * race.x[k] + .3f * (race.x[k - w] + race.x[k + w]) - mx[k], z = .4f * race.z[k] + .3f * (race.z[k - w] + race.z[k + w]) - mz[k], d = x * x + z * z;
+            if (d > 4.3f * 4.3f) { d = 4.3f / sqrtf(d); x *= d; z *= d; }
+            race.x[k] = mx[k] + x; race.z[k] = mz[k] + z;
+        }
+    }
+    for (int k = 0; k < race.n; k++) { int a = k > 0 ? k - 1 : 0, b = k < race.n - 1 ? k + 1 : k; race.h[k] = atan2f(race.x[b] - race.x[a], race.z[b] - race.z[a]); }
+    race.line = LINE_AT; race.lap_len = lap; race.end = LINE_AT + laps * lap; if (race.end > (race.n - 12) * PATH_STEP) race.end = (race.n - 12) * PATH_STEP;
+    /* corners worth an arrow: where the road turns by more than about 50 degrees */
+    for (int k = 3; k < race.n - 6; k++) {
+        #define BEND(q) wrap(race.h[(q) + 2] - race.h[(q) - 2])
+        if (fabsf(BEND(k)) < .22f) continue;
+        int a = k; float sum = 0, way = BEND(k); while (k < race.n - 6 && BEND(k) * way > 0 && fabsf(BEND(k)) > .15f) { sum += BEND(k) / 4; k++; }
+        if (fabsf(sum) < .85f || race.nturn >= 48) continue;
+        int m = (a + k) / 2; race.turn[race.nturn].x = mx[m]; race.turn[race.nturn].z = mz[m]; race.turn[race.nturn].in = race.h[a] + sum * .25f; race.turn[race.nturn].out = race.h[k]; race.turn[race.nturn].half = 7; race.turn[race.nturn++].at = k * PATH_STEP;
+    }
+    /* closed sections: a fence at each end, as soon as it is clear of the road in use */
+    for (int s = 0; s < track_sections(); s++) if (!track_uses(e->layout, s)) for (int end = 0; end < 2; end++) {
+        int n = track_points(s);
+        for (int k = 1; k < n / 2 + 1; k++) {
+            float x, z, x2, z2, near = 1e9f; track_point(s, end ? n - 1 - k : k, &x, &z); track_point(s, end ? n - k : k - 1, &x2, &z2);
+            for (int q = 0; q < race.n && q < lap / PATH_STEP + 8; q++) { float dx = mx[q] - x, dz = mz[q] - z; near = fminf(near, dx * dx + dz * dz); }
+            if (near < 14.5f * 14.5f) continue;
+            if (race.nfence < 12) race.fence[race.nfence++] = (gate_t){ 0, x, z, atan2f(x - x2, z - z2), 8 };
+            break;
+        }
+    }
+    gates(e);
+}
+
+static void gates(const event_t *e)
+{
     static const int EACH[NUM_RACE_TYPES] = { 5, 4, 1, 4, 4 }; int want = EACH[e->type] * (e->type == RT_CIRCUIT ? e->laps : 1); if (want > CHECKS) want = CHECKS;
     race.ncheck = 0;            /* some on the way, moved on to where the road is straight, and the finish */
     for (int c = 1; c <= want; c++) {
         int k = (race.line + (race.end - race.line) * c / want) / PATH_STEP;
-        while (c < want && k < race.n - 20 && (fabsf(sinf(2 * race.h[k])) > 0.12f || fabsf(sinf(2 * race.h[k + 4])) > 0.12f)) k++;
-        gate_t *g = &race.check[race.ncheck++]; float qx = cosf(race.h[k]), qz = -sinf(race.h[k]), a = 0, b = 0;
-        while (a < 13 && city_ground(race.x[k] + qx * a, race.z[k] + qz * a) == 0) a += 0.5f;
-        while (b < 13 && city_ground(race.x[k] - qx * b, race.z[k] - qz * b) == 0) b += 0.5f;
+        while (c < want && k < race.n - 20 && (e->layout ? fabsf(wrap(race.h[k + 4] - race.h[k - 2])) > 0.16f : fabsf(sinf(2 * race.h[k])) > 0.12f || fabsf(sinf(2 * race.h[k + 4])) > 0.12f)) k++;
+        gate_t *g = &race.check[race.ncheck++]; float qx = cosf(race.h[k]), qz = -sinf(race.h[k]), a = 0, b = 0; const float most = e->layout ? 9 : 13;
+        while (a < most && city_ground(race.x[k] + qx * a, race.z[k] + qz * a) == 0) a += 0.5f;
+        while (b < most && city_ground(race.x[k] - qx * b, race.z[k] - qz * b) == 0) b += 0.5f;
         *g = (gate_t){ k * PATH_STEP, race.x[k] + qx * (a - b) / 2, race.z[k] + qz * (a - b) / 2, race.h[k], (a + b) / 2 };
     }
 }
@@ -218,7 +286,7 @@ void race_duel(const car_t *c, int cls, float level, unsigned seed)
 
 void race_begin(int event, car_t *player, const carspec_t *spec)
 {
-    const event_t *e = &EVENTS[event]; race.event = event; build(e);
+    const event_t *e = &EVENTS[event]; race.event = event; race.nfence = 0; if (e->layout) build_track(e); else build(e);
     race.nr = e->type == RT_DRIFT ? 1 : e->type == RT_DUEL ? 2 : RACERS;
     race.lap = 1; race.score = race.banked = race.chain = 0; race.lost = false;
     static const float LANE[RACERS] = { -2.6f, 2.4f, -2.2f, 2.8f }, STRIP[RACERS] = { -2.7f, 2.7f, -7.6f, 7.6f };
@@ -236,6 +304,16 @@ void race_begin(int event, car_t *player, const carspec_t *spec)
         speeds(k);
     }
     race.state = RACE_GRID; race.clock = -4.2f; race.wrong_way = false; race.passed = 0;
+}
+
+void race_skip(float by)
+{
+    for (int k = 0; k < race.nr; k++) {
+        racer_t *r = &race.r[k]; float x, z, h; r->at += by; race_point(r->at, &x, &z, &h); place_car(r->c, x, z, h);
+        r->c->speed = 18; r->c->vx = sinf(h) * 18; r->c->vz = cosf(h) * 18; r->c->gear = 2;
+    }
+    while (race.passed < race.ncheck && race.r[0].at >= race.check[race.passed].at) race.passed++;
+    race.clock = -0.05f;
 }
 
 void race_quit(void) { race.state = RACE_OFF; }
@@ -259,14 +337,14 @@ void race_step(float dt, const float (*ob)[2], int nob)
         }
     }
     racer_t *p = &race.r[0];
-    race.lap = e->type == RT_CIRCUIT ? clampf(1 + (p->at - race.line) / race.lap_len, 1, e->laps) : 1;
+    race.lap = e->type == RT_CIRCUIT && race.lap_len > 0 ? clampf(1 + (p->at - race.line) / race.lap_len, 1, e->laps) : 1;
     if (e->type == RT_DRIFT && race.state == RACE_ON) {
         /* a slide counts once it has ended well; a wall takes it away */
         float now = p->c->drift_score; race.lost = p->c->lost; p->c->lost = false; if (race.lost) race.chain = 0;
         if (now > 0 && p->c->drift_end > 1.4f) { race.banked += now; p->c->drift_score = p->c->drift_time = now = race.chain = 0; }
         if (now < race.chain) { race.banked += race.chain; race.chain = 0; }
         race.chain = now; race.score = race.banked + now;
-        if (race.clock >= DRIFT_TIME && !p->finish) p->finish = race.clock;
+        if (race.clock >= (e->layout ? DRIFT_TIME_TRACK : DRIFT_TIME) && !p->finish) p->finish = race.clock;
         p->place = 1; for (int k = 0; k < RACERS - 1; k++) p->place += race.score < e->target[k];
     }
     if (p->finish && race.state == RACE_ON) race.state = RACE_DONE;

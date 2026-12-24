@@ -1,5 +1,5 @@
 /* Runs whole races on a PC, with a rival's brain in the player's seat, and prints how they go.
- *   cc -O2 -Isrc tools/racesim.c src/race.c src/streets.c src/car.c src/garage.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin */
+ *   cc -O2 -Isrc tools/racesim.c src/race.c src/streets.c src/track.c src/car.c src/garage.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,22 +12,30 @@ static uint32_t u32(size_t o) { return file[o] << 24 | file[o + 1] << 16 | file[
 static float *floats(size_t o, int n) { uint32_t *v = malloc(n * 4); for (int k = 0; k < n; k++) v[k] = u32(o + k * 4); return (float *)v; }
 static uint16_t *shorts(size_t o, int n) { uint16_t *v = malloc(n * 2); for (int k = 0; k < n; k++) v[k] = file[o + k * 2] << 8 | file[o + k * 2 + 1]; return v; }
 
-int main(int argc, char **argv)
+static streets_t load(const char *name)
 {
-    FILE *f = fopen(argv[1], "rb"); if (!f) return 1;
-    file = malloc(4 << 20); size_t len = fread(file, 1, 4 << 20, f); fclose(f);
+    streets_t plan, *s = &plan; FILE *f = fopen(name, "rb"); if (!f) exit(1);
+    file = malloc(4 << 20); if (!fread(file, 1, 4 << 20, f)) exit(1); fclose(f);
     for (int k = 0; k < 40; k++) head[k] = u32(k * 4);
-    const uint32_t *h = head, *off = head + 24; streets_t *s = &streets;
-    s->nrect = h[10]; s->ncirc = h[11]; s->qw = h[12]; s->qh = h[13]; s->gw = h[14]; s->gh = h[15]; s->nx = h[16]; s->nz = h[17];
+    const uint32_t *h = head, *off = head + 24;
+    s->nrect = h[10]; s->ncirc = h[11]; s->qw = h[12]; s->qh = h[13]; s->gw = h[14]; s->gh = h[15]; s->nx = h[16]; s->nz = h[17]; s->hw = h[18]; s->hh = h[19]; s->ww = h[20]; s->wh = h[21];
     memcpy(&s->x0, &h[22], 4); memcpy(&s->z0, &h[23], 4);
     s->rect = floats(off[7], s->nrect * 4); s->circ = floats(off[8], s->ncirc * 3); s->qstart = shorts(off[9], s->qw * s->qh + 1);
-    s->qlist = shorts(off[10], s->qstart[s->qw * s->qh]); s->raised = file + off[11]; s->xs = floats(off[12], s->nx + s->nz); s->zs = s->xs + s->nx; s->hw = h[18]; s->hh = h[19]; s->ht = (int16_t *)shorts(off[13], s->hw * s->hh); (void)len;
+    s->qlist = shorts(off[10], s->qstart[s->qw * s->qh]); s->raised = file + off[11]; s->xs = floats(off[12], s->nx + s->nz); s->zs = s->xs + s->nx;
+    s->ht = (int16_t *)shorts(off[13], s->hw * s->hh); s->wall = s->ww ? (int8_t *)file + off[14] : NULL;
+    return plan;
+}
+
+int main(int argc, char **argv)
+{
+    const streets_t city = load(argv[1]), track = load(argv[2]); argc--; argv++;
     int path = argc > 2 && atoi(argv[2]);
-    for (int e = 0; e < NUM_EVENTS; e++) for (int up = 0; up <= 3; up++) {
-        static car_t me; int v = argc > 3 ? atoi(argv[3]) : EVENTS[e].cls == CLASS_HEAVY ? V_PARCEL : EVENTS[e].need > 120 && e != 2 ? V_OUTLAW : V_TENSHI; if (!(EVENTS[e].cls & VEHICLES[v].cls)) continue; carspec_t spec = level_spec(v, up / 3.0f, 0);
+    for (int e = argc > 4 ? atoi(argv[4]) : 0; e < NUM_EVENTS; e++) for (int up = 0; up <= 3 && e != DUEL; up++) {
+        streets = EVENTS[e].layout ? track : city;
+        static car_t me; int v = argc > 3 ? atoi(argv[3]) : EVENTS[e].cls == CLASS_HEAVY ? V_PARCEL : EVENTS[e].need > 120 && e != 2 && EVENTS[e].veh[0] != V_TENSHI ? V_OUTLAW : V_TENSHI; if (!(EVENTS[e].cls & VEHICLES[v].cls)) continue; carspec_t spec = level_spec(v, up / 3.0f, 0);
         race_begin(e, &me, &spec); int hits[RACERS] = { 0 }, backs[RACERS] = { 0 }; float worst[RACERS] = { 0 }, top[RACERS] = { 0 }, was[RACERS] = { 0 }; const float dt = 1 / 30.0f;
         if (path && !up) for (int k = 0; k < race.n; k++) printf("P %d %.1f %.1f\n", e, race.x[k], race.z[k]);
-        for (float t = 0; t < 240; t += dt) {
+        for (float t = 0; t < 400; t += dt) {
             race_step(dt, NULL, 0); carinput_t in = { 0 }; race_autopilot(&in);
             if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { ground_t g = city_surface(me.x, me.z); car_step(&me, &spec, &in, city_ground(me.x, me.z) == 2 ? .74f : 1, &g, city_collide, dt / 4); }
             bool all = true;

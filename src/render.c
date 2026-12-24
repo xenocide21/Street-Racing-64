@@ -29,7 +29,8 @@ static pack_t cars_pack;
 static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons[3];
 static rspq_block_t *mat_on[NUM_MATS], *mat_mirror[NUM_MATS];
 static T3DViewport vp;
-static uint8_t wet[512];         /* each chunk's road: the rain runs off the hills */
+#define MAX_CHUNKS 320
+static uint8_t wet[MAX_CHUNKS];         /* each chunk's road: the rain runs off the hills */
 static T3DMat4FP *mat_n[BUFFERS], *mat_m[BUFFERS], *mat_c[BUFFERS], *mat_id;
 static T3DVertPacked *quads[BUFFERS];
 static int fb, ncarmat, nquad;
@@ -42,7 +43,7 @@ static volatile uint32_t done_at, gpu_us;
 static const color_t FOG = { 34, 26, 58, 255 };
 
 typedef struct { const char *file; uint8_t kind, mirrored; } matdef_t;
-enum { K_ROAD, K_WATER, K_SOLID, K_FLAT, K_CUT, K_CAR };
+enum { K_ROAD, K_WATER, K_SOLID, K_DECK, K_FLAT, K_CUT, K_CAR };        /* deck: solid, and wins from the ground it lies on */
 static const matdef_t DEF[NUM_MATS] = {
     [M_ROAD4] = { "road4", K_ROAD }, [M_ROAD2] = { "road2", K_ROAD }, [M_ASPH] = { "asph", K_ROAD }, [M_XWALK] = { "xwalk", K_ROAD }, [M_BAYS] = { "bays", K_ROAD },
     [M_WALK] = { "walk", K_SOLID }, [M_GRASS] = { "grass", K_SOLID }, [M_WATER] = { NULL, K_WATER },
@@ -50,11 +51,12 @@ static const matdef_t DEF[NUM_MATS] = {
     [M_SHOPA] = { "shopa", K_SOLID, 1 }, [M_SHOPB] = { "shopb", K_SOLID, 1 }, [M_SHOPC] = { "shopc", K_SOLID, 1 }, [M_NEONA] = { "neona", K_SOLID, 1 }, [M_NEONB] = { "neonb", K_SOLID, 1 },
     [M_BOARDA] = { "boarda", K_SOLID, 1 }, [M_BOARDB] = { "boardb", K_SOLID, 1 }, [M_BARRIER] = { "barrier", K_SOLID, 1 }, [M_FLAT] = { NULL, K_FLAT }, [M_TREE] = { "tree", K_CUT }, [M_GARAGE] = { "garage", K_SOLID, 1 },
     [M_DEALER] = { "dealer", K_SOLID, 1 }, [M_BODY] = { "body", K_SOLID, 1 }, [M_CHROMA] = { "chroma", K_SOLID, 1 }, [M_BASSLINE] = { "bassline", K_SOLID, 1 },
+    [M_TRACK] = { "track", K_DECK }, [M_KERB] = { "kerb", K_DECK }, [M_STAND] = { "stand", K_SOLID }, [M_SPONA] = { "spona", K_SOLID }, [M_SPONB] = { "sponb", K_SOLID }, [M_SPONC] = { "sponc", K_SOLID },
     [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
 };
 /* reflective ground first (over the mirrored city), then near-to-far solids */
-static const uint8_t ORDER[] = { M_WATER, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
-                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_TREE };
+static const uint8_t ORDER[] = { M_TRACK, M_KERB, M_WATER, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
+                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TREE };
 
 static sprite_t *tex(const char *name) { char b[48]; sprintf(b, "rom:/gfx/%s.sprite", name); return sprite_load(b); }
 
@@ -97,9 +99,20 @@ static rspq_block_t *material(int m, bool mirror)
     rdpq_mode_end();
     if (kind == K_WATER) rdpq_set_prim_color(RGBA32(0, 0, 0, 120));
     if (spr[m]) texture(spr[m], m == M_ROAD4 || m == M_ROAD2);
+    t3d_state_set_depth_offset(kind == K_DECK ? -12 : 0);
     t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | (spr[m] ? T3D_FLAG_TEXTURED : 0) | cull);
     return rspq_block_end();
 }
+
+#define MAX_SMOKE 56
+#define MAX_SKID  56
+static struct { float x, y, z, vx, vy, vz, size, life, max; color_t c; } smoke[MAX_SMOKE];
+static struct { float x0, y0, z0, x1, y1, z1, dx, dy, dz, a; } skid[2][MAX_SKID];
+static int smoke_at, skid_at[2];
+static struct { float x, y, z; bool down; } pen[2];
+
+static T3DMat4FP *mats_n[WORLDS][BUFFERS], *mats_m[WORLDS][BUFFERS];
+static void matrices(int which);
 
 void render_init(void)
 {
@@ -114,29 +127,39 @@ void render_init(void)
     }
     uint32_t *f = asset_load("rom:/cars.bin", NULL);
     pack_load(&cars_pack, f, f + 6);
-    const float one[3] = { 1, 1, 1 }, q[4] = { 0, 0, 0, 1 }, o[3] = { 0, 0, 0 };
     mat_id = malloc_uncached(sizeof(T3DMat4FP)); t3d_mat4fp_identity(mat_id);
-    for (int c = 0; c < city.p.nchunk; c++) { const float *t = city.p.chunk[c].flip; wet[c] = 255 * CLAMP(1.30f - sqrtf(t[0] * t[0] + t[1] * t[1]) * 8, .15f, 1); }
     for (int b = 0; b < BUFFERS; b++) {
-        mat_n[b] = malloc_uncached(sizeof(T3DMat4FP) * city.p.nchunk); mat_m[b] = malloc_uncached(sizeof(T3DMat4FP) * city.p.nchunk);
         mat_c[b] = malloc_uncached(sizeof(T3DMat4FP) * MAX_CARS * 6);
         quads[b] = malloc_uncached(sizeof(T3DVertPacked) * 2 * MAX_QUADS);
-        for (int c = 0; c < city.p.nchunk; c++) { 
-            t3d_mat4fp_from_srt(&mat_n[b][c], one, q, o);
-            const float *t = city.p.chunk[c].flip;              /* y becomes 2 * (the plane's height there) - y */
-            t3d_mat4_to_fixed_3x4(&mat_m[b][c], &(T3DMat4){ { { 1, 2 * t[0], 0, 0 }, { 0, -1, 0, 0 }, { 0, 2 * t[1], 1, 0 }, { 0, 0, 0, 1 } } });
+    }
+    matrices(WORLD_TRACK); matrices(WORLD_CITY); render_world(WORLD_CITY);
+}
+
+/* Each world keeps its own matrices, so changing worlds never has to wait for the frames under way. */
+static void matrices(int which)
+{
+    world_use(which);
+    const float one[3] = { 1, 1, 1 }, q[4] = { 0, 0, 0, 1 }, o[3] = { 0, 0, 0 };
+    const int n = city.p.nchunk; assertf(n <= MAX_CHUNKS, "too many chunks");
+    for (int b = 0; b < BUFFERS; b++) { mats_n[which][b] = malloc_uncached(sizeof(T3DMat4FP) * n); mats_m[which][b] = malloc_uncached(sizeof(T3DMat4FP) * n); }
+    for (int c = 0; c < n; c++) {
+        const float *t = city.p.chunk[c].flip;
+        for (int b = 0; b < BUFFERS; b++) {
+            t3d_mat4fp_from_srt(&mats_n[which][b][c], one, q, o);       /* and mirrored: y becomes 2 * (the plane's height there) - y */
+            t3d_mat4_to_fixed_3x4(&mats_m[which][b][c], &(T3DMat4){ { { 1, 2 * t[0], 0, 0 }, { 0, -1, 0, 0 }, { 0, 2 * t[1], 1, 0 }, { 0, 0, 0, 1 } } });
         }
     }
 }
 
-/* ---------------------------------------------------------------- smoke and tyre marks */
-#define MAX_SMOKE 56
-#define MAX_SKID  56
-static struct { float x, y, z, vx, vy, vz, size, life, max; color_t c; } smoke[MAX_SMOKE];
-static struct { float x0, y0, z0, x1, y1, z1, dx, dy, dz, a; } skid[2][MAX_SKID];
-static int smoke_at, skid_at[2];
-static struct { float x, y, z; bool down; } pen[2];
+void render_world(int which)
+{
+    world_use(which);
+    for (int b = 0; b < BUFFERS; b++) { mat_n[b] = mats_n[which][b]; mat_m[b] = mats_m[which][b]; }
+    for (int c = 0; c < city.p.nchunk; c++) { const float *t = city.p.chunk[c].flip; wet[c] = 255 * CLAMP(1.30f - sqrtf(t[0] * t[0] + t[1] * t[1]) * 8, .15f, 1); }
+    memset(skid, 0, sizeof skid); memset(smoke, 0, sizeof smoke);
+}
 
+/* ---------------------------------------------------------------- smoke and tyre marks */
 void fx_smoke(float x, float y, float z, float vx, float vy, float vz, float size, float life, color_t c)
 {
     smoke[smoke_at] = (typeof(smoke[0])){ x, y, z, vx, vy, vz, size, life, life, c };
@@ -262,6 +285,8 @@ static void draw_holos(const camera_t *cam, float time)
                 panel(h->x + sinf(a) * R, h->z + cosf(a) * R, h->x + sinf(b) * R, h->z + cosf(b) * R, g + .05f, g + 2.5f, 0, 32, scroll, scroll + 40, COL(.78f * thin), COL(0));
             }
             if (d2 > 12 * 12) panel(h->x - crx * .5f, h->z - crz * .5f, h->x + crx * .5f, h->z + crz * .5f, g + 6.4f, g + 46, 0, 8, 0, 8, COL(.42f), COL(0));      /* seen from streets away */
+        } else if (h->kind == HOLO_FENCE && d2 < 260 * 260) {
+            for (int s = 0; s < 2; s++) panel(h->x - rx * h->half, h->z - rz * h->half, h->x + rx * h->half, h->z + rz * h->half, g + .4f + s * 1.1f, g + 1.1f + s * 1.1f, scroll, scroll + 128, 0, 16, COL(.55f), COL(.95f));
         } else if (h->kind == HOLO_GATE && d2 < 260 * 260) {
             for (int s = -1; s <= 1; s += 2) panel(h->x + rx * (h->half * s - .35f), h->z + rz * (h->half * s - .35f), h->x + rx * (h->half * s + .35f), h->z + rz * (h->half * s + .35f), g, g + 7.4f, 0, 16, scroll, scroll + 64, COL(.9f), COL(.6f));
             if (h->icon != ICON_CHEQUERS) panel(h->x - rx * h->half, h->z - rz * h->half, h->x + rx * h->half, h->z + rz * h->half, g + 5.6f, g + 7.4f, 0, 128, scroll, scroll + 20, COL(.35f), COL(.75f));
@@ -549,7 +574,8 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out */
     float gpu = render_gpu_ms();
     detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
-    const float mirror_m = MIRROR_M * detail, detail_m = DETAIL_M * (0.4f + 0.6f * detail), streak_m = MIRROR_M * detail;
+    const bool dry = world_now == WORLD_TRACK;
+    const float mirror_m = dry ? 0 : MIRROR_M * detail, detail_m = DETAIL_M * (0.4f + 0.6f * detail), streak_m = mirror_m;
     sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
     float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
     cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;
@@ -593,7 +619,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         }
 
     /* ---- 2. the mirrored city */
-    static bool mirrored[512]; memset(mirrored, 0, sizeof mirrored);
+    static bool mirrored[MAX_CHUNKS]; memset(mirrored, 0, sizeof mirrored);
     memset(nbucket, 0, sizeof nbucket);
     for (int i = 0; i < nvis && vd[i] < mirror_m * mirror_m; i++) {
         const chunk_t *c = &city.p.chunk[vis[i]];
@@ -608,7 +634,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     for (int k = 0; k < ncars; k++) under[k] = city_surface(cars[k].x, cars[k].z);
     city_pass(ORDER, sizeof ORDER, mat_mirror, mat_m[fb]);
     for (int k = 0; k < ncars; k++) if (cars[k].player) find_lamps(&cars[k], vis, nvis);
-    draw_cars(cars, ncars, cam->x, cam->z, true);
+    if (!dry) draw_cars(cars, ncars, cam->x, cam->z, true);
 
     int q0 = nquad;
     for (int i = 0; i < nvis && vd[i] < streak_m * streak_m; i++) {
@@ -623,7 +649,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
             int cr, cg, cb; glow_rgb(g, &cr, &cg, &cb); float h = (g->y - city.foot[k]) * 0.95f; billboard(g->x, city.foot[k] - h, g->z, 0.45f + g->size * 0.24f, h, rgba(cr, cg, cb, a), 32);
         }
     }
-    for (int k = 0; k < ncars; k++) {
+    for (int k = 0; k < ncars && !dry; k++) {
         const drawcar_t *d = &cars[k]; float s = sinf(d->h), c = cosf(d->h);
         float dx = d->x - cam->x, dz = d->z - cam->z; if (dx * dx + dz * dz > 110 * 110) continue;
         for (int side = -1; side <= 1; side += 2) billboard(d->x - s * 2.2f + c * .6f * side, under[k].y - 1.3f, d->z - c * 2.2f - s * .6f * side, 0.4f, 1.3f, rgba(255, 30, 24, d->brake ? .75f : .34f), 32);
@@ -632,7 +658,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
 
     /* ---- 3 and 4. the real one */
     memset(nbucket, 0, sizeof nbucket);
-    static bool shown[512];
+    static bool shown[MAX_CHUNKS];
     for (int i = 0; i < nvis; i++) {
         const chunk_t *c = &city.p.chunk[vis[i]];
         shown[vis[i]] = in_view(c, false);

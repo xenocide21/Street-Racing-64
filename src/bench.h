@@ -3,11 +3,11 @@
 #include "car.h"
 
 /*
- * The built-in benchmark: drives the same seven stretches of the city every time, then the start of a race, and
+ * The built-in benchmark: drives the same seven stretches of the city every time, then the start of a race and the raceway's hairpins, and
  * reports the frame rate and how long the processor and the graphics chips needed.
  */
 typedef struct { const char *name; float fps, cpu, cpu_max, gpu, gpu_max; } bench_row_t;
-#define BENCH_ROWS 8
+#define BENCH_ROWS 9
 extern bench_row_t bench_row[BENCH_ROWS];
 
 void bench_start(void);

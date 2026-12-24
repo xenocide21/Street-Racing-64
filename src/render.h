@@ -20,6 +20,7 @@ typedef struct {
 typedef struct { float x, y, z, tx, ty, tz, fov, roll; } camera_t;
 
 void render_init(void);
+void render_world(int which);       /* moves to the city or the track; between frames only */
 /* a frame: the world and the cars, then the caller draws its HUD and calls render_end */
 void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float time, float blur);
 void render_end(void);
@@ -29,8 +30,8 @@ void fx_smoke(float x, float y, float z, float vx, float vy, float vz, float siz
 void fx_skid(int wheel, float x, float z, float dx, float dz, float strength);   /* wheel 0/1; strength 0 lifts the pen */
 void fx_step(float dt);
 
-/* holograms: a column of light with an icon (a place to stop), a gate across the road, arrows at a turn, a tag over a car */
-enum { HOLO_PLACE, HOLO_GATE, HOLO_ARROWS, HOLO_TAG };
+/* holograms: a column of light with an icon (a place to stop), a gate across the road, arrows at a turn, a tag over a car, a fence across a closed road */
+enum { HOLO_PLACE, HOLO_GATE, HOLO_ARROWS, HOLO_TAG, HOLO_FENCE };
 enum { ICON_FLAGS, ICON_WRENCH, ICON_CHEVRON, ICON_CHEQUERS, ICON_LOOP, ICON_TREE, ICON_SLIDE, ICON_DUEL, ICON_CAR, ICON_BRUSH, ICON_SPEAKER, ICON_WING };      /* four to a picture: icons, icons2, icons3 */
 typedef struct { int kind, icon; float x, z, h, half; bool left; uint8_t r, g, b; } holo_t;      /* arrows: pointing left */
 void render_holos(const holo_t *h, int n);      /* what the next frames show; the array must stay put */

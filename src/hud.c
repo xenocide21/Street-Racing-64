@@ -8,7 +8,7 @@
 #include "game.h"
 #include "ui.h"
 
-static sprite_t *tach; sprite_t *hud_map;
+static sprite_t *tach, *maps[WORLDS]; sprite_t *hud_map;
 
 void hud_init(void)
 {
@@ -19,7 +19,7 @@ void hud_init(void)
         for (int s = 0; s < 6; s++) rdpq_font_style(f, s, &(rdpq_fontstyle_t){ .color = C[s], .outline_color = RGBA32(4, 6, 16, 255) });
         rdpq_text_register_font(F_SMALL + k, f);
     }
-    tach = sprite_load("rom:/gfx/tach.sprite"); hud_map = sprite_load("rom:/gfx/map.sprite");
+    tach = sprite_load("rom:/gfx/tach.sprite"); maps[WORLD_CITY] = hud_map = sprite_load("rom:/gfx/map.sprite"); maps[WORLD_TRACK] = sprite_load("rom:/gfx/trackmap.sprite");
 }
 
 /* Laying out a line of text costs far more than drawing it, and sending its letters one by one is not free either.
@@ -77,6 +77,7 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     char b[64];
     rdpq_sync_pipe();
     rdpq_set_scissor(0, 0, 320, 240);
+    hud_map = maps[world_now];
     if (ui_draw(c, i->paused)) return;
     minimap(c);
 
@@ -108,8 +109,8 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
         hud_flat(); hud_box(38, 40, 306, 200, RGBA32(6, 8, 20, 205)); hud_box(38, 40, 306, 42, RGBA32(90, 200, 255, 255));
         hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 62, "STREET RACING 64");
         bool racing = game.mode == G_RACE;
-        const char *const L[][2] = { { "A", "GAS" }, { "B", "BRAKE / REVERSE" }, { "Z", "HANDBRAKE, FOR DRIFTS. DRAG: SHIFT UP" }, { "R", "NITROUS" }, { "C LEFT", "CITY MAP: PICK A RACE OR A SHOP" }, { "C RIGHT", "ENTER A PLACE, CHALLENGE A RIVAL" },
-            { "C UP / DOWN", "CAMERA / LOOK BACK" }, { "D-PAD UP", "STEREO ON OR OFF, ONCE YOU HAVE ONE" }, { "L", "FRAME COUNTER" }, { "HERE: B", racing ? "LEAVE THE RACE" : "BACK TO THE START" }, { "HERE: Z", racing ? "BACK ON THE ROUTE" : "RUN THE BENCHMARK" } };
+        const char *const L[][2] = { { "A", "GAS" }, { "B", "BRAKE / REVERSE" }, { "Z", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "R", "NITROUS" }, { "C LEFT", "CITY MAP: PICK A RACE OR A SHOP" }, { "C RIGHT", "ENTER A PLACE, CHALLENGE A RIVAL" },
+            { "C UP / DOWN", "CAMERA / LOOK BACK" }, { "D-PAD UP", "STEREO ON OR OFF, IF FITTED" }, { "L", "FRAME COUNTER" }, { "HERE: B", racing ? "LEAVE THE RACE" : "BACK TO THE START" }, { "HERE: Z", racing ? "BACK ON THE ROUTE" : "RUN THE BENCHMARK" } };
         for (int k = 0; k < 11; k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 80 + k * 11, L[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 124, 80 + k * 11, L[k][1]); }
     }
     if (bench_scene() >= 0) {
@@ -122,7 +123,7 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
         static const char *const H[] = { "FPS", "CPU", "MAX", "GPU", "MAX" }; static const int X[] = { 182, 210, 236, 264, 292 };
         for (int k = 0; k < 5; k++) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, X[k], 76, H[k]);
         for (int r = 0; r < BENCH_ROWS; r++) {
-            const bench_row_t *w = &bench_row[r]; const float v[5] = { w->fps, w->cpu, w->cpu_max, w->gpu, w->gpu_max }; int y = 89 + r * 11;
+            const bench_row_t *w = &bench_row[r]; const float v[5] = { w->fps, w->cpu, w->cpu_max, w->gpu, w->gpu_max }; int y = 87 + r * 10;
             hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 28, y, w->name);
             for (int k = 0; k < 5; k++) { sprintf(b, "%.1f", v[k]); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, X[k], y, b); }
         }
