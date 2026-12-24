@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Draws every texture in Street Racing 64 (numpy + Pillow). Writes assets/gfx/*.png.
+The file name's last part is the N64 texture format the Makefile converts it to."""
+import os, glob
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+OUT = os.path.join(ROOT, "assets", "gfx")
+FONT = os.path.join(ROOT, "assets", "fonts", "SairaStencilOne-Regular.ttf")
+rng = np.random.default_rng(64)
+for f in glob.glob(OUT + "/*.png"): os.remove(f)
+
+
+def save(name, im): im.save(os.path.join(OUT, name + ".png"))
+
+def quant(im, n, transparent=False):
+    """RGBA image reduced to n colours; with transparent, alpha becomes 1 bit and one entry is clear."""
+    rgb = im.convert("RGB")
+    if transparent:
+        a = np.array(im.convert("RGBA"))[..., 3] > 110
+        q = np.array(rgb.quantize(n - 1, method=Image.Quantize.MEDIANCUT, dither=0).convert("RGB"))
+        out = np.zeros(q.shape[:2] + (4,), np.uint8)
+        out[..., :3] = q; out[..., 3] = 255; out[~a] = 0
+        return Image.fromarray(out, "RGBA")
+    return rgb.quantize(n, method=Image.Quantize.MEDIANCUT, dither=0).convert("RGB")
+
+def tnoise(w, h, cells, seed=0):
+    """smooth noise that tiles, 0..1"""
+    r = np.random.default_rng(seed)
+    g = r.random((cells, cells))
+    y = np.arange(h) * cells / h; x = np.arange(w) * cells / w
+    yi, xi = y.astype(int), x.astype(int); fy = (y - yi)[:, None]; fx = (x - xi)[None]
+    fy = fy * fy * (3 - 2 * fy); fx = fx * fx * (3 - 2 * fx)
+    G = lambda a, b: g[np.ix_(a % cells, b % cells)]
+    return (G(yi, xi) * (1 - fy) + G(yi + 1, xi) * fy) * (1 - fx) + (G(yi, xi + 1) * (1 - fy) + G(yi + 1, xi + 1) * fy) * fx
+
+def ia(i, a): return Image.fromarray(np.dstack([np.clip(i, 0, 255), np.clip(a, 0, 255)]).astype(np.uint8), "LA")
+
+
+# ---------------------------------------------------------------- roads
+# IA8: intensity is the asphalt, alpha is how much of it covers the reflection
+# drawn underneath: low alpha is standing water.
+def asphalt(w, h, seed):
+    grain = rng.normal(0, 13, (h, w))
+    i = 118 + 34 * (tnoise(w, h, 4, seed) - .5) + grain
+    wet = tnoise(w, h, 4, seed + 7) * .65 + tnoise(w, h, 8, seed + 9) * .35
+    a = 95 + 150 * np.clip((wet - .28) * 1.9, 0, 1)
+    return i, a
+
+def road(name, lines, seed):
+    w, h = 64, 32
+    i, a = asphalt(w, h, seed)
+    # worn, wetter wheel tracks
+    for x0, x1, kind in lines:
+        v = slice(0, h) if kind != "dash" else slice(0, h // 2)
+        i[v, x0:x1] = 235 + rng.normal(0, 10, i[v, x0:x1].shape); a[v, x0:x1] = 235
+    save(name + ".ia8", ia(i, a))
+
+road("road4", [(1, 3, "solid"), (30, 32, "dash"), (59, 61, "solid")], 3)   # half of a 22 m avenue
+road("road2", [(0, 1, "dash"), (45, 47, "solid")], 5)                      # half of a 15 m street
+i, a = asphalt(32, 32, 11); save("asph.ia8", ia(i, a))
+i, a = asphalt(32, 32, 12); i[:, 4:20] = 225 + rng.normal(0, 12, (32, 16)); a[:, 4:20] = 225; save("xwalk.ia8", ia(i, a))
+# parking bays, 32 px = one 2.7 m bay
+i, a = asphalt(32, 32, 14); i[:, 0:2] = 235; a[:, 0:2] = 235; save("bays.ia8", ia(i, a))
+
+g = 150 + 30 * (tnoise(32, 32, 4, 21) - .5) + rng.normal(0, 8, (32, 32))
+g[::16] = 95; g[:, ::16] = 95; g[1::16] += 18
+save("walk.i8", Image.fromarray(np.clip(g, 0, 255).astype(np.uint8), "L"))
+g = 150 + 70 * (tnoise(32, 32, 8, 22) - .5) + rng.normal(0, 16, (32, 32))
+save("grass.i8", Image.fromarray(np.clip(g, 0, 255).astype(np.uint8), "L"))
+
+
+# ---------------------------------------------------------------- facades (64x64 = 16 x 16 m, 4 floors)
+WARM = [(255, 214, 140), (255, 190, 104), (248, 232, 190)]
+COOL = [(170, 214, 255), (206, 232, 255), (140, 190, 240)]
+S = 4
+def facade(name, base, win, cols, lit, dark, colours, rows=4, frame=None, ledge=None, seed=1):
+    r = np.random.default_rng(seed)
+    im = Image.new("RGB", (64 * S, 64 * S), base); d = ImageDraw.Draw(im)
+    cw, ch = 64 * S / cols, 64 * S / rows
+    for y in range(rows):
+        if ledge: d.rectangle([0, y * ch + ch - 2 * S, 64 * S, y * ch + ch - 1], fill=ledge)
+        rowlit = r.random() < .35
+        for x in range(cols):
+            x0, y0 = x * cw + cw * win[0], y * ch + ch * win[1]
+            x1, y1 = x * cw + cw * win[2], y * ch + ch * win[3]
+            on = r.random() < (min(1, lit * 1.8) if rowlit else lit)
+            c = colours[r.integers(len(colours))] if on else dark
+            if on:
+                k = .62 + .38 * r.random(); c = tuple(int(v * k) for v in c)
+            if frame: d.rectangle([x0 - S, y0 - S, x1 + S, y1 + S], fill=frame)
+            d.rectangle([x0, y0, x1, y1], fill=c)
+            if on and r.random() < .5:   # blinds, or someone home
+                d.rectangle([x0, y0, x1, y0 + (y1 - y0) * r.uniform(.2, .6)], fill=tuple(int(v * .62) for v in c))
+    save(name + ".ci4", quant(im.resize((64, 64), Image.BOX), 16))
+
+facade("office", (52, 56, 72), (.10, .2, .90, .8), 6, .42, (24, 30, 46), COOL + WARM[2:], ledge=(74, 80, 98), seed=4)
+facade("glass", (20, 34, 56), (.06, .06, .94, .94), 8, .24, (34, 58, 88), COOL + [(120, 240, 230)], rows=8, seed=8)
+facade("apt", (84, 66, 62), (.26, .24, .74, .76), 4, .46, (30, 28, 38), WARM, frame=(112, 94, 86), ledge=(100, 80, 74), seed=15)
+facade("brick", (92, 48, 40), (.28, .22, .72, .78), 5, .34, (26, 24, 34), WARM + COOL[:1], frame=(128, 100, 84), seed=23)
+facade("conc", (70, 70, 76), (.05, .36, .95, .6), 2, .22, (30, 34, 42), WARM[2:] + COOL[:1], ledge=(56, 56, 62), seed=31)
+
+
+# ---------------------------------------------------------------- shop fronts (CI8 64x32 = 16 x 4.5 m)
+def text(d, box, s, fill, size):
+    f = ImageFont.truetype(FONT, size)
+    while size > 6:
+        f = ImageFont.truetype(FONT, size); b = d.textbbox((0, 0), s, font=f)
+        if b[2] - b[0] <= box[2] - box[0] and b[3] - b[1] <= box[3] - box[1]: break
+        size -= 1
+    d.text(((box[0] + box[2] - b[0] - b[2]) / 2, (box[1] + box[3] - b[1] - b[3]) / 2), s, font=f, fill=fill)
+
+def shops(name, fronts, seed):
+    r = np.random.default_rng(seed); K = 8
+    im = Image.new("RGB", (64 * K, 32 * K), (38, 36, 44)); d = ImageDraw.Draw(im)
+    w = 64 * K // len(fronts)
+    for n, (label, sign, ink, glow, kind) in enumerate(fronts):
+        x = n * w
+        d.rectangle([x + 4, 10 * K, x + w - 5, 30 * K], fill=glow)
+        if kind == "shutter":
+            for y in range(10 * K, 30 * K, K * 2): d.rectangle([x + 4, y, x + w - 5, y + K], fill=tuple(int(v * .7) for v in glow))
+        else:
+            for _ in range(16):     # things in the window
+                sx = x + r.integers(8, w - 24); sy = r.integers(16, 26) * K; q = r.uniform(.25, .8)
+                d.rectangle([sx, sy, sx + r.integers(8, 28), 29 * K], fill=tuple(int(v * q) for v in glow))
+            d.rectangle([x + w // 2 - 3, 10 * K, x + w // 2 + 3, 30 * K], fill=(40, 40, 50))
+            d.rectangle([x + 4, 10 * K, x + w - 5, 12 * K], fill=tuple(min(255, int(v * 1.25)) for v in glow))
+        d.rectangle([x + 2, K, x + w - 3, 9 * K], fill=sign); text(d, (x + 10, K, x + w - 10, 9 * K), label, ink, 72)
+    d.rectangle([0, 30 * K, 64 * K, 32 * K], fill=(30, 30, 36))
+    save(name + ".ci8", im.resize((64, 32), Image.LANCZOS).quantize(200, dither=0).convert("RGB"))
+
+shops("shopa", [("RAMEN", (200, 30, 34), (255, 240, 200), (255, 196, 110), ""), ("24H", (24, 120, 220), (255, 255, 255), (214, 240, 255), "")], 1)
+shops("shopb", [("TUNE", (250, 150, 20), (30, 16, 10), (180, 190, 210), "shutter"), ("BAR", (150, 20, 150), (255, 190, 255), (255, 110, 190), "")], 2)
+shops("shopc", [("CAFE", (20, 110, 80), (230, 255, 230), (255, 214, 150), ""), ("ARCADE", (70, 30, 200), (120, 255, 250), (120, 150, 255), "")], 3)
+
+# ---------------------------------------------------------------- neon signs: 4 rows of 64x16
+def neon(name, rows):
+    K = 6; im = Image.new("RGB", (64 * K, 64 * K), (12, 8, 22)); 
+    glow = Image.new("RGB", im.size, (12, 8, 22)); gd = ImageDraw.Draw(glow); d = ImageDraw.Draw(im)
+    for n, (s, c) in enumerate(rows):
+        b = (4 * K, (16 * n + 3) * K, 60 * K, (16 * n + 13) * K)
+        gd.rounded_rectangle([K, (16 * n + 1) * K, 63 * K, (16 * n + 15) * K], 14, outline=c, width=8); text(gd, b, s, c, 90)
+    im = np.maximum(np.array(glow.filter(ImageFilter.GaussianBlur(9))) * 1.1, np.array(glow))
+    core = Image.new("L", glow.size, 0); cd = ImageDraw.Draw(core)
+    for n, (s, c) in enumerate(rows): text(cd, (4 * K, (16 * n + 3) * K, 60 * K, (16 * n + 13) * K), s, 150, 90)
+    im = np.clip(im + np.array(core)[..., None] * .55, 0, 255).astype(np.uint8)
+    save(name + ".ci4", quant(Image.fromarray(im).resize((64, 64), Image.LANCZOS), 16))
+
+neon("neona", [("HOTEL", (255, 40, 90)), ("KARAOKE", (40, 220, 255)), ("SUSHI", (255, 120, 20)), ("CLUB 64", (200, 60, 255))])
+neon("neonb", [("NITRO", (60, 255, 120)), ("PACHI", (255, 220, 40)), ("LOTUS", (255, 80, 200)), ("DRIFT", (70, 120, 255))])
+
+def board(name, bg0, bg1, big, small, ink):
+    K = 8; y = np.linspace(0, 1, 32 * K)[:, None, None]
+    im = Image.fromarray(np.broadcast_to(np.array(bg0) * (1 - y) + np.array(bg1) * y, (32 * K, 64 * K, 3)).astype(np.uint8)); d = ImageDraw.Draw(im)
+    for k in range(5): d.polygon([(k * 130 - 60, 256), (k * 130, 256), (k * 130 + 120, 0), (k * 130 + 60, 0)], fill=tuple(int(v * .86) for v in bg1))
+    text(d, (20, 16, 492, 160), big, ink, 150); text(d, (40, 176, 472, 236), small, (255, 255, 255), 60)
+    save(name + ".ci8", im.resize((64, 32), Image.LANCZOS).quantize(200, dither=0).convert("RGB"))
+board("boarda", (255, 60, 20), (120, 0, 60), "VOLT", "ENERGY DRINK", (255, 240, 60))
+board("boardb", (20, 200, 255), (10, 30, 140), "KAZURA", "MOTOR WORKS", (255, 255, 255))
+
+im = Image.new("RGB", (32, 32), (120, 120, 126)); d = ImageDraw.Draw(im)      # crash barrier, 4 x 1.1 m
+d.rectangle([0, 0, 31, 5], fill=(160, 160, 166)); d.rectangle([0, 24, 31, 31], fill=(70, 70, 76))
+for x in (0, 16): d.polygon([(x, 20), (x + 8, 20), (x + 14, 9), (x + 6, 9)], fill=(255, 60, 40) if x else (250, 250, 250))
+save("barrier.ci4", quant(im, 16))
+
+K = 6; im = Image.new("RGBA", (32 * K, 64 * K), (0, 0, 0, 0)); d = ImageDraw.Draw(im)           # street tree
+d.rectangle([14 * K, 34 * K, 18 * K, 64 * K], fill=(58, 42, 34, 255))
+for _ in range(120):
+    x, y = rng.normal(16, 6.2), rng.normal(19, 7.5); r = rng.uniform(2, 4.4)
+    if abs(x - 16) + r < 16 and y - r > 0 and y < 40:
+        k = np.clip(1.15 - y / 48 + rng.uniform(-.15, .15), .3, 1.2); d.ellipse([(x - r) * K, (y - r) * K, (x + r) * K, (y + r) * K], fill=(int(60 * k), int(118 * k), int(66 * k), 255))
+save("tree.ci4", quant(im.resize((32, 64), Image.BOX), 16, True))
+
+# ---------------------------------------------------------------- effects
+yy, xx = np.mgrid[0:32, 0:32] + .5; r = np.hypot(xx - 16, yy - 16) / 16
+gl = np.clip(1 - r, 0, 1) ** 2.2 * 215 + np.clip(1 - r * 3.4, 0, 1) * 90
+save("glow.i8", Image.fromarray(np.clip(gl, 0, 255).astype(np.uint8), "L"))
+sm = np.clip(1 - r, 0, 1) ** .9 * (.55 + .6 * tnoise(32, 32, 6, 5)) * 255
+save("smoke.i8", Image.fromarray(np.clip(sm, 0, 255).astype(np.uint8), "L"))
+# two headlight beams on the ground; v = distance ahead
+yy, xx = np.mgrid[0:64, 0:32]; z = (63 - yy) / 63; b = np.zeros((64, 32))
+for s in (-1, 1):
+    w = 1.6 + 7.5 * z; b += np.exp(-((xx + .5 - 16 - s * (3.2 + 2.6 * z)) / w) ** 2)
+b *= np.clip(z * 9, 0, 1) * np.clip(1 - z, 0, 1) ** 1.3; b[:, 0] = b[:, -1] = 0; b[0] = b[-1] = 0
+save("beam.i8", Image.fromarray(np.clip(b * 205, 0, 255).astype(np.uint8), "L"))
+yy, xx = np.mgrid[0:32, 0:16] + .5
+sh = np.clip(1.25 - np.maximum(np.abs(xx - 8) / 8, np.abs(yy - 16) / 16) ** 4 * 1.25, 0, 1)
+save("shadow.i8", Image.fromarray((sh * 210).astype(np.uint8), "L"))
+
+# ---------------------------------------------------------------- cars
+# what the paint mirrors: dark street below, a bright horizon of city lights, dark sky with lamps
+K = 4; im = np.zeros((32 * K, 32 * K, 3)); y = (np.mgrid[0:32 * K, 0:32 * K][0]) / (32 * K)
+im += np.exp(-((y - .5) / .05) ** 2)[..., None] * np.array([120, 96, 110])
+im += (np.clip(.5 - y, 0, 1) * 70)[..., None] * np.array([.35, .4, .8])
+img = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(img)
+r2 = np.random.default_rng(9)
+for _ in range(16):
+    x = r2.integers(0, 32 * K); hh = r2.integers(4, 26); c = [(255, 190, 110), (120, 200, 255), (255, 90, 160), (230, 230, 255)][r2.integers(4)]
+    d.rectangle([x, 62 - hh, x + r2.integers(2, 9), 62], fill=tuple(int(v * r2.uniform(.4, .85)) for v in c))
+for x in (16, 80): d.ellipse([x, 12, x + 26, 24], fill=(255, 226, 180))
+img = img.filter(ImageFilter.GaussianBlur(1.6)).resize((32, 32), Image.BOX)
+# paint + reflection is one sum in the RDP, which wraps round above 1.5: keep reflections under half
+img = Image.fromarray((np.array(img) * (118 / max(118, np.array(img).max()))).astype(np.uint8))
+save("env.rgba16", img)
+
+# car parts atlas 64x64: see UV boxes in gen_car.py
+K = 8; im = Image.new("RGB", (64 * K, 64 * K), (16, 16, 20)); d = ImageDraw.Draw(im)
+def R(x, y, w, h, c): d.rectangle([x * K, y * K, (x + w) * K - 1, (y + h) * K - 1], fill=c)
+R(0, 0, 32, 16, (26, 26, 32)); R(2, 2, 28, 12, (120, 130, 145))                     # headlight
+for x in (9, 22): d.ellipse([(x - 6) * K, 2.5 * K, (x + 6) * K, 13.5 * K], fill=(255, 255, 246), outline=(150, 160, 180), width=8)
+R(32, 0, 32, 16, (60, 4, 8)); R(33, 1, 30, 14, (190, 10, 16))                       # tail light
+for x in (40, 54): d.ellipse([(x - 5) * K, 3 * K, (x + 5) * K, 13 * K], fill=(255, 70, 50), outline=(110, 0, 4), width=10)
+R(0, 16, 32, 16, (10, 10, 13))                                                       # grille mesh
+for k in range(0, 32, 4): R(k, 16, 1, 16, (52, 54, 62))
+for k in range(16, 32, 4): R(0, k, 32, 1, (52, 54, 62))
+R(32, 16, 32, 16, (236, 236, 228)); text(d, (34 * K, 18 * K, 62 * K, 30 * K), "SR-64", (30, 50, 130), 100)   # plate
+d.rectangle([0, 32 * K, 32 * K, 64 * K], fill=(14, 14, 16))                          # wheel
+d.ellipse([1 * K, 33 * K, 31 * K, 63 * K], fill=(30, 30, 33)); d.ellipse([5 * K, 37 * K, 27 * K, 59 * K], fill=(178, 184, 196)); d.ellipse([7 * K, 39 * K, 25 * K, 57 * K], fill=(26, 26, 32))
+for k in range(5):
+    a = k * 2 * np.pi / 5 + .3; p = np.array([np.cos(a), np.sin(a)]); q = np.array([-p[1], p[0]]); c0 = np.array([16, 48])
+    d.polygon([tuple((c0 + v) * K) for v in (q * 2, p * 10 + q * 1.5, p * 10 - q * 1.5, -q * 2)], fill=(206, 212, 224))
+d.ellipse([13 * K, 45 * K, 19 * K, 51 * K], fill=(120, 126, 140))
+R(32, 32, 16, 16, (20, 20, 24)); R(48, 32, 16, 16, (90, 92, 100)); R(32, 48, 16, 16, (255, 150, 30)); R(48, 48, 16, 16, (225, 225, 235))
+save("parts.ci4", quant(im.resize((64, 64), Image.BOX), 16))
+
+# ---------------------------------------------------------------- sky: distant skyline, 256x32, tiles in x
+K = 4; W = 256; im = Image.new("RGBA", (W * K, 32 * K), (0, 0, 0, 0)); d = ImageDraw.Draw(im); r2 = np.random.default_rng(77)
+for layer, (col, lo, hi) in enumerate([((40, 30, 66), 8, 30), ((24, 20, 46), 4, 20)]):
+    x = 0
+    while x < W:
+        w = int(r2.integers(5, 15)); h = int(lo + (hi - lo) * r2.random() ** 1.8); w = min(w, W - x)
+        d.rectangle([x * K, (32 - h) * K, (x + w) * K - 1, 32 * K], fill=col + (255,))
+        for wy in range(32 - h + 1, 32, 2):
+            for wx in range(x + 1, x + w - 1, 2):
+                if r2.random() < .3: d.rectangle([wx * K, wy * K, wx * K + 3, wy * K + 3], fill=[(255, 200, 120), (150, 190, 255), (210, 150, 90)][r2.integers(3)] + (255,))
+        x += w
+save("skyline.ci4", quant(im.resize((W, 32), Image.BOX), 16, True))
+
+# ---------------------------------------------------------------- HUD
+K = 6; im = Image.new("RGBA", (72 * K, 72 * K), (0, 0, 0, 0)); d = ImageDraw.Draw(im); c = 36 * K                    # rev counter, 0..9000
+d.ellipse([2 * K, 2 * K, 70 * K, 70 * K], fill=(8, 10, 22, 175)); d.arc([3 * K, 3 * K, 69 * K, 69 * K], 135, 360, fill=(90, 190, 255, 255), width=8)
+d.arc([3 * K, 3 * K, 69 * K, 69 * K], 330, 405, fill=(255, 50, 60, 255), width=16)
+f = ImageFont.truetype(FONT, 9 * K)
+for k in range(10):
+    a = np.radians(135 + 30 * k); u = np.array([np.cos(a), np.sin(a)]); col = (255, 90, 90, 255) if k >= 7 else (235, 245, 255, 255)
+    d.line([tuple(c + u * 32 * K), tuple(c + u * 27.5 * K)], fill=col, width=9)
+    if k in (0, 9): continue                # the speed sits between these two
+    b = d.textbbox((0, 0), str(k), font=f); p = c + u * 21.5 * K
+    d.text((p[0] - (b[0] + b[2]) / 2, p[1] - (b[1] + b[3]) / 2), str(k), font=f, fill=col)
+save("tach.rgba32", im.resize((72, 72), Image.BOX))
+print("textures:", len(glob.glob(OUT + "/*.png")))

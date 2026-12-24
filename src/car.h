@@ -1,0 +1,56 @@
+#ifndef SR_CAR_H
+#define SR_CAR_H
+/*
+ * The driving model. Plain C with no N64 calls, so tools/handling.c can test it on a PC.
+ * Metres, seconds, kilograms. Heading 0 faces +z and grows to the left (toward +x).
+ */
+#include <stdbool.h>
+
+typedef struct {
+    const char *name;
+    float mass;             /* kg */
+    float torque;           /* peak, Nm */
+    float redline;          /* rpm */
+    float final;            /* final drive */
+    float mu;               /* tyre grip */
+    float brake;            /* braking, in g */
+    float drag;             /* air drag, N per (m/s)^2 */
+    float nitro;            /* extra force, N */
+} carspec_t;
+
+enum { TUNE_STOCK, TUNE_STREET, TUNE_MAX, NUM_TUNES };
+extern const carspec_t CAR_TUNES[NUM_TUNES];
+
+typedef struct { float steer, throttle, brake; bool handbrake, nitro; } carinput_t;     /* steer: +1 is left */
+
+typedef struct {
+    float x, z, h;          /* position, heading */
+    float vx, vz, r;        /* velocity, yaw rate */
+    float y, vy;            /* ride height */
+    float pitch, roll;      /* the body on its springs */
+    float vpitch, vroll;
+    float steer;            /* front wheel angle */
+    float spin_f, spin_r;   /* wheel rotation, rad */
+    float rpm; int gear;    /* 0 is reverse */
+    float shift;            /* seconds left in a gear change */
+    float nitro;            /* 0..1 left */
+    bool  nitro_on;
+    float beta;             /* angle between nose and travel */
+    float drift;            /* 0..1: the drift assist has hold of the car */
+    float slip;             /* 0..1: how hard the rear tyres are sliding */
+    float speed;            /* m/s along the ground */
+    float drift_time, drift_score, drift_end;   /* the drift under way; seconds since the last one ended */
+    float hit;              /* strength of the last knock, decays */
+    float hx, hz;           /* where it was */
+} car_t;
+
+/* true if a disc at (x, z) touches something solid; gives the push-out normal and depth */
+typedef bool (*car_collide_fn)(float x, float z, float rad, float *nx, float *nz, float *depth);
+
+void car_reset(car_t *c, float x, float z, float h);
+void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, float ground, car_collide_fn hit, float dt);
+void car_impulse(car_t *c, const carspec_t *s, float px, float pz, float jx, float jz);    /* a shove at a world point */
+
+#define CAR_DISC 0.92f      /* two discs stand in for the body */
+#define CAR_DISC_Z 1.22f
+#endif

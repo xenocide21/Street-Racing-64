@@ -1,0 +1,162 @@
+#include <math.h>
+#include "city.h"
+#include "traffic.h"
+
+/*
+ * Everyday traffic. A car follows one curve at a time: along a street in its lane, then
+ * through the junction into the next street. It slows for whatever is in front of it.
+ * Hit one and it becomes loose: it slides, spins and stops, and is replaced once you
+ * have driven away.
+ */
+typedef struct {
+    bool on, loose, turning, brake;
+    float p[4][2], len, t;                  /* the curve, its length, how far along (0..1) */
+    int ni, nj, di, dj, lane;               /* the junction ahead and the way we are heading */
+    float x, z, h, v, cruise, vx, vz, r, still, spin, sh, ch, gap;
+    int model; color_t paint;
+} tcar_t;
+static tcar_t cars[MAX_TRAFFIC];
+static int num;
+static uint32_t seed = 12345;
+static float rnd(void) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) * (1.0f / 16777216.0f); }
+
+static float stop_at(int i, int j, bool alongx) { return city_corner(i, j) ? CITY_R : (alongx ? city_half_x(i) : city_half_z(j)) + 3.5f; }
+/* keep right: heading (di, dj), right is (-dj, di) */
+static float lane_off(int i, int j, bool alongx, int lane) { float h = alongx ? city_half_z(j) : city_half_x(i); return h > 9 ? (lane ? 7.6f : 2.9f) : 2.7f; }
+
+static void point(float *o, int i, int j, int di, int dj, float along, int lane)
+{
+    float off = lane_off(i, j, di != 0, lane);
+    o[0] = city.xs[i] + di * along - dj * off; o[1] = city.zs[j] + dj * along + di * off;
+}
+
+static void curve(tcar_t *c, float ax, float az, int di, int dj, float bx, float bz, int ei, int ej)
+{
+    float d = fabsf(bx - ax) + fabsf(bz - az); bool turn = di != ei || dj != ej; float k = turn ? d * 0.5f * 0.5523f : d / 3;
+    c->p[0][0] = ax; c->p[0][1] = az; c->p[1][0] = ax + di * k; c->p[1][1] = az + dj * k;
+    c->p[2][0] = bx - ei * k; c->p[2][1] = bz - ej * k; c->p[3][0] = bx; c->p[3][1] = bz;
+    c->len = turn ? d * 0.785f : d; if (c->len < 1) c->len = 1; c->t = 0;
+}
+
+/* start down the street that leaves junction (i, j) heading (di, dj) */
+static void street(tcar_t *c, int i, int j, int di, int dj)
+{
+    float a[2], b[2]; int e = i + di, f = j + dj;
+    point(a, i, j, di, dj, stop_at(i, j, di != 0), c->lane); point(b, e, f, di, dj, -stop_at(e, f, di != 0), c->lane);
+    curve(c, a[0], a[1], di, dj, b[0], b[1], di, dj); c->ni = e; c->nj = f; c->di = di; c->dj = dj; c->turning = false;
+}
+
+static void junction(tcar_t *c)
+{
+    int i = c->ni, j = c->nj, di = c->di, dj = c->dj, pick = -1; float best = -1;
+    const int way[3][2] = { { di, dj }, { -dj, di }, { dj, -di } };         /* on, right, left */
+    for (int k = 0; k < 3; k++) {
+        int e = i + way[k][0], f = j + way[k][1];
+        if (e < 0 || f < 0 || e >= city.nx || f >= city.nz) continue;
+        float w = rnd() * (k == 0 ? 2.0f : 1.0f);
+        if (w > best) { best = w; pick = k; }
+    }
+    float a[2], b[2]; int ei = way[pick][0], ej = way[pick][1];
+    a[0] = c->p[3][0]; a[1] = c->p[3][1];
+    point(b, i, j, ei, ej, stop_at(i, j, ei != 0), c->lane);
+    curve(c, a[0], a[1], di, dj, b[0], b[1], ei, ej);
+    c->turning = pick != 0; c->di = ei; c->dj = ej; c->ni = -1 - i; c->nj = j;      /* negative: inside the junction */
+}
+
+static void place(tcar_t *c)
+{
+    float t = c->t, s = 1 - t, b0 = s * s * s, b1 = 3 * s * s * t, b2 = 3 * s * t * t, b3 = t * t * t;
+    c->x = b0 * c->p[0][0] + b1 * c->p[1][0] + b2 * c->p[2][0] + b3 * c->p[3][0];
+    c->z = b0 * c->p[0][1] + b1 * c->p[1][1] + b2 * c->p[2][1] + b3 * c->p[3][1];
+    float dx = s * s * (c->p[1][0] - c->p[0][0]) + 2 * s * t * (c->p[2][0] - c->p[1][0]) + t * t * (c->p[3][0] - c->p[2][0]);
+    float dz = s * s * (c->p[1][1] - c->p[0][1]) + 2 * s * t * (c->p[2][1] - c->p[1][1]) + t * t * (c->p[3][1] - c->p[2][1]);
+    c->h = atan2f(dx, dz);
+}
+
+static void spawn(tcar_t *c, float px, float pz, float lo)
+{
+    static const color_t PAINT[] = { { 200, 200, 208, 255 }, { 34, 36, 44, 255 }, { 150, 26, 30, 255 }, { 40, 70, 140, 255 }, { 180, 150, 60, 255 }, { 70, 100, 84, 255 }, { 120, 124, 134, 255 } };
+    for (int tries = 0; tries < 24; tries++) {
+        int i = rnd() * city.nx, j = rnd() * city.nz, d = rnd() * 4; static const int8_t D[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+        int e = i + D[d][0], f = j + D[d][1];
+        if (e < 0 || f < 0 || e >= city.nx || f >= city.nz) continue;
+        *c = (tcar_t){ .lane = rnd() < .4f }; street(c, i, j, D[d][0], D[d][1]); c->t = rnd(); place(c);
+        float dx = c->x - px, dz = c->z - pz, r = sqrtf(dx * dx + dz * dz); bool clear = r > lo && r < 290;
+        for (int k = 0; k < num && clear; k++) if (cars[k].on && &cars[k] != c && fabsf(cars[k].x - c->x) + fabsf(cars[k].z - c->z) < 14) clear = false;
+        if (!clear) continue;
+        c->on = true; c->cruise = 10.5f + rnd() * 4.5f; c->v = c->cruise; c->model = rnd() < .24f ? MODEL_VAN : rnd() < .75f ? MODEL_SEDAN : MODEL_COUPE_LO; c->paint = PAINT[(int)(rnd() * 7)];
+        return;
+    }
+    c->on = false;
+}
+
+void traffic_init(int n) { seed = 12345; num = n > MAX_TRAFFIC ? MAX_TRAFFIC : n; memset(cars, 0, sizeof cars); }
+
+/* is something in the car's way? returns how far ahead */
+static float ahead(const tcar_t *c, float x, float z)
+{
+    float dx = x - c->x, dz = z - c->z, f = dx * c->sh + dz * c->ch, l;
+    if (f <= 0 || f >= 26) return 99;
+    l = dx * c->ch - dz * c->sh;
+    return fabsf(l) < 1.9f + f * 0.02f ? f : 99;
+}
+
+void traffic_step(car_t *pl, const carspec_t *spec, float dt)
+{
+    static int tick; tick++;
+    for (int k = 0; k < num; k++) {
+        tcar_t *c = &cars[k];
+        float dx = c->x - pl->x, dz = c->z - pl->z, d2 = dx * dx + dz * dz;
+        if (!c->on || d2 > 320 * 320 || (c->loose && c->still > 3 && d2 > 70 * 70)) { spawn(c, pl->x, pl->z, c->on || pl->speed > 0.1f ? 150 : 22); continue; }
+        if (c->loose) {
+            float v = sqrtf(c->vx * c->vx + c->vz * c->vz), drop = fminf(1, 7.0f * dt / (v + .01f));
+            c->vx -= c->vx * drop; c->vz -= c->vz * drop; c->r *= 1 - 1.8f * dt; c->x += c->vx * dt; c->z += c->vz * dt; c->h += c->r * dt;
+            for (int e = -1; e <= 1; e += 2) {
+                float nx, nz, dep, ox = sinf(c->h) * CAR_DISC_Z * e, oz = cosf(c->h) * CAR_DISC_Z * e;
+                if (city_collide(c->x + ox, c->z + oz, CAR_DISC, &nx, &nz, &dep)) { c->x += nx * dep; c->z += nz * dep; float vn = c->vx * nx + c->vz * nz; if (vn < 0) { c->vx -= 1.4f * vn * nx; c->vz -= 1.4f * vn * nz; c->r += (oz * nx - ox * nz) * -vn * 0.25f; } }
+            }
+            c->still = v < 0.5f ? c->still + dt : 0; c->brake = true;
+        } else {
+            c->sh = sinf(c->h); c->ch = cosf(c->h);
+            /* they look out for each other in turns, a third of them each frame, and for you all the time */
+            if ((tick + k) % 3 == 0) { c->gap = 99; for (int o = 0; o < num; o++) if (o != k && cars[o].on) c->gap = fminf(c->gap, ahead(c, cars[o].x, cars[o].z)); }
+            float gap = fminf(c->gap, ahead(c, pl->x, pl->z));
+            float want = c->turning ? (c->len > 40 ? 11.0f : 6.0f) : c->cruise;
+            if (!c->turning && c->ni >= 0 && (1 - c->t) * c->len < 16) want = fminf(want, 8.5f);
+            if (gap < 26) want = fminf(want, fmaxf(0, (gap - 6.5f) * 0.8f));
+            c->brake = want < c->v - 0.6f || c->v < 0.5f;
+            c->v += CLAMP(want - c->v, -9 * dt, 2.6f * dt); c->t += c->v * dt / c->len;
+            if (c->t >= 1) { if (c->ni >= 0) junction(c); else street(c, -1 - c->ni, c->nj, c->di, c->dj); }
+            place(c);
+            c->vx = c->sh * c->v; c->vz = c->ch * c->v; c->r = 0;
+        }
+        c->spin += sqrtf(c->vx * c->vx + c->vz * c->vz) * dt / 0.31f; if (c->spin > 6.2831853f) c->spin -= 6.2831853f;
+        /* against the player */
+        if (d2 > 7 * 7) continue;
+        for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2) {
+            float ax = pl->x + sinf(pl->h) * CAR_DISC_Z * a, az = pl->z + cosf(pl->h) * CAR_DISC_Z * a, bx = c->x + sinf(c->h) * CAR_DISC_Z * b, bz = c->z + cosf(c->h) * CAR_DISC_Z * b;
+            float nx = ax - bx, nz = az - bz, d = sqrtf(nx * nx + nz * nz) + 1e-4f;
+            if (d >= 2 * CAR_DISC) continue;
+            nx /= d; nz /= d; float pen = 2 * CAR_DISC - d; pl->x += nx * pen * .5f; pl->z += nz * pen * .5f; c->x -= nx * pen * .5f; c->z -= nz * pen * .5f;
+            float px = ax - nx * CAR_DISC - pl->x, pz = az - nz * CAR_DISC - pl->z, vn = (pl->vx + pl->r * pz - c->vx) * nx + (pl->vz - pl->r * px - c->vz) * nz;
+            if (vn >= 0) continue;
+            float j = -1.25f * vn / (1 / spec->mass + 1 / 1300.0f);
+            car_impulse(pl, spec, pl->x + px, pl->z + pz, nx * j, nz * j);
+            c->vx -= nx * j / 1300; c->vz -= nz * j / 1300; float rx = bx + nx * CAR_DISC - c->x, rz = bz + nz * CAR_DISC - c->z; c->r -= (rz * nx - rx * nz) * j / (1300 * 1.9f); c->r = CLAMP(c->r, -5, 5);
+            if (-vn > 1.5f) c->loose = true;
+            if (-vn > pl->hit) { pl->hit = -vn; pl->hx = ax - nx * CAR_DISC; pl->hz = az - nz * CAR_DISC; }
+        }
+    }
+}
+
+int traffic_draw(drawcar_t *o)
+{
+    int n = 0;
+    for (int k = 0; k < num; k++) if (cars[k].on) {
+        tcar_t *c = &cars[k];
+        o[n++] = (drawcar_t){ .model = c->model, .x = c->x, .z = c->z, .y = city_ground(c->x, c->z) ? .125f : 0, .h = c->h, .paint = c->paint, .brake = c->brake, .spin_f = c->spin, .spin_r = c->spin, .beam = c->loose ? 0 : .30f };
+    }
+    return n;
+}
+
+void traffic_positions(float (*xz)[2], int *n) { *n = 0; for (int k = 0; k < num; k++) if (cars[k].on) { xz[*n][0] = cars[k].x; xz[(*n)++][1] = cars[k].z; } }

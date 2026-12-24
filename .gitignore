@@ -1,0 +1,6 @@
+build/
+build_*/
+filesystem/
+*.z64
+!builds/*.z64
+__pycache__/

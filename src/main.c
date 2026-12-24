@@ -1,0 +1,127 @@
+#include <libdragon.h>
+#include <math.h>
+#include "city.h"
+#include "render.h"
+#include "traffic.h"
+#include "sound.h"
+#include "hud.h"
+#include "bench.h"
+
+#ifndef TRAFFIC
+#define TRAFFIC 14
+#endif
+#define STEP (1.0f / 120)
+
+/* read by tools/run.js straight out of RAM */
+static volatile struct { uint32_t magic[2], n; float v[16]; } tele __attribute__((aligned(16))) = { { 0x53523634, 0x54454C45 }, 16, { 0 } };
+
+static car_t car;
+static int tune, paint, view;
+static float cam_h, cam_x, cam_z, cam_y, fov, shake;
+static const color_t PAINTS[] = { { 235, 70, 20, 255 }, { 30, 90, 230, 255 }, { 225, 228, 236, 255 }, { 120, 20, 190, 255 }, { 250, 200, 20, 255 }, { 20, 170, 110, 255 }, { 28, 30, 40, 255 } };
+static const char *const PAINT_NAME[] = { "SUNSET ORANGE", "HARBOUR BLUE", "PEARL", "ULTRAVIOLET", "SIGNAL YELLOW", "JADE", "MIDNIGHT" };
+#define NPAINT (int)(sizeof PAINTS / sizeof PAINTS[0])
+
+static void start(void) { car_reset(&car, 3.2f, 82, 3.14159f); cam_h = car.h; cam_x = car.x; cam_z = car.z + 6; cam_y = 2; }
+
+static float stick(int v) { float f = v / 78.0f, a = fabsf(f); a = a < 0.09f ? 0 : (a - 0.09f) / 0.91f; a = a > 1 ? 1 : a; a = 0.45f * a + 0.55f * a * a; return f < 0 ? -a : a; }
+
+static void smoke_and_marks(const carinput_t *in, float dt)
+{
+    static float acc; float s = sinf(car.h), c = cosf(car.h); int g = city_ground(car.x, car.z);
+    for (int w = 0; w < 2; w++) {
+        float o = w ? -.72f : .72f, x = car.x - s * 1.24f + c * o, z = car.z - c * 1.24f - s * o, m = car.slip > .25f || (in->handbrake && car.speed > 4) ? fmaxf(car.slip, .6f) : 0;
+        fx_skid(w, x, z, c, -s, g == 2 ? 0 : m, car.y);
+    }
+    acc += dt * (car.slip > .3f ? 24 * car.slip * rstats.detail : 0);
+    for (; acc > 1; acc -= 1) {
+        float o = rand() & 1 ? .72f : -.72f, q = (rand() % 100) * .01f;
+        fx_smoke(car.x - s * 1.4f + c * o, car.y + .1f, car.z - c * 1.4f - s * o, car.vx * .25f + (q - .5f) * 1.6f, .5f + q * .5f, car.vz * .25f - (q - .5f) * 1.6f, .38f, .75f + q * .4f, RGBA32(176, 172, 190, 150));
+    }
+    if (car.hit > 5) for (int k = 0; k < 2; k++) { float q = (rand() % 100) * .01f - .5f, r = (rand() % 100) * .01f - .5f; fx_smoke(car.hx, .5f, car.hz, car.vx * .5f + q * 9, 2.5f + r * 3, car.vz * .5f + r * 9, .08f, .28f, RGBA32(255, 200, 90, 255)); }
+}
+
+static camera_t chase(bool back, float dt)
+{
+    static const struct { float dist, up, ahead, look; } V[3] = { { 5.7f, 1.95f, 4.5f, .95f }, { 8.2f, 3.0f, 5.0f, 1.0f }, { -0.75f, 1.22f, 14, 0.95f } };
+    int v = view == 2 && back ? 0 : view;                 /* looking back from the bonnet: see it from in front */
+    float d = V[v].dist, sp = car.speed;
+    /* swing toward where the car is going, not just where it points: a drift shows its side */
+    float want = car.h + (sp > 4 ? car.beta * 0.55f : 0), e = want - cam_h; while (e > 3.14159f) e -= 6.2831853f; while (e < -3.14159f) e += 6.2831853f;
+    cam_h += e * fminf(1, (view == 2 ? 30 : 6.5f) * dt); if (cam_h > 3.14159f) cam_h -= 6.2831853f; if (cam_h < -3.14159f) cam_h += 6.2831853f;
+    float h = back ? car.h + 3.14159f : view == 2 ? car.h : cam_h, s = sinf(h), c = cosf(h);
+    static float pull; float ax = car.nitro_on ? 1.1f : 0; pull += (ax - pull) * fminf(1, 3 * dt); if (v != 2) d += pull + sp * 0.012f;
+    cam_x = car.x - s * d; cam_z = car.z - c * d;
+    static float lift; float nx, nz, dep, squeeze = 0;
+    if (d > 0 && city_collide(cam_x, cam_z, .7f, &nx, &nz, &dep)) {
+        cam_x += nx * dep; cam_z += nz * dep;
+        squeeze = fmaxf(0, d - hypotf(cam_x - car.x, cam_z - car.z));       /* no room behind the car: look over it instead */
+    }
+    lift += (fminf(squeeze * .55f, 2.2f) - lift) * fminf(1, 6 * dt);
+    float f = 1.02f + fminf(sp, 70) * 0.0042f + (car.nitro_on ? .16f : 0); fov += (f - fov) * fminf(1, 5 * dt);
+    shake = fminf(1, fmaxf(shake - dt * 3, car.hit * .06f)); float q = shake * .10f + (car.nitro_on ? .012f : 0) + fmaxf(0, sp - 45) * .0004f;
+    float jx = ((rand() & 255) / 128.0f - 1) * q, jy = ((rand() & 255) / 128.0f - 1) * q;
+    return (camera_t){ cam_x + jx, V[v].up + lift + car.y + jy, cam_z, car.x + s * V[v].ahead + jx, V[v].look + car.y + jy * 2, car.z + c * V[v].ahead, fov, view == 2 ? 0 : car.roll * -.25f };
+}
+
+int main(void)
+{
+    debug_init_isviewer(); debug_init_usblog();
+    assertf(is_memory_expanded(), "This game needs the Expansion Pak");
+    dfs_init(DFS_DEFAULT_LOCATION); asset_init_compression(2);
+    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE_ANTIALIAS);
+    display_set_fps_limit(30);
+    rdpq_init(); joypad_init(); timer_init();
+    t3d_init((T3DInitParams){});         /* before anything records Tiny3D commands */
+    city_load(); render_init(); hud_init(); sound_init();
+    start(); traffic_init(TRAFFIC); fov = 1.05f;
+
+    static drawcar_t cars[1 + MAX_TRAFFIC];
+    hudinfo_t hi = { .note = "PRESS START FOR CONTROLS", .note_t = 5 };
+    float acc = 0, time = 0, blur = 0; uint32_t prev = get_ticks_us();
+    for (;;) {
+        uint32_t now = get_ticks_us(); float dt = fminf((now - prev) * 1e-6f, 0.1f); prev = now;
+        joypad_poll();
+        joypad_inputs_t j = joypad_get_inputs(JOYPAD_PORT_1); joypad_buttons_t p = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        if (bench_done() || bench_scene() >= 0) { if (p.start || p.b) { bench_stop(); start(); } p = (joypad_buttons_t){ 0 }; j = (joypad_inputs_t){ 0 }; }
+        if (p.start) hi.paused = !hi.paused;
+        if (hi.paused && p.z) { hi.paused = false; view = 0; bench_start(); }
+        if (p.l) hi.perf = !hi.perf;
+        if (p.c_up) view = (view + 1) % 3;
+        if (p.c_left) start();
+        if (p.d_up || p.d_down) { tune = (tune + (p.d_up ? 1 : NUM_TUNES - 1)) % NUM_TUNES; hi.note = CAR_TUNES[tune].name; hi.note_t = 1.6f; }
+        if (p.d_left || p.d_right) { paint = (paint + (p.d_right ? 1 : NPAINT - 1)) % NPAINT; hi.note = PAINT_NAME[paint]; hi.note_t = 1.6f; }
+        const carspec_t *spec = &CAR_TUNES[tune];
+        carinput_t in = { .steer = -stick(j.stick_x), .throttle = j.btn.a, .brake = j.btn.b, .handbrake = j.btn.z, .nitro = j.btn.r };
+
+        if (!hi.paused) {
+            time += dt; hi.note_t -= dt;
+            if (bench_scene() >= 0) { if (bench_step(&car, &in, dt)) { cam_h = car.h; traffic_init(TRAFFIC); } acc = 0; }
+            else for (acc += dt; acc >= STEP; acc -= STEP) {
+                int g = city_ground(car.x, car.z);
+                car_step(&car, spec, &in, g == 2 ? .74f : 1, g ? .125f : 0, city_collide, STEP);
+            }
+            traffic_step(&car, spec, dt);
+            smoke_and_marks(&in, dt); fx_step(dt);
+        }
+        blur += ((car.nitro_on && car.speed > 12 ? 1 : fminf(.55f, fmaxf(0, car.speed - 52) * .03f)) - blur) * fminf(1, 6 * dt);
+        sound_car(&car, spec, in.throttle, hi.paused); mixer_try_play();
+
+        camera_t cam = chase(j.btn.c_down, dt);
+        int n = 0;
+        cars[n++] = (drawcar_t){ .model = MODEL_COUPE, .x = car.x, .y = car.y, .z = car.z, .h = car.h, .pitch = car.pitch, .roll = car.roll, .steer = car.steer, .spin_f = car.spin_f, .spin_r = car.spin_r,
+                                 .paint = PAINTS[paint], .brake = in.brake || in.handbrake, .nitro = car.nitro_on, .player = true, .beam = .62f };
+        n += traffic_draw(cars + n);
+        render_scene(&cam, cars, n, time, blur);
+        hud_draw(&car, spec, &hi);
+        render_end();
+        mixer_try_play();
+
+        float cpu = (get_ticks_us() - now) * 1e-3f - rstats.wait_ms, gpu = render_gpu_ms();
+        bench_sample(display_get_fps(), cpu, gpu);
+        hi.cpu_ms += (cpu - hi.cpu_ms) * .15f; hi.gpu_ms += (gpu - hi.gpu_ms) * .15f; hi.frame_ms += (dt * 1000 - hi.frame_ms) * .15f; hi.fps = display_get_fps();
+        const float v[16] = { hi.fps, hi.cpu_ms, hi.frame_ms, hi.gpu_ms, rstats.chunks + rstats.reflected, rstats.meshes, rstats.sprites, car.x, car.z, car.h, car.speed * 3.6f, car.beta * 57.3f, car.rpm, car.gear, rstats.detail, time };
+        for (int k = 0; k < 16; k++) tele.v[k] = v[k];
+        data_cache_hit_writeback((void *)&tele, sizeof tele);
+    }
+}

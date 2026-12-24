@@ -1,0 +1,613 @@
+#include <math.h>
+#include "city.h"
+#include "render.h"
+
+/*
+ * How a frame is put together:
+ *  1. sky and far skyline, and the same upside down below the horizon
+ *  2. the city again, mirrored through the road plane, with the lamps as long streaks
+ *  3. the road, blended over that: its texture's alpha says how wet each spot is
+ *  4. everything solid, one material at a time; tyre marks, shadows, headlight beams
+ *  5. cars, their paint mirroring the skyline and lit by the nearest street lamps
+ *  6. glows and smoke
+ * What to draw comes from a table of the chunks visible from each 24 m square of the
+ * map (made by tools/gen_city.py), then the view frustum, then distance.
+ */
+
+#define BUFFERS   3
+#define FAR_M     430.0f
+#define NEAR_M    0.8f
+#define DETAIL_M  125.0f        /* lamps, trees and signals beyond this are left out */
+#define MIRROR_M  150.0f
+#define MAX_VIS   140
+#define MAX_CARS  24
+#define MAX_QUADS 400
+
+rstats_t rstats;
+static pack_t cars_pack;
+static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline;
+static rspq_block_t *mat_on[NUM_MATS], *mat_mirror[NUM_MATS];
+static T3DViewport vp;
+static T3DMat4FP *mat_n[BUFFERS], *mat_m[BUFFERS], *mat_c[BUFFERS], *mat_id;
+static T3DVertPacked *quads[BUFFERS];
+static int fb, ncarmat, nquad;
+static float detail = 1;         /* 1 is everything; eases down when the graphics chips fall behind */
+static float sx, sz;            /* the frame's origin, near the camera: keeps the RSP's fixed point exact */
+static surface_t *cur, *last;
+static struct { surface_t *to; uint32_t began; } job[BUFFERS];
+static volatile uint32_t done_at, gpu_us;
+
+static const color_t FOG = { 34, 26, 58, 255 };
+
+typedef struct { const char *file; uint8_t kind, mirrored; } matdef_t;
+enum { K_ROAD, K_WATER, K_SOLID, K_FLAT, K_CUT, K_CAR };
+static const matdef_t DEF[NUM_MATS] = {
+    [M_ROAD4] = { "road4", K_ROAD }, [M_ROAD2] = { "road2", K_ROAD }, [M_ASPH] = { "asph", K_ROAD }, [M_XWALK] = { "xwalk", K_ROAD }, [M_BAYS] = { "bays", K_ROAD },
+    [M_WALK] = { "walk", K_SOLID }, [M_GRASS] = { "grass", K_SOLID }, [M_WATER] = { NULL, K_WATER },
+    [M_OFFICE] = { "office", K_SOLID, 1 }, [M_GLASS] = { "glass", K_SOLID, 1 }, [M_APT] = { "apt", K_SOLID, 1 }, [M_BRICK] = { "brick", K_SOLID, 1 }, [M_CONC] = { "conc", K_SOLID, 1 },
+    [M_SHOPA] = { "shopa", K_SOLID, 1 }, [M_SHOPB] = { "shopb", K_SOLID, 1 }, [M_SHOPC] = { "shopc", K_SOLID, 1 }, [M_NEONA] = { "neona", K_SOLID, 1 }, [M_NEONB] = { "neonb", K_SOLID, 1 },
+    [M_BOARDA] = { "boarda", K_SOLID, 1 }, [M_BOARDB] = { "boardb", K_SOLID, 1 }, [M_BARRIER] = { "barrier", K_SOLID, 1 }, [M_FLAT] = { NULL, K_FLAT }, [M_TREE] = { "tree", K_CUT },
+    [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
+};
+/* reflective ground first (over the mirrored city), then near-to-far solids */
+static const uint8_t ORDER[] = { M_WATER, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
+                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_TREE };
+
+static sprite_t *tex(const char *name) { char b[48]; sprintf(b, "rom:/gfx/%s.sprite", name); return sprite_load(b); }
+
+static void texture(sprite_t *s, bool mirror_s)
+{
+    rdpq_sprite_upload(TILE0, s, &(rdpq_texparms_t){ .s = { .repeats = REPEAT_INFINITE, .mirror = mirror_s }, .t = { .repeats = REPEAT_INFINITE } });
+}
+
+/* the full render mode of a material, as a display list */
+static rspq_block_t *material(int m, bool mirror)
+{
+    int kind = DEF[m].kind;
+    uint32_t cull = kind == K_FLAT || kind == K_CUT ? 0 : mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
+    rspq_block_begin();
+    rdpq_sync_pipe();
+    rdpq_set_mode_standard();
+    rdpq_mode_begin();
+        rdpq_mode_antialias(AA_REDUCED);
+        rdpq_mode_zbuf(true, true);
+        rdpq_mode_persp(true);
+        rdpq_mode_dithering(DITHER_SQUARE_NONE);
+        rdpq_mode_filter(FILTER_BILINEAR);
+        rdpq_mode_fog(RDPQ_FOG_STANDARD);
+        switch (kind) {
+        case K_ROAD:
+            rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, SHADE, 0), (0, 0, 0, TEX0)));
+            rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
+            break;
+        case K_WATER:
+            rdpq_mode_combiner(RDPQ_COMBINER1((0, 0, 0, SHADE), (0, 0, 0, PRIM)));
+            rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
+            break;
+        case K_FLAT: rdpq_mode_combiner(RDPQ_COMBINER1((0, 0, 0, SHADE), (0, 0, 0, 1))); break;
+        case K_CUT:
+            rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, SHADE, 0), (0, 0, 0, TEX0)));
+            rdpq_mode_alphacompare(100);
+            break;
+        default: rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, SHADE, 0), (0, 0, 0, 1))); break;
+        }
+    rdpq_mode_end();
+    if (kind == K_WATER) rdpq_set_prim_color(RGBA32(0, 0, 0, 120));
+    if (spr[m]) texture(spr[m], m == M_ROAD4 || m == M_ROAD2);
+    t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | (spr[m] ? T3D_FLAG_TEXTURED : 0) | cull);
+    return rspq_block_end();
+}
+
+void render_init(void)
+{
+    vp = t3d_viewport_create_buffered(BUFFERS);
+    vp.guardBandScale = 2;
+    for (int m = 0; m < NUM_MATS; m++) if (DEF[m].file) spr[m] = tex(DEF[m].file);
+    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline");
+    for (int m = 0; m < NUM_MATS; m++) {
+        if (DEF[m].kind == K_CAR) continue;
+        mat_on[m] = material(m, false);
+        if (DEF[m].mirrored) mat_mirror[m] = material(m, true);
+    }
+    uint32_t *f = asset_load("rom:/cars.bin", NULL);
+    pack_load(&cars_pack, f, f + 6);
+    const float one[3] = { 1, 1, 1 }, flip[3] = { 1, -1, 1 }, q[4] = { 0, 0, 0, 1 }, o[3] = { 0, 0, 0 };
+    mat_id = malloc_uncached(sizeof(T3DMat4FP)); t3d_mat4fp_identity(mat_id);
+    for (int b = 0; b < BUFFERS; b++) {
+        mat_n[b] = malloc_uncached(sizeof(T3DMat4FP) * city.p.nchunk); mat_m[b] = malloc_uncached(sizeof(T3DMat4FP) * city.p.nchunk);
+        mat_c[b] = malloc_uncached(sizeof(T3DMat4FP) * MAX_CARS * 6);
+        quads[b] = malloc_uncached(sizeof(T3DVertPacked) * 2 * MAX_QUADS);
+        for (int c = 0; c < city.p.nchunk; c++) { t3d_mat4fp_from_srt(&mat_n[b][c], one, q, o); t3d_mat4fp_from_srt(&mat_m[b][c], flip, q, o); }
+    }
+}
+
+/* ---------------------------------------------------------------- smoke and tyre marks */
+#define MAX_SMOKE 56
+#define MAX_SKID  56
+static struct { float x, y, z, vx, vy, vz, size, life, max; color_t c; } smoke[MAX_SMOKE];
+static struct { float x0, z0, x1, z1, dx, dz, a, y; } skid[2][MAX_SKID];
+static int smoke_at, skid_at[2];
+static struct { float x, z; bool down; } pen[2];
+
+void fx_smoke(float x, float y, float z, float vx, float vy, float vz, float size, float life, color_t c)
+{
+    smoke[smoke_at] = (typeof(smoke[0])){ x, y, z, vx, vy, vz, size, life, life, c };
+    smoke_at = (smoke_at + 1) % MAX_SMOKE;
+}
+
+void fx_skid(int w, float x, float z, float dx, float dz, float s, float y)
+{
+    if (s <= 0.05f) { pen[w].down = false; return; }
+    if (!pen[w].down) { pen[w].x = x; pen[w].z = z; pen[w].down = true; return; }
+    float ex = x - pen[w].x, ez = z - pen[w].z;
+    if (ex * ex + ez * ez < 1.2f) return;
+    skid[w][skid_at[w]] = (typeof(skid[0][0])){ pen[w].x, pen[w].z, x, z, dx * 0.12f, dz * 0.12f, s, y };
+    skid_at[w] = (skid_at[w] + 1) % MAX_SKID; pen[w].x = x; pen[w].z = z;
+}
+
+void fx_step(float dt)
+{
+    for (int k = 0; k < MAX_SMOKE; k++) {
+        if (smoke[k].life <= 0) continue;
+        smoke[k].life -= dt; smoke[k].x += smoke[k].vx * dt; smoke[k].y += smoke[k].vy * dt; smoke[k].z += smoke[k].vz * dt;
+        smoke[k].size += dt * 1.6f; smoke[k].vx *= 1 - 1.6f * dt; smoke[k].vz *= 1 - 1.6f * dt;
+    }
+}
+
+/* ---------------------------------------------------------------- loose quads, built fresh each frame */
+static inline void qv(int16_t *p, float x, float y, float z) { p[0] = (x - sx) * UNITS; p[1] = y * UNITS; p[2] = (z - sz) * UNITS; }
+
+/* corners: bottom left, bottom right, top left, top right */
+static void quad(const float c[4][3], int w, int h, uint32_t rgba)
+{
+    if (nquad >= MAX_QUADS) return;
+    T3DVertPacked *v = &quads[fb][nquad++ * 2];
+    for (int k = 0; k < 2; k++) {
+        qv(v[k].posA, c[k * 2][0], c[k * 2][1], c[k * 2][2]); qv(v[k].posB, c[k * 2 + 1][0], c[k * 2 + 1][1], c[k * 2 + 1][2]);
+        v[k].normA = v[k].normB = 0; v[k].rgbaA = v[k].rgbaB = rgba;
+        v[k].stA[0] = 0; v[k].stB[0] = w * 32; v[k].stA[1] = v[k].stB[1] = k ? 0 : h * 32;
+    }
+}
+
+static void quads_flush(int from)
+{
+    for (int k = from; k < nquad; k += 16) {
+        int n = nquad - k > 16 ? 16 : nquad - k;
+        t3d_vert_load(&quads[fb][k * 2], 0, n * 4);
+        t3d_quad_draw_unindexed(0, n);
+    }
+    t3d_tri_sync();
+}
+
+/* blended quads over the scene: the sprite's brightness is the coverage, the vertex colour the colour */
+static void quads_mode(sprite_t *s, bool ztest, int offset)
+{
+    rdpq_sync_pipe();
+    rdpq_set_mode_standard();
+    rdpq_mode_begin();
+        rdpq_mode_zbuf(ztest, false);
+        rdpq_mode_persp(true);
+        rdpq_mode_dithering(DITHER_SQUARE_NONE);
+        rdpq_mode_filter(FILTER_BILINEAR);
+        rdpq_mode_combiner(s ? RDPQ_COMBINER1((0, 0, 0, SHADE), (TEX0, 0, SHADE, 0)) : RDPQ_COMBINER1((0, 0, 0, SHADE), (0, 0, 0, SHADE)));
+        rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
+    rdpq_mode_end();
+    if (s) rdpq_sprite_upload(TILE0, s, NULL);
+    t3d_fog_set_enabled(false);
+    t3d_state_set_depth_offset(offset);
+    t3d_state_set_drawflags((ztest ? T3D_FLAG_DEPTH : 0) | T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | (s ? T3D_FLAG_TEXTURED : 0));
+    t3d_matrix_set(mat_id, true);
+}
+static void quads_done(void) { t3d_fog_set_enabled(true); t3d_state_set_depth_offset(0); }
+
+static float crx, crz, cfx, cfy, cfz;           /* camera right and forward */
+static uint32_t rgba(int r, int g, int b, float a) { int i = a * 255; return r << 24 | g << 16 | b << 8 | (i < 0 ? 0 : i > 255 ? 255 : i); }
+
+static void billboard(float x, float y, float z, float w, float h, uint32_t c, int tw)
+{
+    float a = crx * w, b = crz * w;
+    quad((const float[4][3]){ { x - a, y - h, z - b }, { x + a, y - h, z + b }, { x - a, y + h, z - b }, { x + a, y + h, z + b } }, tw, tw, c);
+}
+
+/* ---------------------------------------------------------------- cars */
+static T3DMat4FP *car_matrix(float x, float y, float z, float h, float pitch, float roll, bool mirror)
+{
+    if (ncarmat >= MAX_CARS * 6) return NULL;
+    float sh = sinf(h), ch = cosf(h), sp = sinf(pitch), cp = cosf(pitch), sr = sinf(roll), cr = cosf(roll), k = 0.25f, m = mirror ? -k : k;
+    float f[3] = { sh * cp, -sp, ch * cp }, l0[3] = { ch, 0, -sh }, u0[3] = { sh * sp, cp, ch * sp }, l[3], u[3];
+    for (int i = 0; i < 3; i++) { l[i] = l0[i] * cr + u0[i] * sr; u[i] = u0[i] * cr - l0[i] * sr; }
+    T3DMat4 t = { { { l[0] * k, l[1] * m, l[2] * k, 0 }, { u[0] * k, u[1] * m, u[2] * k, 0 }, { f[0] * k, f[1] * m, f[2] * k, 0 },
+                    { (x - sx) * UNITS, (mirror ? -y : y) * UNITS, (z - sz) * UNITS, 1 } } };
+    T3DMat4FP *o = &mat_c[fb][ncarmat++];
+    t3d_mat4_to_fixed_3x4(o, &t);
+    return o;
+}
+
+static void car_material(int m, color_t paint, float scroll, uint32_t cull)
+{
+    rdpq_sync_pipe();
+    rdpq_set_mode_standard();
+    rdpq_mode_begin();
+        rdpq_mode_antialias(AA_REDUCED);
+        rdpq_mode_zbuf(true, true);
+        rdpq_mode_persp(true);
+        rdpq_mode_dithering(DITHER_SQUARE_NONE);
+        rdpq_mode_filter(FILTER_BILINEAR);
+        rdpq_mode_fog(RDPQ_FOG_STANDARD);
+        if (m == M_PAINT) rdpq_mode_combiner(RDPQ_COMBINER1((PRIM, 0, SHADE, TEX0), (0, 0, 0, 1)));
+        else rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, SHADE, 0), (0, 0, 0, 1)));
+    rdpq_mode_end();
+    texture(spr[m], false);
+    if (m != M_PARTS) {
+        int s = (int)scroll & 31;
+        rdpq_set_tile_size(TILE0, s, 0, s + 32, 32);        /* slides the reflections along the body */
+        rdpq_set_prim_color(paint);
+    }
+    t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_TEXTURED | cull);
+}
+
+static T3DMat4FP *body_mat[MAX_CARS], *wheel_mat[MAX_CARS][4];
+
+static void model_mesh(int model, int mat)
+{
+    chunk_t *c = &cars_pack.chunk[model];
+    for (int k = c->mesh; k < c->mesh + c->nmesh; k++) if (cars_pack.mesh[k].mat == mat) rspq_block_run(cars_pack.block[k]);
+}
+
+/* the two strongest street lights over the player's car; worked out once a frame */
+static T3DVec3 lamp_dir[2]; static uint8_t lamp_col[2][4];
+static void find_lamps(const drawcar_t *d, const int *vis, int nvis)
+{
+    float w[2] = { 0, 0 };
+    for (int s = 0; s < 2; s++) { lamp_dir[s] = (T3DVec3){ { 0, 1, 0 } }; memset(lamp_col[s], 0, 4); }
+    for (int i = 0; i < nvis; i++) {
+        const chunk_t *c = &city.p.chunk[vis[i]];
+        if (d->x < c->lo[0] - 14 || d->x > c->hi[0] + 14 || d->z < c->lo[2] - 14 || d->z > c->hi[2] + 14) continue;
+        for (int k = c->glow; k < c->glow + c->nglow; k++) {
+            const glow_t *g = &city.glow[k];
+            if (g->kind > 1) continue;
+            float dx = g->x - d->x, dy = g->y - 0.8f, dz = g->z - d->z, d2 = dx * dx + dy * dy + dz * dz, p = 1.0f / (1.0f + d2 * 0.011f);
+            p *= p;
+            int s = p > w[0] ? 0 : p > w[1] ? 1 : -1;
+            if (s < 0) continue;
+            if (s == 0) { w[1] = w[0]; lamp_dir[1] = lamp_dir[0]; memcpy(lamp_col[1], lamp_col[0], 4); }
+            w[s] = p; lamp_dir[s] = (T3DVec3){ { dx, dy, dz } };
+            float q = p * 2.3f; if (q > 1) q = 1;
+            lamp_col[s][0] = g->r * q; lamp_col[s][1] = g->g * q; lamp_col[s][2] = g->b * q;
+        }
+    }
+    for (int s = 0; s < 2; s++) t3d_vec3_norm(&lamp_dir[s]);
+}
+
+static void light_car(bool player)
+{
+    static const T3DVec3 UP = { { 0, 1, 0 } };
+    t3d_light_set_ambient((uint8_t[]){ 78, 80, 112, 255 });
+    if (player) for (int s = 0; s < 2; s++) t3d_light_set_directional(s, lamp_col[s], &lamp_dir[s]);
+    else t3d_light_set_directional(0, (uint8_t[]){ 170, 140, 110, 0 }, &UP);
+    t3d_light_set_count(player ? 2 : 1);
+}
+
+static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mirror)
+{
+    float reach = mirror ? 60 : 230;
+    uint32_t cull = mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
+    bool on[MAX_CARS]; float dist[MAX_CARS];
+    for (int k = 0; k < n; k++) {
+        const drawcar_t *d = &cars[k];
+        float dx = d->x - cx, dz = d->z - cz; dist[k] = sqrtf(dx * dx + dz * dz);
+        T3DVec3 c = { { (d->x - sx) * UNITS, (mirror ? -0.7f : 0.7f) * UNITS, (d->z - sz) * UNITS } };
+        on[k] = dist[k] < reach && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 2.6f * UNITS);
+        if (!on[k]) continue;
+        body_mat[k] = car_matrix(d->x, d->y, d->z, d->h, d->pitch, d->roll, mirror);
+        float sh = sinf(d->h), ch = cosf(d->h);
+        const float ax[2] = { d->model == MODEL_VAN ? 1.12f : d->model == MODEL_SEDAN ? 1.34f : 1.30f, d->model == MODEL_VAN ? -1.10f : d->model == MODEL_SEDAN ? -1.32f : -1.24f };
+        for (int w = 0; w < 4; w++) {
+            wheel_mat[k][w] = NULL;
+            if (dist[k] > (mirror ? 30 : 80)) continue;
+            float side = w & 1 ? -1 : 1, o = ax[w >> 1], in = 0.64f;
+            float a = d->h + (w < 2 ? d->steer : 0) + (side < 0 ? 3.14159f : 0), sp = (w < 2 ? d->spin_f : d->spin_r) * side;
+            wheel_mat[k][w] = car_matrix(d->x + sh * o + ch * in * side, d->y + 0.31f, d->z + ch * o - sh * in * side, a, sp, 0, mirror);
+        }
+    }
+    static const uint8_t PASS[] = { M_PAINT, M_WINDOW, M_PARTS };
+    int lit = -1;
+    for (int p = 0; p < 3; p++) {
+        int m = PASS[p];
+        if (m != M_PARTS) t3d_state_set_vertex_fx(T3D_VERTEX_FX_SPHERICAL_UV, 32, 32);
+        bool first = true;
+        for (int k = 0; k < n; k++) {
+            if (!on[k] || !body_mat[k]) continue;
+            const drawcar_t *d = &cars[k];
+            int model = d->model == MODEL_COUPE && (mirror || dist[k] > 45) ? MODEL_COUPE_LO : d->model;
+            float scroll = (d->x + d->z) * 1.1f + d->h * 14.0f + 3200.0f;
+            if (first || m == M_PAINT) car_material(m, d->paint, d->player ? scroll : 0, cull);
+            first = false;
+            if (lit != d->player) { lit = d->player; light_car(lit); }
+            if (m == M_PARTS) t3d_state_set_depth_offset(-12);
+            t3d_matrix_set(body_mat[k], true);
+            model_mesh(model, m);
+            if (m == M_PARTS) {
+                t3d_state_set_depth_offset(0);
+                for (int w = 0; w < 4; w++) if (wheel_mat[k][w]) { t3d_matrix_set(wheel_mat[k][w], true); model_mesh(MODEL_WHEEL, M_PARTS); }
+            }
+        }
+        if (m != M_PARTS) { t3d_tri_sync(); t3d_state_set_vertex_fx(T3D_VERTEX_FX_NONE, 0, 0); }
+    }
+}
+
+/* ---------------------------------------------------------------- sky */
+static void sky(float yaw, float hy, float focal)
+{
+    const float top[4] = { 0.018f, 0.020f, 0.085f, 1 }, hor[4] = { 0.20f, 0.12f, 0.30f, 1 }, low[4] = { 0.03f, 0.025f, 0.07f, 1 };
+    rdpq_sync_pipe();
+    rdpq_set_mode_standard();
+    rdpq_mode_combiner(RDPQ_COMBINER_SHADE);
+    rdpq_mode_dithering(DITHER_BAYER_NONE);
+    float y[4] = { hy - 210, hy, hy, hy + 170 };
+    const float *c[4] = { top, hor, hor, low };
+    for (int b = 0; b < 2; b++) {
+        float v[4][6];
+        for (int k = 0; k < 4; k++) { v[k][0] = k & 1 ? 320 : 0; v[k][1] = y[b * 2 + (k >> 1)]; memcpy(&v[k][2], c[b * 2 + (k >> 1)], 16); }
+        rdpq_triangle(&TRIFMT_SHADE, v[0], v[1], v[2]);
+        rdpq_triangle(&TRIFMT_SHADE, v[1], v[3], v[2]);
+    }
+    if (hy < -10 || hy > 250) { rdpq_set_mode_fill(hy < 0 ? RGBA32(8, 6, 18, 255) : RGBA32(5, 5, 22, 255)); rdpq_fill_rectangle(0, 0, 320, 240); return; }
+    rdpq_set_mode_standard();
+    rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, PRIM, 0), (0, 0, 0, TEX0)));
+    rdpq_mode_alphacompare(128);
+    /* eight panels round the horizon */
+    float w = 2 * 3.14159265f / 8, sc = focal * w / 128.0f;
+    for (int k = 0; k < 8; k++) {
+        float a = k * w - yaw;
+        while (a > 3.14159265f) a -= 6.2831853f;
+        while (a < -3.14159265f) a += 6.2831853f;
+        float x = 160 + a * focal;
+        if (x > 320 || x + 128 * sc < 0) continue;
+        rdpq_set_prim_color(RGBA32(215, 205, 235, 255));
+        rdpq_sprite_blit(spr_skyline, x, hy - 32 * 1.5f, &(rdpq_blitparms_t){ .s0 = (k & 1) * 128, .width = 128, .scale_x = sc * 1.004f, .scale_y = 1.5f });
+        rdpq_set_prim_color(RGBA32(110, 104, 140, 255));
+        rdpq_sprite_blit(spr_skyline, x, hy, &(rdpq_blitparms_t){ .s0 = (k & 1) * 128, .width = 128, .scale_x = sc * 1.004f, .scale_y = 1.9f, .flip_y = true });
+    }
+}
+
+/* ---------------------------------------------------------------- the frame */
+static int bucket[NUM_MATS][MAX_VIS], nbucket[NUM_MATS];
+static uint16_t bmesh[NUM_MATS][MAX_VIS];
+
+static void city_pass(const uint8_t *order, int n, rspq_block_t **mats, T3DMat4FP *mat)
+{
+    for (int o = 0; o < n; o++) {
+        int m = order[o];
+        if (!nbucket[m] || !mats[m]) continue;
+        rspq_block_run(mats[m]);
+        for (int k = 0; k < nbucket[m]; k++) {
+            t3d_matrix_set(&mat[bucket[m][k]], true);
+            rspq_block_run(city.p.block[bmesh[m][k]]);
+        }
+        rstats.meshes += nbucket[m];
+    }
+}
+
+static bool in_view(const chunk_t *c, bool mirror)
+{
+    T3DVec3 lo = { { (c->lo[0] - sx) * UNITS, (mirror ? -c->hi[1] : c->lo[1]) * UNITS, (c->lo[2] - sz) * UNITS } };
+    T3DVec3 hi = { { (c->hi[0] - sx) * UNITS, (mirror ? 0 : c->hi[1]) * UNITS, (c->hi[2] - sz) * UNITS } };
+    return t3d_frustum_vs_aabb(&vp.viewFrustum, &lo, &hi);
+}
+
+/* the picture in a frame buffer, slightly enlarged. Cutting it into texture-memory tiles is
+   slow, so the commands are recorded once for each frame buffer. */
+static rspq_block_t *blur_from(surface_t *from)
+{
+    static struct { void *buffer; rspq_block_t *b; } made[BUFFERS];
+    int k = 0;
+    for (; k < BUFFERS && made[k].b; k++) if (made[k].buffer == from->buffer) return made[k].b;
+    assertf(k < BUFFERS, "more frame buffers than expected");
+    made[k].buffer = from->buffer;
+    rspq_block_begin();
+    /* two bands, going round the map and the dial so they leave no ghosts */
+    static const int BAND[2][4] = { { 0, 0, 320, 142 }, { 88, 142, 134, 98 } };
+    for (int i = 0; i < 2; i++) {
+        const int *b = BAND[i];
+        rdpq_set_scissor(b[0], b[1], b[0] + b[2], b[1] + b[3]);
+        rdpq_tex_blit(from, 160, 126, &(rdpq_blitparms_t){ .cx = 160, .cy = 126, .scale_x = 1.045f, .scale_y = 1.045f, .filtering = true });
+    }
+    return made[k].b = rspq_block_end();
+}
+
+void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float time, float blur)
+{
+    fb = (fb + 1) % BUFFERS; ncarmat = nquad = 0; rstats = (rstats_t){ 0 };
+    if (ncars > MAX_CARS) ncars = MAX_CARS;
+    /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out */
+    float gpu = render_gpu_ms();
+    detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
+    const float mirror_m = MIRROR_M * detail, detail_m = DETAIL_M * (0.4f + 0.6f * detail), streak_m = 130 * detail;
+    sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
+    float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
+    cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;
+
+    uint32_t t0 = get_ticks_us();
+    cur = display_get();
+    rstats.wait_ms = (get_ticks_us() - t0) * 1e-3f; job[fb].to = cur; job[fb].began = get_ticks_us();
+    surface_t *zb = display_get_zbuf();
+    rdpq_attach(cur, zb);
+    /* a plain RDP fill: rdpq_clear_z's RSP path leaves gaps in some emulators */
+    rdpq_set_color_image(zb); rdpq_set_mode_fill(color_from_packed16(0xFFFC)); rdpq_fill_rectangle(0, 0, 320, 240); rdpq_set_color_image(cur);
+
+    float focal = 120.0f / tanf(cam->fov * 0.5f);
+    sky(atan2f(crz, crx) , 120 + focal * fy / hl, focal);
+
+    t3d_frame_start();
+    T3DVec3 eye = { { (cam->x - sx) * UNITS, cam->y * UNITS, (cam->z - sz) * UNITS } }, at = { { (cam->tx - sx) * UNITS, cam->ty * UNITS, (cam->tz - sz) * UNITS } };
+    T3DVec3 up = { { crx * sinf(cam->roll), cosf(cam->roll), crz * sinf(cam->roll) } };
+    t3d_viewport_set_perspective(&vp, cam->fov, 320.0f / 240.0f, NEAR_M * UNITS, FAR_M * UNITS);
+    t3d_viewport_look_at(&vp, &eye, &at, &up);
+    t3d_viewport_attach(&vp);
+    rdpq_set_fog_color(FOG);
+    t3d_fog_set_range(70 * UNITS, FAR_M * UNITS);
+    t3d_fog_set_enabled(true);
+    t3d_state_set_depth_offset(0);
+    t3d_matrix_push_pos(1);
+
+    /* ---- what can be seen from this square of the map, nearest first */
+    static int vis[MAX_VIS]; static float vd[MAX_VIS]; int nvis = 0;
+    int cx = (cam->x - city.x0) / 24.0f, cz = (cam->z - city.z0) / 24.0f;
+    cx = CLAMP(cx, 0, city.cw - 1); cz = CLAMP(cz, 0, city.ch - 1);
+    const uint32_t *see = city.see + (cz * city.cw + cx) * city.nw;
+    for (int w = 0; w < city.nw; w++)
+        for (uint32_t b = see[w]; b; b &= b - 1) {
+            int c = w * 32 + __builtin_ctz(b); const chunk_t *k = &city.p.chunk[c];
+            float dx = fmaxf(0, fmaxf(k->lo[0] - cam->x, cam->x - k->hi[0])), dz = fmaxf(0, fmaxf(k->lo[2] - cam->z, cam->z - k->hi[2])), d = dx * dx + dz * dz;
+            if (d > FAR_M * FAR_M || nvis >= MAX_VIS) continue;
+            int i = nvis++;
+            for (; i > 0 && vd[i - 1] > d; i--) { vd[i] = vd[i - 1]; vis[i] = vis[i - 1]; }
+            vd[i] = d; vis[i] = c;
+        }
+
+    /* ---- 2. the mirrored city */
+    memset(nbucket, 0, sizeof nbucket);
+    for (int i = 0; i < nvis && vd[i] < mirror_m * mirror_m; i++) {
+        const chunk_t *c = &city.p.chunk[vis[i]];
+        if (!in_view(c, true)) continue;
+        t3d_mat4fp_set_pos(&mat_m[fb][vis[i]], (float[]){ (c->org[0] - sx) * UNITS, 0, (c->org[2] - sz) * UNITS });
+        for (int k = c->mesh; k < c->mesh + c->nmesh; k++) {
+            int m = city.p.mesh[k].mat;
+            if (DEF[m].mirrored) { bmesh[m][nbucket[m]] = k; bucket[m][nbucket[m]++] = vis[i]; }
+        }
+        rstats.reflected++;
+    }
+    city_pass(ORDER, sizeof ORDER, mat_mirror, mat_m[fb]);
+    for (int k = 0; k < ncars; k++) if (cars[k].player) find_lamps(&cars[k], vis, nvis);
+    draw_cars(cars, ncars, cam->x, cam->z, true);
+
+    int q0 = nquad;
+    for (int i = 0; i < nvis && vd[i] < streak_m * streak_m; i++) {
+        const chunk_t *c = &city.p.chunk[vis[i]];
+        for (int k = c->glow; k < c->glow + c->nglow; k++) {
+            const glow_t *g = &city.glow[k];
+            float dx = g->x - cam->x, dz = g->z - cam->z, f = dx * cfx + dz * cfz, d = sqrtf(dx * dx + dz * dz);
+            if (g->kind == 2 || f < 2 || d > streak_m) continue;
+            /* water stretches a light into a streak toward the viewer */
+            float a = (g->kind ? 0.62f : 0.42f) * (1 - d / streak_m);
+            billboard(g->x, -g->y * 0.95f, g->z, 0.45f + g->size * 0.24f, g->y * 0.95f, rgba(g->r, g->g, g->b, a), 32);
+        }
+    }
+    for (int k = 0; k < ncars; k++) {
+        const drawcar_t *d = &cars[k]; float s = sinf(d->h), c = cosf(d->h);
+        float dx = d->x - cam->x, dz = d->z - cam->z; if (dx * dx + dz * dz > 110 * 110) continue;
+        for (int side = -1; side <= 1; side += 2) billboard(d->x - s * 2.2f + c * .6f * side, -1.3f, d->z - c * 2.2f - s * .6f * side, 0.4f, 1.3f, rgba(255, 30, 24, d->brake ? .75f : .34f), 32);
+    }
+    if (nquad > q0) { quads_mode(spr_glow, true, 0); quads_flush(q0); quads_done(); }
+
+    /* ---- 3 and 4. the real one */
+    memset(nbucket, 0, sizeof nbucket);
+    static bool shown[512];
+    for (int i = 0; i < nvis; i++) {
+        const chunk_t *c = &city.p.chunk[vis[i]];
+        shown[vis[i]] = in_view(c, false);
+        if (!shown[vis[i]]) continue;
+        t3d_mat4fp_set_pos(&mat_n[fb][vis[i]], (float[]){ (c->org[0] - sx) * UNITS, 0, (c->org[2] - sz) * UNITS });
+        bool near = vd[i] < detail_m * detail_m;
+        for (int k = c->mesh; k < c->mesh + c->nmesh; k++) {
+            int m = city.p.mesh[k].mat;
+            if (near || !city.p.mesh[k].detail) { bmesh[m][nbucket[m]] = k; bucket[m][nbucket[m]++] = vis[i]; }
+        }
+        rstats.chunks++;
+    }
+    city_pass(ORDER, sizeof ORDER, mat_on, mat_n[fb]);
+
+    /* tyre marks */
+    q0 = nquad;
+    for (int w = 0; w < 2; w++) for (int k = 0; k < MAX_SKID; k++) {
+        typeof(skid[0][0]) *s = &skid[w][k];
+        float dx = s->x0 - cam->x, dz = s->z0 - cam->z;
+        if (s->a <= 0 || dx * dx + dz * dz > 70 * 70) continue;
+        int age = (skid_at[w] - k + MAX_SKID) % MAX_SKID; float a = s->a * 0.5f * (1 - age / (float)MAX_SKID), y = s->y + 0.02f;
+        quad((const float[4][3]){ { s->x0 - s->dx, y, s->z0 - s->dz }, { s->x0 + s->dx, y, s->z0 + s->dz }, { s->x1 - s->dx, y, s->z1 - s->dz }, { s->x1 + s->dx, y, s->z1 + s->dz } }, 0, 0, rgba(6, 6, 10, a));
+    }
+    if (nquad > q0) { quads_mode(NULL, true, -24); quads_flush(q0); quads_done(); }
+    /* shadows */
+    q0 = nquad;
+    for (int k = 0; k < ncars; k++) {
+        const drawcar_t *d = &cars[k]; float dx = d->x - cam->x, dz = d->z - cam->z; if (dx * dx + dz * dz > 100 * 100) continue;
+        float s = sinf(d->h), c = cosf(d->h), y = d->y + 0.03f, L = 2.5f, W = 1.08f;
+        quad((const float[4][3]){ { d->x - s * L + c * W, y, d->z - c * L - s * W }, { d->x - s * L - c * W, y, d->z - c * L + s * W }, { d->x + s * L + c * W, y, d->z + c * L - s * W }, { d->x + s * L - c * W, y, d->z + c * L + s * W } }, 16, 32, rgba(2, 2, 6, .8f));
+    }
+    quads_mode(spr_shadow, true, -24); quads_flush(q0); quads_done();
+    /* headlight beams on the ground */
+    q0 = nquad;
+    for (int k = 0; k < ncars; k++) {
+        const drawcar_t *d = &cars[k]; float dx = d->x - cam->x, dz = d->z - cam->z; if (d->beam <= 0 || dx * dx + dz * dz > 80 * 80) continue;
+        float s = sinf(d->h), c = cosf(d->h), y = d->y + 0.04f, W = 4.6f;
+        for (int e = 0; e < 1; e++) {
+            float n = 1.9f, f = d->player ? 25 : 15;
+            quad((const float[4][3]){ { d->x + s * n + c * W, y, d->z + c * n - s * W }, { d->x + s * n - c * W, y, d->z + c * n + s * W }, { d->x + s * f + c * W, y, d->z + c * f - s * W }, { d->x + s * f - c * W, y, d->z + c * f + s * W } }, 32, 64, rgba(255, 240, 205, d->beam));
+        }
+    }
+    if (nquad > q0) { quads_mode(spr_beam, true, -28); quads_flush(q0); quads_done(); }
+
+    /* ---- 5. cars */
+    draw_cars(cars, ncars, cam->x, cam->z, false);
+
+    /* ---- 6. smoke, then lights */
+    q0 = nquad;
+    for (int k = 0; k < MAX_SMOKE; k++) if (smoke[k].life > 0) {
+        float a = smoke[k].life / smoke[k].max; billboard(smoke[k].x, smoke[k].y + smoke[k].size * .5f, smoke[k].z, smoke[k].size, smoke[k].size, rgba(smoke[k].c.r, smoke[k].c.g, smoke[k].c.b, a * smoke[k].c.a / 255.0f), 32);
+    }
+    if (nquad > q0) { quads_mode(spr_smoke, true, 0); quads_flush(q0); quads_done(); }
+    q0 = nquad;
+    for (int i = 0; i < nvis && nquad < MAX_QUADS - 60; i++) {
+        if (!shown[vis[i]]) continue;
+        const chunk_t *c = &city.p.chunk[vis[i]];
+        for (int k = c->glow; k < c->glow + c->nglow; k++) {
+            const glow_t *g = &city.glow[k];
+            float dx = g->x - cam->x, dz = g->z - cam->z, f = dx * cfx + dz * cfz, d = sqrtf(dx * dx + dz * dz);
+            if (f < 1.5f || (g->kind != 2 && d > 260)) continue;
+            float a = g->kind == 0 ? 0.30f : g->kind == 1 ? 0.80f : g->kind == 2 ? 0.45f + 0.45f * sinf(time * 2.2f + g->x) : 0.95f, s = g->size * (g->kind == 1 ? 0.62f + d * 0.004f : g->kind == 3 ? 0.55f + d * 0.004f : 1);
+            a *= g->kind == 2 ? 1 : 1 - d / 280;
+            billboard(g->x, g->y, g->z, s, s, rgba(g->r, g->g, g->b, a), 32);
+        }
+    }
+    for (int k = 0; k < ncars; k++) {
+        const drawcar_t *d = &cars[k]; float s = sinf(d->h), c = cosf(d->h), dx = d->x - cam->x, dz = d->z - cam->z, d2 = dx * dx + dz * dz;
+        if (d2 > 230 * 230) continue;
+        float face = -(dx * s + dz * c) / (sqrtf(d2) + .1f);            /* +1: it is coming at us */
+        for (int side = -1; side <= 1; side += 2) {
+            float ox = c * .60f * side, oz = -s * .60f * side;
+            if (face > 0.05f) billboard(d->x + s * 2.25f + ox, d->y + .56f, d->z + c * 2.25f + oz, .85f, .85f, rgba(255, 246, 220, .95f * face), 32);
+            else if (face < -0.05f) {
+                billboard(d->x - s * 2.25f + ox, d->y + .74f, d->z - c * 2.25f + oz, d->brake ? .62f : .40f, d->brake ? .5f : .32f, rgba(255, 34, 26, (d->brake ? .95f : .5f) * -face), 32);
+                if (d->nitro && side > 0) { float f = .30f + .14f * sinf(time * 90); billboard(d->x - s * 2.4f + c * .33f, d->y + .23f, d->z - c * 2.4f - s * .33f, f + .22f, f + .16f, rgba(70, 130, 255, .95f), 32); billboard(d->x - s * 2.4f + c * .33f, d->y + .23f, d->z - c * 2.4f - s * .33f, f * .6f, f * .5f, rgba(225, 240, 255, 1), 32); }
+            }
+        }
+    }
+    if (nquad > q0) { quads_mode(spr_glow, true, -40); quads_flush(q0); quads_done(); }
+    rstats.sprites = nquad;
+    t3d_matrix_pop(1);
+
+    /* nitrous: the previous frame, blown up a little, laid over this one */
+    if (blur > 0.02f && last && last != cur) {
+        rdpq_sync_pipe();
+        rdpq_set_mode_standard();
+        rdpq_mode_combiner(RDPQ_COMBINER1((0, 0, 0, TEX0), (0, 0, 0, PRIM)));
+        rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
+        rdpq_mode_filter(FILTER_BILINEAR);
+        rdpq_set_prim_color(RGBA32(0, 0, 0, (int)(blur * 150)));
+        rspq_block_run(blur_from(last));
+        rdpq_set_scissor(0, 0, 320, 240);
+    }
+}
+
+/* runs when the RDP has finished the frame: how long the RSP and RDP needed for it */
+static void frame_done(void *arg)
+{
+    int k = (int)arg; uint32_t now = get_ticks_us(), from = job[k].began;
+    if ((int32_t)(done_at - from) > 0) from = done_at;          /* it had to wait for the frame before */
+    gpu_us = now - from; done_at = now;
+    display_show(job[k].to);
+}
+
+float render_gpu_ms(void) { return gpu_us * 1e-3f; }
+void render_end(void) { rdpq_detach_cb(frame_done, (void *)fb); last = cur; }

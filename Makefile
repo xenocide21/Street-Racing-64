@@ -1,0 +1,67 @@
+ROMNAME := street_racing_64
+BUILD_DIR = build
+LIBDRAGON_PREVIEW = 2
+
+ifeq ($(N64_INST),)
+  $(error N64_INST is not set: point it at your libdragon install)
+endif
+include $(N64_INST)/include/n64.mk
+include $(N64_INST)/include/t3d.mk
+
+N64_CFLAGS += -std=gnu2x -O2 -Isrc -Wno-error
+N64_CFLAGS += $(DEFS)
+ifneq ($(TRAFFIC),)
+  N64_CFLAGS += -DTRAFFIC=$(TRAFFIC)
+endif
+
+SRC := $(wildcard src/*.c)
+GFX := $(wildcard assets/gfx/*.png)
+gfxname = $(firstword $(subst ., ,$(basename $(notdir $(1)))))
+SPRITES := $(foreach f,$(GFX),filesystem/gfx/$(call gfxname,$(f)).sprite)
+SOUNDS := $(patsubst assets/audio/%.wav,filesystem/audio/%.wav64,$(wildcard assets/audio/*.wav))
+FONTS := filesystem/fonts/small.font64 filesystem/fonts/big.font64 filesystem/fonts/head.font64
+ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/cars.bin
+
+all: $(ROMNAME).z64
+.PHONY: all clean assets
+
+# name.format.png: the format is part of the file name; road textures get mipmaps so they don't shimmer
+MIPS := road4 road2 asph walk grass xwalk bays
+define sprite_rule
+filesystem/gfx/$(call gfxname,$(1)).sprite: $(1)
+	@mkdir -p filesystem/gfx $(BUILD_DIR)/gfx
+	@echo "    [SPRITE] $$@"
+	@cp $$< $(BUILD_DIR)/gfx/$(call gfxname,$(1)).png
+	@$(N64_MKSPRITE) -f $$(shell echo $(word 2,$(subst ., ,$(notdir $(1)))) | tr a-z A-Z) $(if $(filter $(call gfxname,$(1)),$(MIPS)),-m BOX) -o filesystem/gfx $(BUILD_DIR)/gfx/$(call gfxname,$(1)).png
+endef
+$(foreach f,$(GFX),$(eval $(call sprite_rule,$(f))))
+
+filesystem/audio/%.wav64: assets/audio/%.wav
+	@mkdir -p $(dir $@)
+	@echo "    [AUDIO] $@"
+	@$(N64_AUDIOCONV) --wav-compress 0 -o $(dir $@) $<
+filesystem/fonts/small.font64: assets/fonts/Silkscreen-Regular.ttf
+	@mkdir -p $(dir $@); $(N64_MKFONT) --monochrome --outline 1 -s 8 -o $(BUILD_DIR) $< && mv $(BUILD_DIR)/Silkscreen-Regular.font64 $@
+filesystem/fonts/big.font64: assets/fonts/SairaStencilOne-Regular.ttf
+	@mkdir -p $(dir $@) $(BUILD_DIR)/b; $(N64_MKFONT) --outline 1 -s 21 -o $(BUILD_DIR)/b $< && mv $(BUILD_DIR)/b/SairaStencilOne-Regular.font64 $@
+filesystem/fonts/head.font64: assets/fonts/SairaStencilOne-Regular.ttf
+	@mkdir -p $(dir $@) $(BUILD_DIR)/h; $(N64_MKFONT) --outline 1 -s 13 -o $(BUILD_DIR)/h $< && mv $(BUILD_DIR)/h/SairaStencilOne-Regular.font64 $@
+filesystem/%.bin: assets/data/%.bin
+	@mkdir -p filesystem; echo "    [DATA] $@"; $(N64_BINDIR)/mkasset -c 2 -o filesystem $<
+
+# rebuild everything the scripts make (needs python3 with numpy and Pillow)
+assets:
+	python3 tools/gen_tex.py
+	python3 tools/gen_city.py
+	python3 tools/gen_car.py
+	python3 tools/gen_audio.py
+
+$(BUILD_DIR)/$(ROMNAME).dfs: $(ASSETS)
+$(BUILD_DIR)/$(ROMNAME).elf: $(SRC:src/%.c=$(BUILD_DIR)/src/%.o)
+$(ROMNAME).z64: N64_ROM_TITLE = "Street Racing 64"
+$(ROMNAME).z64: N64_ROM_EXPANSIONPAK = required
+$(ROMNAME).z64: $(BUILD_DIR)/$(ROMNAME).dfs
+
+clean:
+	rm -rf build build_* filesystem *.z64
+-include $(wildcard $(BUILD_DIR)/src/*.d)
