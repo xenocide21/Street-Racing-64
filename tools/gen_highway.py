@@ -226,7 +226,7 @@ for d in DECKS:
 ROW = dict(DOWNTOWN=0, BRIDGE=1, AIRPORT=2, EXIT=3)
 def panel(ch, mid, right, y, w, h, row, f=A):
     """right: to the right of whoever reads it"""
-    a, b = mid - right * w, mid + right * w; wall(ch, "signs", a, b, y, y + h, (.5, 63.5, row * 16 + .5, row * 16 + 15.5), W3, 0, f=f); wall(ch, "flat", b, a, y, y + h, (0, 0, 0, 0), (40, 44, 50), 0, f=f)
+    a, b = mid - right * w, mid + right * w; wall(ch, "signs", a, b, y, y + h, (.5, 63.5, row * 16 + .5, row * 16 + 15.5), W3, 0, f=f); d = np.array([right[1], -right[0]]) * .2; wall(ch, "flat", b + d, a + d, y, y + h, (0, 0, 0, 0), (40, 44, 50), 0, f=f)
 def gantry(s, way, rows):
     s = int(s) % LEN; v = -OFF * way; t = TAN[s] * way; right = np.array([-t[1], t[0]]); c = ring(s, v); ch = at(*c); g = float(height(*c)); lo, hi = c - right * (HALF + 1.7), c + right * (HALF + 3.2)
     for p in (lo, hi):
@@ -357,8 +357,8 @@ def airport():
         for s in (1, -1): fl.quad(P_(4, s * 1.5, 1.2), P_(-3, s * 1.5, 1.2), P_(-8, s * 17, 2.4), P_(-5.5, s * 17, 2.4)); fl.quad(P_(-13.5, s * .5, 3.2), P_(-17, s * .5, 3.2), P_(-19, s * 6, 3.6), P_(-17.4, s * 6, 3.6)); q = m + f * -7 + r * s * 17; ch.glows.append((q[0], g + 2.6 - float(height(*q)), q[1], (255, 40, 40) if s > 0 else (60, 255, 120), 1.4, 0))
         fl.quad(P_(-11, 0, 3.6, c), P_(-17, 0, 3.6, c), P_(-19.5, 0, 10, c), P_(-16.5, 0, 10, c)); solid(inside(m, r, f, 3, 16, 1.5), 0)
     jet(170, -764, 60, (226, 50, 60)); jet(215, -768, 25, (40, 120, 230)); jet(330, -766, -35, (250, 180, 40)); jet(-196, -770, 80, (60, 190, 130)); jet(-50, -806, 90, (226, 50, 60))
-    G = np.array(NODE["AIRPORT_GATE"][:2]); o = OUT[SPOT["AIRPORT"]]; r = np.array([-o[1], o[0]]); e = G - o * 9; ch = at(*e); a, b = e - r * (CROSS + SHOULDER), e + r * (CROSS + SHOULDER)       # the gate, still shut
-    wall(ch, "kerb", a, b, 0, 1.3, (0, 68, 0, 15), W3, .3, n=3); panel(ch, e + o * .4, r, 2.8, 4.2, 3.2, ROW["AIRPORT"], f=V); [ch.glows.append((*np.insert(e + r * k, 1, 1.8), (255, 60, 40), 1.8, 2)) for k in (-7, 0, 7)]
+    G = np.array(NODE["AIRPORT_GATE"][:2]); o = OUT[SPOT["AIRPORT"]]; r = np.array([-o[1], o[0]]); e = G + o * 3.8; ch = at(*e); a, b = e - r * (CROSS + SHOULDER), e + r * (CROSS + SHOULDER)       # the gate, still shut
+    wall(ch, "kerb", a, b, 0, 1.3, (0, 68, 0, 15), W3, .3, n=3); [wall(ch, "kerb", *p, 0, 1.3, (0, 16, 0, 15), W3, .3) for p in ((a - o * 5, a), (b, b - o * 5))]; panel(ch, e + o * .4, r, 2.8, 4.2, 3.2, ROW["AIRPORT"], f=V); [ch.glows.append((*np.insert(e + r * k, 1, 1.8), (255, 60, 40), 1.8, 2)) for k in (-7, 0, 7)]
 airport()
 
 # ---------------------------------------------------------------- the bay, the bridge to the hillside high above the road, and the plains beyond the map
