@@ -3,7 +3,17 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.11.0 (2026-12-24): races for every class and tier
+## 0.12.0 (2026-12-24): the campaign
+
+- Eight chapters, each with a crew, an emblem, four or five goals and a boss. The goals ask for all of it: races of every kind,
+  parts, looks, sound, driver rank, a heavy vehicle, an A+ build
+- Meet the goals and the boss waits in the city under a crown. Bosses race in a vehicle of your class and tier, and get harder.
+  Three of them put a vehicle on the line
+- One sponsor deal a chapter: sign with R at the raceway, then win that race for 2 to 3 times the prize. Later chapters want to see looks first
+- Rivals in the traffic belong to the chapter's crew
+- The city map opens the campaign page with R. Races won in older saves count towards the goals
+
+## 0.11.0 (2026-12-24, 4e213ea): races for every class and tier
 
 - What you drive decides which races are in the city. Street and heavy class each have sets for tiers C, B, A and S: 80 city races
   (sprints, circuits, drags, drifts) and 32 sponsor races, of which you see ten and four at a time

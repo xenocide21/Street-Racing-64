@@ -344,6 +344,11 @@ def i_tip(d, P):
     d.line(P([(12, 10), (14.5, 13.5), (16, 10), (17.5, 13.5), (20, 10)]), fill=40, width=int(1.6 * K), joint="curve"); d.line(P([(16, 13), (16, 23)]), fill=40, width=int(1.4 * K))
 def i_home(d, P): d.polygon(P([(1, 14), (16, 2), (31, 14)]), fill=255); d.rectangle([c for p in P([(4, 13), (28, 30)]) for c in p], fill=255); d.rectangle([c for p in P([(8, 17), (24, 30)]) for c in p], fill=40); [d.rectangle([c for p in P([(8, y), (24, y + 1.6)]) for c in p], fill=190) for y in (18.5, 22, 25.5)]
 sheet("icons4", (i_gauge, i_cash, i_tip, i_home))
+def i_crown(d, P): d.polygon(P([(3, 25), (1, 7), (9, 15), (16, 3), (23, 15), (31, 7), (29, 25)]), fill=255); d.rectangle([c for p in P([(3, 26.5), (29, 30)]) for c in p], fill=190); [d.ellipse([c for p in P([(x - 2, y - 2), (x + 2, y + 2)]) for c in p], fill=60) for x, y in ((9, 21), (16, 19), (23, 21))]
+def i_done(d, P): d.line(P([(4, 17), (12, 26), (28, 6)]), fill=255, width=int(5 * K), joint="curve")
+def i_deal(d, P): d.rounded_rectangle([c for p in P([(5, 2), (25, 30)]) for c in p], 2 * K, fill=255); [d.rectangle([c for p in P([(9, y), (21, y + 1.8)]) for c in p], fill=70) for y in (7, 11.5, 16)]; d.line(P([(12, 26), (17, 23), (29, 11)]), fill=40, width=int(4.4 * K)); d.line(P([(17, 23), (29, 11)]), fill=190, width=int(2.4 * K))
+def i_trophy(d, P): d.arc([c for p in P([(2, 4), (30, 18)]) for c in p], 0, 360, fill=170, width=int(2.4 * K)); d.pieslice([c for p in P([(8, -12), (24, 21)]) for c in p], 0, 180, fill=255); d.rectangle([c for p in P([(14, 20), (18, 26)]) for c in p], fill=255); d.rectangle([c for p in P([(9, 26), (23, 30)]) for c in p], fill=200)
+sheet("icons5", (i_crown, i_done, i_deal, i_trophy))
 
 # the makers' badges, 32x32 each, five to a row, in the order of src/garage.h
 K = 16; im = Image.new("RGBA", (160 * K, 64 * K), (0, 0, 0, 0)); D = ImageDraw.Draw(im)
@@ -372,6 +377,31 @@ ban = Image.new("RGBA", (64 * K, 32 * K), (120, 14, 20, 255)); d = ImageDraw.Dra
 bird = im.crop((128 * K, 32 * K, 160 * K, 64 * K)).resize((27 * K, 27 * K), Image.LANCZOS); ban.paste(bird, (int(2.5 * K), int(2.5 * K)), bird)
 f = ImageFont.truetype(os.path.join(ROOT, "assets/fonts/SairaStencilOne-Regular.ttf"), 14 * K); d.text((48 * K, 10 * K), "SR", font=f, fill=(90, 200, 255, 255), anchor="mm"); d.text((48 * K, 22 * K), "64", font=f, fill=GOLD_ + (255,), anchor="mm")
 save("banner.rgba16", ban.resize((64, 32), Image.BOX))
+# the crews of the campaign, 64x64 each, four to a row, in the order of src/chapters.c
+K = 8; im = Image.new("RGBA", (256 * K, 128 * K), (0, 0, 0, 0)); D = ImageDraw.Draw(im); STENCIL = os.path.join(ROOT, "assets/fonts/SairaStencilOne-Regular.ttf")
+class Crew:
+    def __init__(s, n): s.x, s.y = n % 4 * 64, n // 4 * 64
+    def p(s, q): return [((s.x + x) * K, (s.y + y) * K) for x, y in q]
+    def poly(s, c, *q): D.polygon(s.p(q), fill=c)
+    def disc(s, c, x, y, r, r2=None): r2 = r2 or r; D.ellipse([v for p in s.p([(x - r, y - r2), (x + r, y + r2)]) for v in p], fill=c)
+    def ring(s, c, x, y, r, w): D.ellipse([v for p in s.p([(x - r, y - r), (x + r, y + r)]) for v in p], outline=c, width=int(w * K))
+    def box(s, c, x0, y0, x1, y1, r=0): D.rounded_rectangle([v for p in s.p([(x0, y0), (x1, y1)]) for v in p], r * K, fill=c)
+    def line(s, c, w, *q): D.line(s.p(q), fill=c, width=int(w * K), joint="curve")
+    def text(s, c, size, x, y, t): D.text(s.p([(x, y)])[0], t, font=ImageFont.truetype(STENCIL, size * K), fill=c, anchor="mm")
+def star(x, y, a, b, n=5, turn=0): return [(x + r * np.sin(t + turn), y - r * np.cos(t + turn)) for k in range(n) for r, t in ((a, k * 2 * np.pi / n), (b, (k + .5) * 2 * np.pi / n))]
+INK, WHITE = (16, 18, 30), (245, 245, 250)
+c = Crew(0); c.poly((250, 200, 40), (32, 1), (63, 32), (32, 63), (1, 32)); c.poly(INK, (32, 6), (58, 32), (32, 58), (6, 32)); c.line((250, 200, 40), 5, (20, 46), (20, 30), (44, 30), (44, 20)); c.poly((250, 200, 40), (44, 10), (53, 22), (35, 22))          # SIDE STREET KIDS: a road sign that turns off
+c = Crew(1); c.disc((230, 60, 170), 32, 32, 31); c.disc(INK, 32, 32, 27)          # THE SLIPSTREAM CLUB: two lines of rubber
+for o, q in ((0, (90, 230, 255)), (10, WHITE)): c.line(q, 5, *[(14 + o + t * 26 + 7 * np.sin(t * 6.28), 50 - t * 36) for t in np.linspace(0, 1, 40)])
+c = Crew(2); c.poly((200, 24, 34), (6, 4), (58, 4), (58, 38), (32, 62), (6, 38)); c.poly(INK, (10, 8), (54, 8), (54, 36), (32, 56.5), (10, 36)); c.poly((255, 206, 70), (16, 22), (14, 11), (23, 16), (32, 9), (41, 16), (50, 11), (48, 22)); c.text((240, 50, 56), 22, 32, 36, "1/4")          # REDLINE ROYALS
+c = Crew(3); c.poly((214, 120, 30), *[(32 + 31 * np.sin(a), 32 - 31 * np.cos(a)) for a in np.arange(6) * np.pi / 3]); c.poly(INK, *[(32 + 26 * np.sin(a), 32 - 26 * np.cos(a)) for a in np.arange(6) * np.pi / 3])          # THE HAULERS: a truck's face
+c.box((214, 120, 30), 17, 16, 47, 46, 3); c.box(INK, 21, 20, 43, 29, 1); [c.box(INK, 25, y, 39, y + 2) for y in (33, 37, 41)]; [c.disc((255, 230, 150), x, 37, 2.8) for x in (21, 43)]; c.box(WHITE, 14, 46, 50, 49, 1); [c.box(WHITE, x, 10, x + 3, 22, 1) for x in (13, 48)]
+c = Crew(4); c.box((206, 20, 30), 8, 2, 56, 62, 8); c.box(WHITE, 11, 5, 53, 59, 6); c.box((206, 20, 30), 13, 7, 51, 57, 5); c.text(WHITE, 46, 32, 32, "9"); c.box((30, 140, 70), 13, 7, 18, 57); c.box((30, 140, 70), 46, 7, 51, 57)          # SCUDERIA NOVE
+c = Crew(5); c.disc((120, 40, 190), 32, 32, 31); c.disc((40, 14, 70), 32, 32, 27); [c.disc((190, 120, 255), x, y, r) for x, y, r in ((20, 42, 9), (32, 45, 9), (44, 42, 8), (25, 32, 8), (38, 31, 9), (30, 21, 6), (37, 15, 3.6))]; c.poly((255, 220, 90), *star(32, 37, 11, 4.6))          # VELVET SMOKE
+c = Crew(6); c.ring((70, 110, 220), 32, 32, 31, 4); c.disc((12, 14, 34), 32, 32, 27.5); c.disc((236, 238, 250), 32, 27, 17); c.disc((12, 14, 34), 39, 22, 14)          # THE NIGHT RING: a raven under the moon
+c.poly((96, 130, 236), (4, 40), (18, 36), (28, 42), (32, 36), (38, 34), (42, 38), (36, 41), (46, 38), (60, 40), (47, 45), (42, 53), (35, 48), (32, 58), (28, 49), (19, 52), (16, 45))
+c = Crew(7); c.poly((255, 206, 70), *star(32, 33, 31, 25, 12)); c.disc((24, 16, 40), 32, 33, 23); c.poly((255, 206, 70), (17, 43), (14, 23), (24, 31), (32, 17), (40, 31), (50, 23), (47, 43)); c.box((255, 236, 160), 17, 45, 47, 48.5); [c.disc((220, 40, 70), x, y, 2) for x, y in ((24, 38), (32, 36), (40, 38))]          # THE CROWN
+save("crews.ci8", quant(im.resize((256, 128), Image.BOX), 256, True)); K = 16
 
 # ---------------------------------------------------------------- the raceway
 g = 112 + 26 * (tnoise(32, 32, 4, 91) - .5) + rng.normal(0, 9, (32, 32))

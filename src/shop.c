@@ -105,7 +105,7 @@ static int lot(int kind, int *list, int *at)
     return n;
 }
 static carspec_t now, next; static float now100, next100;
-static ride_t fresh(int v) { return (ride_t){ .own = 1, .paint = (v * 5 + 7) % COUNT(PAINT) }; }
+ride_t shop_fresh(int v) { return (ride_t){ .own = 1, .paint = (v * 5 + 7) % COUNT(PAINT) }; }
 
 static void look(void)          /* works out what the choice under the cursor would do */
 {
@@ -125,7 +125,7 @@ void shop_open(int s)
 void shop_preview(int *v, ride_t *r)
 {
     *v = me.cur; *r = *mine(); if (shop == SHOP_TUNE) return;
-    if (shop == SHOP_DEALER) { *v = row; *r = me.ride[row].own ? me.ride[row] : fresh(row); return; }
+    if (shop == SHOP_DEALER) { *v = row; *r = me.ride[row].own ? me.ride[row] : shop_fresh(row); return; }
     if (shop == SHOP_PERF) { if (r->part[row] < MAX_LEVEL) r->part[row]++; return; }
     int n; const row_t *w = &rows(&n)[row]; *field(r, w) = option;
     if (w->field == F(decal_col) && !r->decal) r->decal = 1;       /* something to see the colour on */
@@ -157,7 +157,7 @@ bool shop_step(joypad_buttons_t p, bool nitrous, int dx, int dy, float dt)
         } else if (shop == SHOP_DEALER) {
             if (row == me.cur) sound_play(SND_NO);
             else if (me.ride[row].own) { me.cur = row; done = true; sound_play(SND_CHECK); }
-            else if (pay(VEHICLES[row].price, VEHICLES[row].rep)) { me.ride[row] = fresh(row); me.cur = row; done = true; }
+            else if (pay(VEHICLES[row].price, VEHICLES[row].rep)) { me.ride[row] = shop_fresh(row); me.cur = row; done = true; }
         } else if (*field(mine(), &w[row]) == option) sound_play(SND_NO);
         else if (pay(price_of(&w[row], option), rep_of(&w[row], option))) { *field(mine(), &w[row]) = option; if (w[row].field == F(stereo)) me.radio = option > 0; if (w[row].field == F(decal_col) && !mine()->decal) mine()->decal = 1; done = true; }
         if (done) { game_changed(); now = ride_spec(me.cur, mine()); now100 = shop_to100(&now); look(); }

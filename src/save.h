@@ -8,6 +8,14 @@
 #define MAX_EVENTS 128           /* room for the races of race.h */
 #define MAX_RIDES  40            /* room for a garage that grows */
 
+/* where the player is in the campaign; all zero at the start. See campaign.h */
+typedef struct {
+    uint8_t chapter, done;          /* 8: all won; the goals met, one bit each */
+    uint8_t duels;                  /* won in this chapter */
+    uint8_t deal, paid;             /* the event signed for and one more, 0 for none; it was won */
+    uint8_t unseen, met, spare;     /* the chapter's opening is still to be shown; the first one was */
+} campaign_t;
+
 typedef struct {
     uint32_t magic; uint16_t version, size; uint32_t turn;      /* the copy with the higher turn is the newer */
     int32_t cash, rep; uint16_t races, wins;
@@ -16,7 +24,8 @@ typedef struct {
     ride_t ride[MAX_RIDES];
     float best[MAX_EVENTS]; uint8_t place[MAX_EVENTS];          /* best time (or drift score) and place in each race, 0 for never */
     uint8_t cash_found[8], tips_found[4];                       /* what was picked up in the city, one bit each */
-    uint8_t spare[52];                                          /* for later steps; zero */
+    campaign_t story;
+    uint8_t spare[44];                                          /* for later steps; zero */
     uint32_t sum;
 } profile_t;
 _Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 2660, "the save's layout changed: raise SAVE_VERSION");

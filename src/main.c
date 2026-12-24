@@ -194,7 +194,7 @@ int main(void)
         if (tested) dyno_pose(&cars[0], time_now);
         if (!racing) styled = -1;
         else {
-            if (styled != race.event) { styled = race.event; for (int k = 1; k < race.nr; k++) look_random(&theirs[k], race.event * 131 + k * 977, fminf(3, EVENTS[race.event].tier + (EVENTS[race.event].hard > .6f))); if (race.event == DUEL) theirs[1] = game.rival; }
+            if (styled != race.event + (race.event == BOSS ? race.r[1].veh * 1000 : 0)) { styled = race.event + (race.event == BOSS ? race.r[1].veh * 1000 : 0); for (int k = 1; k < race.nr; k++) look_random(&theirs[k], race.event * 131 + k * 977, fminf(3, EVENTS[race.event].tier + (EVENTS[race.event].hard > .6f))); if (race.event == DUEL) theirs[1] = game.rival; }
             for (int k = 1; k < race.nr; k++) {
                 const car_t *c = race.r[k].c; const carinput_t *q = &race.r[k].in;
                 cars[n++] = (drawcar_t){ .veh = race.r[k].veh, .look = &theirs[k], .x = c->x, .y = c->y, .z = c->z, .h = c->h, .pitch = c->pitch, .roll = c->roll, .tpitch = c->tpitch, .troll = c->troll, .steer = c->steer, .spin_f = c->spin_f, .spin_r = c->spin_r,

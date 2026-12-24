@@ -1,5 +1,6 @@
 #include <math.h>
 #include <string.h>
+#include "campaign.h"
 #include "city.h"
 #include "game.h"
 #include "finds.h"
@@ -26,7 +27,7 @@ static int race_event; static bool fading; static void then(int what); static un
 
 static int my_class(void) { return vehicle_class(me.cur); }
 static int my_tier(void) { return ride_tier(me.cur, &me.ride[me.cur]); }
-bool game_may_enter(int e) { return me.rep >= EVENTS[e].need && EVENTS[e].cls == my_class() && EVENTS[e].tier == my_tier(); }
+bool game_may_enter(int e) { if (e == BOSS) return campaign_boss_takes(my_class(), my_tier()); return me.rep >= EVENTS[e].need && EVENTS[e].cls == my_class() && EVENTS[e].tier == my_tier(); }
 int game_sponsor(int k) { return TRACK_EVENT + game.set * SET_SPONSORS + k; }
 int game_won(int first, int n) { int won = 0; for (int e = first; e < first + n; e++) won += *place_of(e) == 1; return won; }
 const char *race_rule(int e)         /* whose race it is, in words */
@@ -50,6 +51,17 @@ static bool gather_races(void)
     return true;
 }
 
+/* the chapter's boss takes a place in the city once every goal is met, and drives something of the player's tier */
+static void gather_boss(void)
+{
+    campaign_check(); const bool there = campaign_boss(), was = game.places == NUM_PLACES; const int ch = campaign_chapter();
+    game.places = there ? NUM_PLACES : NUM_PLACES - 1; if (!there && game.target == BOSS_PLACE) game.target = -1;
+    if (!there) return;
+    race_boss(ch, my_class(), my_tier(), campaign_won());
+    places[BOSS_PLACE] = (place_t){ CHAPTER[ch].boss, "BOSS", ICON_CROWN, BOSS, -1, .color = { 255, 160, 40, 255 } }; boss_spot(ch, &places[BOSS_PLACE].x, &places[BOSS_PLACE].z, &places[BOSS_PLACE].h);
+    if (!was && !campaign_won()) { game.target = BOSS_PLACE; sprintf(game.next_note, "%s WANTS TO RACE YOU", CHAPTER[ch].boss); }
+}
+
 /* how far the player's rep has come through what the tier asks for */
 static float rep_level(void)
 {
@@ -61,7 +73,7 @@ static float rep_level(void)
 static void new_rival(const car_t *car)
 {
     static const car_t NOWHERE; duel_seed = duel_seed * 1664525u + 1013904223u + me.races;
-    race_duel(car ? car : &NOWHERE, my_class(), my_tier(), rep_level(), duel_seed);
+    race_duel(car ? car : &NOWHERE, my_class(), my_tier(), rep_level(), duel_seed); campaign_duel(duel_seed);
     look_t l; look_random(&l, duel_seed, my_tier() > 3 ? 3 : my_tier()); if (!l.neon.a) l.neon = RGBA32(255, 60, 60, 255); game.rival = l; traffic_rival(EVENTS[DUEL].veh[0], &l);
 }
 
@@ -90,6 +102,7 @@ void game_changed(void)
 {
     set_up(-1); rewards();
     if (gather_races()) sprintf(game.next_note, "%s: NEW RACES IN THE CITY", race_rule(game.set * SET_RACES));
+    gather_boss();
     game.saved = save_store();
 }
 
@@ -114,9 +127,18 @@ void game_init(void)
 #ifdef RIDE
     me.cur = RIDE; me.ride[RIDE].own = 1;
 #endif
-    game = (game_t){ .near = -1, .target = me.races ? -1 : 0, .fade = 1, .saved = true, .set = -1 };
+    game = (game_t){ .near = -1, .places = NUM_PLACES - 1, .target = me.races ? -1 : 0, .fade = 1, .saved = true, .set = -1 };
     int first = game.target; gather_races(); game.target = first;
-    set_up(-1); new_rival(NULL);
+#ifdef CHAPTER_AT       /* 0 to 8; with GOALS_MET its boss waits */
+    me.story = (campaign_t){ .chapter = CHAPTER_AT, .unseen = CHAPTER_AT < 8, .met = 1 };
+#endif
+#ifdef GOALS_MET
+    me.story.done = GOALS_MET; me.story.unseen = 0;
+#endif
+    set_up(-1); gather_boss(); new_rival(NULL);
+#if !defined(START_AT) && !defined(START_RACE) && !defined(AUTOBENCH)
+    if (campaign_intro_due()) { game.mode = G_STORY; game.page = PAGE_INTRO; }
+#endif
 #ifdef START_RACE
     race_event = START_RACE; then(DO_RACE);        /* for tests: straight into a race */
 #endif
@@ -126,23 +148,32 @@ bool game_drives(void) { return game.mode == G_FREE || (game.mode == G_RACE && r
 void game_leave_race(void) { fading = true; wait_for = DO_CITY; }
 static void then(int what) { fading = true; wait_for = what; }
 
+static bool beaten;            /* the race just won was against the boss: the story goes on after the results */
 static void finish_race(void)
 {
+#ifdef ALWAYS_WIN        /* for tests */
+    for (int k = 1; k < race.nr; k++) if (race.r[k].place < race.r[0].place) race.r[k].place++;
+    race.r[0].place = 1;
+#endif
     const racer_t *p = &race.r[0]; int id = race.event; const event_t *e = &EVENTS[id]; bool drift = e->type == RT_DRIFT;
-    game.mode = G_RESULTS; game.shown = 0; game.place = p->place; game.best = false; game.bonus = 0;
-    float share = e->type == RT_DUEL ? p->place == 1 : SHARE[p->place - 1], mark = drift ? race.score : p->finish;
+    game.mode = G_RESULTS; game.shown = 0; game.place = p->place; game.best = false; game.bonus = game.deal = 0;
+    const bool duel = id == DUEL || id == BOSS; float share = duel ? p->place == 1 : SHARE[p->place - 1], mark = drift ? race.score : p->finish;
     game.prize = e->prize * share; game.rep = e->rep * share * (1 + score_looks(&me.ride[me.cur]) / 200.0f) + .5f;
-    if (id != DUEL) {
+    if (!duel) {
         float *best = best_of(id); uint8_t *place = place_of(id);
         game.best = *best == 0 || (drift ? mark > *best : mark < *best);
         if (game.best) *best = mark;
         if (p->place == 1 && *place != 1) game.bonus = e->bonus;            /* a sponsor pays its bonus once */
         if (!*place || p->place < *place) *place = p->place;
+        if (p->place == 1 && e->layout) game.deal = campaign_deal_won(id);
     }
+    if (id == DUEL && p->place == 1) campaign_duel_won();
     /* driver rank: a running average of how races go; the harder ones reach higher */
-    float level = fminf(1, (e->tier - 1) * .25f + e->hard * .25f), result = (e->type == RT_DUEL ? (p->place == 1 ? 1 : .15f) : (RACERS - p->place) / 3.0f) * (62 + 38 * level); me.rank += (result - me.rank) * .22f;
-    me.cash += game.prize + game.bonus; me.races++; me.wins += p->place == 1; me.rep += game.rep;
-    rewards(); game.saved = save_store(); sound_play(p->place == 1 ? SND_WIN : SND_LOSE);
+    float level = fminf(1, (e->tier - 1) * .25f + e->hard * .25f), result = (duel ? (p->place == 1 ? 1 : .15f) : (RACERS - p->place) / 3.0f) * (62 + 38 * level); me.rank += (result - me.rank) * .22f;
+    me.cash += game.prize + game.bonus + game.deal; me.races++; me.wins += p->place == 1; me.rep += game.rep;
+    /* EVENTS[BOSS] stays as it is while the results show it */
+    if (id == BOSS && p->place == 1 && !campaign_won()) { campaign_beaten(); beaten = true; game.next_note[0] = 0; }
+    rewards(); if (id != BOSS) gather_boss(); game.saved = save_store(); sound_play(p->place == 1 ? SND_WIN : SND_LOSE);
 }
 
 static void act(car_t *car)
@@ -163,9 +194,12 @@ static void act(car_t *car)
     case DO_LEAVE_SHOP: game.mode = G_FREE; new_rival(car); break;
     case DO_CITY: {
         if (world_now == WORLD_TRACK) { render_world(WORLD_CITY); place_car(car, places[RACEWAY].x, places[RACEWAY].z, places[RACEWAY].h); }
-        set_up(-1); race_quit(); new_rival(car); traffic_init(TRAFFIC, 50); game.mode = G_FREE;
+        const bool lost_boss = game.mode == G_RESULTS && race.event == BOSS && !beaten && !campaign_won();
+        set_up(-1); race_quit(); gather_boss(); new_rival(car); traffic_init(TRAFFIC, 50); game.mode = G_FREE;
+        if (beaten) { beaten = false; game.mode = G_STORY; game.page = PAGE_OUTRO; }
         int owned = 0; for (int k = 0; k < NUM_PARTS; k++) owned += me.ride[me.cur].part[k];
-        if (!owned && shop_can_afford_something()) game.target = SHOP_PLACE + SHOP_PERF;      /* first money: here is where to spend it */
+        if (!owned && game.target < 0 && shop_can_afford_something()) game.target = SHOP_PLACE + SHOP_PERF;      /* first money: here is where to spend it */
+        else if (lost_boss) game.target = BOSS_PLACE;
         break; }
     default: break;
     }
@@ -176,7 +210,7 @@ static void act(car_t *car)
 static int map_move(int from, int dx, int dy)
 {
     int best = from; float bd = 1e9f;
-    for (int k = 0; k < NUM_PLACES; k++) {
+    for (int k = 0; k < game.places; k++) {
         float x = places[k].x - places[from].x, z = places[k].z - places[from].z, along = x * dx + z * dy, side = fabsf(x * dy) + fabsf(z * dx);
         if (k == from || along < 4) continue;
         float d = along + side * 2.2f; if (d < bd) { bd = d; best = k; }
@@ -198,6 +232,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     else game.fade = fmaxf(0, game.fade - dt * 3);
 
     if (game.note_t > 0) game.note_t -= dt;
+    else if (game.mode == G_FREE && game.near < 0 && campaign_news(game.note)) game.note_t = 4;
     else if (game.next_note[0] && game.mode == G_FREE && game.near < 0) { strcpy(game.note, game.next_note); game.next_note[0] = 0; game.note_t = 5; }
     else if (game.tip_t > 0 && game.mode == G_FREE && game.near < 0 && !game.duel) game.tip_t -= dt;       /* it waits while something else is in its place */
 
@@ -206,7 +241,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     case G_FREE: {
         if (finds_step(car, dt)) game.saved = save_store();
         game.near = -1;
-        for (int k = 0; k < NUM_PLACES; k++) { float dx = car->x - places[k].x, dz = car->z - places[k].z; if (dx * dx + dz * dz < 5.5f * 5.5f) game.near = k; }
+        for (int k = 0; k < game.places; k++) { float dx = car->x - places[k].x, dz = car->z - places[k].z; if (dx * dx + dz * dz < 5.5f * 5.5f) game.near = k; }
         float rx, rz; bool out = traffic_find_rival(&rx, &rz); game.duel = game.near < 0 && out && (rx - car->x) * (rx - car->x) + (rz - car->z) * (rz - car->z) < 17 * 17;
 #ifdef DUEL_ANYWHERE
         game.duel = game.near < 0;
@@ -217,18 +252,27 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
             else if (!game_may_enter(e)) sound_play(SND_NO);
             else { sound_play(SND_CHECK); race_event = e; then(DO_RACE); }
         }
-        else if (game.duel && p.c_right) { sound_play(SND_CHECK); race_duel(car, my_class(), my_tier(), rep_level(), duel_seed); race_event = DUEL; then(DO_RACE); }
+        else if (game.duel && p.c_right) { sound_play(SND_CHECK); race_duel(car, my_class(), my_tier(), rep_level(), duel_seed); campaign_duel(duel_seed); race_event = DUEL; then(DO_RACE); }
         else if (p.c_left) { game.mode = G_MAP; game.cursor = game.target >= 0 ? game.target : 0; sound_play(SND_MOVE); }
         said = 4; passed = 0;
         break; }
     case G_MAP:
         if (mx || my) { int to = map_move(game.cursor, mx, my); if (to != game.cursor) { game.cursor = to; sound_play(SND_MOVE); } }
         if (p.a) { game.target = game.target == game.cursor ? -1 : game.cursor; sound_play(SND_CHECK); game.mode = G_FREE; }
+        else if (p.r) { game.mode = G_STORY; game.page = PAGE_GOALS; sound_play(SND_CHECK); }
         else if (p.b || p.c_left || p.start) game.mode = G_FREE;
+        break;
+    case G_STORY:
+        if (game.fade > .1f || !(p.a || p.b || p.start || p.c_left)) break;
+        sound_play(SND_CHECK);
+        if (game.page == PAGE_GOALS) { if (p.a && campaign_boss()) { game.target = BOSS_PLACE; game.mode = G_FREE; } else game.mode = p.start || p.c_left ? G_FREE : G_MAP; }
+        else if (game.page == PAGE_OUTRO && campaign_intro_due()) game.page = PAGE_INTRO;
+        else { if (game.page == PAGE_INTRO) { campaign_intro_seen(); game.saved = save_store(); } game.mode = G_FREE; }
         break;
     case G_RACEWAY:
         if (my) { int to = game.pick + my; if (to >= 0 && to < SET_SPONSORS) { game.pick = to; sound_play(SND_MOVE); } }
         if (p.b || p.start) { sound_play(SND_MOVE); game.mode = G_FREE; }
+        else if (p.r) { bool ok = campaign_sign(game_sponsor(game.pick)); sound_play(ok ? SND_CHECK : SND_NO); if (ok) game.saved = save_store(); }
         else if (p.a) { if (!game_may_enter(game_sponsor(game.pick))) sound_play(SND_NO); else { sound_play(SND_CHECK); race_event = game_sponsor(game.pick); then(DO_RACE); } }
         break;
     case G_HOME: if (home_step(p, mx, my, dt)) then(DO_LEAVE_HOME); break;
@@ -243,7 +287,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     case G_RESULTS:
         game.shown += dt; said = 4; passed = 0;
         if (game.shown > 1 && p.a) then(DO_CITY);
-        else if (game.shown > 1 && p.b && race.event != DUEL) { race_event = race.event; then(DO_RACE); }
+        else if (game.shown > 1 && p.b && race.event != DUEL && !beaten) { race_event = race.event; then(DO_RACE); }
         break;
     }
 
@@ -263,7 +307,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     /* and the holograms */
     static holo_t h[NUM_PLACES + 32]; int n = 0;
     if (game.mode == G_FREE || game.mode == G_MAP)
-        for (int k = 0; k < NUM_PLACES; k++) {
+        for (int k = 0; k < game.places; k++) {
             color_t c = places[k].color; if (places[k].event >= 0 && !game_may_enter(places[k].event)) c = RGBA32(110, 112, 130, 255);        /* not yet */
             h[n++] = (holo_t){ HOLO_PLACE, places[k].icon, places[k].x, places[k].z, .r = c.r, .g = c.g, .b = c.b };
         }
@@ -278,7 +322,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         }
     }
     render_holos(h, n);
-    return game.mode == G_MAP || game.mode == G_SHOP || game.mode == G_RACEWAY || game.mode == G_HOME;
+    return game.mode == G_MAP || game.mode == G_SHOP || game.mode == G_RACEWAY || game.mode == G_HOME || game.mode == G_STORY;
 }
 
 bool game_camera(const car_t *car, float time, camera_t *cam)

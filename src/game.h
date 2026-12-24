@@ -8,17 +8,20 @@
 #include "shop.h"
 #include "render.h"
 
-typedef enum { G_FREE, G_MAP, G_SHOP, G_RACE, G_RESULTS, G_RACEWAY, G_HOME } gmode_t;
+typedef enum { G_FREE, G_MAP, G_SHOP, G_RACE, G_RESULTS, G_RACEWAY, G_HOME, G_STORY } gmode_t;
 
 typedef struct { const char *name, *what; int icon, event, shop; float x, z, h; color_t color; } place_t;     /* event: -1 for a shop, the raceway or the garage */
 #define SHOP_PLACE SET_RACES            /* the first shop; the races of the vehicle's set come before */
-#define NUM_PLACES (SET_RACES + NUM_SHOPS + 2)
-#define RACEWAY (NUM_PLACES - 2)
-#define HOME (NUM_PLACES - 1)           /* the player's garage */
+#define NUM_PLACES (SET_RACES + NUM_SHOPS + 3)
+#define RACEWAY (NUM_PLACES - 3)
+#define HOME (NUM_PLACES - 2)           /* the player's garage */
+#define BOSS_PLACE (NUM_PLACES - 1)     /* only there while the chapter's boss waits: go by game.places */
 extern place_t places[NUM_PLACES];
 
 typedef struct {
     gmode_t mode;
+    int places;                 /* how many there are now */
+    int page;                   /* of the campaign, see campaign.h */
     int near;                   /* the place the player is at, or -1 */
     int target;                 /* where the arrow points, or -1 */
     int cursor;                 /* in the map */
@@ -29,7 +32,7 @@ typedef struct {
     float psi, boost;           /* the most boost its turbo makes, 0 without one; how much of that there is now, 0 to 1 */
     int set;                    /* the races on offer: those for the class and tier of the vehicle, see race_set */
     int pick;                   /* in the raceway's list */
-    int prize, bonus, rep, place; bool best; float shown;                /* results; seconds they have been up */
+    int prize, bonus, deal, rep, place; bool best; float shown;                /* results; seconds they have been up */
     bool arrow; float aim;      /* the way to go: an angle from the car's nose, left is positive */
     bool saved;                 /* the last save worked */
     char note[56]; float note_t;        /* news for the player, and how long it stays */

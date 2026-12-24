@@ -16,7 +16,8 @@
 #define DUEL        CITY_EVENTS         /* the event made up when a rival is challenged in traffic */
 #define TRACK_EVENT (DUEL + 1)          /* the first of the sponsors' races at the raceway */
 #define TRACK_EVENTS (SETS * SET_SPONSORS)
-#define NUM_EVENTS  (TRACK_EVENT + TRACK_EVENTS)
+#define BOSS        (TRACK_EVENT + TRACK_EVENTS)     /* made up for the campaign, see chapters.h */
+#define NUM_EVENTS  (BOSS + 1)
 #define PATH_MAX_  2000
 #define PATH_STEP  4.0f         /* metres between points of a route */
 
@@ -81,5 +82,6 @@ void race_step(float dt, const float (*obstacle)[2], int nobstacle);
 void race_autopilot(carinput_t *in);
 void race_point(float at, float *x, float *z, float *h);
 /* makes up EVENTS[DUEL]: a sprint from the street the car is on, turning corners as it goes, against somebody of this class and tier */
+int race_vehicle(int cls, int tier, int k);      /* one of the vehicles that rivals of this class and tier drive */
 void race_duel(const car_t *c, int cls, int tier, float hard, unsigned seed);
 #endif

@@ -12,6 +12,8 @@ at six shops. The Expansion Pak is required. Progress is saved in the cartridge'
   (SUVs and medium trucks) each have a set for tiers C, B, A and S: ten races in the city (three sprints, three circuits, two
   drag races with manual gears, two drift runs against scores) and four sponsor races. That makes 112. The rivals, also those
   in the traffic, are of the same class and tier. One of each kind is open from the start, the rest ask for rep.
+- **Campaign**: eight chapters. Each has a crew, goals that ask for a bit of everything (races, parts, looks, sound, rank) and a
+  boss who turns up in the city once they are met. Sponsors offer one deal a chapter, for two to three times the prize.
 - **Vehicles**: thirty from ten makers, all invented, sold at MOTOR ROW: cars, light and medium trucks, SUVs and exotics in tiers
   C, B, A and S. Fully tuned, a vehicle is about level with one a tier up. S is about status: hardly quicker than A, and very expensive.
   Enough parts move a C into tier B and a B into tier A; A and S earn a plus.
@@ -41,7 +43,7 @@ A ready-to-run ROM is in `builds/`; [CHANGELOG.md](CHANGELOG.md) says what each 
 | C up / C down | Change camera / look back |
 | D-pad up | Stereo on or off, once you have bought one |
 | L | Frame counter |
-| C left | City map: pick a race or a shop and an arrow shows the way |
+| C left | City map: pick a race or a shop and an arrow shows the way. R there opens the campaign |
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
 | Start | Pause and controls |
 | B while paused | Back to the start; in a race, leave it |
@@ -84,16 +86,17 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 
 - `tools/racesim.c` runs every race on a PC with every vehicle and level of parts its tier allows and prints times, places
   and crashes; the command is at the top of the file. `tools/gen_races.py` makes the races.
+- `make DEFS="-DCHAPTER_AT=6 -DGOALS_MET=31"` starts in chapter 7 with its goals met and the boss waiting; `-DALWAYS_WIN` wins every race
 - `make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT"` starts at the first place on the map with that much money and
   rep, in vehicle 4, and lets the computer drive it in races. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `SRAM=file` makes `run.js` keep the save between runs.
 
 ## Where things are
 
 `game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
-rivals, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
+rivals, `chapters.c` the campaign's chapters and bosses, `campaign.c` how far the player is, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
 the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c` is the ground and the walls,
 `track.c` the raceway's sections and layouts, and `tools/world.py` bakes both places. `streets.c`, `track.c`, `car.c`, `garage.c`,
-`race.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
+`race.c`, `chapters.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
 
 ## Notes for whoever changes the renderer
 

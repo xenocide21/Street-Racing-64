@@ -1,0 +1,142 @@
+#include <string.h>
+#include "campaign.h"
+#include "game.h"
+#include "hud.h"
+#include "ui.h"
+
+static campaign_t *const at = &me.story;
+static uint8_t news;            /* goals the player has not been told of, one bit each */
+static int slip = -1, slip_cash;        /* what the last boss lost to the player */
+
+int campaign_chapter(void) { return at->chapter < CHAPTERS ? at->chapter : CHAPTERS - 1; }
+bool campaign_won(void) { return at->chapter >= CHAPTERS; }
+
+static int have(const goal_t *g)
+{
+    const ride_t *r = &me.ride[me.cur]; int n = 0, low = MAX_LEVEL;
+    switch (g->kind) {
+    case GOAL_WIN: for (int e = 0; e < BOSS; e++) if (e != DUEL && *place_of(e) == 1 && g->types >> EVENTS[e].type & 1 && (!g->cls || EVENTS[e].cls == g->cls) && EVENTS[e].tier >= g->tier) n++; return n;
+    case GOAL_DUEL: return at->duels;
+    case GOAL_DEAL: return campaign_deal_done();
+    case GOAL_LEVELS: for (int k = 0; k < NUM_PARTS; k++) n += r->part[k]; return n;
+    case GOAL_ALL: for (int k = 0; k < NUM_PARTS; k++) if (r->part[k] < low) low = r->part[k]; return low;
+    case GOAL_LOOKS: return score_looks(r);
+    case GOAL_PERF: return game_perf();
+    case GOAL_RANK: return me.rank;
+    case GOAL_STEREO: return r->stereo;
+    case GOAL_OWN_HEAVY: for (int v = 0; v < NUM_VEHICLES; v++) if (me.ride[v].own && vehicle_class(v) == CLASS_HEAVY) n = 1; return n;
+    case GOAL_PLUS: { carspec_t s = ride_spec(me.cur, r); bool plus; return tier_of(me.cur, &s, &plus) >= TIER_A && plus; }
+    default: return 0;
+    }
+}
+
+bool campaign_goal(int k, int *now)
+{
+    const goal_t *g = &CHAPTER[campaign_chapter()].goal[k]; bool done = campaign_won() || at->done >> k & 1;
+    int n = done ? g->n : have(g); if (now) *now = n < g->n ? n : g->n;
+    return done;
+}
+
+int campaign_goals(int *done)
+{
+    int n = 0, d = 0; for (int k = 0; k < GOALS; k++) if (CHAPTER[campaign_chapter()].goal[k].kind) { n++; d += campaign_goal(k, NULL); }
+    if (done) *done = d;
+    return n;
+}
+
+/* a goal that was met stays met, whatever the player drives next */
+void campaign_check(void)
+{
+    if (campaign_won()) return;
+    for (int k = 0; k < GOALS; k++) { const goal_t *g = &CHAPTER[at->chapter].goal[k]; if (g->kind && !(at->done >> k & 1) && have(g) >= g->n) { at->done |= 1 << k; news |= 1 << k; } }
+}
+
+bool campaign_news(char *note)
+{
+    if (at->unseen) return false;       /* the chapter's opening comes first, and shows them */
+    for (int k = 0; k < GOALS; k++) if (news >> k & 1) { news &= ~(1 << k); sprintf(note, "DONE: %s", CHAPTER[campaign_chapter()].goal[k].text); return true; }
+    return false;
+}
+
+bool campaign_boss(void) { int done, n = campaign_goals(&done); return done == n; }
+bool campaign_boss_takes(int cls, int tier) { const chapter_t *c = &CHAPTER[campaign_chapter()]; return (!c->cls || c->cls == cls) && tier >= c->tier; }
+
+void campaign_duel(unsigned seed)
+{
+    if (campaign_won()) return;
+    const chapter_t *c = &CHAPTER[at->chapter]; EVENTS[DUEL].rival[0] = c->mate[seed >> 9 & 1];
+}
+void campaign_duel_won(void) { if (at->duels < 250) at->duels++; }
+
+int campaign_deal(void) { return at->deal && !campaign_deal_done() ? at->deal - 1 : -1; }
+bool campaign_deal_done(void) { return at->paid; }
+int campaign_deal_pays(int e) { int v = EVENTS[e].prize * DEAL_PAYS[(e - TRACK_EVENT) % SET_SPONSORS] / 10; return v - v % 100; }
+bool campaign_sign(int e)
+{
+    if (at->paid || score_looks(&me.ride[me.cur]) < CHAPTER[campaign_chapter()].looks) return false;
+    at->deal = at->deal == e + 1 ? 0 : e + 1; return true;
+}
+int campaign_deal_won(int e)
+{
+    if (campaign_deal() != e) return 0;
+    at->paid = 1; return campaign_deal_pays(e) - EVENTS[e].prize;
+}
+
+int campaign_beaten(void)
+{
+    const chapter_t *c = &CHAPTER[at->chapter]; slip = -1; slip_cash = 0;
+    int v = c->slip[vehicle_class(me.cur) == CLASS_HEAVY];
+    if (v && me.ride[v].own) { slip_cash = VEHICLES[v].price / 2; me.cash += slip_cash; }       /* has one: the boss buys it back */
+    else if (v) { me.ride[v] = shop_fresh(v); slip = v; }
+    *at = (campaign_t){ .chapter = at->chapter + 1, .unseen = 1 }; news = 0;
+    if (campaign_won()) at->unseen = 0;
+    return slip;
+}
+
+bool campaign_intro_due(void) { return at->unseen || (!at->chapter && !at->met); }
+void campaign_intro_seen(void) { at->unseen = 0; at->met = 1; news = 0; }        /* its page showed what was done already */
+
+/* ---------------------------------------------------------------- the pages */
+static void emblem(int which, float x, float y)
+{
+    static sprite_t *crews; if (!crews) crews = sprite_load("rom:/gfx/crews.sprite");
+    rdpq_set_mode_standard(); rdpq_mode_alphacompare(100);
+    rdpq_sprite_blit(crews, x, y, &(rdpq_blitparms_t){ .s0 = which % 4 * 64, .t0 = which / 4 * 64, .width = 64, .height = 64 });
+}
+
+static const char *boss_race(const chapter_t *c)
+{
+    static const char *const T[] = { "SPRINT", "CIRCUIT", "DRAG", "DRIFT" }; static char b[64];
+    sprintf(b, "%s: %s%s%s%s", c->boss, T[c->type], c->layout ? " AT THE RACEWAY" : "", c->cls == CLASS_HEAVY ? ", HEAVY" : "", c->tier == TIER_S ? ", TIER S" : c->tier == TIER_A ? ", TIER A OR UP" : c->tier == TIER_B ? ", TIER B OR UP" : ""); return b;
+}
+
+void campaign_draw(int page)
+{
+    char b[96], m[24]; const bool out = page == PAGE_OUTRO; int ch = out ? at->chapter - 1 : campaign_chapter(); if (ch < 0) ch = 0;
+    const chapter_t *c = &CHAPTER[ch]; const color_t gold = { 255, 206, 70, 255 };
+    hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 232)); hud_box(0, 90, 320, 91, gold);
+    emblem(ch, 18, 18);
+    sprintf(b, "CHAPTER %d OF %d", ch + 1, CHAPTERS); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 94, 28, b);
+    hud_text(F_BIG, S_GOLD, ALIGN_LEFT, 94, 52, c->title);
+    hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 94, 68, c->crew); sprintf(b, "BOSS: %s", c->boss); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 94, 79, out || campaign_won() ? "BEATEN" : b);
+    for (int k = 0; k < 3; k++) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 104 + k * 10, out || campaign_won() ? c->outro[k] : c->intro[k]);
+    if (out) {
+        sprintf(b, "+%s   +%d REP", ui_money(m, c->cash), game.rep); hud_text(F_HEAD, S_GREEN, ALIGN_CENTER, 160, 152, b);
+        if (slip >= 0) { ui_badge(VEHICLES[slip].make, 144, 160); sprintf(b, "%s %s IS YOURS. IT IS IN YOUR GARAGE", MAKE_NAME[VEHICLES[slip].make], VEHICLES[slip].model); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 204, b); }
+        else if (slip_cash) { sprintf(b, "YOU HAVE ONE LIKE IT: %s INSTEAD", ui_money(m, slip_cash)); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 176, b); }
+        if (campaign_won()) { hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 178, "KING OF THE CITY"); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 192, "EVERY RACE, VEHICLE AND PART STAYS OPEN."); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 202, "ONYX WILL ALWAYS WANT ANOTHER GO."); }
+        hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 224, "A: CONTINUE"); return;
+    }
+    for (int k = 0, y = 142; k < GOALS && c->goal[k].kind; k++, y += 12) {
+        const goal_t *g = &c->goal[k]; int now; bool done = campaign_goal(k, &now);
+        hud_flat(); hud_box(24, y - 7, 32, y + 1, done ? RGBA32(90, 230, 120, 255) : RGBA32(74, 84, 122, 255)); if (!done) hud_box(25, y - 6, 31, y, RGBA32(6, 8, 20, 255));
+        hud_text(F_SMALL, done ? S_GREEN : S_WHITE, ALIGN_LEFT, 38, y, g->text);
+        if (done) sprintf(b, "DONE"); else sprintf(b, "%d/%d", now, g->n);
+        hud_text(F_SMALL, done ? S_GREEN : S_BLUE, ALIGN_RIGHT, 296, y, b);
+    }
+    hud_text(F_SMALL, campaign_boss() ? S_GOLD : S_DIM, ALIGN_LEFT, 24, 203, boss_race(c));
+    int v = c->slip[vehicle_class(me.cur) == CLASS_HEAVY];
+    if (campaign_won()) sprintf(b, "ALL %d CHAPTERS WON", CHAPTERS); else sprintf(b, "WIN %s%s%s", ui_money(m, c->cash), v ? " AND THE " : "", v ? VEHICLES[v].model : "");
+    hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 24, 213, b);
+    hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 230, page == PAGE_INTRO ? "A: START THE CHAPTER" : campaign_boss() && !campaign_won() ? "A: SHOW ME THE WAY TO THE BOSS    B: BACK" : "B: BACK");
+}

@@ -1,9 +1,10 @@
 /* Runs whole races on a PC, with a rival's brain in the player's seat, and prints how they go.
- *   cc -O2 -Isrc tools/racesim.c src/race.c src/streets.c src/track.c src/car.c src/garage.c src/tune.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin */
+ *   cc -O2 -Isrc tools/racesim.c src/race.c src/streets.c src/track.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include "chapters.h"
 #include "race.h"
 #include "streets.h"
 #include "tune.h"
@@ -32,8 +33,9 @@ int main(int argc, char **argv)
 {
     const streets_t city = load(argv[1]), track = load(argv[2]);
     int which = argc > 3 ? atoi(argv[3]) : -1, from = argc > 4 ? atoi(argv[4]) : 0, to = argc > 5 ? atoi(argv[5]) : NUM_EVENTS - 1; bool wheres = getenv("WHERE") != NULL;
+    if (getenv("CHAPTER")) race_boss(atoi(getenv("CHAPTER")), atoi(getenv("CLS")), atoi(getenv("TIER")), false);        /* that boss is event 113 */
     static const int SUITS[NUM_RACE_TYPES] = { P_SPRINT, P_CIRCUIT, P_DRAG, P_DRIFT, P_SPRINT };
-    for (int e = from; e <= to; e++) for (int v = 0, first = 1; v < NUM_VEHICLES && e != DUEL; v++) for (int up = 0; up <= 3; up++) {
+    for (int e = from; e <= to; e++) for (int v = 0, first = 1; v < NUM_VEHICLES && e != DUEL && EVENTS[e].cls; v++) for (int up = 0; up <= 3; up++) {
         const event_t *ev = &EVENTS[e]; if ((which >= 0 && v != which) || vehicle_class(v) != ev->cls) continue;
         ride_t ride = { .own = 1 }; for (int k = 0; k < NUM_PARTS; k++) ride.part[k] = up;
         if (ride_tier(v, &ride) != ev->tier) continue;

@@ -246,12 +246,17 @@ void race_autopilot(carinput_t *in) { if (race.state != RACE_OFF) { drive(0, 1 /
 /* ---------------------------------------------------------------- the race */
 static float rnd(unsigned *s) { *s = *s * 1664525u + 1013904223u; return (*s >> 8) * (1.0f / 16777216.0f); }
 
-void race_duel(const car_t *c, int cls, int tier, float hard, unsigned seed)
+int race_vehicle(int cls, int tier, int k)
 {
-    static const char *const NAME[] = { "JINX", "RAZOR", "ECHO", "FANG", "COBALT", "MARLOW", "SPARK", "DUSK" };
     /* by tier, C first */
     static const uint8_t DRIVES[2][4][5] = { { { V_TENSHI, V_NORDEN, V_GRILLO, V_TANUKI, V_WASP }, { V_OUTLAW, V_ARASHI, V_N60, V_RIDGEBACK, V_FRECCIA }, { V_RONIN, V_VIGILANTE, V_KOMET, V_COPPERHEAD, V_TEMPESTA }, { V_RAIJIN, V_SANDSTORM, V_IMPERATORE, V_RAIJIN, V_IMPERATORE } },
         { { V_PARCEL, V_TERRANE, V_PARCEL, V_TERRANE, V_PARCEL }, { V_HAULMASTER, V_YAMA, V_SIDEWINDER, V_YAMA, V_HAULMASTER }, { V_KURIER, V_GIPFEL, V_KURIER, V_GIPFEL, V_KURIER }, { V_IRONSIDE, V_MASTINO, V_IRONSIDE, V_MASTINO, V_IRONSIDE } } };
+    return DRIVES[cls == CLASS_HEAVY][tier - TIER_C][k % 5];
+}
+
+void race_duel(const car_t *c, int cls, int tier, float hard, unsigned seed)
+{
+    static const char *const NAME[] = { "JINX", "RAZOR", "ECHO", "FANG", "COBALT", "MARLOW", "SPARK", "DUSK" };
     event_t *e = &EVENTS[DUEL]; int i = 0, j = 0, di = 0, dj = 0; float s = sinf(c->h), k = cosf(c->h), best = 1e9f;
     /* the street the car is on, and the junction behind it */
     for (int a = 0; a < streets.nx; a++) { float d = fabsf(streets.xs[a] - c->x) + (fabsf(s) > fabsf(k) ? 40 : 0); if (d < best) { best = d; i = a; di = 0; dj = k > 0 ? 1 : -1; } }
@@ -269,7 +274,7 @@ void race_duel(const car_t *c, int cls, int tier, float hard, unsigned seed)
         if (!IN(i + di, j + dj)) { di = -di; dj = -dj; }
     }
     #undef IN
-    e->rival[0] = NAME[(int)(rnd(&seed) * 8)]; e->veh[0] = DRIVES[cls == CLASS_HEAVY][tier - TIER_C][(int)(rnd(&seed) * 5)]; e->cls = cls; e->tier = tier; e->hard = hard;
+    e->rival[0] = NAME[(int)(rnd(&seed) * 8)]; e->veh[0] = race_vehicle(cls, tier, rnd(&seed) * 5); e->cls = cls; e->tier = tier; e->hard = hard;
     static const int PAYS[] = { 0, 500, 1200, 3000, 7000 }; e->prize = PAYS[tier] * (1 + hard) / 100; e->prize *= 100; e->rep = 4 + 5 * tier + hard * 8;
 }
 
@@ -284,7 +289,7 @@ static carspec_t rival_level(int v, int tier, float hard, float bias)
 void race_begin(int event, car_t *player, const carspec_t *spec)
 {
     const event_t *e = &EVENTS[event]; race.event = event; race.nfence = 0; if (e->layout) build_track(e); else build(e);
-    race.nr = e->type == RT_DRIFT ? 1 : e->type == RT_DUEL ? 2 : RACERS;
+    race.nr = e->type == RT_DRIFT ? 1 : !e->rival[1][0] ? 2 : RACERS;
     race.lap = 1; race.score = race.banked = race.chain = 0; race.lost = false;
     static const float LANE[RACERS] = { -2.6f, 2.4f, -2.2f, 2.8f }, STRIP[RACERS] = { -2.7f, 2.7f, -7.6f, 7.6f };
     for (int k = 0; k < race.nr; k++) {

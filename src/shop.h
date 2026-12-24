@@ -19,4 +19,5 @@ void look_random(look_t *l, unsigned seed, int style);          /* style 0: ever
 bool shop_can_afford_something(void);
 bool shop_tuning(void);        /* it is the tuning shop: the vehicle stands on the dyno */
 float shop_to100(const carspec_t *s);        /* seconds from 0 to 100 km/h */
+ride_t shop_fresh(int vehicle);          /* as the dealer sells it */
 #endif
