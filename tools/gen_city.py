@@ -295,6 +295,8 @@ def face_up(rows):
     return rows if n > 0 else rows[::-1]
 
 # ---------------------------------------------------------------- the outer rim
+W3 = (255, 255, 255)
+GATES = {"w": 20.0, "e": 250.0}; GATE_HALF = 9.0       # where the streets at these z go on out of the city, onto the highway
 def rim():
     X0, X1, Z0, Z1 = XS[0], XS[-1], ZS[0], ZS[-1]; O = 11.0; B = 3.0; D = 20.0
     for side in "news":
@@ -305,19 +307,24 @@ def rim():
             ch = Chunk(f"rim{side}{k}"); t0, t1 = cuts[k], cuts[k + 1]
             q0, q1 = sorted((out, out + sg * B))
             box = lambda u0, u1, w0, w1: (u0, w0, u1, w1) if horiz else (w0, u0, w1, u1)
-            ground(ch, "walk", *box(t0, t1, q0, q1), CURB, 9, c=(190, 190, 196), uv=(lambda x, z: ((x - t0) * 8, (z - q0) * 8)) if horiz else (lambda x, z: ((x - q0) * 8, (z - t0) * 8)))
-            bl = out + sg * B; p, q = ((t0, bl), (t1, bl)) if horiz else ((bl, t0), (bl, t1))
-            inward = {"n": True, "s": False, "w": False, "e": True}[side]
-            if not inward: p, q = q, p
-            wall(ch, "barrier", p, q, 0, 1.15, (0, round((t1 - t0) / 4) * 32, 1, 31), (235, 235, 235), (235, 235, 235), n=max(2, int((t1 - t0) / 12)))
+            g = GATES.get(side, 1e9); parts = [(t0, t1)] if not t0 < g < t1 else [(t0, g - GATE_HALF), (g + GATE_HALF, t1)]
+            for u0, u1 in parts: ground(ch, "walk", *box(u0, u1, q0, q1), CURB, 9, c=(190, 190, 196), uv=(lambda x, z: ((x - t0) * 8, (z - q0) * 8)) if horiz else (lambda x, z: ((x - q0) * 8, (z - t0) * 8)))
+            bl = out + sg * B
+            for u0, u1 in parts:
+                p, q = ((u0, bl), (u1, bl)) if horiz else ((bl, u0), (bl, u1))
+                inward = {"n": True, "s": False, "w": False, "e": True}[side]
+                if not inward: p, q = q, p
+                wall(ch, "barrier", p, q, 0, 1.15, (0, max(1, round((u1 - u0) / 4)) * 32, 1, 31), (235, 235, 235), (235, 235, 235), n=max(2, int((u1 - u0) / 12)))
             for f in (.25, .75):
-                t = t0 + (t1 - t0) * f; lx, lz = (t, bl - sg * .5) if horiz else (bl - sg * .5, t); lamp(ch, lx, lz, 0 if horiz else -sg, -sg if horiz else 0)
+                t = t0 + (t1 - t0) * f; t += 14 * (t > g) if abs(t - g) < GATE_HALF + 3 else 0; lx, lz = (t, bl - sg * .5) if horiz else (bl - sg * .5, t); lamp(ch, lx, lz, 0 if horiz else -sg, -sg if horiz else 0)
             if side == "s": continue
             e0, e1 = (a - 60 if k == 0 else t0), (b + 60 if k == n - 1 else t1)
-            gz = sorted((bl, bl + sg * 8)); ground(ch, "grass", *box(t0, t1, *gz), CURB, 14, c=(50, 70, 60))
+            gz = sorted((bl, bl + sg * 8)); [ground(ch, "grass", *box(u0, u1, *gz), CURB, 14, c=(50, 70, 60)) for u0, u1 in parts]; first = len(buildings)
             bz = sorted((bl + sg * 8, bl + sg * (8 + D))); dist = "ware" if side == "w" else ("home" if side == "n" else "down" if k in (1, 2, 3) else "neon")
             opp = {"n": "s", "w": "e", "e": "w"}[side]
             row(ch, t0, t1, lambda u0, u1: building(ch, *box(u0, u1, *bz), opp, dist), dist)
+            for house in buildings[first:]:
+                if side in GATES and house["r"][1] < g + GATE_HALF + 1 and house["r"][3] > g - GATE_HALF - 1: house["ghost"] = house["gate"] = True
     ch = Chunk("sea")                       # the bay to the south: nearly a mirror
     for k in range(6):
         xa, xb = X0 - 420 + k * 270, X0 - 420 + (k + 1) * 270
@@ -341,6 +348,29 @@ def rim():
                 e = 14 + 34
                 for (qx, qz, w, d) in ((X - sx * 41, Z + sz * 36, 24, 52), (X + sx * 36, Z - sz * 41, 52, 24), (X - sx * 16, Z - sz * 16, 26, 26)):
                     building(ch, qx - w / 2, qz - d / 2, qx + w / 2, qz + d / 2, ("e" if sx > 0 else "w") + ("s" if sz > 0 else "n"), "down" if w == d else "mid0")
+
+def gate(side):
+    """a street that goes on out of the city: under a sign, along between two barriers, and below the highway into the dark"""
+    g = GATES[side]; sg = -1 if side == "w" else 1; X = (XS[0] if sg < 0 else XS[-1]) + sg * 11; at = lambda d: X + sg * d; W = GATE_HALF - .6; ch = Chunk("gate" + side); END = 68.0; r = np.random.default_rng(ord(side))
+    ch.mesh("road2").grid(face_up([[V(at(d), 0, g + q * 7.5, 64 + q * 64, d * 4, (206, 208, 216)) for q in (-1, -.5, 0, .5, 1)] for d in np.linspace(0, END, 8)]))
+    for s in (1, -1):
+        ch.mesh("asph").grid(face_up([[V(at(d), -.01, g + s * v, v * 5, d * 5) for v in (7.5, GATE_HALF)] for d in np.linspace(0, END, 6)]))
+        p, q = (at(3), g + s * GATE_HALF), (at(END), g + s * GATE_HALF); p, q = (p, q) if s * sg < 0 else (q, p); wall(ch, "barrier", p, q, 0, 1.15, (0, 16 * 32, 1, 31), (235, 235, 235), (235, 235, 235), n=6)
+        a, b = sorted((g + s * GATE_HALF, g + s * 46)); c, d_ = sorted((at(11), at(END))); ground(ch, "grass", c, a, d_, b, CURB, 14, c=(50, 74, 62))
+        for d in np.arange(14, 46, 6.5): tree(ch, at(d + r.uniform(-1, 1)), g + s * (GATE_HALF + r.uniform(3, 6)))
+        lamp(ch, at(22), g + s * (GATE_HALF + .4), 0, -s)
+    # the sign
+    post = [(at(5), g - s * (GATE_HALF + .5)) for s in (1, -1)]; steel = (120, 124, 134)
+    for x, z in post:
+        for ax, az in ((.16, 0), (0, .16)): ch.mesh("flat").quad(V(x - ax, 0, z - az, c=steel, lit=.6), V(x + ax, 0, z + az, c=steel, lit=.6), V(x + ax, 8.4, z + az, c=steel, lit=.6), V(x - ax, 8.4, z - az, c=steel, lit=.6))
+    left, right = (g + W, g - W) if sg < 0 else (g - W, g + W); face = lambda mat, z0, z1, y0, y1, uv, c, d: wall(ch, mat, (at(d), z0), (at(d), z1), y0, y1, uv, c, c, (0, 0))      # towards those who leave
+    face("flat", left, right, 8.0, 8.4, (0, 0, 0, 0), steel, 5); face("flat", right, left, 5.2, 8.4, (0, 0, 0, 0), (40, 44, 50), 5.1); m = (left + right) / 2; k = np.sign(right - left)
+    face("ways", m - k * 7.6, m - k * .3, 5.2, 8.2, (.5, 63.5, .5, 15.5), W3, 4.9); face("ways", m + k * .3, m + k * 7.6, 5.2, 8.2, (.5, 63.5, 16.5, 31.5), W3, 4.9)
+    # the highway over it, and nothing to be seen below
+    for y0, y1, mat, c, d, w in ((5.4, 7.6, "conc", (150, 148, 160), 50, 46), (7.6, 8.7, "barrier", (235, 235, 235), 50, 46), (-.5, 5.5, "flat", (7, 7, 13), 66, 46)): u = 0 if mat == "flat" else w * 8; face(mat, m - k * w, m + k * w, y0, y1, (0, u, 1, 31) if mat == "barrier" else (0, u // 2, 0, 9), c, d)
+    face("flat", m - k * 46, m + k * 46, 5.4, 5.65, (0, 0, 0, 0), (255, 190, 80), 49.9)
+    for s in (1, -1): wall(ch, "conc", *[(at(50), g + s * v) for v in ((9, 12) if s * k > 0 else (12, 9))], -.5, 5.4, (0, 12, 0, 24), (130, 128, 140), (130, 128, 140))
+    for v in (-34, -12, 12, 34): ch.glows.append((at(51), 14.5, g + v, SODIUM, 2.6, 1))
 
 SHOWN = []
 def way_out():
@@ -485,7 +515,7 @@ for i in range(NX - 1):
         if (i, j) in deck_plan.BLOCKS:                     # they made way for the bridge to the hillside
             for l, k in zip((chunks, lights, rects, circles), n): del l[k:]
             for b in buildings[n[4]:]: b["ghost"] = True
-rim()
+rim(); [gate(s) for s in GATES]
 
 def segment(x, j):
     """the piece of the street along ZS[j] that x lies in: what stands on it belongs to the same chunk, so both are seen together"""
@@ -584,13 +614,15 @@ def enter(b):
     q = b["r"]
     for gx in range(int(q[0] // 20), int(q[2] // 20) + 1):
         for gz in range(int(q[1] // 20), int(q[3] // 20) + 1): BGRID.setdefault((gx, gz), []).append(b)
-for b in buildings: enter(b)
+for b in buildings:
+    if not b.get("gate"): enter(b)
 
 # height map, 2 m cells; flood fill from a street finds the ground a player can see
 GS = 2.0; GX0, GZ0 = XS[0] - 90, ZS[0] - 90; GW, GH = int((XS[-1] + 90 - GX0) / GS), int((ZS[-1] + 90 - GZ0) / GS)
 HM = np.zeros((GH, GW), np.float32); 
 def cell(a, o): return int(round((a - o) / GS))
 for b in buildings:
+    if b.get("gate"): continue
     q = b["r"]; s = np.s_[max(0, cell(q[1], GZ0)):cell(q[3], GZ0), max(0, cell(q[0], GX0)):cell(q[2], GX0)]; HM[s] = np.maximum(HM[s], b["h"])
 OPEN = np.zeros_like(HM, bool); OPEN[cell(ZS[AVE_Z], GZ0), cell(XS[AVE_X], GX0)] = True
 free = HM == 0
@@ -599,7 +631,7 @@ while True:
     if (n == OPEN).all(): break
     OPEN = n
 for b in buildings: finish_building(b)
-buildings[:] = [b for b in buildings if not b.get("ghost")]; way_out(); BGRID.clear()
+gone = {b["r"] for b in buildings if b.get("gate")}; rects[:] = [r for r in rects if tuple(r) not in gone]; buildings[:] = [b for b in buildings if not b.get("ghost")]; way_out(); BGRID.clear()
 for b in buildings: enter(b)
 rng = np.random.default_rng(64)
 for b in buildings[OLD:]: finish_building(b)
@@ -611,7 +643,10 @@ if __name__ == "__main__":
     for k, c in enumerate(chunks): c.id = k
     for b in buildings: CM[b["cells"]] = b["ch"].id
     O = 14.0
-    rects += [(XS[0] - 60, ZS[0] - O - 20, XS[-1] + 60, ZS[0] - O), (XS[0] - 60, ZS[-1] + O, XS[-1] + 60, ZS[-1] + O + 20), (XS[0] - O - 20, ZS[0] - 60, XS[0] - O, ZS[-1] + 60), (XS[-1] + O, ZS[0] - 60, XS[-1] + O + 20, ZS[-1] + 60)]
+    rects += [(XS[0] - 60, ZS[0] - O - 20, XS[-1] + 60, ZS[0] - O), (XS[0] - 60, ZS[-1] + O, XS[-1] + 60, ZS[-1] + O + 20), ]
+    for sg, X, g in ((-1, XS[0] - O, GATES["w"]), (1, XS[-1] + O, GATES["e"])):      # with a gap for the street that goes on, and an end to that
+        for z0, z1 in ((ZS[0] - 60, g - GATE_HALF), (g + GATE_HALF, ZS[-1] + 60)): rects.append((min(X, X + sg * 62), z0, max(X, X + sg * 62), z1))
+        rects.append((min(X + sg * 58, X + sg * 78), g - 20, max(X + sg * 58, X + sg * 78), g + 20))
     world.write(world.World(chunks=chunks, lights=lights, rects=rects, circles=circles, HM=HM, OPEN=OPEN | (LIFT > 0), CM=CM, x0=GX0, z0=GZ0, xs=XS, zs=ZS, height=ground_at, always=("sea", "span"), shown=SHOWN, lift=LIFT), ROOT + "/assets/data/city.bin")
 
     # the minimap: 1 px = 3 m, transparent off the streets
@@ -619,6 +654,7 @@ if __name__ == "__main__":
     for w, col in ((2, (60, 200)), (0, (235, 255))):
         for i in range(NX):
             for j in range(NZ - 1): a = ZS[j] + (R if is_corner(i, j) else 0); b = ZS[j + 1] - (R if is_corner(i, j + 1) else 0); q = hwx(i) * .75; p0, p1 = T(XS[i] - q, a), T(XS[i] + q, b); d.rectangle([p0[0] - w / 2, p0[1], p1[0] + w / 2, p1[1]], fill=col)
+        for sg, X, g in ((-1, XS[0], GATES["w"]), (1, XS[-1], GATES["e"])): p0, p1 = T(min(X, X + sg * 74), g - 6), T(max(X, X + sg * 74), g + 6); d.rectangle([p0[0], p0[1] - w / 2, p1[0], p1[1] + w / 2], fill=col)
         for S in DECK: d.line([T(x, q) for x, q, *_ in S], fill=col, width=int(round(S[-1][3] * 2 * .75 / mpx + w)), joint="curve")
         for j in range(NZ):
             for i in range(NX - 1): a = XS[i] + (R if is_corner(i, j) else 0); b = XS[i + 1] - (R if is_corner(i + 1, j) else 0); q = hwz(j) * .75; p0, p1 = T(a, ZS[j] - q), T(b, ZS[j] + q); d.rectangle([p0[0], p0[1] - w / 2, p1[0], p1[1] + w / 2], fill=col)

@@ -7,7 +7,7 @@ MATS = ["road4", "road2", "asph", "xwalk", "bays", "walk", "grass", "water", "of
         "shopa", "shopb", "shopc", "neona", "neonb", "boarda", "boardb", "barrier", "flat", "tree", "garage",
         "dealer", "body", "chroma", "bassline", "track", "kerb", "stand", "spona", "sponb", "sponc", "tuner",
         "paint", "window", "parts", "home", "banner",
-        "cottage", "tiles", "stone", "pine", "peak", "vista", "vine", "lacquer", "owl", "barn", "hway", "signs"]
+        "cottage", "tiles", "stone", "pine", "peak", "vista", "vine", "lacquer", "owl", "barn", "hway", "signs", "ways"]
 MAT = {n: i for i, n in enumerate(MATS)}
 
 

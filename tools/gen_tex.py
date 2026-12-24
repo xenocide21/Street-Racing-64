@@ -500,3 +500,8 @@ for n, (s, bg) in enumerate((("DOWNTOWN", (8, 96, 62)), ("BRIDGE", (8, 96, 62)),
     y = 16 * n * K; d.rectangle([0, y, 64 * K, y + 16 * K - 1], fill=bg); d.rounded_rectangle([K, y + K, 63 * K, y + 15 * K], 2 * K, outline=(235, 240, 238), width=K); text(d, ((4 if n < 3 else 3) * K, y + 3 * K, (60 if n < 3 else 36) * K, y + 13 * K), s, (250, 252, 250), 100)
     if n == 3: d.polygon([(q * K, y + r * K) for q, r in ((41, 13), (52, 5), (47.5, 4.5), (59, 3), (57.5, 12), (55.5, 7.6), (45.5, 13))], fill=(255, 220, 70))
 save("signs.ci4", quant(im.resize((64, 64), Image.LANCZOS), 16))
+im = Image.new("RGB", (64 * K, 32 * K)); d = ImageDraw.Draw(im)                  # and over the two ways out of the city to it
+for n, s in enumerate(("HIGHWAY", "RING")):
+    y = 16 * n * K; d.rectangle([0, y, 64 * K, y + 16 * K - 1], fill=(8, 96, 62)); d.rounded_rectangle([K, y + K, 63 * K, y + 15 * K], 2 * K, outline=(235, 240, 238), width=K); text(d, (4 * K, y + 3 * K, (60 if n == 0 else 32) * K, y + 13 * K), s, (245, 248, 246), 90)
+    if n: d.rounded_rectangle([36 * K, y + 3 * K, 59 * K, y + 13 * K], 2 * K, fill=(250, 220, 90)); text(d, (39 * K, y + 4 * K, 56 * K, y + 12 * K), "64", (20, 24, 30), 90)
+save("ways.ci4", quant(im.resize((64, 32), Image.LANCZOS), 16))
