@@ -3,7 +3,20 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.17.0 (2026-12-24): the highway
+## 0.18.0 (2026-12-24): the airport
+
+- A fourth area: the AIRPORT, through the gate in the north of the highway, which is open now. A main runway, a drag strip on the
+  second runway, a banked speedway with grandstands and a road course inside, taxiways past the parked airliners, a terminal, hangars
+  you can drive through, and a road along the fence. Now and then an airliner comes in low over the runway
+- Forty new races there, five for each class and tier: quarter mile and half mile drag races, 500s on the speedway, road courses, and
+  a new kind, SPEED TRAPS: alone and flat out, and the speeds the traps show are added up
+- THE WHOLE MAP: press Z on the map to see all areas joined at their gates, where you are, and how many races you have won in each
+- Much faster: the processor no longer waits for the graphics chip while it draws. Its work for a picture is about halved, and races
+  with four cars and the raceway's hairpins are back at 30 pictures a second
+- Quickplay, the map and NetCart know the airport as well
+- Older saves keep working. All players need this version
+
+## 0.17.0 (2026-12-24, 04d1cef): the highway
 
 - A third area: the HIGHWAY, a five kilometer ring around the city with three lanes each way, on-ramps and off-ramps, a tunnel
   through the hill, a stretch along the bay, and the skyline in the middle
