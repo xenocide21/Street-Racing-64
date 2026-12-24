@@ -183,12 +183,16 @@ def barriers():
     for name, R in ROADS.items():
         L, hw = R["line"], R["hw"]; t = tangents(L); n = np.stack([t[:, 1], -t[:, 0]], 1)
         for sgn in (1, -1): todo.append((name, L + n * sgn * (hw + SHOULDER), sgn))
+    for name, R in ROADS.items():                          # round the ends of the roads: across the head of each overpass, where the ramps turn off
+        if name.endswith("_gate"): continue
+        for L in (R["line"], R["line"][::-1]):
+            t = L[-1] - L[-4]; t = t / np.hypot(*t); r = R["hw"] + SHOULDER; q = np.linspace(0, np.pi, int(np.pi * r) + 1)[:, None]; todo.append((name + "_end", L[-1] + r * (np.array([t[1], -t[0]]) * np.cos(q) + t * np.sin(q)), 1))
     for name, Q, sgn in todo:
-        ok = room(Q[:, 0], Q[:, 1]) < .12
-        if name.endswith("_over"): ok &= abs(np.arange(len(Q)) - (len(Q) - 1) / 2) >= DECK_V
+        ok = room(Q[:, 0], Q[:, 1]) < .12; name, cap = name.replace("_end", ""), name.endswith("_end")
+        if name.endswith("_over") and not cap: ok &= abs(np.arange(len(Q)) - (len(Q) - 1) / 2) >= DECK_V
         ok[1:-1] |= ok[:-2] & ok[2:]; edges = np.flatnonzero(np.diff(np.concatenate([[0], ok.astype(int), [0]]))); stops = tiles(Q)
         for a, b in zip(edges[::2], edges[1::2] - 1):
-            if b - a < 3: continue
+            if b - a < (1 if cap else 3): continue
             run = sorted({a, b, *(k for k in stops if a + 2 < k < b - 2)})
             for k in range(0, len(run) - 1, 4):
                 q = run[k:k + 5]; mid = Q[q[len(q) // 2]]; side = ROADS[name]["hw"] != HALF; rows = [[V(*np.insert(Q[i], 1, y), (i - q[0]) * 8, v, (225, 225, 230), .85) for i in (q if sgn > 0 else q[::-1])] for y, v in ((-.3, 31), (1.05, 1))]
