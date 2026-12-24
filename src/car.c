@@ -75,7 +75,7 @@ static void collide(car_t *c, const carspec_t *s, car_collide_fn hit)
     for (int k = 0; k < 2; k++) {
         float sh = sinf(c->h), ch = cosf(c->h), o = k ? -CAR_DISC_Z : CAR_DISC_Z;
         float px = c->x + sh * o, pz = c->z + ch * o, nx, nz, d;
-        if (!hit(px, pz, CAR_DISC, &nx, &nz, &d)) continue;
+        if (!hit(px, c->y, pz, CAR_DISC, &nx, &nz, &d)) continue;
         c->x += nx * d; c->z += nz * d;
         float rx = px - c->x - nx * CAR_DISC, rz = pz - c->z - nz * CAR_DISC;
         float vx = c->vx + c->r * rz, vz = c->vz - c->r * rx, vn = vx * nx + vz * nz;

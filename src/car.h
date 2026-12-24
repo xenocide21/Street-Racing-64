@@ -37,7 +37,7 @@ extern const carspec_t CAR_TUNES[NUM_TUNES];
 
 typedef struct { float steer, throttle, brake; bool handbrake, nitro, manual, up; } carinput_t;     /* steer: +1 is left; manual: up changes gear, once a press */
 
-typedef struct { float y, gx, gz; } ground_t;     /* the ground at a point: its height and how much it rises per metre toward +x and +z */
+typedef struct { float y, gx, gz; int kind; } ground_t;     /* the ground at a point: its height, how much it rises per metre toward +x and +z, and 0 road, 1 pavement, 2 grass */
 
 typedef struct {
     float x, z, h;          /* position, heading */
@@ -75,8 +75,8 @@ float car_torque(const carspec_t *s, float rpm);     /* what the engine makes at
 float car_boost(const carspec_t *s, float rpm);      /* 0..1 of its boost */
 float car_ratio(const carspec_t *s, int gear);
 
-/* true if a disc at (x, z) touches something solid; gives the push-out normal and depth */
-typedef bool (*car_collide_fn)(float x, float z, float rad, float *nx, float *nz, float *depth);
+/* true if a disc at (x, z), at height y, touches something solid; gives the push-out normal and depth */
+typedef bool (*car_collide_fn)(float x, float y, float z, float rad, float *nx, float *nz, float *depth);
 
 void car_reset(car_t *c, float x, float z, float h);         /* on flat ground at height 0; the game uses place_car, in streets.h */
 void car_tilt(const ground_t *g, float h, float *pitch, float *roll);     /* how a car facing h leans on that ground */

@@ -57,10 +57,10 @@ static void smoke_and_marks(const carinput_t *in, float dt)
 {
     if (car.land > 1.5f) { sound_land(car.land); shake = fmaxf(shake, fminf(1, car.land * .16f)); for (int k = 0; k < 6; k++) { float a = k * 1.047f; fx_smoke(car.x + sinf(a), car.y + .1f, car.z + cosf(a), car.vx * .5f + sinf(a) * 2, .4f, car.vz * .5f + cosf(a) * 2, .4f, .5f, RGBA32(176, 172, 190, 120)); } }
     car.land = 0;
-    static float acc; float s = sinf(car.h), c = cosf(car.h); int g = city_ground(car.x, car.z);
+    static float acc; float s = sinf(car.h), c = cosf(car.h); int g = city_surface(car.x, car.y, car.z).kind;
     for (int w = 0; w < 2; w++) {
         float o = w ? -.72f : .72f, x = car.x - s * 1.24f + c * o, z = car.z - c * 1.24f - s * o, m = car.air < .05f && (car.slip > .25f || (in->handbrake && car.speed > 4)) ? fmaxf(car.slip, .6f) : 0;
-        fx_skid(w, x, z, c, -s, g == 2 ? 0 : m);
+        fx_skid(w, x, car.y, z, c, -s, g == 2 ? 0 : m);
     }
     acc += dt * (car.slip > .3f && car.air < .05f ? 24 * car.slip * rstats.detail : 0);
     for (; acc > 1; acc -= 1) {
@@ -92,7 +92,7 @@ static camera_t chase(bool back, float dt)
     static float pull; float ax = car.nitro_on ? 1.1f : 0; pull += (ax - pull) * fminf(1, 3 * dt); if (v != 2) d += pull + sp * 0.012f;
     cam_x = car.x - s * d; cam_z = car.z - c * d;
     static float lift; float nx, nz, dep, squeeze = 0;
-    if (d > 0 && city_collide(cam_x, cam_z, .7f, &nx, &nz, &dep)) {
+    if (d > 0 && city_collide(cam_x, car.y, cam_z, .7f, &nx, &nz, &dep)) {
         cam_x += nx * dep; cam_z += nz * dep;
         squeeze = fmaxf(0, d - hypotf(cam_x - car.x, cam_z - car.z));       /* no room behind the car: look over it instead */
     }
@@ -106,7 +106,7 @@ static camera_t chase(bool back, float dt)
     static float slope, high; float up = -tanf(car.tpitch) * cosf(h - car.h); if (car.air > .12f) up = slope;
     slope += (up - slope) * fminf(1, (v == 2 ? 14 : 5) * dt); if (fabsf(car.y - high) > 6) { high = car.y; slope = up; }
     high += (car.y - high) * fminf(1, (v == 2 ? 40 : 16) * dt);
-    float y = fmaxf(high + V[v].up + (tall ? .5f : 0) + lift - slope * d * .8f, city_height(cam_x, cam_z) + .9f);
+    float y = fmaxf(high + V[v].up + (tall ? .5f : 0) + lift - slope * d * .8f, city_surface(cam_x, car.y, cam_z).y + .9f);
     return (camera_t){ cam_x + jx, y + jy, cam_z, car.x + s * ahead + jx, high + V[v].look + slope * ahead * .9f + jy * 2, car.z + c * ahead, fov, view == 2 ? 0 : car.roll * -.25f };
 }
 
@@ -234,8 +234,8 @@ int main(void)
                     lined_up = false;
                 }
                 if (!grid) for (acc += dt; acc >= STEP; acc -= STEP) {
-                    ground_t g = city_surface(car.x, car.z);
-                    car_step(&car, spec, &in, city_ground(car.x, car.z) == 2 ? .74f : 1, &g, city_collide, STEP);
+                    ground_t g = city_surface(car.x, car.y, car.z);
+                    car_step(&car, spec, &in, g.kind == 2 ? .74f : 1, &g, city_collide, STEP);
                     in.up = false;
                 }
             }

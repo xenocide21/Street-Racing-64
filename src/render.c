@@ -177,13 +177,13 @@ void fx_smoke(float x, float y, float z, float vx, float vy, float vz, float siz
     smoke_at = (smoke_at + 1) % MAX_SMOKE;
 }
 
-void fx_skid(int w, float x, float z, float dx, float dz, float s)
+void fx_skid(int w, float x, float y, float z, float dx, float dz, float s)
 {
     if (s <= 0.05f) { pen[w].down = false; return; }
-    if (!pen[w].down) { pen[w].x = x; pen[w].y = city_surface(x, z).y; pen[w].z = z; pen[w].down = true; return; }
+    if (!pen[w].down) { pen[w].x = x; pen[w].y = city_surface(x, y, z).y; pen[w].z = z; pen[w].down = true; return; }
     float ex = x - pen[w].x, ez = z - pen[w].z;
     if (ex * ex + ez * ez < 1.2f) return;
-    ground_t g = city_surface(x, z);
+    ground_t g = city_surface(x, y, z);
     skid[w][skid_at[w]] = (typeof(skid[0][0])){ pen[w].x, pen[w].y, pen[w].z, x, g.y, z, dx * 0.12f, (g.gx * dx + g.gz * dz) * 0.12f, dz * 0.12f, s };
     skid_at[w] = (skid_at[w] + 1) % MAX_SKID; pen[w].x = x; pen[w].y = g.y; pen[w].z = z;
 }
@@ -693,7 +693,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         }
         rstats.reflected++;
     }
-    for (int k = 0; k < ncars; k++) under[k] = city_surface(cars[k].x, cars[k].z);
+    for (int k = 0; k < ncars; k++) under[k] = city_surface(cars[k].x, cars[k].y, cars[k].z);
     city_pass(ORDER, sizeof ORDER, mat_mirror, mat_m[fb]);
     for (int k = 0; k < ncars; k++) if (cars[k].player) find_lamps(&cars[k], vis, nvis);
     if (!dry) draw_cars(cars, ncars, cam->x, cam->z, true);
@@ -772,7 +772,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         /* in pieces, so that they lie over a rise or a dip in the road */
         float s = sinf(d->h), c = cosf(d->h), W = 4.6f, n = 1.9f, f = d->player ? 25 : 15; int parts = d->player ? 4 : 2; float e[2][2][3];
         for (int p = 0; p <= parts; p++) {
-            float at = n + (f - n) * p / parts; ground_t g = city_surface(d->x + s * at, d->z + c * at); float across = (g.gx * c - g.gz * s) * W;
+            float at = n + (f - n) * p / parts; ground_t g = city_surface(d->x + s * at, d->y, d->z + c * at); float across = (g.gx * c - g.gz * s) * W;
             for (int l = 0; l < 2; l++) { float o = l ? -1 : 1, *v = e[p & 1][l]; v[0] = d->x + s * at + c * W * o; v[1] = g.y + .04f + across * o; v[2] = d->z + c * at - s * W * o; }
             if (p) { const float (*a)[3] = e[~p & 1], (*b)[3] = e[p & 1]; quad_part((const float[4][3]){ { a[0][0], a[0][1], a[0][2] }, { a[1][0], a[1][1], a[1][2] }, { b[0][0], b[0][1], b[0][2] }, { b[1][0], b[1][1], b[1][2] } }, 32, 64 - 64 * (p - 1) / parts, 64 - 64 * p / parts, rgba(255, 240, 205, d->beam)); }
         }

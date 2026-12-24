@@ -42,7 +42,7 @@ void race_start_spot(int event, float *x, float *z, float *h)
 
 static bool open_road(float x, float z)
 {
-    float nx, nz, d; return city_ground(x, z) == 0 && !city_collide(x, z, 2.3f, &nx, &nz, &d);
+    float nx, nz, d; return city_ground(x, z) == 0 && !city_collide(x, ON_GROUND, z, 2.3f, &nx, &nz, &d);
 }
 
 static void add(float x, float z) { if (race.n < PATH_MAX_) { race.x[race.n] = x; race.z[race.n++] = z; } }
@@ -401,7 +401,7 @@ void race_step(float dt, const float (*ob)[2], int nob)
         drive(k, dt, ob, nob);
         if (race.state == RACE_GRID) continue;
         int n = dt * 60 + 0.5f;        /* half as often as the player's car: nobody can tell */ if (n < 1) n = 1;
-        for (int s = 0; s < n; s++) { ground_t g = city_surface(r->c->x, r->c->z); car_step(r->c, r->spec, &r->in, city_ground(r->c->x, r->c->z) == 2 ? .74f : 1, &g, city_collide, dt / n); }
+        for (int s = 0; s < n; s++) { ground_t g = city_surface(r->c->x, r->c->y, r->c->z); car_step(r->c, r->spec, &r->in, g.kind == 2 ? .74f : 1, &g, city_collide, dt / n); }
         /* badly lost, and out of the player's sight: put it back on the route */
         if (r->stuck > 0 || fabsf(r->off) > 16) {
             float dx = r->c->x - p->c->x, dz = r->c->z - p->c->z;

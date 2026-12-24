@@ -208,7 +208,7 @@ static void drive(int k, const actor_t *a, float t)
 static void effects(int k, const actor_t *a, float t, float dt)
 {
     car_t *c = &act[k].c; const float s = sinf(c->h), co = cosf(c->h); static int seed; const bool burn = cue(a, BURNOUT, t) != NULL; float slip = burn ? 1 : c->slip;
-    if (k == 0) for (int w = 0; w < 2; w++) { float o = w ? -.72f : .72f; fx_skid(w, c->x - s * 1.24f + co * o, c->z - co * 1.24f - s * o, co, -s, slip > .25f ? fmaxf(slip, .6f) : 0); }
+    if (k == 0) for (int w = 0; w < 2; w++) { float o = w ? -.72f : .72f; fx_skid(w, c->x - s * 1.24f + co * o, c->y, c->z - co * 1.24f - s * o, co, -s, slip > .25f ? fmaxf(slip, .6f) : 0); }
     if (slip > .3f) for (act[k].smoke += dt * (burn ? 26 : 22) * slip; act[k].smoke > 1; act[k].smoke -= 1) {
         float o = seed++ & 1 ? .74f : -.74f, q = pseudo(seed) - .5f, back = burn ? -2.4f : 0; fx_smoke(c->x - s * 1.5f + co * o, c->y + .12f, c->z - co * 1.5f - s * o, c->vx * .22f + q * 1.8f + s * back, .5f + pseudo(seed + 7) * .7f, c->vz * .22f - q * 1.8f + co * back, .42f, .9f + pseudo(seed + 3) * .5f, RGBA32(186, 180, 200, 165));
     }
@@ -289,7 +289,7 @@ bool cine_frame(float dt)
     static float others[MAX_TRAFFIC][2]; int nother = 0; meet_t who[ACTORS]; int nwho = 0;
     if (s->kind == RACED) {
         race_autopilot(&act[0].in); act[0].in.nitro |= s->hud && clock_ > 1 && fmodf(clock_, 7) < 2.4f && act[0].c.nitro > .1f && fabsf(act[0].in.steer) < .3f;
-        for (acc += dt; acc >= 1 / 120.0f; acc -= 1 / 120.0f) { ground_t g = city_surface(act[0].c.x, act[0].c.z); car_step(&act[0].c, &act[0].spec, &act[0].in, 1, &g, city_collide, 1 / 120.0f); }
+        for (acc += dt; acc >= 1 / 120.0f; acc -= 1 / 120.0f) { ground_t g = city_surface(act[0].c.x, act[0].c.y, act[0].c.z); car_step(&act[0].c, &act[0].spec, &act[0].in, 1, &g, city_collide, 1 / 120.0f); }
         traffic_positions(others, &nother); race_step(dt, (const float (*)[2])others, nother);
         for (int q = 0; q < race.nr; q++) { who[nwho] = (meet_t){ race.r[q].c, race.r[q].spec, true, !nwho }; nwho++; }
     } else {
@@ -297,7 +297,7 @@ bool cine_frame(float dt)
             const float at = t - acc;
             for (int q = 0; q < ACTORS; q++) if (s->act[q].does == DRIVES && !cue(&s->act[q], WAIT, at)) {
                 const actor_t *a = &s->act[q]; car_t *c = &act[q].c; drive(q, a, at); const cue_t *b = cue(a, SHOVE, at); if (b && at - b->a < 1 / 100.0f) { c->r += b->v; c->hit = 9; c->hx = c->x; c->hz = c->z; c->vx += cosf(c->h) * 2; c->vz -= sinf(c->h) * 2; }
-                ground_t g = city_surface(c->x, c->z); car_step(c, &act[q].spec, &act[q].in, 1, &g, city_collide, 1 / 120.0f); if (s->level) { c->y = g.y; c->vy = c->vx * g.gx + c->vz * g.gz; c->air = 0; }
+                ground_t g = city_surface(c->x, c->y, c->z); car_step(c, &act[q].spec, &act[q].in, 1, &g, city_collide, 1 / 120.0f); if (s->level) { c->y = g.y; c->vy = c->vx * g.gx + c->vz * g.gz; c->air = 0; }
             }
             if (s->act[0].does == DRIVES && s->act[1].does == DRIVES) car_bump(&act[0].c, &act[0].spec, &act[1].c, &act[1].spec);
         }

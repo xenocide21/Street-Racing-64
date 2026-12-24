@@ -181,7 +181,7 @@ void traffic_step(const meet_t *who, int nwho, bool racing, float dt)
             c->vx -= c->vx * drop; c->vz -= c->vz * drop; c->r *= 1 - 1.8f * dt; c->x += c->vx * dt; c->z += c->vz * dt; c->h += c->r * dt;
             for (int e = -1; e <= 1; e += 2) {
                 float nx, nz, dep, ox = sinf(c->h) * CAR_DISC_Z * e, oz = cosf(c->h) * CAR_DISC_Z * e;
-                if (city_collide(c->x + ox, c->z + oz, CAR_DISC, &nx, &nz, &dep)) { c->x += nx * dep; c->z += nz * dep; float vn = c->vx * nx + c->vz * nz; if (vn < 0) { c->vx -= 1.4f * vn * nx; c->vz -= 1.4f * vn * nz; c->r += (oz * nx - ox * nz) * -vn * 0.25f; } }
+                if (city_collide(c->x + ox, ON_GROUND, c->z + oz, CAR_DISC, &nx, &nz, &dep)) { c->x += nx * dep; c->z += nz * dep; float vn = c->vx * nx + c->vz * nz; if (vn < 0) { c->vx -= 1.4f * vn * nx; c->vz -= 1.4f * vn * nz; c->r += (oz * nx - ox * nz) * -vn * 0.25f; } }
             }
             c->still = v < 0.5f ? c->still + dt : 0; c->brake = true;
         } else if (!run) {
@@ -235,7 +235,7 @@ int traffic_draw(drawcar_t *o)
 {
     int n = 0;
     for (int k = 0; k < num; k++) if (cars[k].on && (!hidden || !k)) {
-        tcar_t *c = &cars[k]; ground_t g = city_surface(c->x, c->z); float tp, tr; car_tilt(&g, c->h, &tp, &tr);
+        tcar_t *c = &cars[k]; ground_t g = city_surface(c->x, ON_GROUND, c->z); float tp, tr; car_tilt(&g, c->h, &tp, &tr);
         o[n++] = (drawcar_t){ .veh = c->veh, .look = c->rival ? &rival_look : &looks[c->look], .far = !c->rival, .x = c->x, .z = c->z, .y = g.y, .tpitch = tp, .troll = tr, .h = c->h, .brake = c->brake, .spin_f = c->spin, .spin_r = c->spin, .beam = c->loose ? 0 : .30f };
     }
     return n;

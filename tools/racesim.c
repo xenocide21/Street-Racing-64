@@ -43,7 +43,7 @@ int main(int argc, char **argv)
         race_begin(e, &me, &spec); int hits[RACERS] = { 0 }, backs[RACERS] = { 0 }; float worst[RACERS] = { 0 }, top[RACERS] = { 0 }, was[RACERS] = { 0 }; const float dt = 1 / 30.0f;
         for (float t = 0; t < 600; t += dt) {
             race_step(dt, NULL, 0); carinput_t in = { 0 }; race_autopilot(&in);
-            if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { ground_t g = city_surface(me.x, me.z); car_step(&me, &spec, &in, city_ground(me.x, me.z) == 2 ? .74f : 1, &g, city_collide, dt / 4); }
+            if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { ground_t g = city_surface(me.x, me.y, me.z); car_step(&me, &spec, &in, g.kind == 2 ? .74f : 1, &g, city_collide, dt / 4); }
             bool all = true;
             for (int k = 0; k < race.nr; k++) {
                 racer_t *r = &race.r[k];

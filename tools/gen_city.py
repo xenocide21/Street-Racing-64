@@ -5,6 +5,7 @@ Writes assets/data/city.bin and assets/gfx/map.ia8.png. Units: metres here,
 1/16 m in the file. x is east, z is south, y is up."""
 import os, sys
 import numpy as np
+import deck_plan
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mesh import Mesh
@@ -16,7 +17,6 @@ XS = [-400, -285, -140, 0, 120, 255, 380]                 # street centre lines
 ZS = [-340, -225, -110, 20, 145, 250, 350]
 AVE_X, AVE_Z = 3, 3
 NX, NZ = len(XS), len(ZS)
-SPUR = 14.0                                               # half the bridge to the hillside
 R = 62.0                                                  # ring road corner radius
 WALK, CURB = 5.0, 0.125
 # a shop stands in the middle of its lot, facing north: texture, colour of its light. src/game.c has the markers
@@ -42,6 +42,7 @@ def ease(v, at, half):
 def ground_at(x, z):
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); i, u = ease(x, XS, hwx); j, v = ease(z, ZS, hwz)
     return (HILLS[j, i] * (1 - u) + HILLS[j, i + 1] * u) * (1 - v) + (HILLS[j + 1, i] * (1 - u) + HILLS[j + 1, i + 1] * u) * v
+DECK = deck_plan.strips(ground_at)                         # the way out to the hillside
 def is_corner(i, j): return i in (0, NX - 1) and j in (0, NZ - 1)
 
 GREY = (200, 200, 200)
@@ -154,6 +155,10 @@ def height_at(x, z, skip=None):
 
 def finish_building(b):
     if b.get("done"): return
+    if b.get("ghost"): n = len(lights); draw_building({**b, "ch": Chunk("")}); chunks.pop(); del lights[n:]; return       # torn down for the bridge: the dice still fall for it
+    draw_building(b)
+
+def draw_building(b):
     x0, z0, x1, z1 = b["r"]; h, ch, tint = b["h"], b["ch"], b["tint"]
     ends = {"s": ((x0, z1), (x1, z1)), "e": ((x1, z1), (x1, z0)), "n": ((x1, z0), (x0, z0)), "w": ((x0, z0), (x0, z1))}
     level = float(ground_at((x0 + x1) / 2, (z0 + z1) / 2))
@@ -326,47 +331,113 @@ def rim():
             for lo, hi in ((0, 7), (6, 13)):
                 rows = [[V(*np.insert(P(t, R + s), 1, 0), s / 11 * 64, t * R * 4) for s in np.linspace(-11, 11, 5)] for t in an[lo:hi]]
                 ch.mesh("road4").grid(face_up(rows))
-            out = sx < 0 and sz < 0; am = np.linspace(0, np.arcsin((R - SPUR) / (R + 14)), 6) if out else an          # the bridge goes on from the south-east corner
-            rows = [[V(*np.insert(P(t, r), 1, CURB), *(np.array(P(t, r)) - (X, Z)) * 8, (190, 190, 196)) for t in am] for r in (R + 11, R + 14)]; ch.mesh("walk").grid(face_up(rows))
-            rows = [[V(*np.insert(P(t, R + 14), 1, y), t * 76 * 8, v, (235, 235, 235)) for t in am[::-1]] for y, v in ((0, 31), (1.15, 1))]; ch.mesh("barrier").grid(rows)
+            rows = [[V(*np.insert(P(t, r), 1, CURB), *(np.array(P(t, r)) - (X, Z)) * 8, (190, 190, 196)) for t in an] for r in (R + 11, R + 14)]; ch.mesh("walk").grid(face_up(rows))
+            rows = [[V(*np.insert(P(t, R + 14), 1, y), t * 76 * 8, v, (235, 235, 235)) for t in an[::-1]] for y, v in ((0, 31), (1.15, 1))]; ch.mesh("barrier").grid(rows)
             if b == 0 or True:
                 rows = [[V(*np.insert(P(t, r), 1, CURB if b == 0 else -.02), *(np.array(P(t, r)) - (X, Z)) * 4, (50, 70, 60)) for t in an[::2]] for r in (R + 14, R + 34)]
                 if b == 0: ch.mesh("grass").grid(face_up(rows))
-            for t in (.2,) if out else (.2, .5, .8): lx, lz = P(t * np.pi / 2, R + 13.5); lamp(ch, lx, lz, sx * np.cos(t * np.pi / 2), sz * np.sin(t * np.pi / 2))
+            for t in (.2, .5, .8): lx, lz = P(t * np.pi / 2, R + 13.5); lamp(ch, lx, lz, sx * np.cos(t * np.pi / 2), sz * np.sin(t * np.pi / 2))
             if b == 0:
                 e = 14 + 34
                 for (qx, qz, w, d) in ((X - sx * 41, Z + sz * 36, 24, 52), (X + sx * 36, Z - sz * 41, 52, 24), (X - sx * 16, Z - sz * 16, 26, 26)):
                     building(ch, qx - w / 2, qz - d / 2, qx + w / 2, qz + d / 2, ("e" if sx > 0 else "w") + ("s" if sz > 0 else "n"), "down" if w == d else "mid0")
 
-def spur():
-    """the bridge to the hillside: on east from the corner of the ring road, over the bay. The game changes to the hillside halfway"""
-    z = ZS[-1]; X = XS[-1]; near = Chunk("spur"); far = Chunk("span"); RED, DARK = (236, 84, 62), (150, 44, 44)
-    edge = lambda q: X - R + float(np.sqrt((R + 11) ** 2 - (q - (z - R)) ** 2))              # where the ring road's bend ends
-    zs = np.linspace(z + 11, z - 11, 5)
-    near.mesh("road4").grid(face_up([[V(edge(q) + (400 - edge(q)) * t, 0, q, (z - q) / 11 * 64, (edge(q) + (400 - edge(q)) * t - X) * 4) for q in zs] for t in (0, .5, 1)]))
-    near.mesh("road4").grid(face_up([[V(x, 0, q, (z - q) / 11 * 64, (x - X) * 4) for q in zs] for x in np.arange(400, 481, 10.0)]))
-    far.mesh("road4").grid(face_up([[V(x, 0, q, (z - q) / 11 * 64, (x - 480) * 1, lit=.35) for q in zs[::2]] for x in np.arange(480, 961, 60.0)]))
-    for s, a in ((-1, X - R + 61.0), (1, X - R)):                # pavement, railing, lamps
-        w = sorted((z + s * 11, z + s * 14)); ground(near, "walk", a - (3 if s < 0 else 0), w[0], 480, w[1], CURB, 12, c=(190, 190, 196)); e = z + s * 14
-        p, q = ((a, e), (480, e)); p, q = (p, q) if s < 0 else (q, p); wall(near, "barrier", p, q, 0, 1.15, (0, round((480 - a) / 4) * 32, 1, 31), (235, 235, 235), (235, 235, 235), n=9)
-        for f, g_ in (((480, e), (960, e)), ((960, e), (480, e))): wall(far, "flat", f, g_, -1.6, 1.1, (0, 0, 0, 0), DARK, RED, (0, 0), n=4)
-    for x in (352, 400, 448): lamp(near, x, z + 13.5, 0, -1)
-    for x in (424, 470): lamp(near, x, z - 13.5, 0, 1)
-    T = (540.0, 760.0); cable = lambda x: 7.5 + 38 * ((x - 650) / 110) ** 2 if T[0] <= x <= T[1] else max(1.2, 45.5 - (abs(x - 650) - 110) * .48)
-    m = far.mesh("flat")
-    for x in T:
+SHOWN = []
+def way_out():
+    """the bridge to the hillside (deck_plan.py): two blocks of the city, the deck and the loop"""
+    global OLD, LIFT
+    OLD = len(buildings); X, H = deck_plan.DECK_X, deck_plan.DECK_HALF + .8; x0, x1 = XS[4] + hwx(4), XS[5] - hwx(5); Rim, Face, Under = (196, 192, 204), (168, 164, 176), (110, 108, 122); D = 20.0
+    A = lambda x, y, z, *r, **k: V(x, y - float(ground_at(x, z)), z, *r, **k)          # as high above the sea
+    # ---- the first block: houses on both sides of the approach
+    za, zb = ZS[4] + hwz(4), ZS[5] - hwz(5); w, e = Chunk("way0w"), Chunk("way0e"); wx, ex = X - H - 1, X + H + 1; dist = district(190, 200)
+    for ch, a, b in ((w, x0, X - H), (e, X + H, x1)): pavement(ch, a, za, b, za + WALK, "n"); pavement(ch, a, zb - WALK, b, zb, "s")
+    pavement(w, x0, za + WALK, x0 + WALK, zb - WALK, "w"); pavement(e, x1 - WALK, za + WALK, x1, zb - WALK, "e")
+    row(w, x0 + WALK, wx, lambda a, b: building(w, a, za + WALK, b, za + WALK + D, "n" + ("w" if a < x0 + 6 else "") + ("e" if b > wx - 1 else ""), dist), dist)
+    row(w, x0 + WALK, wx, lambda a, b: building(w, a, zb - WALK - D, b, zb - WALK, "s" + ("w" if a < x0 + 6 else "") + ("e" if b > wx - 1 else ""), dist), dist)
+    row(w, za + WALK + D, zb - WALK - D, lambda a, b: building(w, x0 + WALK, a, x0 + WALK + D, b, "w", dist), dist); row(w, za + WALK + D, zb - WALK - D, lambda a, b: building(w, wx - D, a, wx, b, "e", dist), dist)
+    row(e, za + WALK, zb - WALK, lambda a, b: building(e, ex, a, x1 - WALK, b, "ew" + ("n" if a < za + 6 else "") + ("s" if b > zb - 6 else ""), dist), dist)
+    for x in (x0 + 24, x0 + 52): lamp(w, x, za + .9, 0, -1); lamp(w, x, zb - .9, 0, 1)
+    lamp(e, x1 - 8, za + .9, 0, -1); lamp(e, x1 - 8, zb - .9, 0, 1)
+    # ---- the second: the loop in its green, and houses along the street in the east
+    zc, zd = ZS[5] + hwz(5), ZS[6] - hwz(6); g = Chunk("way1g"); e2 = Chunk("way1e"); mouth = (deck_plan.LOOP_X - 8, deck_plan.LOOP_X + 8); dist = district(230, 300)
+    pavement(g, x0, zc, X, zc + WALK, "n"); pavement(e2, X, zc, x1, zc + WALK, "n"); pavement(g, x0, zc + WALK, x0 + WALK, zd - WALK, "w"); pavement(e2, x1 - WALK, zc + WALK, x1, zd - WALK, "e")
+    pavement(g, x0, zd - WALK, mouth[0], zd, "s"); pavement(g, mouth[1], zd - WALK, X, zd, "s"); pavement(e2, X, zd - WALK, x1, zd, "s")
+    for q in ((x0 + WALK, zc + WALK, ex, zd - 34), (x0 + WALK, zd - 34, mouth[0], zd - WALK), (mouth[1], zd - 34, ex, zd - WALK)): ground(g, "grass", *q, CURB, 11, c=(70, 130, 80))
+    ground(g, "asph", mouth[0], zd - 34, mouth[1], zd + .01, -.02, 8)
+    row(e2, zc + WALK, zd - WALK, lambda a, b: building(e2, ex, a, x1 - WALK, b, "ew" + ("n" if a < zc + 6 else "") + ("s" if b > zd - 6 else ""), dist), dist)
+    for k in range(400):
+        x, z = rng.uniform(x0 + 8, X - H - 3), rng.uniform(zc + 8, zd - 8)
+        if k % 9 == 0 and max(float(deck_plan.inside(S, x, z)[0]) for S in DECK) < -3.5: tree(g, x, z)
+    edge = [(x0 + WALK, zd - WALK), (mouth[0], zd - WALK)], [(mouth[1], zd - WALK), (X - H, zd - WALK)], [(X - H, zc + WALK), (x0 + WALK, zc + WALK)], [(x0 + WALK, zc + WALK), (x0 + WALK, zd - WALK)]
+    for p, q in edge: L = np.hypot(q[0] - p[0], q[1] - p[1]); wall(g, "conc", p, q, 0, 1.0, (0, L * 4, 8, 12), Rim, Rim, n=max(1, int(L / 9)))
+    rects.extend([(x0 + WALK, zc + WALK, mouth[0] + 1, zd - WALK), (mouth[1] - 1, zc + WALK, ex, zd - WALK), (x0 + WALK, zc + WALK, ex, zc + 24)])
+    # ---- the deck and the loop
+    pieces = {}
+    def over(k, x, z): return float(deck_plan.inside(DECK[1 - k], x, z)[0])
+    for k, S in enumerate(DECK):
+        t = np.gradient(S[:, :2], axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; n = np.stack([t[:, 1], -t[:, 0]], 1); s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(S[:, :2], axis=0).T))])      # n: to the left
+        for p in range(0, len(S) - 1, 6):
+            idx = range(p, min(p + 7, len(S))); ch = Chunk(f"way{k}_{p}"); SHOWN.append(ch.name); mid = S[min(p + 3, len(S) - 1)]
+            wide = (1, .5, 0, -.5, -1) if k == 0 else (1, 0, -1)
+            ch.mesh("road2" if k == 0 else "asph").grid(face_up([[A(*np.insert(S[i, :2] + n[i] * S[i, 3] * q, 1, S[i, 2] + (.02 if k == 0 else 0)), q * 64 if k == 0 else q * 25, s[i] * (4 if k == 0 else 5), c=(196, 198, 208)) for q in wide] for i in idx]))
+            for side in (1, -1):
+                e_ = [S[i, :2] + n[i] * (S[i, 3] + .1) * side for i in idx]; o_ = [S[i, :2] + n[i] * (S[i, 3] + .8) * side for i in idx]
+                for a in range(len(e_) - 1):               # no parapet where the loop joins the deck
+                    i, j = idx[a], idx[a + 1]
+                    if min(over(k, *((e_[a] + e_[a + 1]) / 2)), 9) > -.7: continue
+                    ha, hb = S[i, 2], S[j, 2]; m = ch.mesh("barrier"); u = (s[i] * 8 % 32, s[i] * 8 % 32 + (s[j] - s[i]) * 8); lo = lambda q: float(ground_at(*q)) - .2
+                    q4 = lambda mat, P, Q, y, v, c, lit=1.0: ch.mesh(mat).grid([[A(P[0], y[0], P[1], u[0], v[0], c, lit), A(Q[0], y[1], Q[1], u[1], v[0], c, lit)], [A(P[0], y[2], P[1], u[0], v[1], c, lit), A(Q[0], y[3], Q[1], u[1], v[1], c, lit)]])
+                    f = (lambda P, Q: (P, Q)) if side < 0 else (lambda P, Q: (Q, P)); F = lambda ya, yb: (ya, yb) if side < 0 else (yb, ya)
+                    P, Q = f(e_[a + 1], e_[a]); y = F(hb, ha); q4("barrier", P, Q, (*y, y[0] + 1.05, y[1] + 1.05), (31, 1), (235, 235, 235))        # towards the road
+                    P, Q = f(o_[a], o_[a + 1]); y = F(ha, hb)
+                    under = S[j, 1] > zd - 1 and p > 6 if k else not (S[i, 1] < zb - 1 and S[j, 1] < zb + 5) and not (S[i, 1] > zc - 5 and S[j, 1] < zd - 1)       # it stands free over the streets and the bay
+                    g_ = F(lo(o_[a]), lo(o_[a + 1])) if not under else (y[0] - 1.5, y[1] - 1.5); g_ = (min(g_[0], y[0]), min(g_[1], y[1]))
+                    q4("conc", P, Q, (*g_, y[0] + 1.05, y[1] + 1.05), ((y[0] + 1.05 - g_[0]) * 4, 0), Face)
+                    P, Q = (e_[a], e_[a + 1]) if side > 0 else (e_[a + 1], e_[a]); O, N = (o_[a], o_[a + 1]) if side > 0 else (o_[a + 1], o_[a]); y = F(hb, ha)
+                    ch.mesh("flat").grid(face_up([[A(q[0], h + 1.05, q[1], c=Rim, lit=.7) for q, h in ((e_[a], ha), (e_[a + 1], hb))], [A(q[0], h + 1.05, q[1], c=Rim, lit=.7) for q, h in ((o_[a], ha), (o_[a + 1], hb))]]))
+                    if a % 3 == 1 and (k == 1 or side == (1 if (i // 3) % 2 else -1)):
+                        q = (o_[a] + e_[a]) / 2; y0 = ha + 1.0 - float(ground_at(*q)); d = -n[i] * side; fl = ch.mesh("flat", True); c = (112, 98, 88)
+                        for ax, az in ((.09, 0), (0, .09)): fl.quad(V(q[0] - ax, y0, q[1] - az, c=c, lit=.4), V(q[0] + ax, y0, q[1] + az, c=c, lit=.4), V(q[0] + ax, y0 + 6, q[1] + az, c=c, lit=.4), V(q[0] - ax, y0 + 6, q[1] - az, c=c, lit=.4))
+                        r = d * 1.6; w_ = np.array([-d[1], d[0]]) * .16; fl.quad(*[V(*np.insert(q + v, 1, y0 + 6), c=(255, 232, 190), lit=0) for v in (-w_, w_, r + w_, r - w_)]); fl.quad(*[V(*np.insert(q + v, 1, y0 + 6), c=(255, 232, 190), lit=0) for v in (w_, -w_, r - w_, r + w_)])
+                        ch.glows.append((*np.insert(q + r, 1, y0 + 5.9), SODIUM, 2.6, 1)); light(q[0] + r[0] * 2, y0 + 5, q[1] + r[1] * 2, SODIUM, 1.6, 10)
+            r = [i for i in idx if S[i, 1] > zd - 5 and p > 6]
+            if k and len(r) > 1: ch.mesh("conc").grid(face_up([[A(*np.insert(S[i, :2] + n[i] * (S[i, 3] + .8) * q, 1, S[i, 2] - 1.5), q * 24, S[i, 1] * 4, c=Under) for q in (1, -1)] for i in r])[::-1])
+            if k == 0:                                      # its underside, where one drives below it
+                r = [i for i in idx if zb - 8 < S[i, 1] < zc + 8 or S[i, 1] > zd - 8]
+                if len(r) > 1: ch.mesh("conc").grid([[A(X + q, S[i, 2] - 1.5, S[i, 1], q * 4, S[i, 1] * 4, c=Under) for q in (H, 0, -H)][::1 if face_up([[A(X + q, 0, S[i, 1]) for q in (H, 0, -H)] for i in r])[0][0][2] != S[r[0], 1] else -1] for i in r])
+    dh = lambda z: float(np.interp(z, DECK[0][:, 1], DECK[0][:, 2])); ab = by_name[f"h4{5}"]
+    for z, s, W in ((zb - 1, 1, 0), (zc + 1, -1, 0), (zd - 1, 1, 3)):    # where it leaves the ground: a wall across, with a lit edge
+        y = float(ground_at(X, z)); p, q = ((X - H - W, z), (X + H, z)) if s > 0 else ((X + H, z), (X - H, z)); ch = Chunk(f"abut{int(z)}"); SHOWN.append(ch.name)
+        ch.mesh("conc").grid([[A(p[0] + (q[0] - p[0]) * t, h, z, t * H * 8, (dh(z) - h) * 4, c=Face) for t in (0, .5, 1)] for h in (y - .4, dh(z) - 1.4)])
+        ch.mesh("flat").grid([[A(p[0] + (q[0] - p[0]) * t, h, z + s * .06, c=(255, 190, 80), lit=0) for t in (0, 1)] for h in (dh(z) - 1.4, dh(z) - 1.0)])
+        light(X, 4, z + s * 3, (255, 200, 130), 1.3, 8); rects.append((X - H - W, min(z, z - s * 6), X + H, max(z, z - s * 6)))
+    rects.append((X - H, za + 5.5, X + H, zb - 1)); rects.append((X + H - 3, zb - 1 - 80, X + H + 2, zb - 6))
+    pier = Chunk("piers"); SHOWN.append("piers")
+    for z in (376, 416):
         for s in (1, -1):
-            zz = z + s * 14.6; far.glows.append((x, 47.6, zz, (255, 60, 50), 3.4, 2))
-            for dx, dz in ((1.3, 0), (0, 1.3)): m.quad(V(x - dx, -3, zz - dz, c=DARK, lit=0), V(x + dx, -3, zz + dz, c=DARK, lit=0), V(x + dx, 47, zz + dz, c=RED, lit=0), V(x - dx, 47, zz - dz, c=RED, lit=0))
-        for y in (10, 25, 40):
-            for a, b in ((z - 14.6, z + 14.6), (z + 14.6, z - 14.6)): wall(far, "flat", (x, a), (x, b), y, y + 2.4, (0, 0, 0, 0), RED, RED, (0, 0))
-    xs = np.arange(446, 855, 12.0)
+            for a, b in (((-1, 1), (1, 1)), ((1, 1), (1, -1)), ((1, -1), (-1, -1)), ((-1, -1), (-1, 1))): wall(pier, "conc", (X + s * 5.5 + a[0], z + a[1]), (X + s * 5.5 + b[0], z + b[1]), -1, dh(z) - 1.4, (0, 8, 0, 40), Under, Face)
+    # ---- on over the bay: always drawn, never driven on
+    far = Chunk("span"); RED, DARK = (236, 84, 62), (150, 44, 44); m = far.mesh("flat"); z0 = DECK[0][-1, 1]; y0 = DECK[0][-1, 2]; T = (520.0, 740.0); W = deck_plan.DECK_HALF; Y = lambda z: y0 + 6 * np.sin(np.pi * np.clip((z - z0) / 480, 0, 1))
+    zs = np.arange(z0, 921, 40.0); far.mesh("road2").grid(face_up([[V(X + q * W, Y(z), z, q * 64, (z - z0) * 1, lit=.3) for q in (1, 0, -1)] for z in zs]))
     for s in (1, -1):
-        zz = z + s * 14.4
-        for k, (a, b) in enumerate(zip(xs, xs[1:])):
-            for p, q in ((a, b), (b, a)): m.quad(V(p, cable(p) - .2, zz, c=(230, 120, 90), lit=0), V(q, cable(q) - .2, zz, c=(230, 120, 90), lit=0), V(q, cable(q) + .2, zz, c=(230, 120, 90), lit=0), V(p, cable(p) + .2, zz, c=(230, 120, 90), lit=0))
-            if k % 2: far.glows.append((a, cable(a) + .4, zz, (255, 226, 190), 1.6, 0))
-            if a < 800 and k % 2: m.quad(V(a - .07, 0, zz, c=(170, 96, 80), lit=0), V(a + .07, 0, zz, c=(170, 96, 80), lit=0), V(a + .07, cable(a), zz, c=(170, 96, 80), lit=0), V(a - .07, cable(a), zz, c=(170, 96, 80), lit=0))
+        for a, b in zip(zs, zs[1:]):
+            for p, q in ((a, b), (b, a)): m.quad(V(X + s * H, Y(p) - 1.6, p, c=DARK, lit=0), V(X + s * H, Y(q) - 1.6, q, c=DARK, lit=0), V(X + s * H, Y(q) + 1.1, q, c=RED, lit=0), V(X + s * H, Y(p) + 1.1, p, c=RED, lit=0))
+        for t in T:
+            xx = X + s * (H + 1); far.glows.append((xx, y0 + 47, t, (255, 60, 50), 3.4, 2))
+            for dx, dz in ((1.3, 0), (0, 1.3)): m.quad(V(xx - dx, -3, t - dz, c=DARK, lit=0), V(xx + dx, -3, t + dz, c=DARK, lit=0), V(xx + dx, y0 + 46, t + dz, c=RED, lit=0), V(xx - dx, y0 + 46, t - dz, c=RED, lit=0)); m.quad(V(xx + dx, -3, t + dz, c=DARK, lit=0), V(xx - dx, -3, t - dz, c=DARK, lit=0), V(xx - dx, y0 + 46, t - dz, c=RED, lit=0), V(xx + dx, y0 + 46, t + dz, c=RED, lit=0))
+        cable = lambda z: Y(z) + (6 + 36 * ((z - 630) / 110) ** 2 if T[0] <= z <= T[1] else max(1.1, 42 - (abs(z - 630) - 110) * .5)); cs = np.arange(436, 830, 14.0)
+        for i, (a, b) in enumerate(zip(cs, cs[1:])):
+            for p, q in ((a, b), (b, a)): m.quad(V(X + s * H, cable(p) - .2, p, c=(230, 120, 90), lit=0), V(X + s * H, cable(q) - .2, q, c=(230, 120, 90), lit=0), V(X + s * H, cable(q) + .2, q, c=(230, 120, 90), lit=0), V(X + s * H, cable(p) + .2, p, c=(230, 120, 90), lit=0))
+            if i % 2: far.glows.append((X + s * H, cable(a) + .4, a, (255, 226, 190), 1.6, 0)); [m.quad(V(X + s * H, Y(a), a - d, c=(170, 96, 80), lit=0), V(X + s * H, Y(a), a + d, c=(170, 96, 80), lit=0), V(X + s * H, cable(a), a + d, c=(170, 96, 80), lit=0), V(X + s * H, cable(a), a - d, c=(170, 96, 80), lit=0)) for d in (.08, -.08)]
+    for t in T:
+        for y in (12, 27, 40):
+            for p, q in ((X - H - 1, X + H + 1), (X + H + 1, X - H - 1)): m.quad(V(p, y0 + y, t, c=RED, lit=0), V(q, y0 + y, t, c=RED, lit=0), V(q, y0 + y + 2.4, t, c=RED, lit=0), V(p, y0 + y + 2.4, t, c=RED, lit=0))
+    # ---- for the sight from up there
+    xx, zz = np.meshgrid(GX0 + (np.arange(GW) + .5) * GS, GZ0 + (np.arange(GH) + .5) * GS); LIFT = np.zeros((GH, GW), np.float32)
+    for S in DECK: q, h = deck_plan.inside(S, xx, zz); LIFT = np.maximum(LIFT, np.where(q > 0, np.maximum(h - ground_at(xx, zz), .05), 0)).astype(np.float32)
+    with open(ROOT + "/src/deck_line.h", "w") as f:
+        f.write("/* made by tools/gen_city.py from tools/deck_plan.py: x, z, height, half width along the bridge to the hillside and the ramp up to it */\n")
+        for name, S in zip(("DECK_MAIN", "DECK_LOOP"), DECK): f.write(f"static const float {name}[][4] = {{\n" + "".join("    { %s },\n" % ", ".join("%.2ff" % v for v in p) for p in S) + "};\n")
 
 def street_side(x, z):
     """can this point be seen from a street at ground level (not inside a block)?"""
@@ -397,7 +468,10 @@ for i in range(NX - 1):
             PARKING.discard((i, j)); lists = (chunks, lights, rects, circles, buildings); n = [len(l) for l in lists]; block(i, j)
             for l, k in zip(lists, n): del l[k:]
             PARKING.add((i, j))
-        block(i, j)
+        n = [len(l) for l in (chunks, lights, rects, circles, buildings)]; block(i, j)
+        if (i, j) in deck_plan.BLOCKS:                     # they made way for the bridge to the hillside
+            for l, k in zip((chunks, lights, rects, circles), n): del l[k:]
+            for b in buildings[n[4]:]: b["ghost"] = True
 rim()
 
 def segment(x, j):
@@ -490,13 +564,14 @@ def bridge():
             for w in (.07, -.07): ch.mesh("flat", True).quad(V(x - w, 0, zz, c=c, lit=.4), V(x + w, 0, zz, c=c, lit=.4), V(x + w, y, zz, c=c, lit=.4), V(x - w, y, zz, c=c, lit=.4))
 
 by_name = {c.name: c for c in chunks}
-tunnel(); freeway(); bridge(); spur()
+tunnel(); freeway(); bridge()
 
 BGRID = {}
-for b in buildings:
+def enter(b):
     q = b["r"]
     for gx in range(int(q[0] // 20), int(q[2] // 20) + 1):
         for gz in range(int(q[1] // 20), int(q[3] // 20) + 1): BGRID.setdefault((gx, gz), []).append(b)
+for b in buildings: enter(b)
 
 # height map, 2 m cells; flood fill from a street finds the ground a player can see
 GS = 2.0; GX0, GZ0 = XS[0] - 90, ZS[0] - 90; GW, GH = int((XS[-1] + 90 - GX0) / GS), int((ZS[-1] + 90 - GZ0) / GS)
@@ -511,6 +586,10 @@ while True:
     if (n == OPEN).all(): break
     OPEN = n
 for b in buildings: finish_building(b)
+buildings[:] = [b for b in buildings if not b.get("ghost")]; way_out(); BGRID.clear()
+for b in buildings: enter(b)
+rng = np.random.default_rng(64)
+for b in buildings[OLD:]: finish_building(b)
 
 # ================================================================ pack it
 if __name__ == "__main__":
@@ -519,16 +598,15 @@ if __name__ == "__main__":
     for k, c in enumerate(chunks): c.id = k
     for b in buildings: CM[b["cells"]] = b["ch"].id
     O = 14.0
-    rects += [(XS[0] - 60, ZS[0] - O - 20, XS[-1] + 60, ZS[0] - O), (XS[0] - 60, ZS[-1] + O, XS[-1] + 110, ZS[-1] + O + 20), (XS[0] - O - 20, ZS[0] - 60, XS[0] - O, ZS[-1] + 60), (XS[-1] + O, ZS[0] - 60, XS[-1] + O + 20, ZS[-1] - SPUR - 4),
-              (XS[-1], ZS[-1] - SPUR - 4, XS[-1] + 110, ZS[-1] - SPUR), (XS[-1] + 84, ZS[-1] - 30, XS[-1] + 110, ZS[-1] + 30)]            # beside the bridge to the hillside, and across it
-    world.write(world.World(chunks=chunks, lights=lights, rects=rects, circles=circles, HM=HM, OPEN=OPEN, CM=CM, x0=GX0, z0=GZ0, xs=XS, zs=ZS, height=ground_at, always=("sea", "span")), ROOT + "/assets/data/city.bin")
+    rects += [(XS[0] - 60, ZS[0] - O - 20, XS[-1] + 60, ZS[0] - O), (XS[0] - 60, ZS[-1] + O, XS[-1] + 60, ZS[-1] + O + 20), (XS[0] - O - 20, ZS[0] - 60, XS[0] - O, ZS[-1] + 60), (XS[-1] + O, ZS[0] - 60, XS[-1] + O + 20, ZS[-1] + 60)]
+    world.write(world.World(chunks=chunks, lights=lights, rects=rects, circles=circles, HM=HM, OPEN=OPEN | (LIFT > 0), CM=CM, x0=GX0, z0=GZ0, xs=XS, zs=ZS, height=ground_at, always=("sea", "span"), shown=SHOWN, lift=LIFT), ROOT + "/assets/data/city.bin")
 
     # the minimap: 1 px = 3 m, transparent off the streets
     mpx = 3.0; W, H = 320, 288; assert (XS[-1] - GX0 + 20) / mpx < W and (ZS[-1] - GZ0 + 20) / mpx < H, "the map picture is too small for the city"; im = Image.new("LA", (W, H), (0, 0)); d = ImageDraw.Draw(im); T = lambda x, z: ((x - GX0) / mpx, (z - GZ0) / mpx)
     for w, col in ((2, (60, 200)), (0, (235, 255))):
         for i in range(NX):
             for j in range(NZ - 1): a = ZS[j] + (R if is_corner(i, j) else 0); b = ZS[j + 1] - (R if is_corner(i, j + 1) else 0); q = hwx(i) * .75; p0, p1 = T(XS[i] - q, a), T(XS[i] + q, b); d.rectangle([p0[0] - w / 2, p0[1], p1[0] + w / 2, p1[1]], fill=col)
-        p0, p1 = T(XS[-1] - 20, ZS[-1] - 8), T(XS[-1] + 95, ZS[-1] + 8); d.rectangle([p0[0], p0[1] - w / 2, p1[0], p1[1] + w / 2], fill=col)          # the bridge to the hillside
+        for S in DECK: d.line([T(x, q) for x, q, *_ in S], fill=col, width=int(round(S[-1][3] * 2 * .75 / mpx + w)), joint="curve")
         for j in range(NZ):
             for i in range(NX - 1): a = XS[i] + (R if is_corner(i, j) else 0); b = XS[i + 1] - (R if is_corner(i + 1, j) else 0); q = hwz(j) * .75; p0, p1 = T(a, ZS[j] - q), T(b, ZS[j] + q); d.rectangle([p0[0], p0[1] - w / 2, p1[0], p1[1] + w / 2], fill=col)
         for a in (0, 1):

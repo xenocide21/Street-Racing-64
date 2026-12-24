@@ -21,14 +21,16 @@ typedef struct {
 extern streets_t streets;
 #define STREETS_FINE(head) ((head)[18] * 3 > (head)[14] ? 0.25f : 0.125f)      /* from a world file: the height grid's width beside that of the ground */
 
-#define SPUR 14.0f              /* half the bridge that goes on east from the ring road's south-east corner, where the ring turns north */
 #define CITY_R 62.0f            /* ring road corner radius */
 
-bool city_collide(float x, float z, float rad, float *nx, float *nz, float *depth);
+/* roads can lie above each other: y is how high whoever asks is, or ON_GROUND */
+#define ON_GROUND (-99.0f)
+bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth);
 int  city_ground(float x, float z);                 /* 0 road, 1 pavement, 2 grass */
 float city_height(float x, float z);                /* of the road, without the kerb */
-ground_t city_surface(float x, float z);            /* what a car stands on */
-void place_car(car_t *c, float x, float z, float h);
+ground_t city_surface(float x, float y, float z);   /* what a car stands on */
+void place_car(car_t *c, float x, float z, float h);     /* on the ground */
+void place_car_at(car_t *c, float x, float y, float z, float h);
 float city_half_x(int i);                           /* half width of a north-south street */
 float city_half_z(int j);
 bool city_corner(int i, int j);

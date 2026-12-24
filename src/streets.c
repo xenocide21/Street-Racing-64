@@ -1,5 +1,6 @@
 #include <math.h>
 #include "streets.h"
+#include "deck_line.h"
 
 streets_t streets;
 
@@ -29,23 +30,48 @@ float city_height(float x, float z)
     return ((h[0] * (1 - u) + h[1] * u) * (1 - v) + (h[w] * (1 - u) + h[w + 1] * u) * v) * (1 / 128.0f);
 }
 
-ground_t city_surface(float x, float z)
+/* The bridge to the hillside and its ramp lie above other roads. Whoever is at height y is up there when their feet are;
+   says how far inside the edge (x, z) is (then *nx, *nz point away from it), and the height and slope. */
+typedef struct { float in, y, nx, nz, gx, gz; } deck_t;
+static void deck_piece(const float (*s)[4], int n, int k, float x, float z, deck_t *d)
 {
+    const float *a = s[k], *b = s[k + 1], vx = b[0] - a[0], vz = b[1] - a[1], l = vx * vx + vz * vz; float t = ((x - a[0]) * vx + (z - a[1]) * vz) / l;
+    if (t < (k ? -.3f : 0) || t > (k < n - 2 ? 1.3f : 1)) return;       /* open at both ends; in a bend the pieces overlap */
+    t = t < 0 ? 0 : t > 1 ? 1 : t; const float dx = x - a[0] - vx * t, dz = z - a[1] - vz * t, w = a[3] + (b[3] - a[3]) * t, d2 = dx * dx + dz * dz;
+    if (w - d->in <= 0 || d2 >= (w - d->in) * (w - d->in)) return;
+    const float r = sqrtf(d2) + 1e-4f, up = (b[2] - a[2]) / l; *d = (deck_t){ w - r, a[2] + (b[2] - a[2]) * t, -dx / r, -dz / r, up * vx, up * vz };
+}
+static bool on_deck(float x, float y, float z, deck_t *d)
+{
+    #define COUNT(s) (int)(sizeof(s) / sizeof(s)[0])
+    if (!streets.nx || streets.wall || y < -50 || z < DECK_MAIN[0][1] || x < DECK_LOOP[0][0] - 10 || x > DECK_MAIN[0][0] + 11) return false;
+    d->in = -2.5f; int k = (z - DECK_MAIN[0][1]) / (DECK_MAIN[1][1] - DECK_MAIN[0][1]);
+    if (k < COUNT(DECK_MAIN) - 1) deck_piece(DECK_MAIN, COUNT(DECK_MAIN), k, x, z, d);
+    if (z > 262 && z < 356) for (k = 0; k < COUNT(DECK_LOOP) - 1; k++) deck_piece(DECK_LOOP, COUNT(DECK_LOOP), k, x, z, d);
+    if (d->in <= -2.5f || y < d->y - 2.5f) return false;
+    return d->in > 0 || y > city_height(x, z) + 1;                      /* beside it, only those who are up there */
+}
+
+ground_t city_surface(float x, float y, float z)
+{
+    deck_t on; if (on_deck(x, y, z, &on)) return (ground_t){ on.y, on.gx, on.gz, 0 };
     float u, v; const int16_t *h = square(x, z, &u, &v); const int w = streets.hw;
     float a = (1 - u) * (1 - v), b = u * (1 - v), c = (1 - u) * v, d = u * v;
     #define GX(p) ((p)[1] - (p)[-1])
     #define GZ(p) ((p)[w] - (p)[-w])
-    return (ground_t){ (h[0] * a + h[1] * b + h[w] * c + h[w + 1] * d) * (1 / 128.0f) + (!streets.wall && city_ground(x, z) ? 0.125f : 0),
+    const int kind = city_ground(x, z);
+    return (ground_t){ (h[0] * a + h[1] * b + h[w] * c + h[w + 1] * d) * (1 / 128.0f) + (!streets.wall && kind ? 0.125f : 0),
                        (GX(h) * a + GX(h + 1) * b + GX(h + w) * c + GX(h + w + 1) * d) * (streets.fine * (1 / 256.0f)),
-                       (GZ(h) * a + GZ(h + 1) * b + GZ(h + w) * c + GZ(h + w + 1) * d) * (streets.fine * (1 / 256.0f)) };
+                       (GZ(h) * a + GZ(h + 1) * b + GZ(h + w) * c + GZ(h + w + 1) * d) * (streets.fine * (1 / 256.0f)), kind };
 }
 
-void place_car(car_t *c, float x, float z, float h)
+void place_car(car_t *c, float x, float z, float h) { place_car_at(c, x, ON_GROUND, z, h); }
+void place_car_at(car_t *c, float x, float y, float z, float h)
 {
-    ground_t g = city_surface(x, z); car_reset(c, x, z, h); c->y = g.y; car_tilt(&g, h, &c->tpitch, &c->troll);
+    ground_t g = city_surface(x, y, z); car_reset(c, x, z, h); c->y = g.y; car_tilt(&g, h, &c->tpitch, &c->troll);
 }
 
-bool city_collide(float x, float z, float rad, float *nx, float *nz, float *depth)
+bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth)
 {
     if (streets.wall) {
         float a = (x - streets.x0) * 0.25f, b = (z - streets.z0) * 0.25f;
@@ -56,15 +82,13 @@ bool city_collide(float x, float z, float rad, float *nx, float *nz, float *dept
         float gx = (t[1] - t[0]) * (1 - b) + (n[1] - n[0]) * b, gz = (n[0] - t[0]) * (1 - a) + (n[1] - t[1]) * a, l = sqrtf(gx * gx + gz * gz) + 1e-4f;
         *nx = gx / l; *nz = gz / l; *depth = rad - d; return true;
     }
+    deck_t on; if (on_deck(x, y, z, &on)) { *nx = on.nx; *nz = on.nz; *depth = rad > on.in ? rad - on.in : 0; return rad > on.in; }
     float best = 0;
     /* the barrier round the ring road's corners */
     float cx0 = streets.xs[0] + CITY_R, cx1 = streets.xs[streets.nx - 1] - CITY_R, cz0 = streets.zs[0] + CITY_R, cz1 = streets.zs[streets.nz - 1] - CITY_R;
     if ((x < cx0 || x > cx1) && (z < cz0 || z > cz1)) {
         float dx = x - (x < cx0 ? cx0 : cx1), dz = z - (z < cz0 ? cz0 : cz1), r = sqrtf(dx * dx + dz * dz), lim = CITY_R + 14.0f - rad;
-        if (r > lim && x > cx1 && z > cz1) {        /* the bridge leads on from here: out over it, or back round the corner, whichever is nearer */
-            const float off = z - streets.zs[streets.nz - 1], over = fabsf(off) - (SPUR - rad);
-            if (over <= 0) { } else if (over < r - lim) { best = over; *nx = 0; *nz = off > 0 ? -1 : 1; } else { best = r - lim; *nx = -dx / r; *nz = -dz / r; }
-        } else if (r > lim) { best = r - lim; *nx = -dx / r; *nz = -dz / r; }
+        if (r > lim) { best = r - lim; *nx = -dx / r; *nz = -dz / r; }
     }
     int a = (int)((x - streets.x0) / 32.0f), b = (int)((z - streets.z0) / 32.0f);
     if (a >= 0 && b >= 0 && a < streets.qw && b < streets.qh) {

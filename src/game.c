@@ -70,7 +70,7 @@ static void gather_places(void)
     places[RACEWAY] = (place_t){ "SR64 RACEWAY", "SPONSOR RACES", ICON_CHEQUERS, -1, -1, 374, 82, 3.14159f, { 255, 206, 70, 255 }, .gone = hills };
     places[HOME] = (place_t){ hills ? "HILLSIDE GARAGE" : "YOUR GARAGE", "ALL YOUR VEHICLES", ICON_HOME, -1, -1, 61.75f, 197, 3.14159f, { 255, 206, 110, 255 } };
     if (hills) hill_pad(PAD_HOME, &places[HOME].x, &places[HOME].z, &places[HOME].h);
-    places[BRIDGE] = (place_t){ hills ? "DOWNTOWN" : "THE HILLSIDE", "OVER THE BRIDGE", ICON_CHEVRON, -1, -1, hills ? -505 : 428, hills ? 150 : 350, 0, { 120, 220, 150, 255 } };
+    places[BRIDGE] = (place_t){ hills ? "DOWNTOWN" : "THE HILLSIDE", "OVER THE BRIDGE", ICON_CHEVRON, -1, -1, hills ? -505 : 214, hills ? 150 : 158, 0, { 120, 220, 150, 255 } };
     game.set = -1; gather_races();
 }
 
@@ -260,8 +260,8 @@ static void act(car_t *car)
     case DO_CROSS: {
         /* on over the bridge, as fast as before */
         const float v = car->speed, rpm = car->rpm; const int gear = car->gear; const bool back = on_hills(), boss = back && campaign_boss() && !campaign_won(); go_to(back ? WORLD_CITY : WORLD_HILLS);
-        if (back) place_car(car, 408, 346.5f, -1.5708f); else place_car(car, -496, 153.5f, 1.5708f);
-        car->speed = v; car->vx = sinf(car->h) * v; car->vz = 0; car->gear = gear; car->rpm = rpm;
+        if (back) place_car_at(car, 217.8f, 99, 398, 3.14159f); else place_car(car, -496, 153.5f, 1.5708f);
+        car->speed = v; car->vx = sinf(car->h) * v; car->vz = cosf(car->h) * v; car->gear = gear; car->rpm = rpm;
         gather_boss(); if (boss) game.target = BOSS_PLACE;
         new_rival(car); traffic_init(game_together() ? 1 : TRAFFIC, 70);
         break; }
@@ -349,7 +349,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         if (finds_step(car, dt)) game.saved = save_store();
         game.near = -1;
         for (int k = 0; k < game.places; k++) { float dx = car->x - places[k].x, dz = car->z - places[k].z; if (!places[k].gone && k != BRIDGE && dx * dx + dz * dz < 5.5f * 5.5f) game.near = k; }
-        if (on_hills() ? car->x < -520 && fabsf(car->z - 150) < 14 : car->x > 430 && fabsf(car->z - 350) < 14) { if (!fading) then(DO_CROSS); }
+        if (on_hills() ? car->x < -520 && fabsf(car->z - 150) < 14 : car->z > 416) { if (!fading) then(DO_CROSS); }
         float rx, rz; bool out = traffic_find_rival(&rx, &rz); game.duel = game.near < 0 && out && (rx - car->x) * (rx - car->x) + (rz - car->z) * (rz - car->z) < 17 * 17;
 #ifdef DUEL_ANYWHERE
         game.duel = game.near < 0;

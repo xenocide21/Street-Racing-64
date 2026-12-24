@@ -39,7 +39,7 @@ bool render_spot(float x, float y, float z, float *sx, float *sy, float *far);  
 void render_reach(float all, float mirrored, float small);      /* metres; 370, 115, 105 in the game */
 
 void fx_smoke(float x, float y, float z, float vx, float vy, float vz, float size, float life, color_t c);
-void fx_skid(int wheel, float x, float z, float dx, float dz, float strength);   /* wheel 0/1; strength 0 lifts the pen */
+void fx_skid(int wheel, float x, float y, float z, float dx, float dz, float strength);   /* wheel 0/1; strength 0 lifts the pen */
 void fx_step(float dt);
 
 /* holograms: a column of light with an icon (a place to stop), a gate across the road, arrows at a turn, a tag over a car, a fence across a closed road,

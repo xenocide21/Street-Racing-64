@@ -12,7 +12,7 @@ GROUND = ("road4", "road2", "asph", "xwalk", "bays", "walk", "grass", "track", "
 class World:
     """chunks: objects with name, m {(material, detail): Mesh}, glows. lights: (x, y, z, r, g, b, power, radius)
     HM: how tall what stands on each 2 m square is; OPEN: squares a player can be on; CM: chunk there, or -1"""
-    def __init__(self, **k): self.rects, self.circles, self.wall, self.xs, self.zs, self.always, self.ambient = [], [], None, [], [], (), (46, 50, 92.0); self.__dict__.update(k)
+    def __init__(self, **k): self.rects, self.circles, self.wall, self.xs, self.zs, self.always, self.shown, self.lift, self.ambient = [], [], None, [], [], (), (), None, (46, 50, 92.0); self.__dict__.update(k)
 
 def bake(W):
     L = np.array(W.lights); LG = {}
@@ -45,6 +45,7 @@ def see(cz):
         pts = [p for p in pts if 0 <= (p[0] - W.x0) / GS < GW - 1 and 0 <= (p[1] - W.z0) / GS < GH - 1 and W.OPEN[int((p[1] - W.z0) / GS), int((p[0] - W.x0) / GS)]]
         if not pts: continue
         P = np.array(pts, np.float32); X, Z = P[:, :1], P[:, 1:]; top = np.full((len(pts), len(A)), -9.0, np.float32); eye = W.height(X, Z).astype(np.float32) + 3.6
+        if W.lift is not None: eye = eye + W.lift[((Z - W.z0) / GS).astype(np.int32), ((X - W.x0) / GS).astype(np.int32)]          # up on a bridge
         for d in steps:
             xi = ((X + ca * d - W.x0) / GS).astype(np.int32); zi = ((Z + sa * d - W.z0) / GS).astype(np.int32); ok = (xi >= 0) & (zi >= 0) & (xi < GW) & (zi < GH)
             xi = np.clip(xi, 0, GW - 1); zi = np.clip(zi, 0, GH - 1); vis = ok & ((W.PA[zi, xi] - eye) / d > top); ids = W.CM[zi, xi][vis]
@@ -60,7 +61,7 @@ def write(W, path):
     for c in W.chunks:
         P = np.array([v[:3] for m in c.m.values() for p in m.patches for v in p[0]]); c.id = len(chunk_rec); a, bx, bz, ox, oz = plane_under(P, H) if c.name not in W.always else (0, 0, 0, *np.round((P.min(0) + P.max(0))[[0, 2]] / 2)); m0 = len(mesh_rec); org = np.array([ox, 0, oz])
         for (mat, det), m in c.m.items():       # which chunk, and what kind of ground, is where
-            if mat not in GROUND or c.name in W.always: continue
+            if mat not in GROUND or c.name in W.always or c.name in W.shown: continue
             if det == 2: continue                   # seen from afar only
             kind = {"walk": 1, "grass": 2}.get(mat, 0)
             for vl, st in m.patches:
@@ -91,7 +92,7 @@ def write(W, path):
     W.PA = G0 + np.maximum(PH, W.HM + (W.HM > 0) * 8); W.HA = G0 + np.where(W.HM > 0, W.HM - 4, -.4); _W = W
     with mp.Pool(4) as p: S = np.array(p.map(see, range(CH_), chunksize=1))
     for c in W.chunks:
-        if c.name in W.always: S[..., c.id] = True
+        if c.name in W.always or c.name in W.shown: S[..., c.id] = True
     cnt = S.sum(2); print("visible chunks: mean %.0f, max %d of %d" % (cnt[cnt > 1].mean(), cnt.max(), NC))
     bits = np.zeros((CH_, W.CW, NW), np.uint32)
     for k in range(NC): bits[..., k // 32] |= S[..., k].astype(np.uint32) << np.uint32(k % 32)

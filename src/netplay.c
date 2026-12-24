@@ -69,7 +69,7 @@ static void move(car_t *c, ghost_t *g, float dt)
     const float keep = expf(-7 * dt), ex = (c->x - g->x) * keep, ez = (c->z - g->z) * keep, eh = wrap(c->h - g->h) * keep, a = c->r * dt, s = sinf(a), co = cosf(a), vx = c->vx * co + c->vz * s, vz = c->vz * co - c->vx * s;
     c->vx = vx; c->vz = vz; g->x += vx * dt; g->z += vz * dt; g->h = wrap(g->h + a);
     c->x = g->x + ex; c->z = g->z + ez; c->h = wrap(g->h + eh); c->speed = sqrtf(vx * vx + vz * vz);
-    const ground_t on = city_surface(c->x, c->z); float tp, tr; car_tilt(&on, c->h, &tp, &tr); const float ease = fminf(1, 14 * dt);
+    const ground_t on = city_surface(c->x, c->y, c->z); float tp, tr; car_tilt(&on, c->h, &tp, &tr); const float ease = fminf(1, 14 * dt);
     if (c->air > 0) { c->vy -= 9.81f * dt; c->y += c->vy * dt; if (c->y < on.y) { c->y = on.y; c->air = 0; } else c->air += dt; }
     else c->y += (on.y - c->y) * fminf(1, 20 * dt);
     c->tpitch += (tp - c->tpitch) * ease; c->troll += (tr - c->troll) * ease;
