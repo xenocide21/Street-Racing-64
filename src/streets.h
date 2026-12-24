@@ -16,6 +16,7 @@ typedef struct {
     int gw, gh; uint8_t *raised;                        /* the ground, 2 m squares; a bit each in a world with a wall */
     int hw, hh; int16_t *ht;                            /* how high it is, in 1/128 m, */
     float fine;                                         /* and how many of those a metre: 1/8, or 1/4 in the hills */
+    bool highway;                                       /* its bridges come from highway_deck.h */
     int ww, wh; int8_t *wall;                           /* the track has this: metres to the wall, every 4 m, in 1/4 m */
 } streets_t;
 extern streets_t streets;

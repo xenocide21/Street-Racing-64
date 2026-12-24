@@ -1,6 +1,7 @@
 #include <math.h>
 #include "streets.h"
 #include "deck_line.h"
+#include "highway_deck.h"
 
 streets_t streets;
 
@@ -44,6 +45,10 @@ static void deck_piece(const float (*s)[4], int n, int k, float x, float z, deck
 static bool on_deck(float x, float y, float z, deck_t *d)
 {
     #define COUNT(s) (int)(sizeof(s) / sizeof(s)[0])
+    if (streets.highway) {              /* three short straight ones */
+        d->in = 0; for (int k = 0; k < COUNT(HIGHWAY_DECK); k++) deck_piece(HIGHWAY_DECK[k], 2, 0, x, z, d);
+        return d->in > 0 && y > d->y - 2.5f;
+    }
     if (!streets.nx || streets.wall || y < -50 || z < DECK_MAIN[0][1] || x < DECK_LOOP[0][0] - 10 || x > DECK_MAIN[0][0] + 11) return false;
     d->in = -2.5f; int k = (z - DECK_MAIN[0][1]) / (DECK_MAIN[1][1] - DECK_MAIN[0][1]);
     if (k < COUNT(DECK_MAIN) - 1) deck_piece(DECK_MAIN, COUNT(DECK_MAIN), k, x, z, d);
@@ -73,6 +78,8 @@ void place_car_at(car_t *c, float x, float y, float z, float h)
 
 bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth)
 {
+    deck_t on;
+    if (streets.highway && on_deck(x, y, z, &on)) { *nx = on.nx; *nz = on.nz; *depth = rad > on.in ? rad - on.in : 0; return rad > on.in; }
     if (streets.wall) {
         float a = (x - streets.x0) * 0.25f, b = (z - streets.z0) * 0.25f;
         a = a < 0 ? 0 : a > streets.ww - 1.01f ? streets.ww - 1.01f : a; b = b < 0 ? 0 : b > streets.wh - 1.01f ? streets.wh - 1.01f : b;
@@ -82,7 +89,7 @@ bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, fl
         float gx = (t[1] - t[0]) * (1 - b) + (n[1] - n[0]) * b, gz = (n[0] - t[0]) * (1 - a) + (n[1] - t[1]) * a, l = sqrtf(gx * gx + gz * gz) + 1e-4f;
         *nx = gx / l; *nz = gz / l; *depth = rad - d; return true;
     }
-    deck_t on; if (on_deck(x, y, z, &on)) { *nx = on.nx; *nz = on.nz; *depth = rad > on.in ? rad - on.in : 0; return rad > on.in; }
+    if (on_deck(x, y, z, &on)) { *nx = on.nx; *nz = on.nz; *depth = rad > on.in ? rad - on.in : 0; return rad > on.in; }
     float best = 0;
     /* the barrier round the ring road's corners */
     float cx0 = streets.xs[0] + CITY_R, cx1 = streets.xs[streets.nx - 1] - CITY_R, cz0 = streets.zs[0] + CITY_R, cz1 = streets.zs[streets.nz - 1] - CITY_R;

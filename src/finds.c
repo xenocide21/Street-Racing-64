@@ -3,7 +3,7 @@
 #include "city.h"
 #include "finds.h"
 #include "game.h"
-#include "hills.h"
+#include "roads.h"
 #include "hill_names.h"
 #include "sound.h"
 #include "streets.h"
@@ -71,7 +71,7 @@ static const struct { uint8_t road, at; int8_t right; } HILL_CASH[NUM_HILL_CASH]
 static const int16_t *hill_cash_at(int k)
 {
     static int16_t at[NUM_HILL_CASH][2]; static bool ready;
-    if (!ready) for (int q = 0; q < NUM_HILL_CASH; q++) { float x, z, h; hill_at(HILL_CASH[q].road, hill_length(HILL_CASH[q].road) * HILL_CASH[q].at * .01f, HILL_CASH[q].right, &x, &z, &h); at[q][0] = lrintf(x); at[q][1] = lrintf(z); }
+    if (!ready) for (int q = 0; q < NUM_HILL_CASH; q++) { float x, z, h; road_at(HILL_CASH[q].road, road_length(HILL_CASH[q].road) * HILL_CASH[q].at * .01f, HILL_CASH[q].right, &x, &z, &h); at[q][0] = lrintf(x); at[q][1] = lrintf(z); }
     ready = true; return at[k];
 }
 int finds_hill_cash(void) { return count(me.hill_cash, NUM_HILL_CASH); }

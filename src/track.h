@@ -1,6 +1,6 @@
 #ifndef SR_TRACK_H
 #define SR_TRACK_H
-/* Courses made of sections of road: the raceway's layouts, and the hillside's races, whose sections are its roads (hills.h). Which
+/* Courses made of sections of road: the raceway's layouts, and the hillside's races, whose sections are its roads (roads.h). Which
    sections are used, and in which order. Plain C with no N64 calls. */
 #include <stdbool.h>
 enum { LAYOUT_CITY, LAYOUT_CLUB, LAYOUT_CLUB_BACK, LAYOUT_HILL, LAYOUT_HILL_BACK, LAYOUT_SWITCHBACK, LAYOUT_TOUR, LAYOUT_GRAND_PRIX,

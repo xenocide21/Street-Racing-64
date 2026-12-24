@@ -492,3 +492,11 @@ shopfront("vine", "VINE & CO", (24, 84, 48), (236, 255, 220), (150, 230, 130), (
 shopfront("lacquer", "LACQUER", (96, 12, 24), (255, 214, 120), (255, 180, 70), (214, 196, 180), t_lacquer)
 shopfront("owl", "NIGHT OWL", (28, 24, 70), (255, 220, 90), (130, 120, 255), (96, 90, 140), t_owl)
 shopfront("barn", "DYNO BARN", (150, 44, 24), (255, 244, 220), (255, 200, 150), (206, 190, 170), t_tuner)
+
+# ---------------------------------------------------------------- the highway: half of a carriageway of three lanes, and the green signs over it
+road("hway", [(15, 18, "dash"), (51, 54, "solid")], 71)
+K = 8; im = Image.new("RGB", (64 * K, 64 * K)); d = ImageDraw.Draw(im)
+for n, (s, bg) in enumerate((("DOWNTOWN", (8, 96, 62)), ("BRIDGE", (8, 96, 62)), ("AIRPORT", (20, 70, 170)), ("EXIT", (8, 96, 62)))):
+    y = 16 * n * K; d.rectangle([0, y, 64 * K, y + 16 * K - 1], fill=bg); d.rounded_rectangle([K, y + K, 63 * K, y + 15 * K], 2 * K, outline=(235, 240, 238), width=K); text(d, ((4 if n < 3 else 3) * K, y + 3 * K, (60 if n < 3 else 36) * K, y + 13 * K), s, (250, 252, 250), 100)
+    if n == 3: d.polygon([(q * K, y + r * K) for q, r in ((41, 13), (52, 5), (47.5, 4.5), (59, 3), (57.5, 12), (55.5, 7.6), (45.5, 13))], fill=(255, 220, 70))
+save("signs.ci4", quant(im.resize((64, 64), Image.LANCZOS), 16))

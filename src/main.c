@@ -34,6 +34,9 @@ static float cam_h, cam_x, cam_z, fov, shake;
    money, and has the computer drive the player's car in races */
 static void start(void)
 {
+#ifdef START_HIGHWAY
+    game_go(WORLD_HIGHWAY);
+#endif
 #ifdef START_HILLS
     game_go(WORLD_HILLS);
 #endif
@@ -48,8 +51,8 @@ static void start(void)
 }
 
 #ifdef TOUR              /* for tests: with START_HILLS, stops at every road for TOUR frames */
-#include "hills.h"
-static void tour(void) { static int n; const int k = n++ / TOUR; if (n % TOUR == 1) { const int r = k % hill_roads(); float x, z, h; hill_at(r, hill_length(r) * (k / hill_roads() & 1 ? .8f : .45f), hill_half(r) * .4f, &x, &z, &h); place_car(&car, x, z, h); cam_h = h; } }
+#include "roads.h"
+static void tour(void) { static int n; const int k = n++ / TOUR; if (n % TOUR == 1) { const int r = k % road_count(); float x, z, h; road_at(r, road_length(r) * (k / road_count() & 1 ? .8f : .45f), road_half(r) * .4f, &x, &z, &h); place_car(&car, x, z, h); cam_h = h; } }
 #endif
 static float stick(int v) { float f = v / 78.0f, a = fabsf(f); a = a < 0.09f ? 0 : (a - 0.09f) / 0.91f; a = a > 1 ? 1 : a; a = 0.45f * a + 0.55f * a * a; return f < 0 ? -a : a; }
 

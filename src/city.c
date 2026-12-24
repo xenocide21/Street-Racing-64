@@ -1,6 +1,7 @@
 #include <malloc.h>
 #include <math.h>
 #include "city.h"
+#include "roads.h"
 
 city_t city;
 
@@ -32,10 +33,10 @@ void pack_load(pack_t *p, const uint32_t *f, const uint32_t *off)
 static city_t cities[WORLDS]; static streets_t plans[WORLDS]; static sprite_t *maps[WORLDS]; sprite_t *world_map;
 int world_now;
 
-/* Memory holds one area at a time: downtown with the raceway, or the hillside. They take turns in one piece of memory, reserved at the
+/* Memory holds one area at a time: downtown with the raceway, the hillside, or the highway. They take turns in one piece of memory, reserved at the
    start and as large as the larger of them, so that coming and going can never leave holes. The files are not compressed: they go
    straight from the cartridge to where they stay. The hall is always there. */
-static const struct { const char *file, *map; int area; } FILES[WORLDS] = { [WORLD_CITY] = { "/city.bin", "/gfx/map.sprite", AREA_CITY }, [WORLD_TRACK] = { "/track.bin", "/gfx/trackmap.sprite", AREA_CITY }, [WORLD_HILLS] = { "/hills.bin", "/gfx/hillmap.sprite", AREA_HILLS }, [WORLD_HALL] = { "/hall.bin", NULL, -1 } };
+static const struct { const char *file, *map; int area; } FILES[WORLDS] = { [WORLD_CITY] = { "/city.bin", "/gfx/map.sprite", AREA_CITY }, [WORLD_TRACK] = { "/track.bin", "/gfx/trackmap.sprite", AREA_CITY }, [WORLD_HILLS] = { "/hills.bin", "/gfx/hillmap.sprite", AREA_HILLS }, [WORLD_HIGHWAY] = { "/highway.bin", "/gfx/hwaymap.sprite", AREA_HIGHWAY }, [WORLD_HALL] = { "/hall.bin", NULL, -1 } };
 static char *room; static int room_size, room_used; static int area_now = -1;
 
 static int round_up(int n) { return (n + 63) & ~63; }
@@ -55,7 +56,7 @@ static void world_load(int which)
     const char *base = (const char *)f; const float *corner = (const float *)f + 22;
     assertf(f[0] == 0x53523144, "bad world file");
     const uint32_t *off = f + 24;
-    streets = (streets_t){ .x0 = corner[0], .z0 = corner[1], .nrect = f[10], .ncirc = f[11], .qw = f[12], .qh = f[13], .gw = f[14], .gh = f[15], .nx = f[16], .nz = f[17], .hw = f[18], .hh = f[19], .ww = f[20], .wh = f[21], .fine = STREETS_FINE(f),
+    streets = (streets_t){ .x0 = corner[0], .z0 = corner[1], .nrect = f[10], .ncirc = f[11], .qw = f[12], .qh = f[13], .gw = f[14], .gh = f[15], .nx = f[16], .nz = f[17], .hw = f[18], .hh = f[19], .ww = f[20], .wh = f[21], .fine = STREETS_FINE(f), .highway = which == WORLD_HIGHWAY,
         .rect = (float *)(base + off[7]), .circ = (float *)(base + off[8]), .qstart = (uint16_t *)(base + off[9]), .qlist = (uint16_t *)(base + off[10]), .raised = (uint8_t *)(base + off[11]),
         .xs = (float *)(base + off[12]), .zs = (float *)(base + off[12]) + f[16], .ht = (int16_t *)(base + off[13]), .wall = f[20] ? (int8_t *)(base + off[14]) : NULL };
     const int feet = f[6] * sizeof(float);
@@ -77,7 +78,7 @@ void city_fetch(int which)
     area_now = area; room_used = 0; for (int w = 0; w < WORLDS; w++) if (FILES[w].area == area) world_load(w);
 }
 
-void world_use(int which) { world_now = which; city = cities[which]; streets = plans[which]; world_map = maps[which]; }
+void world_use(int which) { world_now = which; road_net(which == WORLD_HIGHWAY ? NET_HIGHWAY : NET_HILLS); city = cities[which]; streets = plans[which]; world_map = maps[which]; }
 void city_load(void)
 {
     int need[AREAS] = { 0 };

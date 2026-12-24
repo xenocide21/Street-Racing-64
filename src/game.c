@@ -5,7 +5,7 @@
 #include "game.h"
 #include "finds.h"
 #include "front.h"
-#include "hills.h"
+#include "roads.h"
 #include "home.h"
 #include "nav.h"
 #include "netplay.h"
@@ -66,11 +66,11 @@ static void gather_places(void)
     const bool hills = on_hills();
     for (int k = 0; k < NUM_SHOPS; k++) {
         place_t *p = &places[SHOP_PLACE + k]; *p = (place_t){ SHOPS[k].name, SHOPS[k].what, SHOPS[k].icon, -1, k, SHOPS[k].x, SHOPS[k].z, 3.14159f, SHOPS[k].color };
-        if (hills) { p->name = NAME[k]; hill_pad(PAD[k], &p->x, &p->z, &p->h); }
+        if (hills) { p->name = NAME[k]; road_pad(PAD[k], &p->x, &p->z, &p->h); }
     }
     places[RACEWAY] = (place_t){ "SR64 RACEWAY", "SPONSOR RACES", ICON_CHEQUERS, -1, -1, 374, 82, 3.14159f, { 255, 206, 70, 255 }, .gone = hills };
     places[HOME] = (place_t){ hills ? "HILLSIDE GARAGE" : "YOUR GARAGE", "ALL YOUR VEHICLES", ICON_HOME, -1, -1, 61.75f, 197, 3.14159f, { 255, 206, 110, 255 } };
-    if (hills) hill_pad(PAD_HOME, &places[HOME].x, &places[HOME].z, &places[HOME].h);
+    if (hills) road_pad(PAD_HOME, &places[HOME].x, &places[HOME].z, &places[HOME].h);
     places[BRIDGE] = (place_t){ hills ? "DOWNTOWN" : "THE HILLSIDE", "OVER THE BRIDGE", ICON_CHEVRON, -1, -1, hills ? -505 : 214, hills ? 150 : 158, 0, { 120, 220, 150, 255 } };
     game.set = -1; gather_races();
 }
@@ -350,7 +350,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         if (finds_step(car, dt)) game.saved = save_store();
         game.near = -1;
         for (int k = 0; k < game.places; k++) { float dx = car->x - places[k].x, dz = car->z - places[k].z; if (!places[k].gone && k != BRIDGE && car->y < city_height(places[k].x, places[k].z) + 3 && dx * dx + dz * dz < 5.5f * 5.5f) game.near = k; }
-        if (on_hills() ? car->x < -520 && fabsf(car->z - 150) < 14 : car->z > 416) { if (!fading) then(DO_CROSS); }
+        if (game.area == WORLD_HIGHWAY ? false : on_hills() ? car->x < -520 && fabsf(car->z - 150) < 14 : car->z > 416) { if (!fading) then(DO_CROSS); }
         float rx, rz; bool out = traffic_find_rival(&rx, &rz); game.duel = game.near < 0 && out && (rx - car->x) * (rx - car->x) + (rz - car->z) * (rz - car->z) < 17 * 17;
 #ifdef DUEL_ANYWHERE
         game.duel = game.near < 0;

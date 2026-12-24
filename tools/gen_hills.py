@@ -355,7 +355,7 @@ if __name__ == "__main__":
         w = lambda s: f.write(s + "\n"); w("/* made by tools/gen_hills.py: the centre line of each road, a point every 4 m or so, in 1/16 m */")
         start = [0]; pts = []
         for R in ROADS.values(): L = R["line"]; k = int(round(len(L) / 4)); pts += [L[int(round(i))] for i in np.linspace(0, len(L) - 1, k + 1)]; start.append(len(pts))
-        w("static const struct { unsigned char a, b; float half; } HILL_ROAD[] = { " + ", ".join("{ %d, %d, %.1ff }" % (nodes.index(R["a"]), nodes.index(R["b"]), R["hw"]) for R in ROADS.values()) + " };")
+        w("static const net_road_t HILL_ROAD[] = { " + ", ".join("{ %d, %d, 0, %.1ff }" % (nodes.index(R["a"]), nodes.index(R["b"]), R["hw"]) for R in ROADS.values()) + " };")
         w("static const struct { float x, z, h; } HILL_PAD[] = { " + ", ".join("{ %.1ff, %.1ff, %.3ff }" % (*p["mark"], np.radians(p["h"])) for p in PADS) + " };       /* " + ", ".join(p["name"] for p in PADS) + " */")
         w("static const short HILL_FROM[] = { " + ", ".join(map(str, start)) + " };\nstatic const short HILL_LINE[][2] = {")
         for k in range(0, len(pts), 12): w("    " + " ".join("{ %d, %d }," % (round(p[0] * 16), round(p[1] * 16)) for p in pts[k:k + 12]))

@@ -1,7 +1,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include "hills.h"
+#include "roads.h"
 #include "race.h"
 #include "streets.h"
 #include "track.h"
@@ -33,7 +33,7 @@ void race_start_spot(int event, float *x, float *z, float *h)
 {
     if (race_venue(event) == ON_HILLS) {
         const layout_t *l = &LAYOUTS[EVENTS[event].layout]; const int s = abs(l->part[0]) - 1; const bool back = l->part[0] < 0;
-        hill_at(s, back ? hill_length(s) - l->line + 8 : l->line - 8, 0, x, z, h); if (back) *h = wrap(*h + PI); return;
+        road_at(s, back ? road_length(s) - l->line + 8 : l->line - 8, 0, x, z, h); if (back) *h = wrap(*h + PI); return;
     }
     if (EVENTS[event].layout) { float s = LAYOUTS[EVENTS[event].layout].part[0] < 0 ? -1 : 1; *x = TRACK_LINE_X - s * 8; *z = TRACK_LINE_Z; *h = s * PI / 2; return; }
     float ax, az, dx, dz; ends(&EVENTS[event], &ax, &az, &dx, &dz);

@@ -56,13 +56,13 @@ static const matdef_t DEF[NUM_MATS] = {
     [M_DEALER] = { "dealer", K_SOLID, 1 }, [M_BODY] = { "body", K_SOLID, 1 }, [M_CHROMA] = { "chroma", K_SOLID, 1 }, [M_BASSLINE] = { "bassline", K_SOLID, 1 },
     [M_TRACK] = { "track", K_DECK }, [M_KERB] = { "kerb", K_DECK }, [M_STAND] = { "stand", K_SOLID }, [M_SPONA] = { "spona", K_SOLID }, [M_SPONB] = { "sponb", K_SOLID }, [M_SPONC] = { "sponc", K_SOLID }, [M_TUNER] = { "tuner", K_SOLID, 1 }, [M_HOME] = { "home", K_SOLID, 1 }, [M_BANNER] = { "banner", K_SOLID, 1 },
     [M_COTTAGE] = { "cottage", K_SOLID, 1 }, [M_TILES] = { "tiles", K_SOLID, 1 }, [M_STONE] = { "stone", K_SOLID, 1 }, [M_PINE] = { "pine", K_CUT }, [M_PEAK] = { "peak", K_SOLID, 1 }, [M_VISTA] = { "vista", K_SOLID, 1 }, [M_VINE] = { "vine", K_SOLID, 1 },
-    [M_LACQUER] = { "lacquer", K_SOLID, 1 }, [M_OWL] = { "owl", K_SOLID, 1 }, [M_BARN] = { "barn", K_SOLID, 1 },
+    [M_LACQUER] = { "lacquer", K_SOLID, 1 }, [M_OWL] = { "owl", K_SOLID, 1 }, [M_BARN] = { "barn", K_SOLID, 1 }, [M_HWAY] = { "hway", K_ROAD }, [M_SIGNS] = { "signs", K_SOLID, 1 },
     [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
 };
 /* reflective ground first (over the mirrored city), then near-to-far solids */
-static const uint8_t ORDER[] = { M_TRACK, M_KERB, M_WATER, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
+static const uint8_t ORDER[] = { M_TRACK, M_KERB, M_WATER, M_HWAY, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
                                  M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_BANNER, M_STONE, M_COTTAGE, M_TILES,
-                                 M_PEAK, M_VISTA, M_VINE, M_LACQUER, M_OWL, M_BARN, M_TREE, M_PINE };
+                                 M_PEAK, M_VISTA, M_VINE, M_LACQUER, M_OWL, M_BARN, M_SIGNS, M_TREE, M_PINE };
 
 static sprite_t *tex(const char *name) { char b[48]; sprintf(b, "rom:/gfx/%s.sprite", name); return sprite_load(b); }
 
@@ -104,7 +104,7 @@ static rspq_block_t *material(int m, bool mirror)
         }
     rdpq_mode_end();
     if (kind == K_WATER) rdpq_set_prim_color(RGBA32(0, 0, 0, 120));
-    if (spr[m]) texture(spr[m], m == M_ROAD4 || m == M_ROAD2);
+    if (spr[m]) texture(spr[m], m == M_ROAD4 || m == M_ROAD2 || m == M_HWAY);
     t3d_state_set_depth_offset(kind == K_DECK ? -12 : 0);
     t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | (spr[m] ? T3D_FLAG_TEXTURED : 0) | cull);
     return rspq_block_end();
@@ -615,6 +615,22 @@ static rspq_block_t *blur_from(surface_t *from)
     return made[k].b = rspq_block_end();
 }
 
+/* Downtown as it looks from the highway: too far away for this world's numbers, so it stands nearer and is that much smaller. It is the
+   world's last chunk, whose meshes are the towers sorted for each direction it can be seen from: no depths, and all else is drawn over it. */
+static void draw_downtown(const camera_t *cam, float time)
+{
+    const float K = .30f; const chunk_t *c = &city.p.chunk[city.p.nchunk - 1]; T3DMat4FP *m = &mat_n[fb][city.p.nchunk - 1];
+    float a = atan2f(cam->x - 20, cam->z + 40) / 6.2831853f; const int side = (int)((a + 1) * 16) & 15;       /* CITY and SECTORS in tools/gen_highway.py */
+    t3d_mat4fp_from_srt(m, (float[]){ K, K, K }, (float[]){ 0, 0, 0, 1 }, (float[]){ (cam->x + (c->org[0] - cam->x) * K - sx) * UNITS, cam->y * (1 - K) * UNITS, (cam->z + (c->org[2] - cam->z) * K - sz) * UNITS });
+    rspq_block_run(mat_on[M_OFFICE]); rdpq_sync_pipe(); rdpq_mode_zbuf(false, false);
+    t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | T3D_FLAG_TEXTURED | T3D_FLAG_CULL_BACK);
+    t3d_matrix_set(m, true);
+    for (int k = c->mesh; k < c->mesh + c->nmesh; k++) if (city.p.mesh[k].detail == side) rspq_block_run(city.p.block[k]);
+    const int q0 = nquad;
+    for (int k = c->glow; k < c->glow + c->nglow; k++) { const glow_t *g = &city.glow[k]; billboard(cam->x + (g->x - cam->x) * K, cam->y + (g->y - cam->y) * K, cam->z + (g->z - cam->z) * K, 1.6f, 1.6f, rgba(255, 50, 50, .5f + .4f * sinf(time * 2.2f + g->x)), 32); }
+    quads_mode(spr_glow, false, 0); quads_flush(q0); quads_done();
+}
+
 static void in_bars(void) { rdpq_set_scissor(0, bars, 320, 240 - bars); }
 
 /* waits for a free picture and clears its depths */
@@ -667,18 +683,22 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     t3d_matrix_push_pos(1);
 
     /* ---- what can be seen from this square of the map, nearest first */
+    const int backdrop = world_now == WORLD_HIGHWAY ? city.p.nchunk - 1 : MAX_CHUNKS;
     static int vis[MAX_VIS]; static float vd[MAX_VIS]; int nvis = 0;
     const uint32_t *see = seen_from(cam->x, cam->z); static uint32_t all[(MAX_CHUNKS + 31) / 32];
     if (nsight) { memset(all, 0, sizeof all); for (int k = 0; k < nsight; k++) { const uint32_t *from = seen_from(sight[k][0], sight[k][1]); for (int w = 0; w < city.nw; w++) all[w] |= from[w]; } see = all; }
     for (int w = 0; w < city.nw; w++)
         for (uint32_t b = see[w]; b; b &= b - 1) {
-            int c = w * 32 + __builtin_ctz(b); const chunk_t *k = &city.p.chunk[c];
+            int c = w * 32 + __builtin_ctz(b); if (c == backdrop) continue;
+            const chunk_t *k = &city.p.chunk[c];
             float dx = fmaxf(0, fmaxf(k->lo[0] - cam->x, cam->x - k->hi[0])), dz = fmaxf(0, fmaxf(k->lo[2] - cam->z, cam->z - k->hi[2])), d = dx * dx + dz * dz;
             if (d > far_m * far_m || nvis >= MAX_VIS) continue;
             int i = nvis++;
             for (; i > 0 && vd[i - 1] > d; i--) { vd[i] = vd[i - 1]; vis[i] = vis[i - 1]; }
             vd[i] = d; vis[i] = c;
         }
+
+    if (backdrop < MAX_CHUNKS) draw_downtown(cam, time);
 
     /* ---- 2. the mirrored city */
     static bool mirrored[MAX_CHUNKS]; memset(mirrored, 0, sizeof mirrored);

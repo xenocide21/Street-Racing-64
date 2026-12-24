@@ -1,5 +1,5 @@
 #include <math.h>
-#include "hills.h"
+#include "roads.h"
 #include "track.h"
 #include "track_line.h"
 #include "hill_names.h"
@@ -32,23 +32,23 @@ layout_t LAYOUTS[NUM_LAYOUTS] = {
 };
 
 /* where a road goes at one of its ends, going away from there */
-static float leaves(int road, bool from_a) { float x, z, h; hill_at(road, from_a ? 6 : hill_length(road) - 6, 0, &x, &z, &h); return from_a ? h : h + 3.14159f; }
+static float leaves(int road, bool from_a) { float x, z, h; road_at(road, from_a ? 6 : road_length(road) - 6, 0, &x, &z, &h); return from_a ? h : h + 3.14159f; }
 void layout_wander(float x, float z, float h, unsigned seed)
 {
     layout_t *l = &LAYOUTS[LAYOUT_WANDER]; *l = (layout_t){ "", "", .hills = true, .open = true };
-    int road, a, b; float at, rx, rz, rh; hill_snap(x, z, &road, &at); hill_at(road, at, 0, &rx, &rz, &rh); hill_ends(road, &a, &b);
-    bool on = cosf(h - rh) >= 0; if ((on ? b : a) == hill_bridge()) on = !on;
-    const float len = hill_length(road), gone = on ? at : len - at; l->line = fmaxf(48, fminf(gone + 12, len * .6f)); l->part[0] = on ? road + 1 : -road - 1;
+    int road, a, b; float at, rx, rz, rh; road_snap(x, z, &road, &at); road_at(road, at, 0, &rx, &rz, &rh); road_ends(road, &a, &b);
+    bool on = cosf(h - rh) >= 0; if ((on ? b : a) == road_way_out()) on = !on;
+    const float len = road_length(road), gone = on ? at : len - at; l->line = fmaxf(48, fminf(gone + 12, len * .6f)); l->part[0] = on ? road + 1 : -road - 1;
     float total = len - l->line; int node = on ? b : a;
     for (int n = 1; n < 10 && total < 1150; n++) {
-        int out[8], pick = -1; const int ways = hill_exits(node, road, out, 8); const float came = leaves(road, node == (hill_ends(road, &a, &b), a)) + 3.14159f; float best = -1;
+        int out[8], pick = -1; const int ways = road_exits(node, road, out, 8); const float came = leaves(road, node == (road_ends(road, &a, &b), a)) + 3.14159f; float best = -1;
         for (int k = 0; k < ways; k++) {
-            hill_ends(out[k], &a, &b); if (a == hill_bridge() || b == hill_bridge() || track_uses(LAYOUT_WANDER, out[k])) continue;
+            road_ends(out[k], &a, &b); if (a == road_way_out() || b == road_way_out() || track_uses(LAYOUT_WANDER, out[k])) continue;
             seed = seed * 1664525u + 1013904223u; const float turn = cosf(leaves(out[k], a == node) - came), v = (seed >> 8) * (1.0f / 16777216.0f) + (turn < -.4f ? 0 : 1);        /* hardly ever sharply back */
             if (v > best) { best = v; pick = out[k]; }
         }
         if (pick < 0) break;
-        hill_ends(pick, &a, &b); l->part[n] = a == node ? pick + 1 : -pick - 1; node = a == node ? b : a; road = pick; total += hill_length(pick);
+        road_ends(pick, &a, &b); l->part[n] = a == node ? pick + 1 : -pick - 1; node = a == node ? b : a; road = pick; total += road_length(pick);
     }
 }
 
@@ -56,7 +56,7 @@ int  track_sections(void) { return TRACK_SECTIONS; }
 int  track_points(int s) { return TRACK_FROM[s + 1] - TRACK_FROM[s]; }
 void track_point(int s, int k, float *x, float *z) { const short *p = TRACK_LINE[TRACK_FROM[s] + k]; *x = p[0] * 0.0625f; *z = p[1] * 0.0625f; }
 bool track_uses(int l, int s) { for (int k = 0; k < 14; k++) { int p = LAYOUTS[l].part[k]; if (p == s + 1 || -p == s + 1) return true; } return false; }
-int  layout_points(int l, int s) { return LAYOUTS[l].hills ? hill_points(s) : track_points(s); }
-void layout_point(int l, int s, int k, float *x, float *z) { if (LAYOUTS[l].hills) hill_point(s, k, x, z); else track_point(s, k, x, z); }
-float layout_half(int l, int s) { return LAYOUTS[l].hills ? hill_half(s) : 7; }
-int  layout_sections(int l) { return LAYOUTS[l].hills ? hill_roads() : track_sections(); }
+int  layout_points(int l, int s) { return LAYOUTS[l].hills ? road_points(s) : track_points(s); }
+void layout_point(int l, int s, int k, float *x, float *z) { if (LAYOUTS[l].hills) road_point(s, k, x, z); else track_point(s, k, x, z); }
+float layout_half(int l, int s) { return LAYOUTS[l].hills ? road_half(s) : 7; }
+int  layout_sections(int l) { return LAYOUTS[l].hills ? road_count() : track_sections(); }

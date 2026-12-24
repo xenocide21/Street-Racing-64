@@ -1,5 +1,5 @@
 /* Runs whole races on a PC, with a rival's brain in the player's seat, and prints how they go.
- *   cc -O2 -Isrc tools/racesim.c src/race.c src/streets.c src/track.c src/hills.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin assets/data/hills.bin */
+ *   cc -O2 -Isrc tools/racesim.c src/race.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin assets/data/hills.bin */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
