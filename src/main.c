@@ -144,13 +144,21 @@ int main(void)
 #ifdef LOG
     debug_init_isviewer();              /* make DEFS=-DLOG: not together with the kernel, for the same reason */
 #else
+    timer_init();                       /* first, or the idle thread sleeps through its interrupts */
     kernel_init();                      /* waiting then parks the CPU in the idle thread, which emulators can skip over */
+    /* The idle thread begins by loading its global pointer again, in two steps and with interrupts on (libdragon's
+       __kthread_boot). An interrupt between the two crashes the game at the first wait, before there is a picture; whether
+       the first DMA ends just then depends on how the build fell out. So it begins here, with nothing else going on. */
+    kthread_sleep(TICKS_FROM_MS(1));
 #endif
     assertf(is_memory_expanded(), "This game needs the Expansion Pak");
     dfs_init(DFS_DEFAULT_LOCATION); asset_init_compression(2);
     display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE_ANTIALIAS);
     display_set_fps_limit(30);
-    rdpq_init(); joypad_init(); timer_init();
+    rdpq_init(); joypad_init();
+#ifdef LOG
+    timer_init();
+#endif
     t3d_init((T3DInitParams){});         /* before anything records Tiny3D commands */
     city_load(); render_init(); hud_init(); sound_init();
     game_init();
@@ -299,7 +307,7 @@ int main(void)
         }
         render_scene(&cam, cars, n, time, blur);
         if (racing && race.lost) car.lost = true;
-        hud_frame(); hud_draw(&car, spec, &hi); car.lost = false;
+        hud_frame(); front_frame(); hud_draw(&car, spec, &hi); car.lost = false;
         if (bench_scene() >= 0) game.fade = 0;
         ui_fade();
         if (game.online) race.r[0].in = in;

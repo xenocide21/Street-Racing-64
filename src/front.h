@@ -12,6 +12,7 @@ void front_place(car_t *car);               /* where the vehicle on show stands 
 front_does_t front_step(joypad_buttons_t press, int dx, int dy, float dt);      /* what game.c has to do about it */
 void front_camera(const car_t *car, float time, camera_t *cam);
 void front_draw(void);
+void front_frame(void);          /* once a frame: puts away what the menus no longer need */
 bool front_has_game(void);                  /* a game was begun before */
 void front_reveal(bool film);               /* to the title: the logo's entrance after the film, or straight there */
 bool front_skipped(void);                   /* the title came without the film's end */
