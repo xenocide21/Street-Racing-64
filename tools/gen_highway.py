@@ -97,7 +97,9 @@ for a, b in RUNS:
             wet = s is None or sea(*ring(s, sgn * 40)) or sea(*ring(s, sgn * 66))
             if not wet and not tunnel(s): part.append(s)
             elif part:
-                if len(part) > 1: strip(part, [sgn * v for v in (EDGE_V - .5, WALL_V + 1, 34, 48, 68)])
+                if len(part) > 1:
+                    strip(part, [sgn * v for v in (EDGE_V - .5, WALL_V + 1, 34, 48, 68)], detail=MID)
+                    far = part[::2] + ([part[-1]] if len(part) % 2 == 0 else []); strip(far, [sgn * v for v in (EDGE_V - .5, 38, 68)], detail=FAR_, y=-.2)
                 part = []
         part = []
         for s in S + [None]:                               # over the water: a kerb of concrete, and the wall down to the sea
@@ -113,7 +115,7 @@ for a, b in RUNS:
                 part = []
 S = list(range(0, LEN, 16))
 S[-1] = LEN if LEN - S[-1] < 8 else S[-1]; S += [LEN] if S[-1] != LEN else []
-strip(S, [-(MED + .5), 0, MED + .5])                       # between the carriageways
+strip(S, [-(MED + .5), 0, MED + .5], detail=MID); strip(S[::2] + ([S[-1]] if len(S) % 2 == 0 else []), [-(MED + .5), MED + .5], detail=FAR_, y=-.15)                       # between the carriageways
 SHEET = 8.0
 def land_sheets():
     gx, gz = X0 + np.arange(int((X1 - X0) / SHEET) + 1) * SHEET, Z0 + np.arange(int((Z1 - Z0) / SHEET) + 1) * SHEET; GX, GZ = np.meshgrid(gx, gz); K, VV = across(GX, GZ); D = edge(GX, GZ) + .5; zone = np.array([in_junction(s, -12) for s in range(LEN)])
@@ -139,7 +141,7 @@ def land_sheets():
         vs, ids, strips = [], {}, []
         for ch, poly in todo + [(todo[0][0], None)]:
             new = 0 if poly is None else sum((round(x, 2), round(z, 2)) not in ids for x, z in poly)
-            if strips and (poly is None or len(vs) + new > 56): ch.mesh("grass").add(vs, strips); vs, ids, strips = [], {}, []
+            if strips and (poly is None or len(vs) + new > 56): ch.mesh("grass", MID).add(vs, strips); vs, ids, strips = [], {}, []
             if poly is None: break
             order = [0]; lo, hi = 1, len(poly) - 1
             while lo <= hi:
@@ -160,7 +162,7 @@ def land_sheets():
             while e < full.shape[1] and full[j, e] and e - i < 6 and (e // 10 == i // 10): e += 1
             k = j
             while k < full.shape[0] and k - j < 6 and full[k, i:e].all() and k // 10 == j // 10: full[k, i:e] = False; k += 1
-            ox, oz = np.floor(gx[i] / 32) * 32, np.floor(gz[j] / 32) * 32; at(gx[i] + 1, gz[j] + 1).mesh("grass").grid([[V(gx[a], -.08, gz[b], (gx[a] - ox) * 4, (gz[b] - oz) * 4, shade(gx[a], gz[b])) for a in range(i, e + 1)] for b in range(k, j - 1, -1)])
+            ox, oz = np.floor(gx[i] / 32) * 32, np.floor(gz[j] / 32) * 32; at(gx[i] + 1, gz[j] + 1).mesh("grass", MID).grid([[V(gx[a], -.08, gz[b], (gx[a] - ox) * 4, (gz[b] - oz) * 4, shade(gx[a], gz[b])) for a in range(i, e + 1)] for b in range(k, j - 1, -1)])
     # the rest: every 40 m, sunk a little where the finer land lies over it
     n = 5; fx, fz = gx[::n], gz[::n]; FX, FZ = np.meshgrid(fx, fz); fk, fv = across(FX, FZ); H = height(FX, FZ); low = H.copy()
     for a in np.linspace(-40, 40, 9):
@@ -170,9 +172,9 @@ def land_sheets():
             c = np.s_[j:j + 2, i:i + 2]
             if sea(FX[c], FZ[c]).all(): continue
             if (abs(fv[c]) < 60).all() and not zone[fk[c]].any(): continue
-            if done[j * n:j * n + n, i * n:i * n + n].all(): continue
+            whole = done[j * n:j * n + n, i * n:i * n + n].all()
             if abs(fv[c]).min() > 360: continue               # nobody can see that far
-            wide(fx[i] + 1, fz[j] + 1).mesh("grass").grid([[V(fx[a], low[b, a] - H[b, a] - .2, fz[b], (fx[a] - fx[i]) * 2, (fz[b] - fz[j]) * 2, shade(fx[a], fz[b])) for a in (i, i + 1)] for b in (j + 1, j)])
+            (at(fx[i] + 20, fz[j] + 20).mesh("grass", FAR_) if whole else wide(fx[i] + 1, fz[j] + 1).mesh("grass")).grid([[V(fx[a], low[b, a] - H[b, a] - .2, fz[b], (fx[a] - fx[i]) * 2, (fz[b] - fz[j]) * 2, shade(fx[a], fz[b])) for a in (i, i + 1)] for b in (j + 1, j)])
 land_sheets()
 
 # ---------------------------------------------------------------- barriers, where the room ends
@@ -319,7 +321,7 @@ while n < 900 and tries < 40000:
     tries += 1; s = int(rng.integers(LEN)); z = zone(s); side = rng.choice([1, -1]); v = side * (WALL_V + 3 + abs(rng.normal(0, 26))); x, y = ring(s, v)
     if rng.random() > {"hills": 1, "west": .22, "air": .25 if side < 0 else .05, "bay": .5}[z] or (tunnel(s) and abs(v) < 72): continue
     q = np.array([[x + a, y + b] for a in (-1.6, 0, 1.6) for b in (-1.6, 0, 1.6)])
-    if not fits(q, 1.6): continue
+    if not fits(q, 4.5): continue                          # crowns must not reach over the road
     pine = z == "hills" and rng.random() < .85; tree(x, y, pine, rng.uniform(.85, 1.4) * (1.25 if pine else 1), ALWAYS if n % 3 == 0 else NEAR); n += 1
 print(n, "trees")
 for s in range(0, LEN, 24):                                # reflectors on the barriers of the bends
