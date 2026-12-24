@@ -39,6 +39,12 @@ static bool on_airport(void) { return game.area == WORLD_AIRPORT; }
 static bool in_city(void) { return game.area == WORLD_CITY; }
 int game_first(void) { return on_airport() ? AIR_EVENT + game.set * SET_AIR : on_highway() ? HWAY_EVENT + game.set * SET_HWAY : on_hills() ? HILL_EVENT + game.set * SET_HILLS : game.set * SET_RACES; }
 int game_races(void) { return on_airport() ? SET_AIR : on_highway() ? SET_HWAY : on_hills() ? SET_HILLS : SET_RACES; }
+/* where a point of the area we are in lies on the picture of the whole map: PLACE and B in tools/world_map.py */
+void game_whole(float x, float z, float *px, float *py)
+{
+    if (on_airport()) z -= 1436; else if (on_hills()) { const float t = x; x = 364 - z; z = 1515 + t; }
+    *px = (x + 1070) / 10; *py = (z + 2210) / 10;
+}
 int game_won(int first, int n) { int won = 0; for (int e = first; e < first + n; e++) won += *place_of(e) == 1; return won; }
 const char *race_rule(int e)         /* whose race it is, in words */
 {
@@ -399,10 +405,16 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
             else { sound_play(SND_CHECK); race_event = e; then(DO_RACE); }
         }
         else if (game.duel && p.c_right) { sound_play(SND_CHECK); race_duel(car, my_class(), my_tier(), rep_level(), duel_seed); campaign_duel(duel_seed); race_event = DUEL; then(DO_RACE); }
-        else if (p.c_left) { game.mode = G_MAP; game.cursor = game.target >= 0 ? game.target : 0; sound_play(SND_MOVE); }
+        else if (p.c_left) { game.mode = G_MAP; game.whole = false; game.cursor = game.target >= 0 ? game.target : 0; sound_play(SND_MOVE); }
         said = 4; passed = 0;
         break; }
     case G_MAP:
+        if (game.whole) {       /* the map of everything: it only moves up and down */
+            game.whole_y = CLAMP(game.whole_y + ny * 220 * dt + (p.d_down - p.d_up) * 60, 0, WHOLE_H - 240);
+            if (p.z || p.b || p.c_left || p.start) { game.whole = false; sound_play(SND_MOVE); }
+            break;
+        }
+        if (p.z) { float x, y; game.whole = true; game_whole(car->x, car->z, &x, &y); game.whole_y = CLAMP(y - 120, 0, WHOLE_H - 240); sound_play(SND_CHECK); break; }
         if (mx || my) { int to = map_move(game.cursor, mx, my); if (to != game.cursor) { game.cursor = to; sound_play(SND_MOVE); } }
         if (p.a) { game.target = game.target == game.cursor ? -1 : game.cursor; sound_play(SND_CHECK); game.mode = G_FREE; }
         else if (p.r) { game.mode = G_STORY; game.page = PAGE_GOALS; sound_play(SND_CHECK); }

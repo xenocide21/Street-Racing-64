@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """One map of the whole game: the city, the raceway, the highway, the hillside and the airport, each joined to the others at the gates that
-lead there. PLACE says where an area lies, on the city's own map; x is east, z is south. `python3 tools/world_map.py out.png [pixels a metre]`"""
+lead there. PLACE says where an area lies, on the city's own map; x is east, z is south. `python3 tools/world_map.py out.png [pixels a metre]` draws the poster,
+with no arguments it makes the picture the game shows (assets/gfx/worldmap.ci4.png, 10 m a pixel; src/ui.c puts the names on it)."""
 import os, re, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -15,9 +16,9 @@ XS = [-400, -285, -140, 0, 120, 255, 380]; ZS = [-340, -225, -110, 20, 145, 250,
 def track():
     s = open(ROOT + "/src/track_line.h").read(); at = [int(v) for v in re.search(r"TRACK_FROM\[\] = \{([^}]*)\}", s)[1].split(",") if v.strip()]; p = np.array([(int(a), int(b)) for a, b in re.findall(r"\{ (-?\d+), (-?\d+) \}", s[s.index("TRACK_LINE["):])], float) / 16
     return [p[a:b] for a, b in zip(at, at[1:])]
-B = (-1010.0, 2070.0, -2210.0, 2180.0)       # what the picture shows
+B = (-1070.0, 2130.0, -2210.0, 2180.0)       # what the picture shows
 
-def draw(S):
+def draw(S, least=0):       # least: no road narrower than this, in metres
     size = int((B[1] - B[0]) * S), int((B[3] - B[2]) * S); T = lambda L: [((x - B[0]) * S, (z - B[2]) * S) for x, z in np.asarray(L, float)]
     im = Image.new("RGB", size, (13, 26, 48)); d = ImageDraw.Draw(im); glow = Image.new("RGB", size); g = ImageDraw.Draw(glow)
     def blob(L, w, c): L = T(L); d.line(L, fill=c, width=int(w * S), joint="curve"); [d.ellipse([x - w * S / 2, y - w * S / 2, x + w * S / 2, y + w * S / 2], fill=c) for x, y in (L[0], L[-1])]
@@ -48,15 +49,20 @@ def draw(S):
     for R in W.ROADS.values(): roads.append((R["line"], R["hw"] * 2, (255, 200, 80)))
     span = ([(214, 154), (214, COAST + 12)], 20, (255, 110, 84)); loop = (np.concatenate([[(LOOP_X, 344), (LOOP_X, LOOP_TOP)], np.stack([LOOP_X + LOOP_R + LOOP_R * np.cos(np.linspace(np.pi, 0, 14)), LOOP_TOP - LOOP_R * np.sin(np.linspace(np.pi, 0, 14))], 1), [(214, 350)]]), 12, (255, 110, 84))
     way = np.array([(380, 82), (640, 82), (900, 60), (RACE[0] - 455, 60)]); roads = [r for r in roads] + link + [loop, span]
+    roads = [(L, max(w, least), c) for L, w, c in roads]
     for L, w, c in roads: blob(L, w + 9, (8, 11, 22))
     for k in range(0, 40): a, b = (np.array([np.interp(q, np.linspace(0, 1, 4), way[:, m]) for m in (0, 1)]) for q in (k / 40, (k + .5) / 40)); blob([a, b], 13, (255, 206, 90))
     for L, w, c in roads: blob(L, w, c); g.line(T(L), fill=tuple(v // 3 for v in c), width=int((w + 14) * S), joint="curve")
-    im = Image.fromarray(np.clip(np.array(im, np.int16) + np.array(glow.filter(ImageFilter.GaussianBlur(9 * S)), np.int16) // 2, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
+    im = Image.fromarray(np.clip(np.array(im, np.int16) + np.array(glow.filter(ImageFilter.GaussianBlur(9 * S)), np.int16) // (99 if least else 2), 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
     P = PLACE["airport"](np.array([(q, -110.0) for q in np.arange(-800, 800, 60)])); [d.line(T([p, p + (30, 0)]), fill=(60, 66, 84), width=max(1, int(3 * S))) for p in P]
     return im, d, T, gate
 
 def label(d, T, x, z, s, size, c, S, face="SairaStencilOne-Regular.ttf"): d.text(T([(x, z)])[0], s, font=ImageFont.truetype(ROOT + "/assets/fonts/" + face, int(size * S)), fill=c, anchor="mm", stroke_width=max(1, int(size * S * .11)), stroke_fill=(6, 8, 18))
-if __name__ == "__main__":
+if __name__ == "__main__" and len(sys.argv) < 2:
+    im = draw(.4, 21)[0]; im = im.resize((im.width // 4, im.height // 4), Image.BOX)
+    C = np.array([(13, 26, 48), (24, 38, 46), (28, 52, 48), (36, 42, 66), (52, 58, 74), (70, 110, 120), (132, 156, 190), (190, 84, 150), (120, 176, 255), (255, 200, 80), (120, 230, 160), (255, 116, 96), (214, 220, 236), (140, 128, 84), (190, 140, 255), (8, 11, 22)])
+    a = np.array(im).astype(int); im = Image.fromarray(C[((a[:, :, None] - C) ** 2).sum(3).argmin(2)].astype(np.uint8)); im.save(ROOT + "/assets/gfx/worldmap.ci4.png"); print(im.size)
+elif __name__ == "__main__":
     S = float(sys.argv[2]) if len(sys.argv) > 2 else .5; Q = S * 2; im, d, T, gate = draw(Q); t = lambda *a: label(d, T, *a[:5], Q)
     small = lambda x, z, s, c=(214, 226, 245), size=38: label(d, T, x, z, s, size, c, Q)
     t(1450, -2060, "STREET RACER 64", 116, (255, 206, 90)); t(1450, -1950, "THE WHOLE MAP", 72, (240, 244, 255))

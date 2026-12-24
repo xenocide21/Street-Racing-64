@@ -42,6 +42,7 @@ typedef struct {
     int prize, bonus, deal, rep, place; bool best; float shown;                /* results; seconds they have been up */
     bool arrow; float aim;      /* the way to go: an angle from the car's nose, left is positive */
     bool saved;                 /* the last save worked */
+    bool whole; float whole_y;          /* the map shows the whole game's world, from this line of its picture on */
     char note[56]; float note_t;        /* news for the player, and how long it stays */
     char next_note[56];         /* follows it */
     int tip; float tip_t;       /* the tip on screen, and how long it stays */
@@ -51,6 +52,8 @@ extern game_t game;
 const char *race_rule(int event);
 bool game_may_enter(int event);         /* enough rep, and of the class and tier */
 int game_sponsor(int k);                /* the event of the k-th sponsor race on offer */
+#define WHOLE_H 439                     /* lines of that picture, 10 m each */
+void game_whole(float x, float z, float *px, float *py);
 int game_won(int first, int n);         /* how many of these events were won */
 void game_arrive(car_t *car);            /* puts the car where one comes into the area */
 void game_go(int area);                 /* at once: for the benchmark, and tests */

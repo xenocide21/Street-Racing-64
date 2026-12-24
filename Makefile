@@ -71,6 +71,7 @@ assets:
 	python3 tools/gen_hills.py
 	python3 tools/gen_highway.py
 	python3 tools/gen_airport.py
+	python3 tools/world_map.py
 	python3 tools/gen_hall.py
 	python3 tools/gen_car.py
 	python3 tools/gen_audio.py

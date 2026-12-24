@@ -117,8 +117,36 @@ static void place_facts(int k, float y)
     hud_text(F_SMALL, style, ALIGN_CENTER, 160, y, b);
 }
 
+/* The whole map, all areas joined at their gates (tools/world_map.py). Its picture is only in memory while it is looked at */
+static sprite_t *whole; static int whole_idle;
+static void whole_map(const car_t *c)
+{
+    static const struct { const char *name; int16_t x, y; uint8_t style; } AREA[] = {
+        { "THE CITY", 107, 178, S_BLUE }, { "SR64 RACEWAY", 262, 178, S_RED }, { "THE HILLSIDE", 52, 366, S_GREEN }, { "THE HIGHWAY", 104, 299, S_GOLD }, { "THE AIRPORT", 256, 20, S_WHITE } };
+    static const struct { const char *name; int16_t x, y; } SPOT[] = { { "SPEEDWAY", 71, 57 }, { "DRAG STRIP", 238, 52 }, { "TERMINAL", 107, 95 }, { "RED BRIDGE", 164, 304 } };
+    const int from[] = { game.set * SET_RACES, game_sponsor(0), HILL_EVENT + game.set * SET_HILLS, HWAY_EVENT + game.set * SET_HWAY, AIR_EVENT + game.set * SET_AIR }, of[] = { SET_RACES, SET_SPONSORS, SET_HILLS, SET_HWAY, SET_AIR };
+    if (!whole) whole = sprite_load("rom:/gfx/worldmap.sprite");
+    whole_idle = 0; const int top = game.whole_y; char b[48];
+    rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_TEX); rdpq_sprite_blit(whole, 0, 0, &(rdpq_blitparms_t){ .t0 = top, .height = 240 });
+    #define SEEN(y) ((y) - top > 6 && (y) - top < 226)
+    for (int k = 0; k < 4; k++) if (SEEN(SPOT[k].y)) hud_text(F_SMALL, S_DIM, ALIGN_CENTER, SPOT[k].x, SPOT[k].y - top, SPOT[k].name);
+    for (int k = 0; k < 5; k++) if (SEEN(AREA[k].y)) {
+        hud_text(F_HEAD, AREA[k].style, ALIGN_CENTER, AREA[k].x, AREA[k].y - top, AREA[k].name);
+        sprintf(b, "WON %d/%d", game_won(from[k], of[k]), of[k]); if (SEEN(AREA[k].y + 10)) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, AREA[k].x, AREA[k].y + 10 - top, b);
+    }
+    float x, y; hud_flat();
+    if (game.online) for (int s = 0; s < NET_MAX_NODES; s++) { const car_t *o = netplay_car(s); if (!o) continue; game_whole(o->x, o->z, &x, &y); hud_box(x - 3, y - top - 3, x + 3, y - top + 3, RGBA32(6, 8, 20, 255)); hud_box(x - 2, y - top - 2, x + 2, y - top + 2, netplay_color(s)); }
+    game_whole(c->x, c->z, &x, &y); y -= top; const float s = game.area == WORLD_HILLS ? -cosf(c->h) : sinf(c->h), k = game.area == WORLD_HILLS ? sinf(c->h) : cosf(c->h);
+    for (int p = 0; p < 2; p++) {       /* an arrow with a dark rim */
+        const float q = p ? 1 : 1.5f; rdpq_set_prim_color(p ? RGBA32(255, 255, 255, 255) : RGBA32(200, 20, 60, 255));
+        rdpq_triangle(&TRIFMT_FILL, (float[]){ x + s * 7 * q, y + k * 7 * q }, (float[]){ x - s * 4 * q + k * 5 * q, y - k * 4 * q - s * 5 * q }, (float[]){ x - s * 4 * q - k * 5 * q, y - k * 4 * q + s * 5 * q });
+    }
+    hud_box(0, 227, 320, 240, RGBA32(6, 8, 20, 200)); hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 236, "STICK: UP AND DOWN    B: BACK TO THIS AREA");
+}
+
 static void map_screen(const car_t *c)
 {
+    if (game.whole) { whole_map(c); return; }
     char b[80]; hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 225));
     /* the part of the picture that has streets in it, 6 px around */
     const bool air = streets.airport, way = streets.highway || air, hills = !streets.nx && !way;
@@ -140,7 +168,7 @@ static void map_screen(const car_t *c)
     if (!way) hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 8, 40, b);
     if (!hills && !way) { sprintf(b, "TIPS %d/%d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 8, 50, b); }
     hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 66, game_tier()); sprintf(b, "WON %d/%d", game_won(game_first(), game_races()), game_races()); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 76, b);
-    hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 231, game.target == game.cursor ? "A: ARROW OFF    R: CAMPAIGN    B: BACK" : "A: SHOW THE WAY    R: CAMPAIGN    B: BACK");
+    hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 231, game.target == game.cursor ? "A: ARROW OFF   Z: WHOLE MAP   R: CAMPAIGN   B: BACK" : "A: SHOW WAY   Z: WHOLE MAP   R: CAMPAIGN   B: BACK");
 }
 
 /* ---------------------------------------------------------------- racing */
@@ -301,6 +329,7 @@ bool ui_draw(const car_t *c, bool paused)
 {
     char b[80], t[24];
     load_icons();
+    if (whole && !(game.mode == G_MAP && game.whole) && ++whole_idle > 6) { sprite_free(whole); whole = NULL; }
     if (paused) return false;
     switch (game.mode) {
     case G_FRONT: front_draw(); return true;
