@@ -47,7 +47,8 @@ static camera_t chase(bool back, float dt)
     int v = view == 2 && back ? 0 : view;                 /* looking back from the bonnet: see it from in front */
     float d = V[v].dist, sp = car.speed;
     /* swing toward where the car is going, not just where it points: a drift shows its side */
-    float want = car.h + (sp > 4 ? car.beta * 0.55f : 0), e = want - cam_h; while (e > 3.14159f) e -= 6.2831853f; while (e < -3.14159f) e += 6.2831853f;
+    float slide = fabsf(car.beta) < 1.5f ? car.beta * fminf(1, fmaxf(0, sp - 3) * .25f) : 0;      /* not when rolling backwards */
+    float want = car.h + slide * 0.55f, e = want - cam_h; while (e > 3.14159f) e -= 6.2831853f; while (e < -3.14159f) e += 6.2831853f;
     cam_h += e * fminf(1, (view == 2 ? 30 : 6.5f) * dt); if (cam_h > 3.14159f) cam_h -= 6.2831853f; if (cam_h < -3.14159f) cam_h += 6.2831853f;
     float h = back ? car.h + 3.14159f : view == 2 ? car.h : cam_h, s = sinf(h), c = cosf(h);
     static float pull; float ax = car.nitro_on ? 1.1f : 0; pull += (ax - pull) * fminf(1, 3 * dt); if (v != 2) d += pull + sp * 0.012f;
@@ -58,14 +59,17 @@ static camera_t chase(bool back, float dt)
         squeeze = fmaxf(0, d - hypotf(cam_x - car.x, cam_z - car.z));       /* no room behind the car: look over it instead */
     }
     lift += (fminf(squeeze * .55f, 2.2f) - lift) * fminf(1, 6 * dt);
+    static float near; near += (fminf(1, squeeze * .4f) - near) * fminf(1, 8 * dt);
+    float ahead = V[v].ahead * (1 - near);                                  /* and keep the car in the picture */
     float f = 1.02f + fminf(sp, 70) * 0.0042f + (car.nitro_on ? .16f : 0); fov += (f - fov) * fminf(1, 5 * dt);
     shake = fminf(1, fmaxf(shake - dt * 3, car.hit * .06f)); float q = shake * .10f + (car.nitro_on ? .012f : 0) + fmaxf(0, sp - 45) * .0004f;
     float jx = ((rand() & 255) / 128.0f - 1) * q, jy = ((rand() & 255) / 128.0f - 1) * q;
-    return (camera_t){ cam_x + jx, V[v].up + lift + car.y + jy, cam_z, car.x + s * V[v].ahead + jx, V[v].look + car.y + jy * 2, car.z + c * V[v].ahead, fov, view == 2 ? 0 : car.roll * -.25f };
+    return (camera_t){ cam_x + jx, V[v].up + lift + car.y + jy, cam_z, car.x + s * ahead + jx, V[v].look + car.y + jy * 2, car.z + c * ahead, fov, view == 2 ? 0 : car.roll * -.25f };
 }
 
 int main(void)
 {
+    kernel_init();                      /* waiting then parks the CPU in the idle thread, which emulators can skip over */
     debug_init_isviewer(); debug_init_usblog();
     assertf(is_memory_expanded(), "This game needs the Expansion Pak");
     dfs_init(DFS_DEFAULT_LOCATION); asset_init_compression(2);

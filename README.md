@@ -56,6 +56,9 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 - Call `t3d_init` before recording any block that contains Tiny3D commands.
 - The RDP's colour sums wrap round above 1.5, so the car's reflection texture stays under half brightness.
 
+- `kernel_init` is there for a reason: waiting then happens in an idle loop that emulators skip, which makes the
+  game about 13% cheaper to emulate.
+
 ## Credits
 
 Fonts: Saira Stencil One and Silkscreen, both under the SIL Open Font License (texts in `assets/fonts`).

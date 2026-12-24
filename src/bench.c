@@ -3,7 +3,7 @@
 #include "city.h"
 
 #define SECONDS 5.0f
-#define SETTLE  0.5f            /* not counted: the jump to a new scene */
+#define SETTLE  (scene == 0 ? 2.5f : 0.5f)     /* not counted: start-up, and the jump to a new scene */
 
 bench_row_t bench_row[BENCH_ROWS];
 static const struct { const char *name; int street, from, dir; bool alongx; float v; } SCENE[BENCH_ROWS] = {

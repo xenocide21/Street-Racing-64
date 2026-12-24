@@ -15,10 +15,10 @@
  */
 
 #define BUFFERS   3
-#define FAR_M     430.0f
+#define FAR_M     370.0f
 #define NEAR_M    0.8f
-#define DETAIL_M  125.0f        /* lamps, trees and signals beyond this are left out */
-#define MIRROR_M  150.0f
+#define DETAIL_M  105.0f        /* lamps, trees and signals beyond this are left out */
+#define MIRROR_M  115.0f
 #define MAX_VIS   140
 #define MAX_CARS  24
 #define MAX_QUADS 400
@@ -205,8 +205,13 @@ static uint32_t rgba(int r, int g, int b, float a) { int i = a * 255; return r <
 
 static void billboard(float x, float y, float z, float w, float h, uint32_t c, int tw)
 {
-    float a = crx * w, b = crz * w;
-    quad((const float[4][3]){ { x - a, y - h, z - b }, { x + a, y - h, z + b }, { x - a, y + h, z - b }, { x + a, y + h, z + b } }, tw, tw, c);
+    /* the busiest quad of all, so it works in whole world units straight away */
+    if (nquad >= MAX_QUADS) return;
+    T3DVertPacked *v = &quads[fb][nquad++ * 2];
+    int X = (x - sx) * UNITS, Y = y * UNITS, Z = (z - sz) * UNITS, a = crx * w * UNITS, b = crz * w * UNITS, e = h * UNITS, t = tw * 32;
+    for (int k = 0; k < 2; k++, e = -e, t = 0) {
+        v[k] = (T3DVertPacked){ .posA = { X - a, Y - e, Z - b }, .rgbaA = c, .stA = { 0, t }, .posB = { X + a, Y - e, Z + b }, .rgbaB = c, .stB = { tw * 32, t } };
+    }
 }
 
 /* ---------------------------------------------------------------- cars */
@@ -423,7 +428,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out */
     float gpu = render_gpu_ms();
     detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
-    const float mirror_m = MIRROR_M * detail, detail_m = DETAIL_M * (0.4f + 0.6f * detail), streak_m = 130 * detail;
+    const float mirror_m = MIRROR_M * detail, detail_m = DETAIL_M * (0.4f + 0.6f * detail), streak_m = MIRROR_M * detail;
     sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
     float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
     cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;
@@ -467,10 +472,11 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         }
 
     /* ---- 2. the mirrored city */
+    static bool mirrored[512]; memset(mirrored, 0, sizeof mirrored);
     memset(nbucket, 0, sizeof nbucket);
     for (int i = 0; i < nvis && vd[i] < mirror_m * mirror_m; i++) {
         const chunk_t *c = &city.p.chunk[vis[i]];
-        if (!in_view(c, true)) continue;
+        if (!(mirrored[vis[i]] = in_view(c, true))) continue;
         t3d_mat4fp_set_pos(&mat_m[fb][vis[i]], (float[]){ (c->org[0] - sx) * UNITS, 0, (c->org[2] - sz) * UNITS });
         for (int k = c->mesh; k < c->mesh + c->nmesh; k++) {
             int m = city.p.mesh[k].mat;
@@ -484,6 +490,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
 
     int q0 = nquad;
     for (int i = 0; i < nvis && vd[i] < streak_m * streak_m; i++) {
+        if (!mirrored[vis[i]]) continue;
         const chunk_t *c = &city.p.chunk[vis[i]];
         for (int k = c->glow; k < c->glow + c->nglow; k++) {
             const glow_t *g = &city.glow[k];

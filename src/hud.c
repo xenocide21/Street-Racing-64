@@ -75,7 +75,7 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
         text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 52, c->drift_end > 0 ? "NICE DRIFT" : "DRIFT");
         sprintf(b, "%d", (int)c->drift_score); text(F_BIG, S_WHITE, ALIGN_CENTER, 160, 76, b);
     }
-    if (i->note && i->note_t > 0) text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 34, i->note);
+    if (i->note && i->note_t > 0 && bench_scene() < 0 && !bench_done()) text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 34, i->note);
     if (i->perf) {
         sprintf(b, "%.1f FPS  CPU %.1f  GRAPHICS %.1f MS", i->fps, i->cpu_ms, i->gpu_ms); text(F_SMALL, S_WHITE, ALIGN_LEFT, 18, 24, b);
         sprintf(b, "CHUNKS %d+%d  MESHES %d  SPRITES %d  DETAIL %d%%", rstats.chunks, rstats.reflected, rstats.meshes, rstats.sprites, (int)(rstats.detail * 100)); text(F_SMALL, S_DIM, ALIGN_LEFT, 18, 34, b);
