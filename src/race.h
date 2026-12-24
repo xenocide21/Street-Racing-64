@@ -58,7 +58,7 @@ typedef struct {
 } racer_t;
 
 /* An online race: who is in it, the same on every console. The players come first, bots fill up the rest. */
-typedef struct { bool on; int players, mine, round; uint8_t veh[RACERS]; char name[RACERS][17]; } race_field_t;
+typedef struct { bool on; int players, mine, round; uint8_t veh[RACERS]; char name[RACERS][17]; carspec_t spec[RACERS]; } race_field_t;
 extern race_field_t race_field;
 extern void (*race_remote)(int k, float dt);
 

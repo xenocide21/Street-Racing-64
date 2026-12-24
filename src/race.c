@@ -310,7 +310,7 @@ void race_begin(int event, car_t *player, const carspec_t *spec)
         int slot = !f->on ? (k ? k - 1 : race.nr - 1) : id >= players ? id - players : bots + (id + f->round) % players;
         const int strip = f->on ? slot : k;
         racer_t *r = &race.r[k]; *r = (racer_t){ .lane = e->type == RT_DRAG ? STRIP[strip] : k ? LANE[k] : 0, .place = slot + 1, .id = id, .human = id < players, .name = k ? e->rival[(id - players) & 3] : "YOU" };
-        if (f->on && k && r->human) { rival_spec[k - 1] = level_spec(r->veh = f->veh[id], 0, 0); r->c = &rival[k - 1]; r->spec = &rival_spec[k - 1]; r->name = f->name[id]; r->lane = 0; }
+        if (f->on && k && r->human) { r->veh = f->veh[id]; rival_spec[k - 1] = f->spec[id]; r->c = &rival[k - 1]; r->spec = &rival_spec[k - 1]; r->name = f->name[id]; r->lane = 0; }
         else if (k) {        /* each rival is good at something */
             rival_spec[k - 1] = rival_level(r->veh = e->veh[id - players], e->tier, e->hard, 0.05f * (id - players - 1)); r->c = &rival[k - 1]; r->spec = &rival_spec[k - 1];
         } else { r->c = player; r->spec = spec; }

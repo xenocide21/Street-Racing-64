@@ -90,13 +90,18 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
         break; }
     case FRONT_SEATS: {
         /* NetCart's own lobby: who is in is settled here, the races in the lobby after it */
-        const int state = net_state(); if (netplay.on) { row = net_is_host() ? 0 : 3; sound_play(SND_GO); return FRONT_ENTER_LOBBY; }
+        const int state = net_state(); if (netplay.on) {
+            if (netplay.mode == NM_NONE) break;            /* a guest hears from the host what it will be */
+            sound_play(SND_GO); if (netplay.mode == NM_CITY) return FRONT_PLAY;
+            row = net_is_host() ? 0 : 3; return FRONT_ENTER_LOBBY;
+        }
         if (netplay_doing()) break;
         if (state != NS_HOSTING && state != NS_LOBBY) { go(FRONT_NET, 0); break; }
         if (p.b) { sound_play(SND_MOVE); netplay_do(NC_LEAVE, 0); break; }
         const unsigned in = net_peers(), ready = net_ready_mask();
         if (state == NS_LOBBY) { if (net_node() >= 0 && !(ready >> net_node() & 1)) netplay_do(NC_READY, 1); }        /* a guest has nothing to decide yet */
-        else if (p.start || p.a) { const bool ok = (in & (in - 1)) && (in & ready) == in; sound_play(ok ? SND_CHECK : SND_NO); if (ok) netplay_do(NC_START, 0); }
+        else if (dy) { row ^= 1; sound_play(SND_MOVE); }
+        else if (p.start || p.a) { const bool ok = (in & (in - 1)) && (in & ready) == in; sound_play(ok ? SND_CHECK : SND_NO); if (ok) { netplay.mode = row ? NM_RACES : NM_CITY; netplay_do(NC_START, 0); } }
         break; }
     case FRONT_LOBBY: {
         int l[NUM_VEHICLES];
@@ -118,7 +123,7 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
             netplay.pick = (netpick_t){ pick.cls, pick.tier, pick.race };
             if (p.start || (p.a && row == 4)) {
                 if (!netplay.host) { netplay.ready ^= 1; sound_play(SND_CHECK); }
-                else if (netplay_all_ready()) netplay_start(front_race()); else sound_play(SND_NO);
+                else if (netplay_all_ready()) netplay_start(front_race(), 15); else sound_play(SND_NO);
             } else if (p.a) { row++; sound_play(SND_MOVE); }
             else if (p.b && !netplay_doing()) { sound_play(SND_CHECK); netplay_do(netplay.host ? NC_END_GAME : NC_LEAVE, 0); }
             break;
@@ -183,17 +188,21 @@ static void players(float x0, float y0, float x1)
 
 static void net_page(void)
 {
-    char b[48]; hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "NETCART");
+    char b[48]; if (game.page == FRONT_NET) hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "NETCART");
     if (game.page == FRONT_SEATS) {
         const unsigned in = net_peers(), ready = net_ready_mask(); const bool host = net_is_host(); int n = 0;
         static net_player_t who[NET_MAX_NODES]; static float seen; if (age - seen > .5f || age < seen) { seen = age; for (int s = 0; s < NET_MAX_NODES; s++) net_player(s, &who[s]); }
         for (int s = 0; s < NET_MAX_NODES; s++) {
-            const bool here = in >> s & 1; const float y = 112 + s * 17; n += here; hud_flat(); hud_box(18, y - 9, 154, y + 5, RGBA32(30, 36, 62, 170)); hud_box(18, y - 9, 20, y + 5, here ? netplay_color(s) : RGBA32(60, 66, 90, 255));
+            const bool here = in >> s & 1; const float y = 88 + s * 16; n += here; hud_flat(); hud_box(18, y - 9, 154, y + 5, RGBA32(30, 36, 62, 170)); hud_box(18, y - 9, 20, y + 5, here ? netplay_color(s) : RGBA32(60, 66, 90, 255));
             snprintf(b, sizeof b, "%s", here && who[s].present ? who[s].name : here ? "..." : "FREE"); for (char *c = b; *c; c++) if (*c == '$' || *c == '^') *c = ' ';
             hud_text(F_SMALL, here ? s == net_node() ? S_GOLD : S_WHITE : S_DIM, ALIGN_LEFT, 26, y, b); if (here && !s) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 150, y, "HOST");
         }
         const bool all = n > 1 && (in & ready) == in;
-        hud_text(F_SMALL, all ? S_GREEN : S_BLUE, ALIGN_LEFT, 22, 190, !host ? "WAITING FOR THE HOST" : all ? "START: LET'S GO" : "WAITING FOR PLAYERS");
+        if (!host) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 160, "WAITING FOR THE HOST");
+        else {
+            line(28, 164, "CAMPAIGN", row == 0); line(28, 184, "QUICK RACES", row == 1);
+            hud_text(F_SMALL, all ? S_GREEN : S_BLUE, ALIGN_LEFT, 22, 203, !all ? "WAITING FOR PLAYERS" : row ? "PICK RACES FROM A MENU" : "EVERYONE IN YOUR CITY");
+        }
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: LEAVE");
     } else {
         const int doing = netplay_doing(); static int found; if (doing != NC_SCAN) found = lobbies(); line(28, 114, "HOST A GAME", row == 0); line(28, 134, "FIND A GAME", row == 1);
@@ -206,7 +215,7 @@ static void net_page(void)
         if (found && (!doing || doing == NC_SCAN)) { } else if (doing == NC_SCAN) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 28, 152, "LOOKING..."); else if (doing) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 28, 202, "ONE MOMENT..."); else if (!found) hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 28, 152, "NO GAMES FOUND YET");
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "A: CHOOSE    B: BACK");
     }
-    if (netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_LEFT, 22, 205, netplay.say);
+    if (netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_LEFT, 22, game.page == FRONT_SEATS ? 150 : 205, netplay.say);
 }
 
 static void lobby(void)
@@ -260,22 +269,23 @@ void front_draw(void)
 }
 
 /* ---------------------------------------------------------------- pause */
-static enum { P_MENU, P_CONTROLS, P_OPTIONS } leaf; static bool set_changed;
-static const char *const PAUSED[2][6] = { { "RESUME", "CONTROLS", "OPTIONS", "BACK TO THE START", "BENCHMARK", "TITLE SCREEN" }, { "RESUME", "BACK ON THE ROUTE", "CONTROLS", "OPTIONS", "LEAVE THE RACE" } };
-static const uint8_t DOES[2][6] = { { PAUSE_RESUME, 100, 101, PAUSE_START, PAUSE_BENCH, PAUSE_TITLE }, { PAUSE_RESUME, PAUSE_ROUTE, 100, 101, PAUSE_LEAVE } };
+static enum { P_MENU, P_CONTROLS, P_OPTIONS } leaf; static bool set_changed; static int stored;       /* 1: saved by hand just now, 2: no chip to save to */
+static const char *const PAUSED[2][7] = { { "RESUME", "SAVE GAME", "CONTROLS", "OPTIONS", "BACK TO THE START", "BENCHMARK", "TITLE SCREEN" }, { "RESUME", "BACK ON THE ROUTE", "CONTROLS", "OPTIONS", "LEAVE THE RACE" } };
+static const uint8_t DOES[2][7] = { { PAUSE_RESUME, 102, 100, 101, PAUSE_START, PAUSE_BENCH, PAUSE_TITLE }, { PAUSE_RESUME, PAUSE_ROUTE, 100, 101, PAUSE_LEAVE } };
 
-void pause_open(void) { leaf = P_MENU; row = 0; set_changed = false; }
+void pause_open(void) { leaf = P_MENU; row = 0; set_changed = false; stored = 0; }
 
 pause_does_t pause_step(joypad_buttons_t p, int dx, int dy, bool racing)
 {
     if (p.start) { if (set_changed) save_store(); return PAUSE_RESUME; }
     if (leaf == P_CONTROLS) { if (p.a || p.b) { leaf = P_MENU; sound_play(SND_MOVE); } return PAUSE_STAY; }
     if (leaf == P_OPTIONS) { set_changed |= step_options(dx, dy); if (p.a || p.b) { leaf = P_MENU; row = 0; sound_play(SND_MOVE); } return PAUSE_STAY; }
-    if (dy) { row = turn(row, dy, racing ? 5 : 6); sound_play(SND_MOVE); }
+    if (dy) { row = turn(row, dy, racing ? 5 : 7); stored = 0; sound_play(SND_MOVE); }
     if (!p.a && !p.b) return PAUSE_STAY;
-    int d = p.b ? PAUSE_RESUME : DOES[racing][row]; sound_play(SND_CHECK);
+    int d = p.b ? PAUSE_RESUME : DOES[racing][row]; if (d != 102) sound_play(SND_CHECK);
+    if (d == 102) { game.saved = save_store(); stored = game.saved ? 1 : 2; set_changed = false; sound_play(game.saved ? SND_WIN : SND_NO); return PAUSE_STAY; }
     if (d >= 100) { leaf = d == 100 ? P_CONTROLS : P_OPTIONS; row = 0; return PAUSE_STAY; }
-    if (set_changed) save_store();
+    if (set_changed || d == PAUSE_TITLE) game.saved = save_store();
     return d;
 }
 
@@ -290,5 +300,6 @@ void pause_draw(bool racing)
         return;
     }
     if (leaf == P_OPTIONS) { options(60, 284, 92); return; }
-    for (int k = 0; k < (racing ? 5 : 6); k++) line(64, 88 + k * 20, PAUSED[racing][k], k == row);
+    for (int k = 0; k < (racing ? 5 : 7); k++) line(64, racing ? 88 + k * 20 : 84 + k * 17, PAUSED[racing][k], k == row);
+    if (stored) hud_text(F_SMALL, stored == 1 ? S_GOLD : S_RED, ALIGN_RIGHT, 298, 100, stored == 1 ? "GAME SAVED" : "NO SAVE CHIP");
 }

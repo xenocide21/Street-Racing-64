@@ -286,12 +286,12 @@ bool cine_frame(float dt)
     const float t = now - s->from; clock_ += dt;
 
     /* ---- the vehicles, in the same small steps as in the game */
-    static float others[MAX_TRAFFIC][2]; int nother = 0; car_t *who[ACTORS]; const carspec_t *what[ACTORS]; int nwho = 0;
+    static float others[MAX_TRAFFIC][2]; int nother = 0; meet_t who[ACTORS]; int nwho = 0;
     if (s->kind == RACED) {
         race_autopilot(&act[0].in); act[0].in.nitro |= s->hud && clock_ > 1 && fmodf(clock_, 7) < 2.4f && act[0].c.nitro > .1f && fabsf(act[0].in.steer) < .3f;
         for (acc += dt; acc >= 1 / 120.0f; acc -= 1 / 120.0f) { ground_t g = city_surface(act[0].c.x, act[0].c.z); car_step(&act[0].c, &act[0].spec, &act[0].in, 1, &g, city_collide, 1 / 120.0f); }
         traffic_positions(others, &nother); race_step(dt, (const float (*)[2])others, nother);
-        for (int q = 0; q < race.nr; q++) { who[nwho] = race.r[q].c; what[nwho++] = race.r[q].spec; }
+        for (int q = 0; q < race.nr; q++) { who[nwho] = (meet_t){ race.r[q].c, race.r[q].spec, true, !nwho }; nwho++; }
     } else {
         for (acc += dt; acc >= 1 / 120.0f; acc -= 1 / 120.0f) {
             const float at = t - acc;
@@ -308,10 +308,10 @@ bool cine_frame(float dt)
                 act[q].in.brake = cue(a, BRAKE, t) != NULL; c->roll = .006f * sinf(now * 57 + q) * (.4f + c->rpm / 6000); c->pitch = .003f * sinf(now * 49 + q * 2) * (.4f + c->rpm / 6000); if (cue(a, BURNOUT, t)) c->spin_r = fmodf(c->spin_r + 70 * dt, 2 * PI);
             }
             if (a->does == ROLLS) { c->speed = fminf(a->top, c->speed + 2.6f * dt); c->x += sinf(c->h) * c->speed * dt; c->z += cosf(c->h) * c->speed * dt; c->spin_f = c->spin_r = fmodf(c->spin_f + c->speed * dt / .31f, 2 * PI); c->rpm = 2200 + c->speed * 260; }
-            if (!cue(a, WAIT, t)) effects(q, a, t, dt); who[nwho] = c; what[nwho++] = &act[q].spec;
+            if (!cue(a, WAIT, t)) effects(q, a, t, dt); who[nwho] = (meet_t){ c, &act[q].spec, true, !nwho }; nwho++;
         }
     }
-    if (nwho) traffic_step(who, what, nwho, dt);
+    if (nwho) traffic_step(who, nwho, nwho > 1, dt);
     fx_step(dt);
 
     /* ---- the camera, and the picture */

@@ -23,6 +23,7 @@ typedef struct {
     int places;                 /* how many there are now */
     int page;                   /* of the campaign, see campaign.h; or of the menus, see front.h */
     bool online;                /* with others, over NetCart: always from its lobby */
+    bool joined, friendly;      /* the race is with other players; and for nothing but the win */
     bool quick;                 /* Quickplay: races from the lobby, for nothing but the win */
     int near;                   /* the place the player is at, or -1 */
     int target;                 /* where the arrow points, or -1 */
@@ -57,6 +58,8 @@ void game_leave_race(void);
 int game_race_holos(holo_t *h);     /* the race under way: what stands on its route. Room for 40 */
 void game_race_aim(const car_t *car, float dt);     /* and turns the arrow */
 void game_title(void);          /* back to the title screen */
+bool game_together(void);       /* in a city shared with other players */
+int game_suits(int race_type);  /* the profile that AUTO picks for it */
 bool game_cut_off(void);        /* the session has ended under a race or the lobby */
 void game_front(int page);      /* there at once, the screen still black */
 int game_perf(void);            /* the vehicle's performance score */

@@ -94,10 +94,14 @@ static void rewards(void)
 }
 
 /* the player's vehicle, set up for this kind of race; or for the street, when type is -1 */
-static void set_up(int type)
+int game_suits(int type)
 {
     static const uint8_t SUITS[NUM_RACE_TYPES] = { P_SPRINT, P_CIRCUIT, P_DRAG, P_DRIFT, P_SPRINT };
-    const int suits = type < 0 ? P_STREET : SUITS[type]; game.spec = tuned_spec(me.cur, &me.ride[me.cur], suits); game.psi = ride_psi(me.cur, &me.ride[me.cur], suits);
+    return type < 0 ? P_STREET : SUITS[type];
+}
+static void set_up(int type)
+{
+    const int suits = game_suits(type); game.spec = tuned_spec(me.cur, &me.ride[me.cur], suits); game.psi = ride_psi(me.cur, &me.ride[me.cur], suits);
 }
 
 void game_changed(void)
@@ -154,7 +158,14 @@ void game_init(void)
 }
 
 void game_front(int page) { game.mode = G_FRONT; game.page = page; game.fade = 1; }
-void game_title(void) { then(DO_TITLE); }
+void game_title(void)
+{
+    /* the host closes the city for everyone, and all are back in NetCart's lobby; a guest just leaves */
+    if (game_together() && netplay.on && netplay.host) { netplay_do(NC_END_GAME, 0); return; }
+    if (game_together()) { netplay_do(NC_LEAVE, 0); game.online = false; }
+    then(DO_TITLE);
+}
+bool game_together(void) { return game.online && !game.quick; }
 
 bool game_drives(void) { return game.mode == G_FREE || (game.mode == G_RACE && race.state == RACE_ON); }
 bool game_cut_off(void) { return game.online && !netplay.on; }
@@ -170,7 +181,8 @@ static void finish_race(void)
 #endif
     const racer_t *p = &race.r[0]; int id = race.event; const event_t *e = &EVENTS[id]; bool drift = e->type == RT_DRIFT;
     game.mode = G_RESULTS; game.shown = 0; game.place = p->place; game.best = false; game.bonus = game.deal = 0;
-    if (game.quick) { sound_play(p->place == 1 ? SND_WIN : SND_LOSE); return; }
+    game.friendly = game.joined && !game.quick && !netplay.paid; if (game.friendly) game.prize = game.rep = 0;
+    if (game.quick || game.friendly) { sound_play(p->place == 1 ? SND_WIN : SND_LOSE); return; }
     const bool duel = id == DUEL || id == BOSS; float share = duel ? p->place == 1 : SHARE[p->place - 1], mark = drift ? race.score : p->finish;
     game.prize = e->prize * share; game.rep = e->rep * share * (1 + score_looks(&me.ride[me.cur]) / 200.0f) + .5f;
     if (!duel) {
@@ -195,21 +207,25 @@ static void act(car_t *car)
     switch (wait_for) {
     case DO_RACE: {
         int world = EVENTS[race_event].layout ? WORLD_TRACK : WORLD_CITY; if (world != world_now) render_world(world);
-        set_up(EVENTS[race_event].type); if (!game.online) race_field.on = false; race_begin(race_event, car, &game.spec); if (game.online) netplay_in_race(true);
+        set_up(EVENTS[race_event].type); if (!game.joined) netplay_in_race(false); race_begin(race_event, car, &game.spec); if (game.joined) netplay_in_race(true);
 #ifdef SKIP
         race_skip(SKIP);
 #endif
         int t = EVENTS[race_event].type; traffic_rival(-1, NULL);
-        traffic_init(game.online || t == RT_DRAG || world == WORLD_TRACK ? 0 : t == RT_DRIFT ? 3 : RACE_TRAFFIC, 70); game.mode = G_RACE; game.near = game.target = -1; game.duel = false; break; }
+        if (game_together() && world == WORLD_CITY) traffic_hide(t == RT_DRAG);       /* the others are still out there: the traffic stays, but a drag strip is clear */
+        else traffic_init(game.online || t == RT_DRAG || world == WORLD_TRACK ? 0 : t == RT_DRIFT ? 3 : RACE_TRAFFIC, 70);
+        game.mode = G_RACE; game.near = game.target = -1; game.duel = false; break; }
     case DO_SHOP: { const place_t *p = &places[game.near]; place_car(car, p->x, p->z, p->h); game.mode = G_SHOP; shop_open(p->shop); if (game.target == game.near) game.target = -1; break; }
     case DO_RACEWAY: game.mode = G_RACEWAY; if (game.target == RACEWAY) game.target = -1; break;
     case DO_HOME: render_world(WORLD_HALL); home_open(); game.mode = G_HOME; if (game.target == HOME) game.target = -1; break;
-    case DO_LEAVE_HOME: { const place_t *p = &places[HOME]; render_world(WORLD_CITY); place_car(car, p->x, p->z, p->h); set_up(-1); new_rival(car); traffic_init(TRAFFIC, 50); game.mode = G_FREE; break; }
+    case DO_LEAVE_HOME: { const place_t *p = &places[HOME]; render_world(WORLD_CITY); place_car(car, p->x, p->z, p->h); set_up(-1); new_rival(car); traffic_init(game_together() ? 1 : TRAFFIC, 50); game.mode = G_FREE; break; }
     case DO_LEAVE_SHOP: game.mode = G_FREE; new_rival(car); break;
     case DO_CITY: {
+        const bool same = game_together() && world_now == WORLD_CITY; netplay_in_race(false); game.joined = game.friendly = false;
         if (world_now == WORLD_TRACK) { render_world(WORLD_CITY); place_car(car, places[RACEWAY].x, places[RACEWAY].z, places[RACEWAY].h); }
         const bool lost_boss = game.mode == G_RESULTS && race.event == BOSS && !beaten && !campaign_won();
-        set_up(-1); race_quit(); gather_boss(); new_rival(car); traffic_init(TRAFFIC, 50); game.mode = G_FREE;
+        set_up(-1); race_quit(); gather_boss(); new_rival(car); if (same) traffic_hide(false); else traffic_init(game_together() ? 1 : TRAFFIC, 50);
+        game.mode = G_FREE;
         if (beaten) { beaten = false; game.mode = G_STORY; game.page = PAGE_OUTRO; }
         int owned = 0; for (int k = 0; k < NUM_PARTS; k++) owned += me.ride[me.cur].part[k];
         if (!owned && game.target < 0 && shop_can_afford_something()) game.target = SHOP_PLACE + SHOP_PERF;      /* first money: here is where to spend it */
@@ -217,13 +233,20 @@ static void act(car_t *car)
         break; }
     case DO_PLAY: case DO_NEW:
         if (wait_for == DO_NEW) save_new();
-        begin(); front_place(car); traffic_init(TRAFFIC, 22);
+        begin(); front_place(car); game.online = netplay.on && netplay.mode == NM_CITY; if (game.online) place_car(car, car->x, car->z + 7 * netplay.seat, car->h);      /* one behind the other */
+#ifdef CITY_AT          /* for tests: a shared city begins at this place */
+        if (game.online) place_car(car, places[CITY_AT].x + 3 * netplay.seat, places[CITY_AT].z, places[CITY_AT].h);
+#endif
+#ifdef GUESTS_RIDE      /* and the guests come in another vehicle */
+        if (game.online && !netplay.host) { me.ride[GUESTS_RIDE].own = 1; me.cur = GUESTS_RIDE; game_changed(); }
+#endif
+        traffic_init(game.online ? 1 : TRAFFIC, 22);          /* shared traffic comes by itself */
         if (campaign_intro_due()) { game.mode = G_STORY; game.page = PAGE_INTRO; }
         break;
     case DO_TITLE: case DO_LOBBY: case DO_NET: {
         const bool lobby = wait_for == DO_LOBBY, net = wait_for == DO_NET, back = game.mode == G_FRONT; race_quit(); netplay_in_race(false); if (world_now != WORLD_CITY) render_world(WORLD_CITY);
         save_quick(lobby); if (lobby != game.quick) { begin(); game.quick = lobby; }
-        game.online = lobby && netplay.on; front_lobby();
+        game.online = lobby && netplay.on; game.joined = false; front_lobby();
         traffic_rival(-1, NULL); front_place(car); traffic_init(TRAFFIC, 40); game.near = game.target = -1; game.duel = false; game_front(lobby ? FRONT_LOBBY : net ? FRONT_NET : back ? FRONT_MENU : FRONT_TITLE);
         break; }
     default: break;
@@ -281,7 +304,11 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     else if (game.next_note[0] && game.mode == G_FREE && game.near < 0) { strcpy(game.note, game.next_note); game.next_note[0] = 0; game.note_t = 5; }
     else if (game.tip_t > 0 && game.mode == G_FREE && game.near < 0 && !game.duel) game.tip_t -= dt;       /* it waits while something else is in its place */
 
-    if (game_cut_off() && wait_for != DO_NET) then(DO_NET);
+    if (game_cut_off() && wait_for != DO_NET) {
+        /* in the city a player whose link is gone just drives on alone */
+        if (game.quick || net_linked()) then(DO_NET); else { game.online = false; strcpy(game.note, "CONNECTION LOST. YOU DRIVE ON ALONE"); game.note_t = 6; }
+    }
+    if (game_together() && !fading && netplay_begins(&race_event)) { game.joined = true; sound_play(SND_CHECK); then(DO_RACE); }
     static int said; static int passed;
     switch (game.mode) {
     case G_FREE: {
@@ -292,10 +319,23 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
 #ifdef DUEL_ANYWHERE
         game.duel = game.near < 0;
 #endif
+        if (game_together()) {
+            if (netplay.asked.on) {         /* somebody wants company */
+                game.duel = false; if (!netplay.asked.yes && (p.c_right || p.c_left)) { netplay_answer(p.c_right); sound_play(p.c_right ? SND_CHECK : SND_MOVE); }
+                if (game.near < 0 || !netplay.asked.yes) p.c_right = p.c_left = 0;
+            } else if (netplay.asking.on) {
+                typeof(netplay.asking) *q = &netplay.asking; const bool all = ((q->yes | q->no) & q->with) == q->with;
+                if (p.c_left || game.near < 0) { q->on = false; sound_play(SND_MOVE); }
+                else if (p.c_right || all || q->left <= 0) { q->on = false; race_event = q->event; if (q->yes) netplay_start(q->event, q->yes); else { sound_play(SND_CHECK); then(DO_RACE); } }
+                p.c_right = p.c_left = 0;
+            }
+        }
+        const unsigned beside = game.near >= 0 ? netplay_beside(car) : 0;
         if (game.near >= 0 && p.c_right) {
             int e = places[game.near].event;
             if (e < 0) { sound_play(SND_CHECK); then(game.near == RACEWAY ? DO_RACEWAY : game.near == HOME ? DO_HOME : DO_SHOP); }
             else if (!game_may_enter(e)) sound_play(SND_NO);
+            else if (beside && e != BOSS) { sound_play(SND_CHECK); netplay_ask(e, beside); }
             else { sound_play(SND_CHECK); race_event = e; then(DO_RACE); }
         }
         else if (game.duel && p.c_right) { sound_play(SND_CHECK); race_duel(car, my_class(), my_tier(), rep_level(), duel_seed); campaign_duel(duel_seed); race_event = DUEL; then(DO_RACE); }
@@ -319,7 +359,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         if (my) { int to = game.pick + my; if (to >= 0 && to < SET_SPONSORS) { game.pick = to; sound_play(SND_MOVE); } }
         if (p.b || p.start) { sound_play(SND_MOVE); game.mode = G_FREE; }
         else if (p.r) { bool ok = campaign_sign(game_sponsor(game.pick)); sound_play(ok ? SND_CHECK : SND_NO); if (ok) game.saved = save_store(); }
-        else if (p.a) { if (!game_may_enter(game_sponsor(game.pick))) sound_play(SND_NO); else { sound_play(SND_CHECK); race_event = game_sponsor(game.pick); then(DO_RACE); } }
+        else if (p.a) { if (!game_may_enter(game_sponsor(game.pick))) sound_play(SND_NO); else if (netplay_beside(car)) { sound_play(SND_CHECK); netplay_ask(game_sponsor(game.pick), netplay_beside(car)); game.mode = G_FREE; } else { sound_play(SND_CHECK); race_event = game_sponsor(game.pick); then(DO_RACE); } }
         break;
     case G_FRONT:
         front_place(car);
@@ -332,7 +372,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         default: break;
         }
         if (game.quick && !fading) { me.cur = front_vehicle(); if (game.online) me.ride[me.cur].paint = netplay_paint(netplay.seat); }
-        if (game.online && !fading) { netplay.veh = me.cur; if (netplay_begins(&race_event)) { me.cur = race_field.veh[race_field.mine]; me.ride[me.cur].paint = netplay_paint(netplay.seat); sound_play(SND_GO); then(DO_RACE); } }
+        if (game.online && !fading) { netplay.veh = me.cur; if (netplay_begins(&race_event)) { game.joined = true; me.cur = race_field.veh[race_field.mine]; me.ride[me.cur].paint = netplay_paint(netplay.seat); sound_play(SND_GO); then(DO_RACE); } }
         break;
     case G_HOME: if (home_step(p, mx, my, dt)) then(DO_LEAVE_HOME); break;
     case G_SHOP: if (shop_step(p, nitrous, mx, my, dt)) then(DO_LEAVE_SHOP); break;
@@ -341,12 +381,12 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         else if (said) { said = 0; sound_play(SND_GO); }
         if (race.passed > passed && race.passed < race.ncheck) sound_play(SND_CHECK);
         passed = race.passed;
-        if (race.state == RACE_DONE) finish_race();
+        if (race.state == RACE_DONE && (!game.joined || race.clock > race.r[0].finish + .5f)) finish_race();         /* the others' news may be on its way */
         break;
     case G_RESULTS:
-        game.shown += dt; said = 4; passed = 0; if (game.online) game.place = race.r[0].place;      /* news of who was first can come late */
+        game.shown += dt; said = 4; passed = 0; if (game.quick || game.friendly) game.place = race.r[0].place;      /* news of who was first can come late */
         if (game.shown > 1 && p.a) game_leave_race();
-        else if (game.shown > 1 && p.b && !game.online && race.event != DUEL && !beaten) { race_event = race.event; then(DO_RACE); }
+        else if (game.shown > 1 && p.b && !game.joined && race.event != DUEL && !beaten) { race_event = race.event; then(DO_RACE); }
         break;
     }
 

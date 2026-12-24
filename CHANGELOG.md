@@ -3,7 +3,21 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.14.0 (2026-12-24): racing together
+## 0.15.0 (2026-12-24): the campaign together, and SAVE GAME
+
+- NetCart campaign: the host picks CAMPAIGN on the players' page, and everyone drives in the host's city, each from their own save:
+  own vehicles, money, rep, chapter, garage and shops
+- You see each other everywhere in the city, with names over the cars and markers on the maps, in the same traffic
+- Meet at a race marker or at the raceway, and C RIGHT asks the others there to race. They join or say no; bots fill the grid
+- If everybody's vehicle is of the race's class and tier, it is for money and rep, and each player is paid into their own save. Any
+  other mix can still race: that is a FRIENDLY RACE, for fun only
+- Stories, rivals and bosses stay your own. Nobody's pause stops the others; in a menu your car rolls to a stop
+- If the host leaves or the connection drops, you drive on alone and keep everything
+- SAVE GAME in the pause menu. The game still saves by itself after races, purchases, finds and deals, and now also when you go to
+  the title screen
+- All players need this version
+
+## 0.14.0 (2026-12-24, 72e83a2): racing together
 
 - With a NetCart plugged in, the title menu has NETCART: host a game or find one, up to four players
 - The host picks the race, everyone picks a stock vehicle in a colour of their own, and bots take the empty places
