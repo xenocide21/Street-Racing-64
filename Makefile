@@ -10,6 +10,9 @@ include $(N64_INST)/include/t3d.mk
 
 N64_CFLAGS += -std=gnu2x -O2 -Isrc -Wno-error
 N64_CFLAGS += $(DEFS)
+ifneq ($(BENCH),)
+  N64_CFLAGS += -DAUTOBENCH
+endif
 ifneq ($(TRAFFIC),)
   N64_CFLAGS += -DTRAFFIC=$(TRAFFIC)
 endif

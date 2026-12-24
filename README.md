@@ -31,6 +31,8 @@ itself; the frame counter (L) shows by how much.
 The reference emulator runs the real RSP code but does not time how long the RDP takes to fill pixels, so its
 graphics times are lower than a console's.
 
+`make clean && make BENCH=1` builds a ROM that starts with the benchmark; one is in `builds/`.
+
 ## Building
 
 1. libdragon: github.com/xenocide21/libdragon, branch `preview`, installed at `$N64_INST`

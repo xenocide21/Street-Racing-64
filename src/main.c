@@ -78,6 +78,9 @@ int main(void)
 
     static drawcar_t cars[1 + MAX_TRAFFIC];
     hudinfo_t hi = { .note = "PRESS START FOR CONTROLS", .note_t = 5 };
+#ifdef AUTOBENCH
+    bench_start();                      /* make BENCH=1: goes straight into the benchmark */
+#endif
     float acc = 0, time = 0, blur = 0; uint32_t prev = get_ticks_us();
     for (;;) {
         uint32_t now = get_ticks_us(); float dt = fminf((now - prev) * 1e-6f, 0.1f); prev = now;
