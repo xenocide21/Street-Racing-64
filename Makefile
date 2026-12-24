@@ -23,20 +23,21 @@ gfxname = $(firstword $(subst ., ,$(basename $(notdir $(1)))))
 SPRITES := $(foreach f,$(GFX),filesystem/gfx/$(call gfxname,$(f)).sprite)
 SOUNDS := $(patsubst assets/audio/%.wav,filesystem/audio/%.wav64,$(wildcard assets/audio/*.wav))
 FONTS := filesystem/fonts/small.font64 filesystem/fonts/big.font64 filesystem/fonts/head.font64
-ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/track.bin filesystem/hall.bin filesystem/cars.bin filesystem/engines.bin
+ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/track.bin filesystem/hills.bin filesystem/hall.bin filesystem/cars.bin filesystem/engines.bin
 
 all: $(ROMNAME).z64
 	python3 tools/netcart_tag.py $(ROMNAME).z64 "STREET RACER 64"
 .PHONY: all clean assets
 
 # name.format.png: the format is part of the file name; road textures get mipmaps so they don't shimmer
+PLAINMAPS := map trackmap hillmap
 MIPS := road4 road2 asph walk grass xwalk bays track
 define sprite_rule
 filesystem/gfx/$(call gfxname,$(1)).sprite: $(1)
 	@mkdir -p filesystem/gfx $(BUILD_DIR)/gfx
 	@echo "    [SPRITE] $$@"
 	@cp $$< $(BUILD_DIR)/gfx/$(call gfxname,$(1)).png
-	@$(N64_MKSPRITE) -f $$(shell echo $(word 2,$(subst ., ,$(notdir $(1)))) | tr a-z A-Z) $(if $(filter $(call gfxname,$(1)),$(MIPS)),-m BOX) -o filesystem/gfx $(BUILD_DIR)/gfx/$(call gfxname,$(1)).png
+	@$(N64_MKSPRITE) -f $$(shell echo $(word 2,$(subst ., ,$(notdir $(1)))) | tr a-z A-Z) $(if $(filter $(call gfxname,$(1)),$(MIPS)),-m BOX) $(if $(filter $(call gfxname,$(1)),$(PLAINMAPS)),-c 0) -o filesystem/gfx $(BUILD_DIR)/gfx/$(call gfxname,$(1)).png
 endef
 $(foreach f,$(GFX),$(eval $(call sprite_rule,$(f))))
 
@@ -55,8 +56,9 @@ filesystem/fonts/big.font64: assets/fonts/SairaStencilOne-Regular.ttf
 	@mkdir -p $(dir $@) $(BUILD_DIR)/b; $(N64_MKFONT) --outline 1 -s 21 -o $(BUILD_DIR)/b $< && mv $(BUILD_DIR)/b/SairaStencilOne-Regular.font64 $@
 filesystem/fonts/head.font64: assets/fonts/SairaStencilOne-Regular.ttf
 	@mkdir -p $(dir $@) $(BUILD_DIR)/h; $(N64_MKFONT) --outline 1 -s 13 -o $(BUILD_DIR)/h $< && mv $(BUILD_DIR)/h/SairaStencilOne-Regular.font64 $@
-# read piece by piece, so not compressed
-filesystem/engines.bin: assets/data/engines.bin
+# not compressed: the engines are read piece by piece, and the worlds go straight to their place in memory
+PLAIN := $(patsubst %,filesystem/%.bin,engines city track hills hall)
+$(PLAIN): filesystem/%.bin: assets/data/%.bin
 	@mkdir -p filesystem; echo "    [DATA] $@"; cp $< $@
 filesystem/%.bin: assets/data/%.bin
 	@mkdir -p filesystem; echo "    [DATA] $@"; $(N64_BINDIR)/mkasset -c 2 -o filesystem $<
@@ -66,6 +68,7 @@ assets:
 	python3 tools/gen_tex.py
 	python3 tools/gen_city.py
 	python3 tools/gen_track.py
+	python3 tools/gen_hills.py
 	python3 tools/gen_hall.py
 	python3 tools/gen_car.py
 	python3 tools/gen_audio.py

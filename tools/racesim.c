@@ -1,5 +1,5 @@
 /* Runs whole races on a PC, with a rival's brain in the player's seat, and prints how they go.
- *   cc -O2 -Isrc tools/racesim.c src/race.c src/streets.c src/track.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin */
+ *   cc -O2 -Isrc tools/racesim.c src/race.c src/streets.c src/track.c src/hills.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin assets/data/hills.bin */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +20,7 @@ static streets_t load(const char *name)
     file = malloc(4 << 20); if (!fread(file, 1, 4 << 20, f)) exit(1); fclose(f);
     for (int k = 0; k < 40; k++) head[k] = u32(k * 4);
     const uint32_t *h = head, *off = head + 24;
-    s->nrect = h[10]; s->ncirc = h[11]; s->qw = h[12]; s->qh = h[13]; s->gw = h[14]; s->gh = h[15]; s->nx = h[16]; s->nz = h[17]; s->hw = h[18]; s->hh = h[19]; s->ww = h[20]; s->wh = h[21];
+    s->nrect = h[10]; s->ncirc = h[11]; s->qw = h[12]; s->qh = h[13]; s->gw = h[14]; s->gh = h[15]; s->nx = h[16]; s->nz = h[17]; s->hw = h[18]; s->hh = h[19]; s->ww = h[20]; s->wh = h[21]; s->fine = STREETS_FINE(h);
     memcpy(&s->x0, &h[22], 4); memcpy(&s->z0, &h[23], 4);
     s->rect = floats(off[7], s->nrect * 4); s->circ = floats(off[8], s->ncirc * 3); s->qstart = shorts(off[9], s->qw * s->qh + 1);
     s->qlist = shorts(off[10], s->qstart[s->qw * s->qh]); s->raised = file + off[11]; s->xs = floats(off[12], s->nx + s->nz); s->zs = s->xs + s->nx;
@@ -31,17 +31,17 @@ static streets_t load(const char *name)
 /* which: a vehicle, or -1 for every one that can be in the race's tier; from, to: events. Each is driven with the parts of level 0 to 3 that keep it in the tier. */
 int main(int argc, char **argv)
 {
-    const streets_t city = load(argv[1]), track = load(argv[2]);
-    int which = argc > 3 ? atoi(argv[3]) : -1, from = argc > 4 ? atoi(argv[4]) : 0, to = argc > 5 ? atoi(argv[5]) : NUM_EVENTS - 1; bool wheres = getenv("WHERE") != NULL;
+    const streets_t city = load(argv[1]), track = load(argv[2]), hills = load(argv[3]);
+    int which = argc > 4 ? atoi(argv[4]) : -1, from = argc > 5 ? atoi(argv[5]) : 0, to = argc > 6 ? atoi(argv[6]) : NUM_EVENTS - 1; bool wheres = getenv("WHERE") != NULL;
     if (getenv("CHAPTER")) race_boss(atoi(getenv("CHAPTER")), atoi(getenv("CLS")), atoi(getenv("TIER")), false);        /* that boss is event 113 */
     static const int SUITS[NUM_RACE_TYPES] = { P_SPRINT, P_CIRCUIT, P_DRAG, P_DRIFT, P_SPRINT };
     for (int e = from; e <= to; e++) for (int v = 0, first = 1; v < NUM_VEHICLES && e != DUEL && EVENTS[e].cls; v++) for (int up = 0; up <= 3; up++) {
         const event_t *ev = &EVENTS[e]; if ((which >= 0 && v != which) || vehicle_class(v) != ev->cls) continue;
         ride_t ride = { .own = 1 }; for (int k = 0; k < NUM_PARTS; k++) ride.part[k] = up;
         if (ride_tier(v, &ride) != ev->tier) continue;
-        streets = ev->layout ? track : city; static car_t me; carspec_t spec = tuned_spec(v, &ride, SUITS[ev->type]);
+        streets = (const streets_t[]){ city, track, hills }[race_venue(e)]; static car_t me; carspec_t spec = tuned_spec(v, &ride, SUITS[ev->type]);
         race_begin(e, &me, &spec); int hits[RACERS] = { 0 }, backs[RACERS] = { 0 }; float worst[RACERS] = { 0 }, top[RACERS] = { 0 }, was[RACERS] = { 0 }; const float dt = 1 / 30.0f;
-        for (float t = 0; t < 400; t += dt) {
+        for (float t = 0; t < 600; t += dt) {
             race_step(dt, NULL, 0); carinput_t in = { 0 }; race_autopilot(&in);
             if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { ground_t g = city_surface(me.x, me.z); car_step(&me, &spec, &in, city_ground(me.x, me.z) == 2 ? .74f : 1, &g, city_collide, dt / 4); }
             bool all = true;

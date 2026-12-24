@@ -116,7 +116,7 @@ def write(W, path):
     sec.append(pk.batch_bytes()); sec.append(bytes(pk.verts)); sec.append(pk.idx_bytes())
     sec.append(b"".join(struct.pack(">4f3BB", x, y, z, s, *c, k) for x, y, z, c, s, k in glow_rec))
     sec.append(bits.astype(">u4").tobytes()); sec.append(b"".join(struct.pack(">4f", *r) for r in rects)); sec.append(b"".join(struct.pack(">3f", *c) for c in circles))
-    sec.append(struct.pack(">%dH" % len(start), *start)); sec.append(struct.pack(">%dH" % len(flat), *flat)); sec.append(raised.tobytes())
+    sec.append(struct.pack(">%dH" % len(start), *start)); sec.append(struct.pack(">%dH" % len(flat), *flat)); sec.append(raised.tobytes() if W.wall is None else np.packbits(raised > 0).tobytes())        # with a wall there is only road and grass: a bit each
     sec.append(struct.pack(">%df" % (len(W.xs) + len(W.zs)), *W.xs, *W.zs)); sec.append(hs.tobytes()); sec.append(wall)
     head = [0x53523144, NC, len(mesh_rec), len(pk.batches), len(pk.verts) // 32, len(pk.idx), len(glow_rec), W.CW, CH_, NW, len(rects), len(circles), QW, QH, GW, GH, len(W.xs), len(W.zs), HW, HH, WW, WH]
     off = 4 * (len(head) + 2 + len(sec)); off = (off + 15) & ~15; offs = []; body = b""

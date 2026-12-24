@@ -5,7 +5,7 @@
 
 /* Two copies, written in turn: if the power goes during one, the other still loads. */
 #define MAGIC 0x53523634
-#define SAVE_VERSION 4
+#define SAVE_VERSION 5
 #define SLOT(k) (4096 + (k) * 4096)
 #define OLD_SLOT(k) ((k) * 512)         /* where versions 1 and 2 were */
 
@@ -29,6 +29,12 @@ typedef struct {
     uint32_t magic; uint16_t version, size; uint32_t turn; int32_t cash, rep; uint16_t races, wins; uint8_t cur, radio; uint16_t rewards; float rank;
     ride_t ride[MAX_RIDES]; float best[16]; uint8_t place[16]; float tbest[8]; uint8_t tplace[8], cash_found[8], tips_found[4], spare[52]; uint32_t sum;
 } old3_t;
+/* version 4: before the hillside, with room for 128 races */
+typedef struct {
+    uint32_t magic; uint16_t version, size; uint32_t turn; int32_t cash, rep; uint16_t races, wins; uint8_t cur, radio; uint16_t rewards; float rank;
+    ride_t ride[MAX_RIDES]; float best[128]; uint8_t place[128], cash_found[8], tips_found[4]; campaign_t story; settings_t set; uint8_t spare[41]; uint32_t sum;
+} old4_t;
+_Static_assert(sizeof(old4_t) == 2660 && sizeof(profile_t) <= 4096, "nor does version 4 change, and a save fits its slot");
 _Static_assert(sizeof(old3_t) == 2140 && NUM_EVENTS <= MAX_EVENTS, "nor does version 3 change");
 
 profile_t me;
@@ -53,6 +59,11 @@ static void results(profile_t *p, const float *best, const uint8_t *place, const
 /* an older save becomes one of today's; a version 1 save's car and parts are the first of the garage */
 static bool convert(profile_t *p)
 {
+    static old4_t v; memcpy(&v, p, sizeof v);
+    if (v.version == 4 && v.size == sizeof v && v.sum == checksum(&v, offsetof(old4_t, sum))) {
+        *p = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof *p, .turn = v.turn, .cash = v.cash, .rep = v.rep, .races = v.races, .wins = v.wins, .cur = v.cur, .radio = v.radio, .rewards = v.rewards, .rank = v.rank, .story = v.story, .set = v.set };
+        memcpy(p->ride, v.ride, sizeof v.ride); memcpy(p->best, v.best, sizeof v.best); memcpy(p->place, v.place, sizeof v.place); memcpy(p->cash_found, v.cash_found, sizeof v.cash_found); memcpy(p->tips_found, v.tips_found, sizeof v.tips_found); return true;
+    }
     static old3_t s; memcpy(&s, p, sizeof s);
     if (s.version == 3 && s.size == sizeof s && s.sum == checksum(&s, offsetof(old3_t, sum))) {
         *p = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof *p, .turn = s.turn, .cash = s.cash, .rep = s.rep, .races = s.races, .wins = s.wins, .cur = s.cur, .radio = s.radio, .rewards = s.rewards, .rank = s.rank };

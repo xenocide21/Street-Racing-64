@@ -39,6 +39,13 @@ SPONSORS = {                            # name, type, layout, laps
     ("HEAVY", "B"): [("OKTANIA TRUCK TROPHY", "CIRCUIT", "CLUB_BACK", 2), ("AXLEGRIND SKID NIGHT", "DRIFT", "SWITCHBACK", 1), ("CRANKSHAFT RADIO CUP", "CIRCUIT", "HILL_BACK", 2), ("MAMMOTH FREIGHT 150", "CIRCUIT", "TOUR", 2)],
     ("HEAVY", "A"): [("IRONMAW GYM CLASH", "CIRCUIT", "HILL", 2), ("BLACK ANVIL BURNOUT", "DRIFT", "CLUB_BACK", 1), ("GRANITE BANK CUP", "CIRCUIT", "SWITCHBACK", 2), ("STRAUBEN HEAVY 200", "CIRCUIT", "GRAND_PRIX", 2)],
     ("HEAVY", "S"): [("GOLDEN OX CUP", "CIRCUIT", "TOUR", 2), ("SEISMO SLIDE GALA", "DRIFT", "GRAND_PRIX", 1), ("BRANNOCK BIG 300", "CIRCUIT", "HILL_BACK", 3), ("RACEWAY COLOSSEUM", "CIRCUIT", "GRAND_PRIX", 3)]}
+# the hillside's, five a set: name and course (src/track.c), in the order of HILL_SLOTS
+HILLS = {("STREET", "C"): "COBBLE DASH:CANYON|LANTERN LAPS:LANTERNS|VINE STREET SLIDE:TERRACE|FIRST SWITCHBACK:CLIMB|WELL STREET LAPS:WELLS", ("STREET", "B"): "SHORELINE:SHORE_RUN|MILL LANE LAPS:VILLAGE|SNAKE CHARMER:SNAKE|PINE BARREN BOLT:BACK_DOWN|SUMMIT RING:SUMMIT",
+         ("STREET", "A"): "OVER THE TOP:WHOLE_HILL|WOODS AND VALE:WOODS|HAIRPIN HAIKU:STACK|CANYON FEVER:WOODS_BACK|MOONLIGHT TOUR:HILL_TOUR", ("STREET", "S"): "SKYLINE PLUNGE:SHORE_RUN|CHAPEL BELLS:LANTERNS|SERPENT KING:SNAKE|THE WHOLE HILL:WHOLE_HILL|GRAND HILL TOUR:HILL_TOUR",
+         ("HEAVY", "C"): "WINE TRUCK RUN:CANYON|LOW ROAD LAPS:WELLS|BARREL ROLL:TERRACE|TIMBER TRAIL:SHORE_RUN|MILLSTONE LAPS:WOODS", ("HEAVY", "B"): "BRAKE CHECK:SHORE_RUN|LUMBER LAPS:WOODS|LOOSE GRAVEL:STACK|LOW GEAR:CLIMB|RIDGE RUNNERS:SUMMIT",
+         ("HEAVY", "A"): "ROCKSLIDE:CANYON|QUIET VILLAGE:VILLAGE|HEAVY SNAKE:SNAKE|SKY HAULER:BACK_DOWN|TOUR DE FORCE:HILL_TOUR", ("HEAVY", "S"): "LANDSLIDE:WHOLE_HILL|THUNDER VALE:WOODS|TITAN TANGO:STACK|SUMMIT OR NOTHING:WOODS_BACK|HILL COLOSSEUM:HILL_TOUR"}
+HILL_SLOTS = [("SPRINT", .1), ("CIRCUIT", .35), ("DRIFT", .45), ("SPRINT", .7), ("CIRCUIT", .95)]
+LAPS = {"LANTERNS": {"C": 2, "S": 4}, "VILLAGE": {"B": 3, "A": 3}, "WELLS": {"C": 3}, "SUMMIT": {"B": 3}, "WOODS": {"C": 2, "B": 2, "A": 2, "S": 3}, "HILL_TOUR": {"A": 1, "S": 2}}
 SHARD = [.2, .45, .65, 1.0]             # how hard the four are
 PRIZE = {"C": (1400, 3200), "B": (3500, 7500), "A": (8500, 17000), "S": (20000, 48000)}; REP = {"C": (12, 20), "B": (20, 32), "A": (30, 45), "S": (45, 65)}
 NEED = {"C": (0, 80), "B": (70, 210), "A": (200, 420), "S": (400, 750)}         # rep that opens the easiest and the hardest; one of each kind is always open
@@ -81,7 +88,7 @@ def find(name, kind, s, taken):
 def mix(a, d): return a[0] + (a[1] - a[0]) * d
 def money(v): return int(round(v / 100) * 100) if v < 10000 else int(round(v / 500) * 500)
 
-rows, sponsors, ids = [], [], {}
+rows, sponsors, hills, ids = [], [], [], {}
 for n, s in enumerate(SETS):
     cls, t = s; names = NAMES[s].split("|"); assert len(names) == 10; veh = VEH[s].split(); spots = []; r_ = random.Random(cls + t)
     who = lambda kind: r_.sample(DRIFTERS, 3) if kind == "DRIFT" else r_.sample(BRUTES if cls == "HEAVY" else RIVALS, 3)
@@ -103,10 +110,16 @@ for n, s in enumerate(SETS):
         if kind == "DRIFT": q = TARGET[t] * 2.4 * (.85 if cls == "HEAVY" else 1); extra = ", .target = { %d, %d, %d }" % tuple(int(round(q * f / 100) * 100) for f in (1, .7, .42))
         ids[name] = 81 + n * 4 + k; w = ("ENZA", "MARCO", "LUCA") if "GALLUCCI" in name else who(kind)
         sponsors.append('    { "%s", { "%s", "%s", "%s" }, RT_%s, CLASS_%s, TIER_%s, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d, .laps = %d, .layout = LAYOUT_%s, .bonus = %d%s%s },' % (name, *w, kind, cls, t, money(pay), d, need, rep, laps, lay, money(pay * .9), "" if kind == "DRIFT" else ", .veh = { %s }" % drives(k + 1), extra))
-assert len(ids) == 112, "two races share a name"
+    for k, (pair, (kind, d)) in enumerate(zip(HILLS[s].split("|"), HILL_SLOTS)):
+        name, lay = pair.split(":"); pay = mix(PRIZE[t], d) * 1.1 * {"DRIFT": .9}.get(kind, 1); rep = round(mix(REP[t], d) * 1.2); need = 0 if d <= .1 else int(round(mix(NEED[t], d) / 5) * 5); extra = ""
+        if kind == "CIRCUIT": extra = ", .laps = %d" % (LAPS[lay][t] if not (lay == "HILL_TOUR" and cls == "HEAVY") else 1)
+        if kind == "DRIFT": q = TARGET[t] * .75 * (.85 if cls == "HEAVY" else 1); extra = ", .target = { %d, %d, %d }" % tuple(int(round(q * f / 50) * 50) for f in (1, .65, .35))
+        w = who(kind); ids[name] = 114 + n * 5 + k
+        hills.append('    { "%s", { "%s", "%s", "%s" }, RT_%s, CLASS_%s, TIER_%s, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d, .layout = LAYOUT_%s%s%s },' % (name, *w, kind, cls, t, money(pay), d, need, rep, lay, "" if kind == "DRIFT" else ", .veh = { %s }" % drives(k + 2), extra))
+assert len(ids) == 152, "two races share a name"
 OLD = ["DOWNTOWN DASH", "RING RUNNER", "NEON ZIGZAG", "MARKET LOOP", "GRAND LOOP", "AVENUE QUARTER", "TOP END", "HARBOUR SLIDE", "NEON SLIDE", "HEAVY HAUL", "BIG RIG RING", "TONNAGE"]
 OLDT = ["BRISKO COLA CUP", "KUROGAI TIRE SLIDE", "OKTANIA TRUCK TROPHY", "ZENKA AUDIO NIGHT", "GRIPWORKS CHALLENGE", "NITRONIX 200", "GALLUCCI TROPHY", "RACEWAY GRAND PRIX"]
 with open(ROOT + "/src/race_table.h", "w") as f:
-    f.write("/* made by tools/gen_races.py */\nevent_t EVENTS[NUM_EVENTS] = {\n    /* street class C, B, A, S, then heavy class; ten each */\n" + "\n".join(rows) + '\n    { "STREET DUEL", { "RIVAL", "", "" }, RT_DUEL, CLASS_ANY },\n    /* the sponsors, four a set */\n' + "\n".join(sponsors) + "\n};\n")
+    f.write("/* made by tools/gen_races.py */\nevent_t EVENTS[NUM_EVENTS] = {\n    /* street class C, B, A, S, then heavy class; ten each */\n" + "\n".join(rows) + '\n    { "STREET DUEL", { "RIVAL", "", "" }, RT_DUEL, CLASS_ANY },\n    /* the sponsors, four a set */\n' + "\n".join(sponsors) + '\n    { "BOSS", { "", "", "" }, RT_SPRINT },\n    /* the hillside, five a set */\n' + "\n".join(hills) + "\n};\n")
     f.write("/* where the races of saves before version 4 are now: the city's, then the raceway's */\nconst uint8_t OLD_EVENT[20] = { " + ", ".join(str(ids[n]) for n in OLD + OLDT) + " };\n")
 for r in rows: print(r[5:42], r[r.index("CLASS_") + 6:r.index(", .prize")][:110])

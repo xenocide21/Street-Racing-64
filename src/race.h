@@ -17,7 +17,9 @@
 #define TRACK_EVENT (DUEL + 1)          /* the first of the sponsors' races at the raceway */
 #define TRACK_EVENTS (SETS * SET_SPONSORS)
 #define BOSS        (TRACK_EVENT + TRACK_EVENTS)     /* made up for the campaign, see chapters.h */
-#define NUM_EVENTS  (BOSS + 1)
+#define HILL_EVENT  (BOSS + 1)          /* the first of the hillside's races; they came later, so they stand behind the others */
+#define SET_HILLS   5
+#define NUM_EVENTS  (HILL_EVENT + SETS * SET_HILLS)
 #define PATH_MAX_  2000
 #define PATH_STEP  4.0f         /* metres between points of a route */
 
@@ -31,12 +33,14 @@ typedef struct {
     int need, rep;                      /* rep needed to enter; rep for a win */
     uint8_t veh[RACERS - 1];            /* what the rivals drive */
     int laps, target[RACERS - 1];       /* of a circuit; the rivals' scores in a drift event */
-    int layout, bonus;                  /* at the raceway: which way round it goes (track.h), and what the sponsor adds for the first win */
+    int layout, bonus;                  /* at the raceway and on the hillside: which way it goes (track.h); and what the sponsor adds for the first win */
     int dist;                           /* of a drag race, metres; 0: a quarter mile */
 } event_t;
 extern event_t EVENTS[NUM_EVENTS];
 extern const uint8_t OLD_EVENT[20];     /* the numbers races had in older saves */
-int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...] and EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] */
+int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...], EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] and EVENTS[HILL_EVENT + set * SET_HILLS ...] */
+typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS } venue_t;
+venue_t race_venue(int event);
 
 #define CHECKS 20
 #define DRIFT_TIME 80.0f        /* seconds a drift run may take */
@@ -73,7 +77,7 @@ typedef struct {
     float line, end;            /* start and finish, in metres along it */
     int nturn; struct { float at, x, z, in, out, half; } turn[48];     /* sharp corners, for the arrows */
     int ncheck, passed; gate_t check[CHECKS];                   /* checkpoints; the last is the finish */
-    int nfence; gate_t fence[12];       /* across the sections of the raceway that are closed */
+    int nfence; gate_t fence[28];       /* across the sections that are closed */
     racer_t r[RACERS];
     bool wrong_way, hold;       /* hold: the countdown waits for the other players */
     int lap; float lap_len;     /* counts from 1 */

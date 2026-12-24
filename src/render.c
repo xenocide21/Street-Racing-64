@@ -2,6 +2,7 @@
 #include "city.h"
 #include "render.h"
 #include "garage.h"
+#include "ui.h"
 
 /*
  * How a frame is put together:
@@ -52,11 +53,14 @@ static const matdef_t DEF[NUM_MATS] = {
     [M_BOARDA] = { "boarda", K_SOLID, 1 }, [M_BOARDB] = { "boardb", K_SOLID, 1 }, [M_BARRIER] = { "barrier", K_SOLID, 1 }, [M_FLAT] = { NULL, K_FLAT }, [M_TREE] = { "tree", K_CUT }, [M_GARAGE] = { "garage", K_SOLID, 1 },
     [M_DEALER] = { "dealer", K_SOLID, 1 }, [M_BODY] = { "body", K_SOLID, 1 }, [M_CHROMA] = { "chroma", K_SOLID, 1 }, [M_BASSLINE] = { "bassline", K_SOLID, 1 },
     [M_TRACK] = { "track", K_DECK }, [M_KERB] = { "kerb", K_DECK }, [M_STAND] = { "stand", K_SOLID }, [M_SPONA] = { "spona", K_SOLID }, [M_SPONB] = { "sponb", K_SOLID }, [M_SPONC] = { "sponc", K_SOLID }, [M_TUNER] = { "tuner", K_SOLID, 1 }, [M_HOME] = { "home", K_SOLID, 1 }, [M_BANNER] = { "banner", K_SOLID, 1 },
+    [M_COTTAGE] = { "cottage", K_SOLID, 1 }, [M_TILES] = { "tiles", K_SOLID, 1 }, [M_STONE] = { "stone", K_SOLID, 1 }, [M_PINE] = { "pine", K_CUT }, [M_PEAK] = { "peak", K_SOLID, 1 }, [M_VISTA] = { "vista", K_SOLID, 1 }, [M_VINE] = { "vine", K_SOLID, 1 },
+    [M_LACQUER] = { "lacquer", K_SOLID, 1 }, [M_OWL] = { "owl", K_SOLID, 1 }, [M_BARN] = { "barn", K_SOLID, 1 },
     [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
 };
 /* reflective ground first (over the mirrored city), then near-to-far solids */
 static const uint8_t ORDER[] = { M_TRACK, M_KERB, M_WATER, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
-                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_BANNER, M_TREE };
+                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_BANNER, M_STONE, M_COTTAGE, M_TILES,
+                                 M_PEAK, M_VISTA, M_VINE, M_LACQUER, M_OWL, M_BARN, M_TREE, M_PINE };
 
 static sprite_t *tex(const char *name) { char b[48]; sprintf(b, "rom:/gfx/%s.sprite", name); return sprite_load(b); }
 
@@ -111,7 +115,6 @@ static struct { float x0, y0, z0, x1, y1, z1, dx, dy, dz, a; } skid[2][MAX_SKID]
 static int smoke_at, skid_at[2];
 static struct { float x, y, z; bool down; } pen[2];
 
-static T3DMat4FP *mats_n[WORLDS][BUFFERS], *mats_m[WORLDS][BUFFERS];
 static void matrices(int which);
 
 void render_init(void)
@@ -132,7 +135,7 @@ void render_init(void)
         mat_c[b] = malloc_uncached(sizeof(T3DMat4FP) * MAX_CARS * 6);
         quads[b] = malloc_uncached(sizeof(T3DVertPacked) * 2 * MAX_QUADS);
     }
-    matrices(WORLD_TRACK); matrices(WORLD_HALL); matrices(WORLD_CITY); render_world(WORLD_CITY);
+    matrices(WORLD_HALL); matrices(WORLD_CITY); matrices(WORLD_TRACK); render_world(WORLD_CITY);
 }
 
 /* Each world keeps its own matrices, so changing worlds never has to wait for the frames under way. */
@@ -141,20 +144,26 @@ static void matrices(int which)
     world_use(which);
     const float one[3] = { 1, 1, 1 }, q[4] = { 0, 0, 0, 1 }, o[3] = { 0, 0, 0 };
     const int n = city.p.nchunk; assertf(n <= MAX_CHUNKS, "too many chunks");
-    for (int b = 0; b < BUFFERS; b++) { mats_n[which][b] = malloc_uncached(sizeof(T3DMat4FP) * n); mats_m[which][b] = malloc_uncached(sizeof(T3DMat4FP) * n); }
     for (int c = 0; c < n; c++) {
         const float *t = city.p.chunk[c].flip;
         for (int b = 0; b < BUFFERS; b++) {
-            t3d_mat4fp_from_srt(&mats_n[which][b][c], one, q, o);       /* and mirrored: y becomes 2 * (the plane's height there) - y */
-            t3d_mat4_to_fixed_3x4(&mats_m[which][b][c], &(T3DMat4){ { { 1, 2 * t[0], 0, 0 }, { 0, -1, 0, 0 }, { 0, 2 * t[1], 1, 0 }, { 0, 0, 0, 1 } } });
+            t3d_mat4fp_from_srt(&city.mat[0][b][c], one, q, o);       /* and mirrored: y becomes 2 * (the plane's height there) - y */
+            t3d_mat4_to_fixed_3x4(&city.mat[1][b][c], &(T3DMat4){ { { 1, 2 * t[0], 0, 0 }, { 0, -1, 0, 0 }, { 0, 2 * t[1], 1, 0 }, { 0, 0, 0, 1 } } });
         }
     }
 }
 
 void render_world(int which)
 {
+    if (!city_here(which)) {
+        /* a few pictures with only the name of the place, until none of the old area is on its way to the screen any more */
+        for (int k = 0; k < BUFFERS + 1; k++) { render_blank(); ui_arrival(which); render_end(); mixer_try_play(); }
+        city_fetch(which);
+        for (int w = 0; w < WORLDS; w++) if (w != WORLD_HALL && city_here(w)) matrices(w);
+        last = NULL;
+    }
     world_use(which);
-    for (int b = 0; b < BUFFERS; b++) { mat_n[b] = mats_n[which][b]; mat_m[b] = mats_m[which][b]; }
+    for (int b = 0; b < BUFFERS; b++) { mat_n[b] = city.mat[0][b]; mat_m[b] = city.mat[1][b]; }
     for (int c = 0; c < city.p.nchunk; c++) { const float *t = city.p.chunk[c].flip; wet[c] = 255 * CLAMP(1.30f - sqrtf(t[0] * t[0] + t[1] * t[1]) * 8, .15f, 1); }
     memset(skid, 0, sizeof skid); memset(smoke, 0, sizeof smoke);
 }

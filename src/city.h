@@ -8,7 +8,8 @@
 enum { M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_WATER, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
        M_SHOPA, M_SHOPB, M_SHOPC, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_BARRIER, M_FLAT, M_TREE, M_GARAGE,
        M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_TRACK, M_KERB, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER,
-       M_PAINT, M_WINDOW, M_PARTS, M_HOME, M_BANNER, NUM_MATS };
+       M_PAINT, M_WINDOW, M_PARTS, M_HOME, M_BANNER,
+       M_COTTAGE, M_TILES, M_STONE, M_PINE, M_PEAK, M_VISTA, M_VINE, M_LACQUER, M_OWL, M_BARN, NUM_MATS };
 
 /* org[1] and flip[0], flip[1] are a plane close to the ground, height at org and slopes: reflections turn over about it. flip[2..3]: the height of the turned-over chunk */
 typedef struct { float org[3], lo[3], hi[3], flip[4]; uint16_t mesh, nmesh, glow, nglow; } chunk_t;
@@ -21,6 +22,7 @@ typedef struct {
     pack_t p; glow_t *glow; float *foot;        /* the ground under each glow */
     int cw, ch, nw;             /* squares of 24 m, and words per square: */
     uint32_t *see;              /* the chunks visible from each */
+    T3DMat4FP *mat[2][3];       /* a matrix per chunk, as it is and mirrored, for each picture under way */
 } city_t;
 extern city_t city;             /* the world in use */
 
@@ -29,9 +31,12 @@ extern city_t city;             /* the world in use */
 #endif
 #define UNITS 16.0f             /* world units per metre */
 
-void city_load(void);           /* all the worlds; the city is in use after it */
-enum { WORLD_CITY, WORLD_TRACK, WORLD_HALL, WORLDS };       /* the hall: the inside of the player's garage */
-extern int world_now;
+void city_load(void);           /* the first area; the city is in use after it */
+enum { WORLD_CITY, WORLD_TRACK, WORLD_HALL, WORLD_HILLS, WORLDS };       /* the hall: the inside of the player's garage */
+enum { AREA_CITY, AREA_HILLS, AREAS };                                  /* what is in memory together: the city and the raceway, or the hillside */
+extern int world_now; extern sprite_t *world_map;
+bool city_here(int which);      /* is it in memory? */
+void city_fetch(int which);     /* brings it in, in place of the other area */
 bool city_roofed(float x, float z);    /* in the tunnel or under the freeway: no rain falls there */
 void world_use(int which);      /* swaps `city` and `streets`; the renderer has render_world for its part */
 void pack_load(pack_t *p, const uint32_t *file, const uint32_t *off);

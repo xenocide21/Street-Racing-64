@@ -1,5 +1,6 @@
 #include <math.h>
 #include <stdbool.h>
+#include "hills.h"
 #include "nav.h"
 #include "streets.h"
 
@@ -59,8 +60,46 @@ static void to(float x, float z)
     left = t - len; lx = x; lz = z;
 }
 
+/* the same for the hillside, whose roads are a net and wind about: from this place on a road to that one */
+#define MAX_NODES 32
+static void way_through_hills(float x, float z, float h, float tx, float tz)
+{
+    static float d[MAX_NODES], gx = 1e9f, gz; static int groad; static float gat;
+    if (tx != gx || tz != gz) {
+        gx = tx; gz = tz; hill_snap(tx, tz, &groad, &gat); for (int k = 0; k < hill_nodes(); k++) d[k] = 1e6f;
+        int a, b; hill_ends(groad, &a, &b); d[a] = gat; d[b] = fminf(d[b], hill_length(groad) - gat);
+        for (bool again = true; again;) {
+            again = false;
+            for (int r = 0; r < hill_roads(); r++) { hill_ends(r, &a, &b); const float l = hill_length(r); if (d[a] + l < d[b] - .01f) { d[b] = d[a] + l; again = true; } if (d[b] + l < d[a] - .01f) { d[a] = d[b] + l; again = true; } }
+        }
+    }
+    int road; float at; hill_snap(x, z, &road, &at); nav.n = 0; left = 0; lx = x; lz = z;
+    if (hypotf(tx - x, tz - z) < 30) { to(tx, tz); nav.left = hypotf(tx - x, tz - z); dot(tx, tz); return; }
+    #define ALONG(R, FROM, TO) do { const float from_ = (FROM), to_ = (TO), s_ = to_ > from_ ? 6 : -6; float px, pz, ph; for (float q = from_; (to_ - q) * s_ > 0; q += s_) { hill_at(R, q, 0, &px, &pz, &ph); to(px, pz); } hill_at(R, to_, 0, &px, &pz, &ph); to(px, pz); } while (0)
+    float total = 0;
+    if (road == groad) { ALONG(road, at, gat); total = fabsf(gat - at); }
+    else {
+        /* turning round costs a bit here too */
+        float px, pz, ph; hill_at(road, at, 0, &px, &pz, &ph); lx = px; lz = pz; const float fore = cosf(h - ph) < -.35f ? 70 : 0, back = cosf(h - ph) > .35f ? 70 : 0;
+        int a, b, node; hill_ends(road, &a, &b); const float L = hill_length(road), da = at + d[a] + back, db = L - at + d[b] + fore;
+        total = fminf(at + d[a], L - at + d[b]);
+        if (da < db) { ALONG(road, at, 0); node = a; } else { ALONG(road, at, L); node = b; }
+        for (int guard = 0; guard < MAX_NODES; guard++) {
+            hill_ends(groad, &a, &b); const float l = hill_length(groad);
+            if ((node == a && gat <= d[node] + .1f) || (node == b && l - gat <= d[node] + .1f)) { ALONG(groad, node == a && gat <= d[node] + .1f ? 0 : l, gat); break; }
+            int out[8], pick = -1, next = node; const int n = hill_exits(node, -1, out, 8); float best = 1e9f;
+            for (int k = 0; k < n; k++) { hill_ends(out[k], &a, &b); const int e = a == node ? b : a; const float v = d[e] + hill_length(out[k]); if (v < best) { best = v; pick = out[k]; next = e; } }
+            if (pick < 0) break;
+            hill_ends(pick, &a, &b); if (a == node) ALONG(pick, 0, hill_length(pick)); else ALONG(pick, hill_length(pick), 0);
+            node = next;
+        }
+    }
+    to(tx, tz); nav.left = total + 8; dot(tx, tz);
+}
+
 void nav_route(float x, float z, float h, float tx, float tz)
 {
+    if (!streets.nx) { way_through_hills(x, z, h, tx, tz); return; }         /* no grid */
     solve(tx, tz); spot_t me = snap(x, z);
     float cx[MAXN * MAXN + 4], cz[MAXN * MAXN + 4]; bool ring[MAXN * MAXN + 4]; int n = 0;
     #define CORNER(X, Z, R) (cx[n] = (X), cz[n] = (Z), ring[n++] = (R))

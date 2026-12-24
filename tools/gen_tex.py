@@ -451,3 +451,44 @@ def logo():
     im = Image.fromarray(np.dstack([np.clip(out[..., :3], 0, 255), out[..., 3] * 255]).astype(np.uint8), "RGBA").resize((W, H), Image.LANCZOS)
     save("logo.rgba32", im)
 logo()
+
+# ---------------------------------------------------------------- the hillside: its houses, walls and trees, and its own shops
+rng = np.random.default_rng(6464); K = 12; TIMBER, PLASTER, PANE = (74, 50, 40), (214, 200, 178), (255, 214, 130)
+im = Image.new("RGB", (64 * K, 64 * K), PLASTER); d = ImageDraw.Draw(im); B = lambda a, b, c, e: [a * K, b * K, c * K, e * K]        # 8 x 8 m of a cottage: two floors
+d.rectangle(B(0, 34, 64, 64), fill=(176, 158, 142))
+for y in range(57, 64, 3):                  # a foot of rough stone
+    for x in range(-2 + y % 2 * 3, 64, 7): d.rounded_rectangle(B(x, y, x + 6.4, y + 2.6), 10, fill=tuple(int(v * rng.uniform(.8, 1.1)) for v in (122, 116, 118)))
+for y in (0, 30, 33): d.rectangle(B(0, y, 64, y + 2), fill=TIMBER)
+for x in (0, 21, 42, 62): d.rectangle(B(x, 0, x + 2, 32), fill=TIMBER)
+for a, b in (((2, 30), (10, 2)), ((62, 30), (54, 2))): d.line([(a[0] * K, a[1] * K), (b[0] * K, b[1] * K)], fill=TIMBER, width=2 * K)
+def pane(x, y, w, h, c):
+    d.rectangle(B(x - 1, y - 1, x + w + 1, y + h + 1), fill=(236, 230, 220)); d.rectangle(B(x, y, x + w, y + h), fill=c); d.rectangle(B(x, y, x + w, y + h * .3), fill=tuple(min(255, int(v * 1.1)) for v in c)); d.rectangle(B(x + w / 2 - .5, y, x + w / 2 + .5, y + h), fill=(236, 230, 220))
+pane(26, 9, 12, 14, PANE); pane(46, 10, 9, 12, (54, 58, 84)); pane(9, 10, 8, 12, (236, 170, 96)); pane(40, 40, 16, 13, PANE)
+d.rounded_rectangle(B(12, 37, 24, 62), 40, fill=(236, 230, 220)); d.rounded_rectangle(B(13, 38, 23, 62), 36, fill=(140, 48, 44)); d.rectangle(B(16, 41, 20, 46), fill=PANE); d.ellipse(B(27, 38, 31, 43), fill=(255, 236, 170))
+save("cottage.ci4", quant(im.resize((64, 64), Image.BOX), 16))
+im = Image.new("RGB", (32 * K, 32 * K), (90, 84, 88)); d = ImageDraw.Draw(im)       # roof tiles, 4 x 4 m
+for row in range(8):
+    for x in range(-1, 9): k = rng.uniform(.78, 1.12); d.rounded_rectangle(B(x * 4 + row % 2 * 2 + .2, row * 4 - 2, x * 4 + row % 2 * 2 + 3.8, row * 4 + 3.6), 18, fill=tuple(int(v * k) for v in (208, 200, 200)))
+save("tiles.ci4", quant(im.resize((32, 32), Image.BOX), 16))
+im = Image.new("RGB", (32 * K, 32 * K), (62, 60, 66)); d = ImageDraw.Draw(im)       # a dry stone wall, 4 x 1.1 m, with its capping
+for row in range(5):
+    x = -3 + row % 2 * 3.0
+    while x < 32: w = [6.0, 8.0, 7.0][int(rng.integers(3))]; k = rng.uniform(.75, 1.15); d.rounded_rectangle(B(x + .4, 7.4 + row * 5, x + w - .4, 7.4 + row * 5 + 4.4), 16, fill=tuple(int(v * k) for v in (150, 144, 146))); x += w
+d.rectangle(B(0, 0, 32, 6.4), fill=(196, 192, 190)); [d.rectangle(B(x, 0, x + .8, 6.4), fill=(120, 116, 118)) for x in (0, 16)]
+save("stone.ci4", quant(im.resize((32, 32), Image.BOX), 16))
+im = Image.new("RGBA", (32 * K, 64 * K), (0, 0, 0, 0)); d = ImageDraw.Draw(im); d.rectangle(B(14.6, 52, 17.4, 64), fill=(52, 38, 32, 255))       # a pine
+for k in range(8):
+    y, w = 57 - k * 7.3, 15.5 - k * 1.75; c = (int(26 + k * 4), int(66 + k * 7), int(52 + k * 4), 255)
+    d.polygon([(int((16 + x * w) * K), int((y + q) * K)) for x, q in ((0, -15), (.5, -4), (1, 1), (.72, .4), (.55, 2.4), (.3, .8), (.05, 3), (-.25, .8), (-.5, 2.6), (-.7, .4), (-1, 1), (-.5, -4))], fill=c)
+save("pine.ci4", quant(im.resize((32, 64), Image.BOX), 16, True))
+def t_peak(d, B, car): d.polygon([(q * 12, r * 12) for q, r in ((5, 30), (17, 16), (23, 23), (27, 19), (35, 30))], fill=(90, 110, 150)); d.polygon([(q * 12, r * 12) for q, r in ((13.6, 20), (17, 16), (20, 19.6), (17, 21))], fill=(250, 250, 255)); car(35, 19, (230, 60, 40))
+def t_vista(d, B, car): car(5, 20, (230, 230, 236)); car(22, 21, (200, 30, 40)); car(38, 20, (40, 60, 120))
+def t_vine(d, B, car): d.rectangle(B(7, 18, 24, 19.4), fill=(60, 180, 90)); d.rectangle(B(9, 19, 10.4, 25), fill=(60, 60, 70)); d.rectangle(B(20, 19, 21.4, 25), fill=(60, 60, 70)); car(31, 20, (90, 190, 110))
+def t_lacquer(d, B, car): [d.ellipse(B(6 + k * 8, 18, 13 + k * 8, 25), fill=c) for k, c in enumerate(((190, 30, 40), (230, 170, 50), (30, 60, 130)))]; car(33, 19, (150, 20, 34))
+def t_owl(d, B, car): t_audio(d, B, car); d.ellipse(B(28, 15, 31, 18), fill=(255, 220, 80)); d.ellipse(B(33, 15, 36, 18), fill=(255, 220, 80))
+shopfront("peak", "PEAK POWER", (30, 60, 110), (255, 255, 255), (150, 200, 255), (200, 206, 220), t_peak)
+shopfront("vista", "VISTA AUTO", (120, 24, 34), (255, 236, 200), (255, 190, 110), (220, 210, 196), t_vista)
+shopfront("vine", "VINE & CO", (24, 84, 48), (236, 255, 220), (150, 230, 130), (206, 210, 190), t_vine)
+shopfront("lacquer", "LACQUER", (96, 12, 24), (255, 214, 120), (255, 180, 70), (214, 196, 180), t_lacquer)
+shopfront("owl", "NIGHT OWL", (28, 24, 70), (255, 220, 90), (130, 120, 255), (96, 90, 140), t_owl)
+shopfront("barn", "DYNO BARN", (150, 44, 24), (255, 244, 220), (255, 200, 150), (206, 190, 170), t_tuner)

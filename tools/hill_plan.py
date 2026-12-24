@@ -78,25 +78,68 @@ for R in ROADS.values():
     h = even + (h - np.interp(s, [0, n], [h[0], h[-1]]) - 0) * w * np.sin(np.pi * t) ** .5
     k = np.hanning(61); k /= k.sum(); h = np.convolve(np.pad(h, 30, mode="reflect", reflect_type="odd"), k, "valid"); R["h"] = h; h[0], h[-1] = a, b
 P = np.concatenate([R["line"][::2] for R in ROADS.values()]); PH = np.concatenate([R["h"][::2] for R in ROADS.values()]); PW = np.concatenate([np.full(len(R["line"][::2]), R["hw"]) for R in ROADS.values()])
-PR = np.concatenate([np.full(len(R["line"][::2]), k) for k, R in enumerate(ROADS.values())])
-_G = defaultdict(list)
-for k, p in enumerate(P): _G[int(p[0] // 40), int(p[1] // 40)].append(k)
+VERGE = {W: 5.0, M: 3.2, N: 2.4}; PV = np.array([VERGE[w] for w in PW])           # from the road's edge to the wall
 def _near(x, z, reach=2):
     f = np.asarray(x, float).ravel(); g = np.asarray(z, float).ravel(); key = np.stack([f // 40, g // 40], 1).astype(int); order = np.lexsort(key.T); cut = np.flatnonzero(np.any(np.diff(key[order], axis=0), axis=1)) + 1
     for ids in np.split(order, cut):
         if not len(ids): continue
         c, d = key[ids[0]]; near = [k for i in range(-reach, reach + 1) for j in range(-reach, reach + 1) for k in _G.get((c + i, d + j), ())]
         if near: near = np.array(near); yield ids, near, np.hypot(f[ids, None] - P[None, near, 0], g[ids, None] - P[None, near, 1])
-def edge(x, z):
+def _index():
+    _G.clear()
+    for k, p in enumerate(P): _G[int(p[0] // 40), int(p[1] // 40)].append(k)
+_G = defaultdict(list); _index()
+
+# ---------------------------------------------------------------- forecourts: a level place beside a road, with a shop at the back of it
+PADS = []                                   # name, middle, the way the shop faces (degrees), its road
+PAD_W, PAD_D = 11.0, 7.0                    # half its width along the road, half its depth
+def pad_box(p, x, z):
+    """metres outside a forecourt; below zero in it"""
+    t = np.radians(p["h"]); dx, dz = np.asarray(x) - p["x"], np.asarray(z) - p["z"]; a = np.abs(dx * np.cos(t) - dz * np.sin(t)) - PAD_W; b = np.abs(dx * np.sin(t) + dz * np.cos(t)) - PAD_D
+    return np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0)
+def edge(x, z, pads=True):
     """metres beyond the edge of the nearest road; below zero on it"""
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); out = np.full(x.size, 60.0)
     for ids, near, d in _near(x, z): out[ids] = np.minimum(60, (d - PW[near]).min(1))
-    return out.reshape(x.shape)
-def height(x, z):
+    out = out.reshape(x.shape)
+    for p in PADS if pads else (): out = np.minimum(out, pad_box(p, x, z))
+    return out
+def room(x, z):
+    """metres to the wall for somebody on a road; below zero behind it"""
+    x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); out = np.full(x.size, -60.0)
+    for ids, near, d in _near(x, z): out[ids] = np.maximum(-60, (PW[near] + PV[near] - d).max(1))
+    out = out.reshape(x.shape)
+    for p in PADS: out = np.maximum(out, .6 - pad_box(p, x, z))
+    return out
+def _site(name, road, lo, hi):
+    """the best spot for a forecourt between two shares of a road: level, and nothing else near"""
+    R = ROADS[road]; L = R["line"]; t = np.gradient(L, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; best = None
+    for i in range(int(lo * len(L)), int(hi * len(L)), 2):
+        for side in (1, -1):
+            n = np.array([t[i, 1], -t[i, 0]]) * side; at = lambda a, b: L[i] + t[i] * a + n * (R["hw"] + b); q = np.array([at(a, b) for a in np.linspace(-14, 14, 8) for b in (6, 13, 20, 27)]); e = edge(q[:, 0], q[:, 1]) - np.tile([4, 6, 6, 6], 8)
+            if e.min() < 0 or abs(q[:, 1]).max() > 392: continue
+            g = abs(R["h"][min(i + 12, len(L) - 1)] - R["h"][max(i - 12, 0)]) + 9 * np.linalg.norm(t[min(i + 12, len(L) - 1)] - t[max(i - 12, 0)])
+            if best is None or g < best[0]: m = at(0, PAD_D - .5); best = (g, dict(name=name, x=float(m[0]), z=float(m[1]), h=float(np.degrees(np.arctan2(-n[0], -n[1]))), road=road))
+    assert best, "no room for " + name
+    return best[1]
+for _n, _r, _lo, _hi in (("peak", "high_e", .1, .9), ("vista", "vale_w", .1, .9), ("vine", "shore_n", .1, .4), ("lacquer", "high_w", .1, .9), ("owl", "vale_e", .1, .9), ("barn", "canyon", .05, .9), ("home", "high_m", .02, .98)): PADS.append(_site(_n, _r, _lo, _hi))
+# they are as high as the road beside them
+for p in PADS:
+    t = np.radians(p["h"]); q = np.array([(p["x"] + a * np.cos(t) + b * np.sin(t), p["z"] - a * np.sin(t) + b * np.cos(t)) for a in np.arange(-10, 11, 2.5) for b in np.arange(-10, 6, 2.5)]); L = ROADS[p["road"]]; i = np.hypot(q[:, None, 0] - L["line"][None, :, 0], q[:, None, 1] - L["line"][None, :, 1]).argmin(1); p["pts"] = (q, L["h"][i])
+_n0 = len(P); P = np.concatenate([P] + [p["pts"][0] for p in PADS]); PH = np.concatenate([PH] + [p["pts"][1] for p in PADS]); PW = np.concatenate([PW, np.full(len(P) - _n0, 1.0)]); PV = np.concatenate([PV, np.full(len(P) - _n0, 0.0)]); _index()
+
+def coast(z): return -484 + 7 * np.sin(np.asarray(z) / 47) + 4 * np.sin(np.asarray(z) / 19)
+def _height(x, z):
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); h = land(x, z).ravel()
     for ids, near, d in _near(x, z):
-        e = np.maximum(d - PW[near] - 2.5, 0); w = 1 / (e * e + .5) ** 2 * np.exp(-(d / 9) ** 2 * .02); r = (w * PH[near]).sum(1) / w.sum(1); t = smooth(3, 46, e.min(1)); h[ids] = r * (1 - t) + h[ids] * t
-    return h.reshape(x.shape)
+        e = np.maximum(d - PW[near] - 3, 0); w = 1 / (e * e + .5) ** 2 * np.exp(-(d / 9) ** 2 * .02); r = (w * PH[near]).sum(1) / w.sum(1); t = smooth(3, 46, (d - PW[near]).min(1)); h[ids] = r * (1 - t) + h[ids] * t
+    h = h.reshape(x.shape); k = smooth(-2, 24, x - coast(z)) ; on = smooth(14, 9, abs(z - 150)) * (x < -430)         # down to the sea, but not under the bridge
+    k = np.maximum(k, on); return h * k - 2.5 * (1 - k)
+HC = 4.0; HX, HZ = np.arange(X0, X1 + 1, HC), np.arange(Z0, Z1 + 1, HC); HG = np.round(_height(*np.meshgrid(HX, HZ)) * 128) / 128
+def height(x, z):
+    """the ground as the game has it: known every 4 m, and straight in between"""
+    x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); a = np.clip((x - X0) / HC, 0, len(HX) - 1.001); b = np.clip((z - Z0) / HC, 0, len(HZ) - 1.001); i, j = a.astype(int), b.astype(int); a = a - i; b = b - j
+    return (HG[j, i] * (1 - a) + HG[j, i + 1] * a) * (1 - b) + (HG[j + 1, i] * (1 - a) + HG[j + 1, i + 1] * a) * b
 
 if __name__ == "__main__":
     from PIL import Image, ImageDraw, ImageFont

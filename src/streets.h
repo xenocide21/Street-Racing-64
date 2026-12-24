@@ -13,11 +13,13 @@ typedef struct {
     float x0, z0;                                       /* the map's corner */
     int nrect, ncirc; float *rect, *circ;               /* solid boxes and round things */
     int qw, qh; uint16_t *qstart, *qlist;               /* which of them are in each 32 m square */
-    int gw, gh; uint8_t *raised;                        /* the ground, 2 m squares */
-    int hw, hh; int16_t *ht;                            /* how high it is, every 8 m, in 1/128 m */
+    int gw, gh; uint8_t *raised;                        /* the ground, 2 m squares; a bit each in a world with a wall */
+    int hw, hh; int16_t *ht;                            /* how high it is, in 1/128 m, */
+    float fine;                                         /* and how many of those a metre: 1/8, or 1/4 in the hills */
     int ww, wh; int8_t *wall;                           /* the track has this: metres to the wall, every 4 m, in 1/4 m */
 } streets_t;
 extern streets_t streets;
+#define STREETS_FINE(head) ((head)[18] * 3 > (head)[14] ? 0.25f : 0.125f)      /* from a world file: the height grid's width beside that of the ground */
 
 #define CITY_R 62.0f            /* ring road corner radius */
 

@@ -6,7 +6,8 @@ import numpy as np
 MATS = ["road4", "road2", "asph", "xwalk", "bays", "walk", "grass", "water", "office", "glass", "apt", "brick", "conc",
         "shopa", "shopb", "shopc", "neona", "neonb", "boarda", "boardb", "barrier", "flat", "tree", "garage",
         "dealer", "body", "chroma", "bassline", "track", "kerb", "stand", "spona", "sponb", "sponc", "tuner",
-        "paint", "window", "parts", "home", "banner"]
+        "paint", "window", "parts", "home", "banner",
+        "cottage", "tiles", "stone", "pine", "peak", "vista", "vine", "lacquer", "owl", "barn"]
 MAT = {n: i for i, n in enumerate(MATS)}
 
 

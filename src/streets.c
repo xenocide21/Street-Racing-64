@@ -11,13 +11,14 @@ int city_ground(float x, float z)
 {
     int a = (int)((x - streets.x0) * 0.5f), b = (int)((z - streets.z0) * 0.5f);
     if (a < 0 || b < 0 || a >= streets.gw || b >= streets.gh) return 0;
-    return streets.raised[b * streets.gw + a];
+    const int k = b * streets.gw + a; if (streets.wall) return streets.raised[k >> 3] >> (7 - (k & 7)) & 1 ? 2 : 0;
+    return streets.raised[k];
 }
 
 /* the square of the height grid under a point, and where in it the point is */
 static const int16_t *square(float x, float z, float *u, float *v)
 {
-    float a = (x - streets.x0) * 0.125f, b = (z - streets.z0) * 0.125f;
+    float a = (x - streets.x0) * streets.fine, b = (z - streets.z0) * streets.fine;
     a = a < 1 ? 1 : a > streets.hw - 3 ? streets.hw - 3 : a; b = b < 1 ? 1 : b > streets.hh - 3 ? streets.hh - 3 : b;
     int i = a, j = b; *u = a - i; *v = b - j; return streets.ht + j * streets.hw + i;
 }
@@ -35,8 +36,8 @@ ground_t city_surface(float x, float z)
     #define GX(p) ((p)[1] - (p)[-1])
     #define GZ(p) ((p)[w] - (p)[-w])
     return (ground_t){ (h[0] * a + h[1] * b + h[w] * c + h[w + 1] * d) * (1 / 128.0f) + (!streets.wall && city_ground(x, z) ? 0.125f : 0),
-                       (GX(h) * a + GX(h + 1) * b + GX(h + w) * c + GX(h + w + 1) * d) * (1 / 2048.0f),
-                       (GZ(h) * a + GZ(h + 1) * b + GZ(h + w) * c + GZ(h + w + 1) * d) * (1 / 2048.0f) };
+                       (GX(h) * a + GX(h + 1) * b + GX(h + w) * c + GX(h + w + 1) * d) * (streets.fine * (1 / 256.0f)),
+                       (GZ(h) * a + GZ(h + 1) * b + GZ(h + w) * c + GZ(h + w + 1) * d) * (streets.fine * (1 / 256.0f)) };
 }
 
 void place_car(car_t *c, float x, float z, float h)

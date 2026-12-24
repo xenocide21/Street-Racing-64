@@ -1,5 +1,7 @@
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
+#include "hills.h"
 #include "race.h"
 #include "streets.h"
 #include "track.h"
@@ -9,6 +11,7 @@
 
 #include "race_table.h"
 
+venue_t race_venue(int e) { const int l = EVENTS[e].layout; return !l ? IN_CITY : LAYOUTS[l].hills ? ON_HILLS : AT_RACEWAY; }
 int race_set(int cls, int tier) { return (cls == CLASS_HEAVY ? 4 : 0) + tier - TIER_C; }
 race_t race; race_field_t race_field; void (*race_remote)(int k, float dt);
 static car_t rival[RACERS - 1];
@@ -28,6 +31,10 @@ static void ends(const event_t *e, float *ax, float *az, float *dx, float *dz)
 #define LINE_AT 28.0f           /* the start line, this far into the route: the grid lines up behind it */
 void race_start_spot(int event, float *x, float *z, float *h)
 {
+    if (race_venue(event) == ON_HILLS) {
+        const layout_t *l = &LAYOUTS[EVENTS[event].layout]; const int s = abs(l->part[0]) - 1; const bool back = l->part[0] < 0;
+        hill_at(s, back ? hill_length(s) - l->line + 8 : l->line - 8, 0, x, z, h); if (back) *h = wrap(*h + PI); return;
+    }
     if (EVENTS[event].layout) { float s = LAYOUTS[EVENTS[event].layout].part[0] < 0 ? -1 : 1; *x = TRACK_LINE_X - s * 8; *z = TRACK_LINE_Z; *h = s * PI / 2; return; }
     float ax, az, dx, dz; ends(&EVENTS[event], &ax, &az, &dx, &dz);
     *x = ax + dx * (LINE_AT - 8); *z = az + dz * (LINE_AT - 8); *h = atan2f(dx, dz);
@@ -90,22 +97,23 @@ static void build(const event_t *e)
     gates(e);
 }
 
-/* the raceway: its sections one after another, once a lap, and then the shortest way through them that stays on the road */
+/* the raceway and the hillside: sections one after another, once a lap, and then the shortest way through them that stays on the road */
 static void lay_track(const event_t *e)
 {
-    static float mx[PATH_MAX_], mz[PATH_MAX_]; const signed char *part = LAYOUTS[e->layout].part; const int laps = e->laps ? e->laps : 1;
+    static float mx[PATH_MAX_], mz[PATH_MAX_]; static uint8_t slack[PATH_MAX_];          /* the middle of the road, and how far from it the way may be, in 1/16 m */
+    const layout_t *way = &LAYOUTS[e->layout]; const signed char *part = way->part; const int laps = e->laps ? e->laps : 1;
     race.n = race.nturn = race.nfence = 0; left = 0;
-    float px = 0, pz = 0, skip = 0, lap = 0, last = 0, from = 0; bool first = true;
+    float px = 0, pz = 0, skip = 0, lap = 0, last = 0, line = way->line; bool first = true;
     for (int l = 0; l <= laps; l++) for (int s = 0; s < 14 && part[s]; s++) {
-        int id = (part[s] < 0 ? -part[s] : part[s]) - 1, n = track_points(id);
-        if (l == laps && s) break;                          /* and on past the line */
+        int id = (part[s] < 0 ? -part[s] : part[s]) - 1, n = layout_points(e->layout, id);
+        if (l == laps && (s || way->open)) break;           /* and on past the line */
         for (int k = 0; k < n; k++) {
-            float x, z; track_point(id, part[s] < 0 ? n - 1 - k : k, &x, &z);
-            if (first) { px = x; pz = z; first = false; from = x; skip = fabsf(TRACK_LINE_X - x) - LINE_AT; continue; }
+            float x, z; layout_point(e->layout, id, part[s] < 0 ? n - 1 - k : k, &x, &z);
+            if (first) { px = x; pz = z; first = false; if (!way->hills) line = fabsf(TRACK_LINE_X - x); skip = line - LINE_AT; continue; }
             float d = sqrtf((x - px) * (x - px) + (z - pz) * (z - pz)); if (l == 0) lap += d;
             if (skip > 0) { if (d < skip) { skip -= d; px = x; pz = z; continue; } px += (x - px) * skip / d; pz += (z - pz) * skip / d; skip = 0; }
-            if (l == laps) { last += d; if (last > fabsf(TRACK_LINE_X - from) + 130) break; }
-            straight(px, pz, x, z); px = x; pz = z;
+            if (l == laps) { last += d; if (last > line + 130) break; }
+            const int was = race.n; straight(px, pz, x, z); px = x; pz = z; memset(slack + was, 16 * (layout_half(e->layout, id) - 2.7f), race.n - was);
         }
     }
     /* from the last section back to the first there is no gap, but its length counts */
@@ -113,29 +121,31 @@ static void lay_track(const event_t *e)
     for (int pass = 0; pass < 36; pass++) {
         int w = pass < 12 ? 6 : pass < 24 ? 3 : 1;
         for (int k = w; k < race.n - w; k++) {
-            float x = .4f * race.x[k] + .3f * (race.x[k - w] + race.x[k + w]) - mx[k], z = .4f * race.z[k] + .3f * (race.z[k - w] + race.z[k + w]) - mz[k], d = x * x + z * z;
-            if (d > 4.3f * 4.3f) { d = 4.3f / sqrtf(d); x *= d; z *= d; }
+            float x = .4f * race.x[k] + .3f * (race.x[k - w] + race.x[k + w]) - mx[k], z = .4f * race.z[k] + .3f * (race.z[k - w] + race.z[k + w]) - mz[k], d = x * x + z * z, most = slack[k] * .0625f;
+            if (d > most * most) { d = most / sqrtf(d); x *= d; z *= d; }
             race.x[k] = mx[k] + x; race.z[k] = mz[k] + z;
         }
     }
     for (int k = 0; k < race.n; k++) { int a = k > 0 ? k - 1 : 0, b = k < race.n - 1 ? k + 1 : k; race.h[k] = atan2f(race.x[b] - race.x[a], race.z[b] - race.z[a]); }
     race.line = LINE_AT; race.lap_len = lap; race.end = LINE_AT + laps * lap; if (race.end > (race.n - 12) * PATH_STEP) race.end = (race.n - 12) * PATH_STEP;
+    if (way->open) { race.end = (race.n - 1) * PATH_STEP - 50; race.lap_len = race.end - race.line; }
     /* corners worth an arrow: where the road turns by more than about 50 degrees */
     for (int k = 3; k < race.n - 6; k++) {
         #define BEND(q) wrap(race.h[(q) + 2] - race.h[(q) - 2])
         if (fabsf(BEND(k)) < .22f) continue;
         int a = k; float sum = 0, way = BEND(k); while (k < race.n - 6 && BEND(k) * way > 0 && fabsf(BEND(k)) > .15f) { sum += BEND(k) / 4; k++; }
         if (fabsf(sum) < .85f || race.nturn >= 48) continue;
-        int m = (a + k) / 2; race.turn[race.nturn].x = mx[m]; race.turn[race.nturn].z = mz[m]; race.turn[race.nturn].in = race.h[a] + sum * .25f; race.turn[race.nturn].out = race.h[k]; race.turn[race.nturn].half = 7; race.turn[race.nturn++].at = k * PATH_STEP;
+        int m = (a + k) / 2; race.turn[race.nturn].x = mx[m]; race.turn[race.nturn].z = mz[m]; race.turn[race.nturn].in = race.h[a] + sum * .25f; race.turn[race.nturn].out = race.h[k]; race.turn[race.nturn].half = slack[m] * .0625f + 2.7f; race.turn[race.nturn++].at = k * PATH_STEP;
     }
-    /* closed sections: a fence at each end, as soon as it is clear of the road in use */
-    for (int s = 0; s < track_sections(); s++) if (!track_uses(e->layout, s)) for (int end = 0; end < 2; end++) {
-        int n = track_points(s);
+    /* closed sections: a fence at each end, as soon as it is clear of the road in use. On the hillside most roads never come near */
+    const int cap = sizeof race.fence / sizeof *race.fence;
+    for (int s = 0; s < layout_sections(e->layout); s++) if (!track_uses(e->layout, s)) for (int end = 0; end < 2; end++) {
+        const int n = layout_points(e->layout, s); const float half = layout_half(e->layout, s), clear = way->hills ? half + 9 : 14.5f; bool met = !way->hills;
         for (int k = 1; k < n / 2 + 1; k++) {
-            float x, z, x2, z2, near = 1e9f; track_point(s, end ? n - 1 - k : k, &x, &z); track_point(s, end ? n - k : k - 1, &x2, &z2);
+            float x, z, x2, z2, near = 1e9f; layout_point(e->layout, s, end ? n - 1 - k : k, &x, &z); layout_point(e->layout, s, end ? n - k : k - 1, &x2, &z2);
             for (int q = 0; q < race.n && q < lap / PATH_STEP + 8; q++) { float dx = mx[q] - x, dz = mz[q] - z; near = fminf(near, dx * dx + dz * dz); }
-            if (near < 14.5f * 14.5f) continue;
-            if (race.nfence < 12) race.fence[race.nfence++] = (gate_t){ 0, x, z, atan2f(x - x2, z - z2), 8 };
+            if (near < clear * clear) { met = true; continue; }
+            if (met && race.nfence < cap) race.fence[race.nfence++] = (gate_t){ 0, x, z, atan2f(x - x2, z - z2), half + 1 };
             break;
         }
     }

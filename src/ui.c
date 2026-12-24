@@ -323,6 +323,12 @@ bool ui_draw(const car_t *c, bool paused)
     return false;
 }
 
+void ui_arrival(int world)
+{
+    const bool hills = world == WORLD_HILLS; rdpq_sync_pipe(); hud_flat(); hud_box(60, 131, 260, 132, hills ? RGBA32(120, 220, 150, 255) : RGBA32(90, 200, 255, 255));
+    hud_text(F_BIG, 0, 1, 160, 124, hills ? "THE HILLSIDE" : "DOWNTOWN"); hud_text(F_SMALL, 2, 1, 160, 146, hills ? "ACROSS THE BRIDGE" : "BACK OVER THE BRIDGE");
+}
+
 void ui_fade(void)
 {
     if (game.fade <= 0.01f) return;

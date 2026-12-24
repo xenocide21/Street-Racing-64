@@ -6,6 +6,7 @@ bool ui_draw(const car_t *c, bool paused);              /* true: the dials are n
 void ui_minimap(int x, int y, int size, int s0, int t0);        /* routes and places; s0, t0: the map pixel in its top left */
 void ui_layout(int layout, float x, float y, float scale);        /* the raceway from above, with this way round lit; scale: pixels a metre */
 void ui_fade(void);
+void ui_arrival(int world);              /* on a black picture, while an area comes in from the cartridge */
 const char *ui_money(char *b, int v);
 const char *ui_rank(float rank);         /* a letter for the driver rank */
 void ui_badge(int make, float x, float y);       /* a maker's badge, 32 px */
