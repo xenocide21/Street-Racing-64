@@ -28,7 +28,7 @@ static int race_event; static bool fading; static void then(int what); static un
 
 static int my_class(void) { return vehicle_class(me.cur); }
 static int my_tier(void) { return ride_tier(me.cur, &me.ride[me.cur]); }
-bool game_may_enter(int e) { if (e == BOSS) return campaign_boss_takes(my_class(), my_tier()); return me.rep >= EVENTS[e].need && EVENTS[e].cls == my_class() && EVENTS[e].tier == my_tier(); }
+bool game_may_enter(int e) { if (e == BOSS) return campaign_boss_takes(my_class(), my_tier()); return (me.rep >= EVENTS[e].need || campaign_opens(e)) && EVENTS[e].cls == my_class() && EVENTS[e].tier == my_tier(); }
 int game_sponsor(int k) { return TRACK_EVENT + game.set * SET_SPONSORS + k; }
 int game_won(int first, int n) { int won = 0; for (int e = first; e < first + n; e++) won += *place_of(e) == 1; return won; }
 const char *race_rule(int e)         /* whose race it is, in words */

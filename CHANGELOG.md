@@ -15,6 +15,8 @@ Dates are US Pacific time.
 - Rain showers pass over the city
 - The boost gauge moved to the bottom of the rev counter. Sparks fall like sparks
 - The roller doors in the garage no longer flicker
+- When a chapter asks for wins, there is always a race open that counts: lose one and it stays open, and the next opens early if
+  the chapter needs it, whatever your rep
 - Saves from every earlier version still load
 
 ## 0.12.0 (2026-12-24, 3f8ae1e): the campaign
