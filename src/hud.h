@@ -2,7 +2,7 @@
 #define SR_HUD_H
 #include <libdragon.h>
 #include "car.h"
-#define VERSION "0.13.1"          /* the newest entry in CHANGELOG.md */
+#define VERSION "0.13.2"          /* the newest entry in CHANGELOG.md */
 void hud_init(void);
 void hud_frame(void);          /* once a frame, before any text */
 typedef struct { bool paused, perf; float fps, cpu_ms, gpu_ms, frame_ms; const char *note; float note_t; } hudinfo_t;

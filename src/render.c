@@ -590,22 +590,16 @@ static bool in_view(const chunk_t *c, bool mirror)
 }
 
 /* the picture in a frame buffer, slightly enlarged. Cutting it into texture-memory tiles is
-   slow, so the commands are recorded once for each frame buffer. */
+   slow, so the commands are recorded once for each frame buffer (tens of KB each: no more of them than that). */
 static rspq_block_t *blur_from(surface_t *from)
 {
-    static struct { void *buffer; rspq_block_t *b; int bars; } made[BUFFERS * 2];
+    static struct { void *buffer; rspq_block_t *b; } made[BUFFERS];
     int k = 0;
-    for (; k < BUFFERS * 2 && made[k].b; k++) if (made[k].buffer == from->buffer && made[k].bars == bars) return made[k].b;
-    assertf(k < BUFFERS * 2, "more frame buffers than expected");
-    made[k].buffer = from->buffer; made[k].bars = bars;
+    for (; k < BUFFERS && made[k].b; k++) if (made[k].buffer == from->buffer) return made[k].b;
+    assertf(k < BUFFERS, "more frame buffers than expected");
+    made[k].buffer = from->buffer;
     rspq_block_begin();
-    /* two bands, going round the map and the dial so they leave no ghosts */
-    static const int BAND[2][4] = { { 0, 0, 320, 142 }, { 88, 142, 134, 98 } };
-    for (int i = 0; i < 2; i++) {
-        const int *b = BAND[i];
-        rdpq_set_scissor(b[0], b[1] + (i ? 0 : bars), b[0] + b[2], b[1] + b[3] - (i ? bars : 0));
-        rdpq_tex_blit(from, 160, 126, &(rdpq_blitparms_t){ .cx = 160, .cy = 126, .scale_x = 1.045f, .scale_y = 1.045f, .filtering = true });
-    }
+    rdpq_tex_blit(from, 160, 126, &(rdpq_blitparms_t){ .cx = 160, .cy = 126, .scale_x = 1.045f, .scale_y = 1.045f, .filtering = true });
     return made[k].b = rspq_block_end();
 }
 
@@ -833,7 +827,10 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
         rdpq_mode_filter(FILTER_BILINEAR);
         rdpq_set_prim_color(RGBA32(0, 0, 0, (int)(blur * 150)));
-        rspq_block_run(blur_from(last));
+        rspq_block_t *b = blur_from(last);
+        /* two bands, going round the map and the dial so they leave no ghosts */
+        rdpq_set_scissor(0, bars, 320, 142); rspq_block_run(b);
+        rdpq_set_scissor(88, 142, 222, 240 - bars); rspq_block_run(b);
         rdpq_set_scissor(0, 0, 320, 240);
     }
 }

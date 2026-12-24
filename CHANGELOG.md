@@ -3,7 +3,12 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.13.1 (2026-12-24): lighter film, clean music, runs in ares
+## 0.13.2 (2026-12-24): memory
+
+- Out of memory at the first nitrous after watching the whole opening film, for example in the benchmark: fixed. 0.13.1 kept a second
+  copy of the blur for the film's black bars
+
+## 0.13.1 (2026-12-24, 9551e2a): lighter film, clean music, runs in ares
 
 - Starts in ares. It used to hang on a black screen there, and probably would have on a console: libdragon's kernel slept through a
   wait for the cartridge that no interrupt ends
