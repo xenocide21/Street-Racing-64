@@ -103,6 +103,7 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, co
     /* no weight on the tyres, no grip. Low and stiff is quick on a smooth road and skips over bumps and crests */
     float bump = clampf((fabsf(c->y - ground->y) - 0.006f) * 14, 0, 1);
     float mu = s->mu * grip * fmaxf(c->load, 0.02f) * (1 + 0.020f * s->low + 0.012f * s->firm - bump * (0.10f * s->low + 0.08f * s->firm));
+    if (ground->banked) mu *= 1 + 3.4f * fabsf(ground->gx * cosf(c->h) - ground->gz * sinf(c->h));        /* the turns of a speedway press it down */
     const float side = SIDE * (1 + 0.035f * s->camber), flat = 1 - 0.05f * s->camber;       /* leaning tyres hold a corner better, and brake and pull worse */
 
     /* ---- steering: full lock asks for just past the best slip angle at any speed,

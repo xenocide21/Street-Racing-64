@@ -178,11 +178,11 @@ static float hold(const carspec_t *s) { return s->mu * (1 + .035f * s->camber) *
 /* corner speeds from the route's bends, then backwards so there is room to brake */
 static void speeds(int who)
 {
-    const carspec_t *s = race.r[who].spec; float *v = want_v[who];
+    const carspec_t *s = race.r[who].spec; float *v = want_v[who]; const float bank = EVENTS[race.event].layout == LAYOUT_OVAL ? 1.45f : 1;       /* the speedway's turns hold a car */
     for (int k = 0; k < race.n; k++) {
         int a = k > 2 ? k - 2 : 0, b = k + 2 < race.n ? k + 2 : race.n - 1;
         float bend = fabsf(wrap(race.h[b] - race.h[a])) / ((b - a) * PATH_STEP);
-        v[k] = fminf(90, sqrtf((who ? 0.71f + 0.21f * EVENTS[race.event].hard : 0.88f) * hold(s) * G / fmaxf(bend, 1e-4f)));
+        v[k] = fminf(90, sqrtf((who ? 0.71f + 0.21f * EVENTS[race.event].hard : 0.88f) * bank * hold(s) * G / fmaxf(bend, 1e-4f)));
     }
     v[race.n - 1] = v[race.n - 2] = 0;
     int stop = drag() ? race.end / PATH_STEP + 1 : 0;       /* nobody brakes before the line of a drag race */

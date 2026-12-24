@@ -37,7 +37,7 @@ extern const carspec_t CAR_TUNES[NUM_TUNES];
 
 typedef struct { float steer, throttle, brake; bool handbrake, nitro, manual, up; } carinput_t;     /* steer: +1 is left; manual: up changes gear, once a press */
 
-typedef struct { float y, gx, gz; int kind; } ground_t;     /* the ground at a point: its height, how much it rises per metre toward +x and +z, and 0 road, 1 pavement, 2 grass */
+typedef struct { float y, gx, gz; int kind; bool banked; } ground_t; /* the ground at a point: its height, how much it rises per metre toward +x and +z, and 0 road, 1 pavement, 2 grass; and whether it is a banked speedway */
 
 typedef struct {
     float x, z, h;          /* position, heading */

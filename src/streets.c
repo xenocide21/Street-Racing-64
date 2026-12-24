@@ -67,7 +67,7 @@ ground_t city_surface(float x, float y, float z)
     const int kind = city_ground(x, z);
     return (ground_t){ (h[0] * a + h[1] * b + h[w] * c + h[w + 1] * d) * (1 / 128.0f) + (!streets.wall && kind ? 0.125f : 0),
                        (GX(h) * a + GX(h + 1) * b + GX(h + w) * c + GX(h + w + 1) * d) * (streets.fine * (1 / 256.0f)),
-                       (GZ(h) * a + GZ(h + 1) * b + GZ(h + w) * c + GZ(h + w + 1) * d) * (streets.fine * (1 / 256.0f)), kind };
+                       (GZ(h) * a + GZ(h + 1) * b + GZ(h + w) * c + GZ(h + w + 1) * d) * (streets.fine * (1 / 256.0f)), kind, streets.airport };
 }
 
 void place_car(car_t *c, float x, float z, float h) { place_car_at(c, x, ON_GROUND, z, h); }
