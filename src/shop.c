@@ -5,6 +5,7 @@
 #include "hud.h"
 #include "shop.h"
 #include "sound.h"
+#include "tuner.h"
 #include "ui.h"
 
 /* tools/gen_city.py builds them and prints these places */
@@ -14,6 +15,7 @@ const shop_t SHOPS[NUM_SHOPS] = {
     [SHOP_BODY]   = { "WIDEBODY",  "BODY SHOP",        "KITS, WINGS, SCOOPS, WIDE TYRES", ICON_WING, 315.75f, 83.75f, { 255, 110, 210, 255 } },
     [SHOP_PAINT]  = { "CHROMA",    "PAINT SHOP",       "COLOURS, EFFECTS AND DECALS",     ICON_BRUSH, -340.75f, -47.25f, { 100, 255, 180, 255 } },
     [SHOP_AUDIO]  = { "BASSLINE",  "TINT AND AUDIO",   "GLASS, NEON AND A STEREO",        ICON_SPEAKER, 61.75f, 297.75f, { 175, 120, 255, 255 } },
+    [SHOP_TUNE]   = { "DIALED IN", "TUNING AND DYNO",  "SET UP YOUR VEHICLE, THEN TEST IT", ICON_GAUGE, -71.75f, -168, { 255, 170, 50, 255 } },
 };
 
 /* ---------------------------------------------------------------- how it looks */
@@ -69,7 +71,7 @@ static const row_t BODY[] = {
 };
 static const struct { const char *name, *line; int price[MAX_LEVEL]; } PARTS[NUM_PARTS] = {
     [PART_ENGINE]  = { "ENGINE",  "MORE POWER AND MORE REVS",      { 1000, 2600, 6000 } }, [PART_TURBO]   = { "TURBO",   "POWER AND TOP SPEED",  { 1200, 3000, 7000 } },
-    [PART_TYRES]   = { "TYRES",   "FASTER IN EVERY CORNER",   { 800, 2200, 5000 } },       [PART_BRAKES]  = { "BRAKES",  "BRAKE LATER",                   { 500, 1400, 3200 } },
+    [PART_TYRES]   = { "TYRES",   "FASTER IN EVERY CORNER",   { 800, 2200, 5000 } },       [PART_BRAKES]  = { "BRAKES",  "BRAKE LATER. OPENS ABS TUNING", { 500, 1400, 3200 } },
     [PART_WEIGHT]  = { "WEIGHT",  "LIGHTER DOES IT ALL BETTER", { 700, 1900, 4400 } },     [PART_NITROUS] = { "NITROUS", "A HARDER KICK",                 { 900, 2400, 5200 } },
     [PART_GEARBOX] = { "GEARBOX", "QUICKER GEAR CHANGES",       { 600, 1700, 3900 } },     [PART_SUSPENSION] = { "SUSPENSION", "FLATTER, WITH MORE GRIP", { 600, 1600, 3800 } },
 };
@@ -83,7 +85,7 @@ static int price_of(const row_t *w, int o) { return w->shade ? w->price[o > 0] :
 static int rep_of(const row_t *w, int o) { return w->shade ? w->rep[o > 0] : w->rep[o]; }
 static const char *name_of(const row_t *w, int o) { return w->shade ? w->shade[o].name : w->opt[o]; }
 
-static float to100(const carspec_t *s)
+float shop_to100(const carspec_t *s)
 {
     car_t c; carinput_t in = { .throttle = 1 }; float t = 0; car_reset(&c, 0, 0, 0);
     for (; t < 14 && c.speed < 27.78f; t += 1 / 30.0f) car_step(&c, s, &in, 1, NULL, NULL, 1 / 30.0f);
@@ -94,19 +96,22 @@ static ride_t fresh(int v) { return (ride_t){ .own = 1, .paint = (v * 5 + 7) % C
 
 static void look(void)          /* works out what the choice under the cursor would do */
 {
-    int v; ride_t r; now = ride_spec(me.cur, mine()); shop_preview(&v, &r); next = ride_spec(v, &r); next100 = to100(&next);
+    int v; ride_t r; now = ride_spec(me.cur, mine()); shop_preview(&v, &r); next = ride_spec(v, &r); next100 = shop_to100(&next);
 }
+
+bool shop_tuning(void) { return shop == SHOP_TUNE; }
 
 void shop_open(int s)
 {
+    if (s == SHOP_TUNE) { shop = s; tuner_open(); return; }
     shop = s; row = s == SHOP_DEALER ? me.cur : 0; pulled = false; message = NULL; int n;
     if (s != SHOP_PERF && s != SHOP_DEALER) option = *field(mine(), rows(&n));
-    now = ride_spec(me.cur, mine()); now100 = to100(&now); look();
+    now = ride_spec(me.cur, mine()); now100 = shop_to100(&now); look();
 }
 
 void shop_preview(int *v, ride_t *r)
 {
-    *v = me.cur; *r = *mine();
+    *v = me.cur; *r = *mine(); if (shop == SHOP_TUNE) return;
     if (shop == SHOP_DEALER) { *v = row; *r = me.ride[row].own ? me.ride[row] : fresh(row); return; }
     if (shop == SHOP_PERF) { if (r->part[row] < MAX_LEVEL) r->part[row]++; return; }
     int n; const row_t *w = &rows(&n)[row]; *field(r, w) = option;
@@ -120,8 +125,9 @@ static bool pay(int cost, int rep)
     me.cash -= cost; sound_play(SND_BUY); return true;
 }
 
-bool shop_step(joypad_buttons_t p, int dx, int dy)
+bool shop_step(joypad_buttons_t p, bool nitrous, int dx, int dy, float dt)
 {
+    if (shop == SHOP_TUNE) return tuner_step(p, nitrous, dx, dy, dt);
     int n = shop == SHOP_PERF ? NUM_PARTS : NUM_VEHICLES; const row_t *w = NULL;
     if (shop != SHOP_PERF && shop != SHOP_DEALER) w = rows(&n);
     if (message && (message_t -= 1 / 30.0f) <= 0) message = NULL;
@@ -137,7 +143,7 @@ bool shop_step(joypad_buttons_t p, int dx, int dy)
             else if (pay(VEHICLES[row].price, VEHICLES[row].rep)) { me.ride[row] = fresh(row); me.cur = row; done = true; }
         } else if (*field(mine(), &w[row]) == option) sound_play(SND_NO);
         else if (pay(price_of(&w[row], option), rep_of(&w[row], option))) { *field(mine(), &w[row]) = option; if (w[row].field == F(stereo)) me.radio = option > 0; if (w[row].field == F(decal_col) && !mine()->decal) mine()->decal = 1; done = true; }
-        if (done) { game_changed(); now = game.spec; now100 = to100(&now); look(); }
+        if (done) { game_changed(); now = ride_spec(me.cur, mine()); now100 = shop_to100(&now); look(); }
     }
     return p.b || p.start;
 }
@@ -164,6 +170,7 @@ static void stats(float y, const carspec_t *a, const carspec_t *b)
 
 void shop_draw(void)
 {
+    if (shop == SHOP_TUNE) { tuner_draw(); return; }
     char b[80], m[24]; const shop_t *s = &SHOPS[shop]; hud_flat(); hud_box(12, 12, 168, 230, RGBA32(6, 8, 20, 215)); hud_box(12, 12, 168, 14, s->color);
     hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 20, 29, s->name); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 29, ui_money(b, me.cash)); sprintf(b, "REP %ld", (long)me.rep); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 40, b);
     const char *line = "", *act = "A: BUY    B: LEAVE";

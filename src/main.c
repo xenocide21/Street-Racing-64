@@ -6,6 +6,7 @@
 #include "sound.h"
 #include "hud.h"
 #include "bench.h"
+#include "tuner.h"
 #include "game.h"
 #include "ui.h"
 
@@ -118,7 +119,7 @@ int main(void)
             else if (p.z && game.mode == G_RACE) { float x, z, h; race_point(race.r[0].at, &x, &z, &h); place_car(&car, x, z, h); cam_h = h; hi.paused = false; }
             else if (p.z) { hi.paused = false; view = 0; bench_start(); }
         } else if (bench_scene() < 0) {
-            gmode_t was = game.mode; still = game_step(&car, p, j.stick_x, j.stick_y, dt);
+            gmode_t was = game.mode; still = game_step(&car, p, j.btn.r, j.stick_x, j.stick_y, dt);
             if (was != game.mode && (game.mode == G_RACE || game.mode == G_SHOP || was == G_SHOP)) cam_h = car.h;
             if (was == G_RESULTS && game.mode == G_RACE) cam_h = car.h;
         }
@@ -159,20 +160,23 @@ int main(void)
             smoke_and_marks(&in, dt); fx_step(dt);
         }
         blur += ((car.nitro_on && car.speed > 12 ? 1 : fminf(.55f, fmaxf(0, car.speed - 52) * .03f)) - blur) * fminf(1, 6 * dt);
-        sound_car(&car, spec, in.throttle, hi.paused || still);
+        const bool tested = game.mode == G_SHOP && shop_tuning(), pull = tested && dyno_on() && !hi.paused;
+        if (pull) { car.rpm = dyno_revs(); dyno_smoke(&car, dt); fx_step(dt); }
+        sound_car(&car, spec, pull ? 1 : in.throttle, hi.paused || (still && !pull));
         const car_t *closest = NULL; float cd = 60;
         if (racing && !still) for (int k = 1; k < race.nr; k++) { float d = hypotf(race.r[k].c->x - car.x, race.r[k].c->z - car.z); if (d < cd) { cd = d; closest = race.r[k].c; } }
         sound_rival(closest, cd, closest ? CLAMP(((closest->z - car.z) * sinf(cam_h) - (closest->x - car.x) * cosf(cam_h)) / (cd + 4), -1, 1) : 0);
-        sound_radio(me.radio && !hi.paused && game.mode != G_SHOP ? .09f + .055f * me.ride[me.cur].stereo : game.mode == G_SHOP ? .16f : 0);
+        sound_radio(me.radio && !hi.paused && game.mode != G_SHOP ? .09f + .055f * me.ride[me.cur].stereo : game.mode == G_SHOP && !pull ? .16f : 0);
         mixer_try_play();
 
-        camera_t cam; if (!game_camera(&car, get_ticks_us() * 1e-6f, &cam)) cam = chase(j.btn.c_down && !menu, dt);
+        const float time_now = get_ticks_us() * 1e-6f; camera_t cam; if (!game_camera(&car, time_now, &cam)) cam = chase(j.btn.c_down && !menu, dt);
         int n = 0;
         static look_t mine, theirs[RACERS]; static int styled = -1; int veh = me.cur; ride_t ride = me.ride[me.cur];
         if (game.mode == G_SHOP) shop_preview(&veh, &ride);
         look_of(&mine, &ride);
         cars[n++] = (drawcar_t){ .veh = veh, .look = &mine, .x = car.x, .y = car.y, .z = car.z, .h = car.h, .pitch = car.pitch, .roll = car.roll, .tpitch = car.tpitch, .troll = car.troll, .steer = car.steer, .spin_f = car.spin_f, .spin_r = car.spin_r,
                                  .brake = in.brake || in.handbrake, .nitro = car.nitro_on, .player = true, .beam = .62f };
+        if (tested) dyno_pose(&cars[0], time_now);
         if (!racing) styled = -1;
         else {
             if (styled != race.event) { styled = race.event; for (int k = 1; k < race.nr; k++) look_random(&theirs[k], race.event * 131 + k * 977, 1 + (EVENTS[race.event].need > 60) + (EVENTS[race.event].need > 140)); if (race.event == DUEL) theirs[1] = game.rival; }
@@ -185,7 +189,7 @@ int main(void)
         n += traffic_draw(cars + n);
         render_scene(&cam, cars, n, time, blur);
         if (racing && race.lost) car.lost = true;
-        hud_draw(&car, spec, &hi); car.lost = false;
+        hud_frame(); hud_draw(&car, spec, &hi); car.lost = false;
         if (bench_scene() >= 0) game.fade = 0;
         ui_fade();
         render_end();
@@ -195,6 +199,9 @@ int main(void)
         bench_sample(display_get_fps(), cpu, gpu);
         hi.cpu_ms += (cpu - hi.cpu_ms) * .15f; hi.gpu_ms += (gpu - hi.gpu_ms) * .15f; hi.frame_ms += (dt * 1000 - hi.frame_ms) * .15f; hi.fps = display_get_fps();
         const float v[24] = { hi.fps, hi.cpu_ms, hi.frame_ms, hi.gpu_ms, rstats.chunks + rstats.reflected, rstats.meshes, rstats.sprites, car.x, car.z, car.h, car.speed * 3.6f, car.beta * 57.3f, car.rpm, car.gear, rstats.detail, me.cash, game.mode, race.state, race.r[0].place, race.r[0].at, race.clock, game.aim * 57.3f, game.near, time };
+#ifdef HEAP
+        heap_stats_t hs; sys_get_heap_stats(&hs); ((float *)v)[14] = hs.used / 1024.0f; ((float *)v)[21] = hs.total / 1024.0f;
+#endif
         for (int k = 0; k < 24; k++) tele.v[k] = v[k];
         data_cache_hit_writeback((void *)&tele, sizeof tele);
     }

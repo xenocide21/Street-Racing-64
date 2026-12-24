@@ -217,11 +217,48 @@ def wheel():
         if lo <= hi: order.append(hi); hi -= 1
     m.add(ring, [order]); return {"parts": m}
 
+def plate(m, a, b, c, d, col, uv=(40, 40), n=None):
+    """a flat piece in one colour, seen from the side it runs anticlockwise on"""
+    P = np.array([a, b, c, d], float); n = np.cross(P[1] - P[0], P[3] - P[0]) if n is None else n
+    m.quad(*[[*p, *uv, (*col, 255), n] for p in (a, b, c, d)])
+
+def block(m, x0, x1, y0, y1, z0, z1, col, top=None):
+    s = tuple(int(v * .62) for v in col); t = top or col
+    plate(m, (x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0), t, (56, 56))
+    for q in (((x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)), ((x1, y0, z0), (x0, y0, z0), (x0, y1, z0), (x1, y1, z0)), ((x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)), ((x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0))): plate(m, *q, s, (56, 56))
+
+def rig():
+    """the dyno's frame. Its origin is under the rear axle; the drums turn in the gap there"""
+    m = Mesh(); H = .14; W = 1.5; S = (96, 100, 112); Y = (255, 190, 30); K = (30, 30, 36)
+    block(m, -W, W, 0, H, .42, 5.0, S); block(m, -W, W, 0, H, -1.1, -.42, S)
+    for s in (-1, 1): block(m, *sorted((s * W, s * (W - .16))), 0, H + .02, -.42, .42, Y)
+    block(m, -.38, .38, 0, H, -.42, .42, S)
+    for z0, z1, y0, y1 in ((5.0, 5.9, H, 0), (-1.1, -2.0, H, 0)):
+        q = [(-W, y1, z1), (W, y1, z1), (W, y0, z0), (-W, y0, z0)]; q = q if z1 > z0 else [q[1], q[0], q[3], q[2]]; plate(m, *q, (150, 150, 160), (56, 56))          # ramps
+    for z in np.arange(.55, 4.9, .55): plate(m, (-W + .02, H + .012, z + .1), (-W + .14, H + .012, z + .1), (-W + .14, H + .012, z - .12), (-W + .02, H + .012, z - .12), Y, (56, 56)); plate(m, (W - .14, H + .012, z + .1), (W - .02, H + .012, z + .1), (W - .02, H + .012, z - .12), (W - .14, H + .012, z - .12), Y, (56, 56))
+    block(m, -2.5, -2.35, 0, 1.15, 1.2, 1.35, K); block(m, -2.95, -1.95, 1.1, 1.75, 1.15, 1.3, K)                      # the operator's screen, turned to the back
+    plate(m, (-1.99, 1.15, 1.14), (-2.91, 1.15, 1.14), (-2.91, 1.70, 1.14), (-1.99, 1.70, 1.14), (90, 220, 255), (56, 56))
+    for x in (-1.0, 1.0): block(m, x - .06, x + .06, 0, .5, 6.3, 6.5, K)                                                    # a fan in front of the radiator
+    block(m, -1.15, 1.15, .45, 1.55, 6.3, 6.6, (214, 60, 40)); a = np.linspace(0, 2 * np.pi, 13)
+    for x in (-.55, .55):
+        for p, q in zip(a[:-1], a[1:]): m.add([[x, 1.0, 6.29, 40, 40, (20, 20, 26, 255), (0, 0, -1)], [x + .48 * np.cos(q), 1.0 + .48 * np.sin(q), 6.29, 40, 40, (54, 56, 66, 255), (0, 0, -1)], [x + .48 * np.cos(p), 1.0 + .48 * np.sin(p), 6.29, 40, 40, (54, 56, 66, 255), (0, 0, -1)]], [[0, 1, 2]])
+    return {"parts": m}
+
+def drum():
+    """a roller as wide as the frame, along x, with stripes so that it is seen to turn"""
+    m = Mesh(); n = 12; r = .17; an = np.linspace(0, 2 * np.pi, n + 1)
+    for side in (-1, 1):
+        x0, x1 = sorted((side * .40, side * 1.33))
+        for k in range(n):
+            c = (240, 190, 60, 255) if k % 6 == 0 else (120, 124, 138, 255)
+            m.grid([[[x, r * np.cos(an[j]), r * np.sin(an[j]), 56, 56, c, (0, np.cos(an[j]), np.sin(an[j]))] for j in (k, k + 1)] for x in (x1, x0)])
+    return {"parts": m}
+
 models, about = [], []                      # ten models a vehicle: near, far, what the shops add; then the wheel
 for n, p in VEHICLES.items():
     models += [car(p, True), car(p, False), *extras(p)]; half = p.get("track", float(np.interp(-p["axles"][0], [-q[0] for q in p["width"]], [q[1] for q in p["width"]])) / 2 - .225)
     about += [(*p["axles"], half, int(p.get("wheel", .31) * 1000), 1 if p.get("trike") else 0)] * 10
-models.append(wheel()); about.append((0, 0, 0, 0, 0))
+models += [rig(), drum(), wheel()]; about += [(0, 0, 0, 0, 0)] * 3
 pk = Packer(); mr, ch = [], []
 for M in models:
     P = np.array([v[:3] for m in M.values() for p in m.patches for v in p[0]]); m0, t0 = len(mr), pk.nt

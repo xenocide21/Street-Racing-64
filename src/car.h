@@ -18,6 +18,18 @@ typedef struct {
     float nitro;            /* extra force, N */
     float shift;            /* seconds a gear change takes */
     float stiff;            /* how little the body leans; 1 is stock */
+    /* what a tuner changes; 0 is as it left the factory (src/tune.c) */
+    float gear[6];          /* each ratio against the standard one: 0.05 is 5% shorter */
+    float over;             /* the limiter raised: share of the red line above where the engine was made to stop */
+    float tilt;             /* power moved up the revs (+) or down (-) */
+    float turbo, spool;     /* share of the torque that waits for boost; share of the red line where it is all there */
+    float front, rear;      /* cornering grip gained at each end */
+    float low;              /* 1: slammed, -1: jacked up */
+    float camber, caster;   /* 0..1 */
+    float firm;             /* -1 soft .. 1 hard springs */
+    float bias;             /* braking moved to the front (+) or the back (-), as a share */
+    float abs, tc;          /* anti-lock brakes and traction control: 0 off, 1 on */
+    float bottle, heat;     /* nitrous: how much faster it empties, and refills */
 } carspec_t;
 
 enum { TUNE_STOCK, TUNE_STREET, TUNE_MAX, NUM_TUNES };
@@ -59,6 +71,9 @@ enum { CALL_NONE, CALL_PERFECT, CALL_EARLY, CALL_LATE };
 #define LAUNCH_LO .58f       /* revs for a perfect launch, as a share of the red line */
 #define LAUNCH_HI .76f
 void car_call(car_t *c, int call);
+float car_torque(const carspec_t *s, float rpm);     /* what the engine makes at full throttle, Nm */
+float car_boost(const carspec_t *s, float rpm);      /* 0..1 of its boost */
+float car_ratio(const carspec_t *s, int gear);
 
 /* true if a disc at (x, z) touches something solid; gives the push-out normal and depth */
 typedef bool (*car_collide_fn)(float x, float z, float rad, float *nx, float *nz, float *depth);

@@ -7,7 +7,7 @@
 /* materials, in the order tools/mesh.py numbers them */
 enum { M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_WATER, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
        M_SHOPA, M_SHOPB, M_SHOPC, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_BARRIER, M_FLAT, M_TREE, M_GARAGE,
-       M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_TRACK, M_KERB, M_STAND, M_SPONA, M_SPONB, M_SPONC,
+       M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_TRACK, M_KERB, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER,
        M_PAINT, M_WINDOW, M_PARTS, NUM_MATS };
 
 /* org[1] and flip[0], flip[1] are a plane close to the ground, height at org and slopes: reflections turn over about it. flip[2..3]: the height of the turned-over chunk */

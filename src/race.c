@@ -178,6 +178,9 @@ static void gates(const event_t *e)
 
 static bool drag(void) { return EVENTS[race.event].type == RT_DRAG; }
 
+/* the grip a car takes through a corner, with its suspension set up */
+static float hold(const carspec_t *s) { return s->mu * (1 + .035f * s->camber) * (1 + .020f * s->low + .012f * s->firm); }
+
 /* corner speeds from the route's bends, then backwards so there is room to brake */
 static void speeds(int who)
 {
@@ -185,7 +188,7 @@ static void speeds(int who)
     for (int k = 0; k < race.n; k++) {
         int a = k > 2 ? k - 2 : 0, b = k + 2 < race.n ? k + 2 : race.n - 1;
         float bend = fabsf(wrap(race.h[b] - race.h[a])) / ((b - a) * PATH_STEP);
-        v[k] = fminf(90, sqrtf((who ? 0.70f + 0.23f * EVENTS[race.event].level : 0.88f) * s->mu * G / fmaxf(bend, 1e-4f)));
+        v[k] = fminf(90, sqrtf((who ? 0.70f + 0.23f * EVENTS[race.event].level : 0.88f) * hold(s) * G / fmaxf(bend, 1e-4f)));
     }
     v[race.n - 1] = v[race.n - 2] = 0;
     int stop = drag() ? race.end / PATH_STEP + 1 : 0;       /* nobody brakes before the line of a drag race */
@@ -226,12 +229,12 @@ static void drive(int who, float dt, const float (*ob)[2], int nob)
         side += (l > 0 ? -1 : 1) * (1.2f - f / see) * 4.2f;
         if (fabsf(l) < 2.0f) slow = fminf(slow, fmaxf(4, ov + (f - 5.5f) * (o < nob ? 1.6f : 1.3f)));
     }
-    if (want_v[who][k] < 28 * sqrtf(r->spec->mu * .86f)) side *= 0.3f;                 /* no room to pass in a corner */
+    if (want_v[who][k] < 28 * sqrtf(hold(r->spec) * .86f)) side *= 0.3f;                 /* no room to pass in a corner */
     r->dodge += (clampf(side, -4.5f, 4.5f) - r->dodge) * fminf(1, 5 * dt);
 
     /* aim at a point ahead on the route; its own lane on the straights, the racing line in the bends */
     float tx, tz, th; race_point(r->at + 5.5f + c->speed * 0.42f, &tx, &tz, &th);
-    float lane = r->lane * (drag() ? 1 : clampf((want_v[who][(int)clampf(r->at / PATH_STEP + 6, 0, race.n - 1)] / sqrtf(r->spec->mu * .86f) - 19) * 0.05f, 0, 1)) + r->dodge;
+    float lane = r->lane * (drag() ? 1 : clampf((want_v[who][(int)clampf(r->at / PATH_STEP + 6, 0, race.n - 1)] / sqrtf(hold(r->spec) * .86f) - 19) * 0.05f, 0, 1)) + r->dodge;
     float lx = cosf(th), lz = -sinf(th);
     if (!open_road(tx + lx * lane, tz + lz * lane)) lane *= open_road(tx + lx * lane * 0.4f, tz + lz * lane * 0.4f) ? 0.4f : 0;
     tx += lx * lane; tz += lz * lane;

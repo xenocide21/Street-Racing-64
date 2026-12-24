@@ -2,7 +2,7 @@
 
 An open-world night-time street racer for the Nintendo 64, built with libdragon and Tiny3D.
 Drive round a night city, enter races at the holograms, challenge rivals you meet in the traffic, and spend what you win
-at five shops. The Expansion Pak is required. Progress is saved in the cartridge's SRAM (256 kbit).
+at six shops. The Expansion Pak is required. Progress is saved in the cartridge's SRAM (256 kbit).
 
 - **City**: 7 by 7 streets over hills up to 46 m high; fast cars leave the ground on the crests.
 - **Raceway**: one circuit whose sections open and close (roundabout, hairpins, chicane, esses, hill, straights), so eight
@@ -13,12 +13,18 @@ at five shops. The Expansion Pak is required. Progress is saved in the cartridge
   medium truck, van and three-wheeler), and the drift runs take anything. Many open once you have enough rep.
 - **Vehicles**: ten, all invented, from MOTOR ROW. A fully tuned first car is about level with the next one up.
 - **Shops**: REDLINE (eight performance parts), WIDEBODY (kits, wings, scoops, tyres), CHROMA (paint, effects, decals,
-  rims), BASSLINE (tint, neon and a stereo that plays music as you drive) and MOTOR ROW.
+  rims), BASSLINE (tint, neon and a stereo that plays music as you drive), MOTOR ROW and DIALED IN.
+- **Tuning**: DIALED IN sets a vehicle up for each kind of race or your own way. AUTO picks the best setup for the parts you
+  own and the race you enter; CUSTOM is yours and is saved with the vehicle. Better parts open more settings: suspension
+  (camber, ride height, then sway bars, then caster and stiffness), brakes (bias, then ABS, then traction control, each
+  can be switched off), engine, turbo boost, gear ratios and nitrous.
+- **Dyno**: runs the vehicle on rollers and draws power and torque as the revs climb, then gives the peaks, the redline and
+  more, next to the run before.
 - **Scores**: looks, performance and driver rank (how your races go, the latest counting most) each pay rewards on the way up.
   Good looks also earn rep faster.
 - **Rivals**: one drives about in the traffic, marked in red. Pull up near it and press C right.
 
-A ready-to-run ROM is in `builds/`.
+A ready-to-run ROM is in `builds/`; [CHANGELOG.md](CHANGELOG.md) says what each version changed. The pause screen shows the version.
 
 ## Controls
 
@@ -69,14 +75,14 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
   `cc -O2 -Isrc tools/handling.c src/car.c -lm -o handling && ./handling`
 
 - `tools/racesim.c` runs every race on a PC with a stock to a maxed car and prints times, places and crashes; the
-  command is at the top of the file.
+  command is at the top of the file. `PROFILE=n` races with a tuning profile.
 - `make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT"` starts at the first place on the map with that much money and
-  rep, in vehicle 4, and lets the computer drive it in races. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `SRAM=file` makes `run.js` keep the save between runs.
+  rep, in vehicle 4, and lets the computer drive it in races. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `SRAM=file` makes `run.js` keep the save between runs.
 
 ## Where things are
 
 `game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
-rivals, `garage.c` the vehicles and what each part does, `shop.c` what is for sale and how it looks, `nav.c` finds
+rivals, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
 the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c` is the ground and the walls,
 `track.c` the raceway's sections and layouts, and `tools/world.py` bakes both places. `streets.c`, `track.c`, `car.c`, `garage.c`,
 `race.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
@@ -87,6 +93,8 @@ the way through the streets, `save.c` the profile, `ui.c` those screens and `hud
   swaps its code in over Tiny3D's vertex loader until the next sync; without it the RSP crashes near the camera.
 - Call `t3d_init` before recording any block that contains Tiny3D commands.
 - The RDP's colour sums wrap round above 1.5, so the car's reflection texture stays under half brightness.
+- Free a recorded display list some frames after its last use (`hud_text` does), not with `rdpq_call_deferred`, and never call
+  `rspq_wait` during the game: NetCart's emulator can count two signals from the RSP as one, so such calls never finish.
 - `kernel_init` is there for a reason: waiting then happens in an idle loop that emulators skip, which makes the
   game about 13% cheaper to emulate.
 

@@ -10,8 +10,8 @@
 #define DARK RGBA32(6, 8, 20, 215)
 static const color_t GOLD = { 255, 206, 70, 255 };
 static const char *const PLACE[] = { "", "1ST", "2ND", "3RD", "4TH" };
-static sprite_t *icons[3];
-static void load_icons(void) { static const char *const N[3] = { "rom:/gfx/icons.sprite", "rom:/gfx/icons2.sprite", "rom:/gfx/icons3.sprite" }; if (!icons[0]) for (int k = 0; k < 3; k++) icons[k] = sprite_load(N[k]); }
+static sprite_t *icons[4];
+static void load_icons(void) { static const char *const N[4] = { "rom:/gfx/icons.sprite", "rom:/gfx/icons2.sprite", "rom:/gfx/icons3.sprite", "rom:/gfx/icons4.sprite" }; if (!icons[0]) for (int k = 0; k < 4; k++) icons[k] = sprite_load(N[k]); }
 
 static const char *clock_(char *b, float t) { if (t <= 0) return "--:--.-"; int d = t * 100 + .5f; sprintf(b, "%d:%02d.%02d", d / 6000, d / 100 % 60, d % 100); return b; }
 /* rdpq reads $ as an escape, so it is doubled */
@@ -108,7 +108,7 @@ static void map_screen(const car_t *c)
     on_map(&m, c->x, c->z, &x, &y, 0); float s = sinf(c->h), k = cosf(c->h); hud_flat(); rdpq_set_prim_color(RGBA32(255, 70, 90, 255));
     rdpq_triangle(&TRIFMT_FILL, (float[]){ x + s * 7, y + k * 7 }, (float[]){ x - s * 4 + k * 4, y - k * 4 - s * 4 }, (float[]){ x - s * 4 - k * 4, y - k * 4 + s * 4 });
     hud_text(F_HEAD, S_BLUE, ALIGN_LEFT, 18, 22, "CITY MAP"); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 22, ui_money(b, me.cash));
-    sprintf(b, "REP %ld   RANK %s", (long)me.rep, ui_rank(me.rank)); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 176, 13, b); sprintf(b, "LOOKS %d   PERF %d", score_looks(&me.ride[me.cur]), score_perf(&game.spec)); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 176, 22, b);
+    sprintf(b, "REP %ld   RANK %s", (long)me.rep, ui_rank(me.rank)); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 176, 13, b); sprintf(b, "LOOKS %d   PERF %d", score_looks(&me.ride[me.cur]), game_perf()); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 176, 22, b);
     const place_t *p = &places[game.cursor];
     int far = nav.left; if (p->event >= 0) sprintf(b, "%s - %s %s - %d M", p->name, CLASS_NAME[EVENTS[p->event].cls], p->what, far - far % 10); else sprintf(b, "%s - %s - %d M", p->name, p->what, far - far % 10); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 210, b);
     place_facts(game.cursor, 220);

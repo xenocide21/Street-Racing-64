@@ -26,7 +26,7 @@
 
 rstats_t rstats;
 static pack_t cars_pack;
-static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons[3];
+static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons[4];
 static rspq_block_t *mat_on[NUM_MATS], *mat_mirror[NUM_MATS];
 static T3DViewport vp;
 #define MAX_CHUNKS 320
@@ -51,12 +51,12 @@ static const matdef_t DEF[NUM_MATS] = {
     [M_SHOPA] = { "shopa", K_SOLID, 1 }, [M_SHOPB] = { "shopb", K_SOLID, 1 }, [M_SHOPC] = { "shopc", K_SOLID, 1 }, [M_NEONA] = { "neona", K_SOLID, 1 }, [M_NEONB] = { "neonb", K_SOLID, 1 },
     [M_BOARDA] = { "boarda", K_SOLID, 1 }, [M_BOARDB] = { "boardb", K_SOLID, 1 }, [M_BARRIER] = { "barrier", K_SOLID, 1 }, [M_FLAT] = { NULL, K_FLAT }, [M_TREE] = { "tree", K_CUT }, [M_GARAGE] = { "garage", K_SOLID, 1 },
     [M_DEALER] = { "dealer", K_SOLID, 1 }, [M_BODY] = { "body", K_SOLID, 1 }, [M_CHROMA] = { "chroma", K_SOLID, 1 }, [M_BASSLINE] = { "bassline", K_SOLID, 1 },
-    [M_TRACK] = { "track", K_DECK }, [M_KERB] = { "kerb", K_DECK }, [M_STAND] = { "stand", K_SOLID }, [M_SPONA] = { "spona", K_SOLID }, [M_SPONB] = { "sponb", K_SOLID }, [M_SPONC] = { "sponc", K_SOLID },
+    [M_TRACK] = { "track", K_DECK }, [M_KERB] = { "kerb", K_DECK }, [M_STAND] = { "stand", K_SOLID }, [M_SPONA] = { "spona", K_SOLID }, [M_SPONB] = { "sponb", K_SOLID }, [M_SPONC] = { "sponc", K_SOLID }, [M_TUNER] = { "tuner", K_SOLID, 1 },
     [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
 };
 /* reflective ground first (over the mirrored city), then near-to-far solids */
 static const uint8_t ORDER[] = { M_TRACK, M_KERB, M_WATER, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
-                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TREE };
+                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_TREE };
 
 static sprite_t *tex(const char *name) { char b[48]; sprintf(b, "rom:/gfx/%s.sprite", name); return sprite_load(b); }
 
@@ -119,7 +119,7 @@ void render_init(void)
     vp = t3d_viewport_create_buffered(BUFFERS);
     vp.guardBandScale = 2;
     for (int m = 0; m < NUM_MATS; m++) if (DEF[m].file) spr[m] = tex(DEF[m].file);
-    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons[0] = tex("icons"); spr_icons[1] = tex("icons2"); spr_icons[2] = tex("icons3");
+    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons[0] = tex("icons"); spr_icons[1] = tex("icons2"); spr_icons[2] = tex("icons3"); spr_icons[3] = tex("icons4");
     for (int m = 0; m < NUM_MATS; m++) {
         if (DEF[m].kind == K_CAR) continue;
         mat_on[m] = material(m, false);
@@ -297,7 +297,7 @@ static void draw_holos(const camera_t *cam, float time)
         rdpq_sprite_upload(TILE0, spr_holo, &(rdpq_texparms_t){ .s = { .repeats = REPEAT_INFINITE }, .t = { .repeats = REPEAT_INFINITE } });
         t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | T3D_FLAG_TEXTURED); quads_flush(q0); quads_done();
     }
-    for (int sheet = 0; sheet < 3; sheet++) {
+    for (int sheet = 0; sheet < 4; sheet++) {
     q0 = nquad;
     for (int k = 0; k < nholo; k++) {
         const holo_t *h = &holos[k]; float d2 = DIST2(h), u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1 & 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h), g = city_height(h->x, h->z);
@@ -365,6 +365,8 @@ static T3DMat4FP *body_mat[MAX_CARS], *wheel_mat[MAX_CARS][4];
 /* cars.bin has ten models a vehicle, then the wheel (tools/gen_car.py) */
 enum { MODEL_NEAR, MODEL_FAR, MODEL_KIT, MODEL_WING = 4, MODEL_SCOOP = 6, MODEL_DECAL, MODELS = 10 };
 #define MODEL_WHEEL (cars_pack.nchunk - 1)
+#define MODEL_DRUM  (cars_pack.nchunk - 2)       /* the dyno's */
+#define MODEL_RIG   (cars_pack.nchunk - 3)
 
 /* paint that changes colour as you walk round it */
 static color_t shown_paint(const look_t *l, float dx, float dz, float h)
@@ -429,7 +431,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         paint[k] = shown_paint(d->look, dx, dz, d->h);
         const ground_t *g = mirror ? &under[k] : NULL; frame_t b, q; frame(&b, d->h, d->tpitch, d->troll); frame(&q, d->h, d->pitch + d->tpitch, d->roll + d->troll);
         #define FLIP(px, py, pz) (g ? 2 * (g->y + g->gx * ((px) - d->x) + g->gz * ((pz) - d->z)) - (py) : (py))
-        body_mat[k] = car_matrix(d->x, FLIP(d->x, d->y, d->z), d->z, &q, 1, 1, g);
+        body_mat[k] = car_matrix(d->x, FLIP(d->x, d->y + d->lift, d->z), d->z, &q, 1, 1, g);
         /* the axles, half the track, the wheel's size and whether there is only one behind come with the model */
         const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; const look_t *l = d->look;
         float rad = m->glow * .001f, wide = 1 + .28f * l->wide + (rad > .37f ? .25f : 0), track = m->org[2] + (l->kit == 2 ? .075f : 0);
@@ -440,12 +442,20 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
             float side = w & 1 ? -1 : 1, o = m->org[w >> 1], in = nwheel[k] == 3 && w == 2 ? -.1f * wide : track;
             /* steered, then rolled; the ones on the right are turned round */
             float a = (w < 2 ? d->steer : 0) + (side < 0 ? 3.14159f : 0), sp = (w < 2 ? d->spin_f : d->spin_r) * side, sa = sinf(a), ca = cosf(a), ss = sinf(sp), cs = cosf(sp), at[3];
+            const float lean = nwheel[k] == 3 && w == 2 ? 0 : d->camber;
             for (int i = 0; i < 3; i++) {
-                float f = b.f[i] * ca + b.l[i] * sa; q.l[i] = b.l[i] * ca - b.f[i] * sa; q.f[i] = f * cs - b.u[i] * ss; q.u[i] = b.u[i] * cs + f * ss;
+                float f = b.f[i] * ca + b.l[i] * sa, l0 = b.l[i] * ca - b.f[i] * sa, u0 = b.u[i] - l0 * lean; q.l[i] = l0 + b.u[i] * lean; q.f[i] = f * cs - u0 * ss; q.u[i] = u0 * cs + f * ss;
                 at[i] = (&d->x)[i] + b.f[i] * o + b.l[i] * in * side + b.u[i] * rad;
             }
             wheel_mat[k][w] = car_matrix(at[0], FLIP(at[0], at[1], at[2]), at[2], &q, wide, rad / .31f, g);
         }
+    }
+    /* the dyno under one of them: its frame, and two rollers that turn */
+    T3DMat4FP *rig_mat[3] = { NULL };
+    for (int k = 0; k < n && !mirror; k++) if (cars[k].rig) {
+        const drawcar_t *d = &cars[k]; const float o = cars_pack.chunk[d->veh * MODELS].org[1], s = sinf(d->h), c = cosf(d->h), y = under[k].y; frame_t f; frame(&f, d->h, 0, 0);
+        rig_mat[0] = car_matrix(d->x + s * o, y, d->z + c * o, &f, 1, 1, NULL); frame(&f, d->h, d->drum, 0);
+        for (int r = 0; r < 2; r++) { float a = o + (r ? .22f : -.22f); rig_mat[r + 1] = car_matrix(d->x + s * a, y - .01f, d->z + c * a, &f, 1, 1, NULL); }
     }
     static const uint8_t PASS[] = { M_PAINT, M_WINDOW, M_PARTS };
     int lit = -1;
@@ -480,6 +490,11 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
                 t3d_tri_sync(); rdpq_sync_pipe(); rdpq_set_prim_color(l->rims);
                 for (int w = 0; w < nwheel[k]; w++) if (wheel_mat[k][w]) { t3d_matrix_set(wheel_mat[k][w], true); model_mesh(MODEL_WHEEL, M_PARTS); }
                 t3d_tri_sync(); rdpq_sync_pipe();
+                if (d->rig && !mirror && rig_mat[0]) {
+                    rdpq_set_prim_color(RGBA32(255, 255, 255, 255)); t3d_matrix_set(rig_mat[0], true); model_mesh(MODEL_RIG, M_PARTS);
+                    for (int r = 1; r < 3; r++) if (rig_mat[r]) { t3d_matrix_set(rig_mat[r], true); model_mesh(MODEL_DRUM, M_PARTS); }
+                    t3d_tri_sync(); rdpq_sync_pipe();
+                }
             }
         }
         if (m != M_PARTS) { t3d_tri_sync(); t3d_state_set_vertex_fx(T3D_VERTEX_FX_NONE, 0, 0); }

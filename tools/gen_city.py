@@ -19,7 +19,7 @@ NX, NZ = len(XS), len(ZS)
 R = 62.0                                                  # ring road corner radius
 WALK, CURB = 5.0, 0.125
 # a shop stands in the middle of its lot, facing north: texture, colour of its light. src/game.c has the markers
-SHOPS = {(1, 4): ("garage", (255, 60, 45)), (4, 1): ("dealer", (90, 170, 255)), (5, 3): ("body", (255, 90, 200)), (0, 2): ("chroma", (80, 255, 170)), (3, 5): ("bassline", (150, 90, 255))}
+SHOPS = {(1, 4): ("garage", (255, 60, 45)), (4, 1): ("dealer", (90, 170, 255)), (5, 3): ("body", (255, 90, 200)), (0, 2): ("chroma", (80, 255, 170)), (3, 5): ("bassline", (150, 90, 255)), (2, 1): ("tuner", (255, 170, 40))}
 PARKING, PARK = set(SHOPS), {(2, 4)}
 def hwx(i): return 11.0 if i in (0, NX - 1, AVE_X) else 7.5
 def hwz(j): return 11.0 if j in (0, NZ - 1, AVE_Z) else 7.5

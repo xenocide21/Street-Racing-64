@@ -15,6 +15,8 @@ typedef struct {
     int veh; const look_t *look; bool far;      /* far: always the cheap model, for traffic */
     float x, y, z, h, pitch, roll, tpitch, troll, steer, spin_f, spin_r;
     bool brake, nitro, player; float beam;
+    float lift, camber;         /* the body raised off its wheels; how far those lean in, rad */
+    bool rig; float drum;       /* it stands on the dyno, whose rollers have turned this far */
 } drawcar_t;
 
 typedef struct { float x, y, z, tx, ty, tz, fov, roll; } camera_t;
@@ -32,7 +34,7 @@ void fx_step(float dt);
 
 /* holograms: a column of light with an icon (a place to stop), a gate across the road, arrows at a turn, a tag over a car, a fence across a closed road */
 enum { HOLO_PLACE, HOLO_GATE, HOLO_ARROWS, HOLO_TAG, HOLO_FENCE };
-enum { ICON_FLAGS, ICON_WRENCH, ICON_CHEVRON, ICON_CHEQUERS, ICON_LOOP, ICON_TREE, ICON_SLIDE, ICON_DUEL, ICON_CAR, ICON_BRUSH, ICON_SPEAKER, ICON_WING };      /* four to a picture: icons, icons2, icons3 */
+enum { ICON_FLAGS, ICON_WRENCH, ICON_CHEVRON, ICON_CHEQUERS, ICON_LOOP, ICON_TREE, ICON_SLIDE, ICON_DUEL, ICON_CAR, ICON_BRUSH, ICON_SPEAKER, ICON_WING, ICON_GAUGE };      /* four to a picture: icons, icons2, icons3, icons4 */
 typedef struct { int kind, icon; float x, z, h, half; bool left; uint8_t r, g, b; } holo_t;      /* arrows: pointing left */
 void render_holos(const holo_t *h, int n);      /* what the next frames show; the array must stay put */
 

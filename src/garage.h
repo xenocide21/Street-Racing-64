@@ -9,12 +9,14 @@ enum { CLASS_STREET = 1, CLASS_HEAVY = 2, CLASS_ANY = 3 };
 
 enum { PART_ENGINE, PART_TURBO, PART_TYRES, PART_BRAKES, PART_WEIGHT, PART_NITROUS, PART_GEARBOX, PART_SUSPENSION, NUM_PARTS };      /* saved: only add at the end */
 #define MAX_LEVEL 3
+#define MAX_SETTINGS 23          /* room for what src/tune.h lists */
 
 /* one vehicle a player may own, as it is kept in the save */
 typedef struct {
     uint8_t own, part[8];
     uint8_t paint, finish, decal, decal_col, kit, wing, scoop, wide, rims, tint, neon, stereo;
     uint8_t spare[3];
+    uint8_t profile; int8_t tune[MAX_SETTINGS];     /* which profile it runs, and the player's own settings */
 } ride_t;
 
 typedef struct {

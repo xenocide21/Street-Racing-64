@@ -165,6 +165,10 @@ def t_audio(d, B, car):
 shopfront("dealer", "MOTOR ROW", (16, 70, 170), (240, 248, 255), (120, 200, 255), (206, 214, 226), t_dealer)
 shopfront("body", "WIDEBODY", (150, 16, 100), (255, 235, 250), (255, 120, 210), (186, 176, 196), t_body)
 shopfront("chroma", "CHROMA", (12, 110, 90), (230, 255, 240), (110, 255, 190), (220, 226, 222), t_paint)
+def t_tuner(d, B, car):
+    d.rectangle(B(6, 16, 24, 28), fill=(16, 22, 34)); d.line([(8 * 12 + t * 14 * 12, (26 - 8 * np.sin(t * 2.2)) * 12) for t in np.linspace(0, 1, 20)], fill=(80, 230, 255), width=10); d.line([(8 * 12 + t * 14 * 12, (26 - 7 * t ** 1.5) * 12) for t in np.linspace(0, 1, 20)], fill=(255, 190, 50), width=10)      # a dyno's screen
+    d.rectangle(B(29, 28, 58, 30), fill=(60, 64, 76)); d.rectangle(B(29, 28, 58, 28.5), fill=(250, 190, 30)); car(33, 19, (240, 90, 30))
+shopfront("tuner", "DIALED IN", (214, 120, 12), (30, 18, 6), (255, 220, 140), (190, 196, 206), t_tuner)
 shopfront("bassline", "BASSLINE", (60, 20, 140), (150, 255, 250), (170, 110, 255), (120, 104, 168), t_audio)
 
 # ---------------------------------------------------------------- neon signs: 4 rows of 64x16
@@ -321,6 +325,10 @@ def i_brush(d, P): d.rounded_rectangle([c for p in P([(4, 3), (26, 12)]) for c i
 def i_speaker(d, P): d.rounded_rectangle([c for p in P([(7, 1), (25, 31)]) for c in p], 2 * K, fill=255); [d.ellipse([c for p in P([(16 - r, y - r), (16 + r, y + r)]) for c in p], fill=30, outline=190, width=K) for y, r in ((8, 3.6), (20.5, 7))]
 def i_wing(d, P): d.polygon(P([(1, 6), (31, 6), (31, 12), (1, 12)]), fill=255); [d.polygon(P([(x, 12), (x + 4, 12), (x + 5, 25), (x + 1, 25)]), fill=190) for x in (7, 20)]; d.rounded_rectangle([c for p in P([(2, 25), (30, 30)]) for c in p], 2 * K, fill=255)
 sheet("icons2", (i_loop, i_tree, i_slide, i_duel)); sheet("icons3", (i_car, i_brush, i_speaker, i_wing))
+def i_gauge(d, P):
+    d.arc([c for p in P([(2, 4), (30, 32)]) for c in p], 150, 390, fill=255, width=int(3.4 * K)); d.line(P([(16, 18), (24, 9)]), fill=255, width=3 * K); d.ellipse([c for p in P([(12.8, 14.8), (19.2, 21.2)]) for c in p], fill=255)
+    for a in (180, 225, 270): t = np.radians(a); d.line(P([(16 + 9 * np.cos(t), 18 + 9 * np.sin(t)), (16 + 12 * np.cos(t), 18 + 12 * np.sin(t))]), fill=200, width=2 * K)
+sheet("icons4", (i_gauge, i_gauge, i_gauge, i_gauge))
 
 # ---------------------------------------------------------------- the raceway
 g = 112 + 26 * (tnoise(32, 32, 4, 91) - .5) + rng.normal(0, 9, (32, 32))

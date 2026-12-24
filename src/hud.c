@@ -22,6 +22,17 @@ void hud_init(void)
     tach = sprite_load("rom:/gfx/tach.sprite"); maps[WORLD_CITY] = hud_map = sprite_load("rom:/gfx/map.sprite"); maps[WORLD_TRACK] = sprite_load("rom:/gfx/trackmap.sprite");
 }
 
+/* Display lists that are no longer drawn are freed a few frames later, when nothing can still be reading them. (rdpq_call_deferred
+   counts one signal from the RSP per call; two in a row can count as one in the emulator, and then nothing is ever freed.) */
+#define KEEP_FRAMES 6
+static struct { rspq_block_t *b[64]; int n; } bin[KEEP_FRAMES]; static int bin_now;
+static void drop(rspq_block_t *b) { typeof(bin[0]) *q = &bin[bin_now]; assertf(q->n < 64, "too many texts dropped in a frame"); q->b[q->n++] = b; }
+void hud_frame(void)
+{
+    bin_now = (bin_now + 1) % KEEP_FRAMES; typeof(bin[0]) *q = &bin[bin_now];
+    while (q->n) rspq_block_free(q->b[--q->n]);
+}
+
 /* Laying out a line of text costs far more than drawing it, and sending its letters one by one is not free either.
    So layouts are kept until they go unused, and one that stays in place is recorded as a display list. */
 void hud_text(int font, int style, int align, float x, float y, const char *s)
@@ -42,7 +53,7 @@ void hud_text(int font, int style, int align, float x, float y, const char *s)
         kept[k].p = rdpq_paragraph_build(&(rdpq_textparms_t){ .style_id = style, .align = align, .width = align == ALIGN_LEFT ? 290 : 300 }, font, kept[k].s, &n);
     }
     kept[k].used = now; kept[k].x = x; kept[k].y = y;
-    if (!again && kept[k].b) { rdpq_call_deferred((void (*)(void *))rspq_block_free, kept[k].b); kept[k].b = NULL; }       /* once the RSP is done with it */
+    if (!again && kept[k].b) { drop(kept[k].b); kept[k].b = NULL; }
     if (again && !kept[k].b) { rspq_block_begin(); rdpq_paragraph_render(kept[k].p, x, y); kept[k].b = rspq_block_end(); }
     if (kept[k].b) rspq_block_run(kept[k].b); else rdpq_paragraph_render(kept[k].p, x, y);
 }
@@ -107,7 +118,7 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     }
     if (i->paused) {
         hud_flat(); hud_box(38, 40, 306, 200, RGBA32(6, 8, 20, 205)); hud_box(38, 40, 306, 42, RGBA32(90, 200, 255, 255));
-        hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 62, "STREET RACING 64");
+        hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 62, "STREET RACING 64"); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 300, 52, "V" VERSION);
         bool racing = game.mode == G_RACE;
         const char *const L[][2] = { { "A", "GAS" }, { "B", "BRAKE / REVERSE" }, { "Z", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "R", "NITROUS" }, { "C LEFT", "CITY MAP: PICK A RACE OR A SHOP" }, { "C RIGHT", "ENTER A PLACE, CHALLENGE A RIVAL" },
             { "C UP / DOWN", "CAMERA / LOOK BACK" }, { "D-PAD UP", "STEREO ON OR OFF, IF FITTED" }, { "L", "FRAME COUNTER" }, { "HERE: B", racing ? "LEAVE THE RACE" : "BACK TO THE START" }, { "HERE: Z", racing ? "BACK ON THE ROUTE" : "RUN THE BENCHMARK" } };

@@ -37,8 +37,9 @@ bool game_may_enter(int event);         /* enough rep, and in the right class */
 void game_changed(void);                /* the player bought something: work out the car again, hand out rewards, save */
 void game_init(void);
 /* one frame of menus and rules; says whether the world stands still */
-bool game_step(car_t *car, joypad_buttons_t press, int sx, int sy, float dt);
+bool game_step(car_t *car, joypad_buttons_t press, bool nitrous, int sx, int sy, float dt);
 bool game_drives(void);         /* the player has the wheel */
 void game_leave_race(void);
+int game_perf(void);            /* the vehicle's performance score */
 bool game_camera(const car_t *car, float time, camera_t *cam);      /* the shop has its own */
 #endif
