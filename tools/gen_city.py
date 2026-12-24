@@ -559,7 +559,7 @@ def bridge():
             if abs(x - a) < 3 or abs(x - b) < 3: continue
             ch = segment(x, j); y = cable(x)
             if k % 2 == 0: ch.glows.append((x, y + .3, zz, (255, 226, 190), 1.5, 0))
-            if s < 0 and any(abs(x - XS[i]) < hwx(i) + 1 for i in range(1, NX - 1)): continue
+            if s < 0 and (136 < x < 153 or any(abs(x - XS[i]) < hwx(i) + 1 for i in range(1, NX - 1))): continue
             c = (190, 110, 90)
             for w in (.07, -.07): ch.mesh("flat", True).quad(V(x - w, 0, zz, c=c, lit=.4), V(x + w, 0, zz, c=c, lit=.4), V(x + w, y, zz, c=c, lit=.4), V(x - w, y, zz, c=c, lit=.4))
 
