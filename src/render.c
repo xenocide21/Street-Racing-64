@@ -683,7 +683,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     const bool dry = world_now == WORLD_TRACK;
     const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */
-    const float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach * (.8f + .2f * detail);
+    const float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach * (dry ? .5f + .5f * detail : .8f + .2f * detail);
     eye_y = cam->y; sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
     float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
     cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;
