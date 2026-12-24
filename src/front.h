@@ -5,7 +5,7 @@
 #include "car.h"
 #include "render.h"
 
-enum { FRONT_TITLE, FRONT_MENU, FRONT_ERASE, FRONT_OPTIONS, FRONT_LOBBY };      /* game.page while game.mode is G_FRONT */
+enum { FRONT_TITLE, FRONT_MENU, FRONT_ERASE, FRONT_OPTIONS, FRONT_LOBBY, FRONT_NET, FRONT_SEATS };      /* game.page while game.mode is G_FRONT */
 typedef enum { FRONT_STAY, FRONT_PLAY, FRONT_NEW, FRONT_RACE, FRONT_LEAVE_LOBBY, FRONT_ENTER_LOBBY } front_does_t;
 
 void front_place(car_t *car);               /* where the vehicle on show stands */
@@ -16,6 +16,7 @@ bool front_has_game(void);                  /* a game was begun before */
 void front_reveal(bool film);               /* to the title: the logo's entrance after the film, or straight there */
 bool front_skipped(void);                   /* the title came without the film's end */
 float front_idle(void);                     /* seconds the title has been left alone */
+void front_lobby(void);                     /* arrived in the lobby, or left it */
 int  front_race(void), front_vehicle(void);         /* what the lobby has picked */
 
 typedef enum { PAUSE_STAY, PAUSE_RESUME, PAUSE_ROUTE, PAUSE_LEAVE, PAUSE_START, PAUSE_BENCH, PAUSE_TITLE } pause_does_t;

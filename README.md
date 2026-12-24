@@ -9,6 +9,8 @@ at six shops. The Expansion Pak is required. Progress is saved in the cartridge'
 - **Opening film**: "After Midnight", 75 seconds, played by the game itself. START skips it. The title screen shows races when
   it is left alone.
 - **Quickplay**: any race with any stock vehicle, picked from a menu, away from the campaign and its save.
+- **NetCart**: with a [NetCart](https://github.com/xenocide21/N64-NetCart) plugged in, up to four players race each other from the
+  title menu; bots take the empty places.
 - **Raceway**: one circuit whose sections open and close (roundabout, hairpins, chicane, esses, hill, straights), so the
   sponsor races run on seven layouts of 1.8 to 2.4 km. Closed roads get a red holographic fence. Each sponsor pays a bonus for
   your first win.
@@ -112,6 +114,10 @@ the way through the streets, `save.c` the profile, `ui.c` those screens and `hud
   `rspq_wait` during the game: NetCart's emulator can count two signals from the RSP as one, so such calls never finish.
 - With the kernel running, no CPU writes to the cartridge bus (`io_write`, `sram_detect`, `debugf` to an ISViewer): libdragon then
   sleeps until an interrupt that never comes. ares and a console hang on it, NetCart's emulator does not, so try a release in both.
+- The same goes for NetCart's registers: `src/netcart.c` waits for the bus after every write.
+- NetCart races (`src/netplay.c`): each console drives its own car and sends it 15 times a second; the others move it on in between.
+  Raise `GAME_VER` there with any change to the packets, the races or how vehicles drive, so different versions do not meet.
+  `make DEFS="-DAUTOPILOT -DNETCHECK"` drives by itself and also sends where it shows every car, to compare consoles.
 - Music is made at the mixer's own rate and played sample for sample; resampling folds cymbals into hiss.
 - `kernel_init` is there for a reason: waiting then happens in an idle loop that emulators skip, which makes the
   game about 13% cheaper to emulate.

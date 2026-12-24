@@ -35,6 +35,7 @@ float render_gpu_ms(void);      /* graphics time of the newest finished frame */
 void render_sight(const float (*xz)[2], int n);     /* for a camera where no car can be: draw what these places on the ground see. n 0: go by the camera */
 void render_rain(float amount);     /* 0 to 1 */
 void render_bars(int lines);         /* black above and below */
+bool render_spot(float x, float y, float z, float *sx, float *sy, float *far);        /* where a point is on the screen of the frame under way; false: behind the camera */
 void render_reach(float all, float mirrored, float small);      /* metres; 370, 115, 105 in the game */
 
 void fx_smoke(float x, float y, float z, float vx, float vy, float vz, float size, float life, color_t c);

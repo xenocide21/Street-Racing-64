@@ -188,6 +188,7 @@ void fx_step(float dt)
 }
 
 /* ---------------------------------------------------------------- loose quads, built fresh each frame */
+static float eye_x, eye_y, eye_z, look_x, look_y, look_z;       /* the camera of the frame under way */
 static inline void qv(int16_t *p, float x, float y, float z) { p[0] = (x - sx) * UNITS; p[1] = y * UNITS; p[2] = (z - sz) * UNITS; }
 
 /* corners: bottom left, bottom right, top left, top right */
@@ -644,6 +645,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     T3DVec3 up = { { crx * sinf(cam->roll), cosf(cam->roll), crz * sinf(cam->roll) } };
     t3d_viewport_set_perspective(&vp, cam->fov, 320.0f / 240.0f, NEAR_M * UNITS, FAR_M * UNITS);
     t3d_viewport_look_at(&vp, &eye, &at, &up);
+    eye_x = cam->x; eye_y = cam->y; eye_z = cam->z; { const float a = cam->tx - cam->x, b = cam->ty - cam->y, c = cam->tz - cam->z, l = 1 / sqrtf(a * a + b * b + c * c + 1e-6f); look_x = a * l; look_y = b * l; look_z = c * l; }
     t3d_viewport_attach(&vp); if (bars) in_bars();
     rdpq_set_fog_color(FOG);
     t3d_fog_set_range(fminf(70, reach * .3f) * UNITS, reach * UNITS);
@@ -845,4 +847,11 @@ static void frame_done(void *arg)
 }
 
 float render_gpu_ms(void) { return gpu_us * 1e-3f; }
+bool render_spot(float x, float y, float z, float *px, float *py, float *far)
+{
+    T3DVec3 p = { { (x - sx) * UNITS, y * UNITS, (z - sz) * UNITS } }, o; const float dx = x - eye_x, dy = y - eye_y, dz = z - eye_z;
+    *far = sqrtf(dx * dx + dy * dy + dz * dz); if (dx * look_x + dy * look_y + dz * look_z < .5f) return false;
+    t3d_viewport_calc_viewspace_pos(&vp, &o, &p); *px = o.v[0]; *py = o.v[1]; return true;
+}
+
 void render_end(void) { rdpq_detach_cb(frame_done, (void *)fb); last = cur; }

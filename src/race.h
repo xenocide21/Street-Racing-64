@@ -53,7 +53,18 @@ typedef struct {
     bool parked;                /* after the race */
     float lane, dodge, stuck, back;
     int place;                  /* 1..4 */
+    const char *name; float score;      /* what the board calls it; drift points */
+    int id; bool human, remote; /* online: its number in race_field; somebody drives it, but not here: race_remote moves it */
 } racer_t;
+
+/* An online race: who is in it, the same on every console. The players come first, bots fill up the rest. */
+typedef struct { bool on; int players, mine, round; uint8_t veh[RACERS]; char name[RACERS][17]; } race_field_t;
+extern race_field_t race_field;
+extern void (*race_remote)(int k, float dt);
+
+/* the board: everybody by place. In a drift event the scores to beat are on it too, with k -1 */
+typedef struct { const char *name; int k; float score; } board_t;
+int race_board(board_t *row);           /* room for RACERS */
 
 typedef struct {
     race_state_t state; int event, nr;  /* nr: how many race; drift events are driven alone */
@@ -64,7 +75,7 @@ typedef struct {
     int ncheck, passed; gate_t check[CHECKS];                   /* checkpoints; the last is the finish */
     int nfence; gate_t fence[12];       /* across the sections of the raceway that are closed */
     racer_t r[RACERS];
-    bool wrong_way;
+    bool wrong_way, hold;       /* hold: the countdown waits for the other players */
     int lap; float lap_len;     /* counts from 1 */
     float score, banked, chain; bool lost;     /* drift points so far, those that are safe, and the slide under way; just lost one to a wall */
 } race_t;

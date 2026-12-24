@@ -3,7 +3,18 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.13.2 (2026-12-24): memory
+## 0.14.0 (2026-12-24): racing together
+
+- With a NetCart plugged in, the title menu has NETCART: host a game or find one, up to four players
+- The host picks the race, everyone picks a stock vehicle in a colour of their own, and bots take the empty places
+- The countdown waits until every console is ready. All consoles agree on places and times
+- Each player's NetCart name hovers over their car, and is on the board and the results
+- Leave a race and your car drives on without you. Pausing does not stop the others
+- In a drift event everyone slides at once, for points; cars pass through each other so nobody can spoil a drift
+- No everyday traffic in NetCart races yet
+- Without a NetCart nothing changes
+
+## 0.13.2 (2026-12-24, 781c82c): memory
 
 - Out of memory at the first nitrous after watching the whole opening film, for example in the benchmark: fixed. 0.13.1 kept a second
   copy of the blur for the film's black bars

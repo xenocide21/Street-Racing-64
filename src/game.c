@@ -7,6 +7,7 @@
 #include "front.h"
 #include "home.h"
 #include "nav.h"
+#include "netplay.h"
 #include "track.h"
 #include "sound.h"
 #include "traffic.h"
@@ -23,7 +24,7 @@ place_t places[NUM_PLACES];
 /* what each place pays, as a share of the prize */
 static const float SHARE[RACERS] = { 1, .5f, .25f, .1f };
 
-static enum { DO_NOTHING, DO_RACE, DO_SHOP, DO_RACEWAY, DO_HOME, DO_LEAVE_HOME, DO_LEAVE_SHOP, DO_CITY, DO_PLAY, DO_NEW, DO_TITLE, DO_LOBBY } wait_for;       /* happens when the screen is black */
+static enum { DO_NOTHING, DO_RACE, DO_SHOP, DO_RACEWAY, DO_HOME, DO_LEAVE_HOME, DO_LEAVE_SHOP, DO_CITY, DO_PLAY, DO_NEW, DO_TITLE, DO_LOBBY, DO_NET } wait_for;       /* happens when the screen is black */
 static int race_event; static bool fading; static void then(int what); static unsigned duel_seed = 7;
 
 static int my_class(void) { return vehicle_class(me.cur); }
@@ -156,6 +157,7 @@ void game_front(int page) { game.mode = G_FRONT; game.page = page; game.fade = 1
 void game_title(void) { then(DO_TITLE); }
 
 bool game_drives(void) { return game.mode == G_FREE || (game.mode == G_RACE && race.state == RACE_ON); }
+bool game_cut_off(void) { return game.online && !netplay.on; }
 void game_leave_race(void) { fading = true; wait_for = game.quick ? DO_LOBBY : DO_CITY; }
 static void then(int what) { fading = true; wait_for = what; }
 
@@ -193,12 +195,12 @@ static void act(car_t *car)
     switch (wait_for) {
     case DO_RACE: {
         int world = EVENTS[race_event].layout ? WORLD_TRACK : WORLD_CITY; if (world != world_now) render_world(world);
-        set_up(EVENTS[race_event].type); race_begin(race_event, car, &game.spec);
+        set_up(EVENTS[race_event].type); if (!game.online) race_field.on = false; race_begin(race_event, car, &game.spec); if (game.online) netplay_in_race(true);
 #ifdef SKIP
         race_skip(SKIP);
 #endif
         int t = EVENTS[race_event].type; traffic_rival(-1, NULL);
-        traffic_init(t == RT_DRAG || world == WORLD_TRACK ? 0 : t == RT_DRIFT ? 3 : RACE_TRAFFIC, 70); game.mode = G_RACE; game.near = game.target = -1; game.duel = false; break; }
+        traffic_init(game.online || t == RT_DRAG || world == WORLD_TRACK ? 0 : t == RT_DRIFT ? 3 : RACE_TRAFFIC, 70); game.mode = G_RACE; game.near = game.target = -1; game.duel = false; break; }
     case DO_SHOP: { const place_t *p = &places[game.near]; place_car(car, p->x, p->z, p->h); game.mode = G_SHOP; shop_open(p->shop); if (game.target == game.near) game.target = -1; break; }
     case DO_RACEWAY: game.mode = G_RACEWAY; if (game.target == RACEWAY) game.target = -1; break;
     case DO_HOME: render_world(WORLD_HALL); home_open(); game.mode = G_HOME; if (game.target == HOME) game.target = -1; break;
@@ -218,10 +220,11 @@ static void act(car_t *car)
         begin(); front_place(car); traffic_init(TRAFFIC, 22);
         if (campaign_intro_due()) { game.mode = G_STORY; game.page = PAGE_INTRO; }
         break;
-    case DO_TITLE: case DO_LOBBY: {
-        const bool lobby = wait_for == DO_LOBBY, back = game.mode == G_FRONT; race_quit(); if (world_now != WORLD_CITY) render_world(WORLD_CITY);
+    case DO_TITLE: case DO_LOBBY: case DO_NET: {
+        const bool lobby = wait_for == DO_LOBBY, net = wait_for == DO_NET, back = game.mode == G_FRONT; race_quit(); netplay_in_race(false); if (world_now != WORLD_CITY) render_world(WORLD_CITY);
         save_quick(lobby); if (lobby != game.quick) { begin(); game.quick = lobby; }
-        traffic_rival(-1, NULL); front_place(car); traffic_init(TRAFFIC, 40); game.near = game.target = -1; game.duel = false; game_front(lobby ? FRONT_LOBBY : back ? FRONT_MENU : FRONT_TITLE);
+        game.online = lobby && netplay.on; front_lobby();
+        traffic_rival(-1, NULL); front_place(car); traffic_init(TRAFFIC, 40); game.near = game.target = -1; game.duel = false; game_front(lobby ? FRONT_LOBBY : net ? FRONT_NET : back ? FRONT_MENU : FRONT_TITLE);
         break; }
     default: break;
     }
@@ -278,6 +281,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     else if (game.next_note[0] && game.mode == G_FREE && game.near < 0) { strcpy(game.note, game.next_note); game.next_note[0] = 0; game.note_t = 5; }
     else if (game.tip_t > 0 && game.mode == G_FREE && game.near < 0 && !game.duel) game.tip_t -= dt;       /* it waits while something else is in its place */
 
+    if (game_cut_off() && wait_for != DO_NET) then(DO_NET);
     static int said; static int passed;
     switch (game.mode) {
     case G_FREE: {
@@ -327,7 +331,8 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         case FRONT_RACE: me.cur = front_vehicle(); race_event = front_race(); then(DO_RACE); break;
         default: break;
         }
-        if (game.quick && !fading) me.cur = front_vehicle();
+        if (game.quick && !fading) { me.cur = front_vehicle(); if (game.online) me.ride[me.cur].paint = netplay_paint(netplay.seat); }
+        if (game.online && !fading) { netplay.veh = me.cur; if (netplay_begins(&race_event)) { me.cur = race_field.veh[race_field.mine]; me.ride[me.cur].paint = netplay_paint(netplay.seat); sound_play(SND_GO); then(DO_RACE); } }
         break;
     case G_HOME: if (home_step(p, mx, my, dt)) then(DO_LEAVE_HOME); break;
     case G_SHOP: if (shop_step(p, nitrous, mx, my, dt)) then(DO_LEAVE_SHOP); break;
@@ -339,9 +344,9 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         if (race.state == RACE_DONE) finish_race();
         break;
     case G_RESULTS:
-        game.shown += dt; said = 4; passed = 0;
+        game.shown += dt; said = 4; passed = 0; if (game.online) game.place = race.r[0].place;      /* news of who was first can come late */
         if (game.shown > 1 && p.a) game_leave_race();
-        else if (game.shown > 1 && p.b && race.event != DUEL && !beaten) { race_event = race.event; then(DO_RACE); }
+        else if (game.shown > 1 && p.b && !game.online && race.event != DUEL && !beaten) { race_event = race.event; then(DO_RACE); }
         break;
     }
 

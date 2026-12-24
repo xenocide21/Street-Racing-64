@@ -3,6 +3,7 @@
 #include "city.h"
 #include "render.h"
 #include "traffic.h"
+#include "netplay.h"
 #include "sound.h"
 #include "hud.h"
 #include "bench.h"
@@ -110,6 +111,7 @@ static void report(const car_t *car, hudinfo_t *hi, float cpu, float time)
 int main(void)
 {
     save_detect();                      /* before the kernel: see there */
+    netplay_init();                     /* and this looks for a NetCart */
 #ifdef LOG
     debug_init_isviewer();              /* make DEFS=-DLOG: not together with the kernel, for the same reason */
 #else
@@ -139,6 +141,7 @@ int main(void)
         uint32_t now = get_ticks_us(); float dt = fminf((now - prev) * 1e-6f, 0.1f); prev = now;
         joypad_poll();
         joypad_inputs_t j = joypad_get_inputs(JOYPAD_PORT_1); joypad_buttons_t p = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        netplay_receive(dt);
         if (cine_on()) {
             const bool skip = p.start || (cine_demo() && p.a);
             if (!skip && cine_frame(dt)) {
@@ -155,6 +158,8 @@ int main(void)
         bool menu = game.mode != G_FREE && game.mode != G_RACE, still = hi.paused;
         if (p.start && !menu && !hi.paused) { hi.paused = still = true; pause_open(); p = (joypad_buttons_t){ 0 }; sound_play(SND_MOVE); }
         const bool racing_now = game.mode == G_RACE;
+        if (game.online && netplay.on && hi.paused) still = false;     /* the others drive on */
+        if (hi.paused && game_cut_off()) hi.paused = false;
         if (hi.paused) {
             static int wx, wy; int nx = j.stick_x > 45 ? 1 : j.stick_x < -45 ? -1 : 0, ny = j.stick_y < -45 ? 1 : j.stick_y > 45 ? -1 : 0, dx = nx != wx ? nx : 0, dy = ny != wy ? ny : 0; wx = nx; wy = ny;
             if (p.d_down || p.d_up) dy = p.d_down ? 1 : -1; if (p.d_left || p.d_right) dx = p.d_right ? 1 : -1; if (dy) dx = 0;
@@ -179,7 +184,7 @@ int main(void)
         if (!menu && !hi.paused && p.d_up && me.ride[me.cur].stereo) { me.radio ^= 1; hi.note = me.radio ? "STEREO ON" : "STEREO OFF"; hi.note_t = 1.4f; }
         const carspec_t *spec = bench_scene() >= 0 ? &CAR_TUNES[TUNE_STOCK] : &game.spec;
         carinput_t in = { .steer = -stick(j.stick_x), .throttle = j.btn.a, .brake = j.btn.b, .handbrake = j.btn.z, .nitro = j.btn.r };
-        if (menu) in = (carinput_t){ 0 };
+        if (menu || hi.paused) in = (carinput_t){ 0 };
         const bool racing = race.state != RACE_OFF, grid = race.state == RACE_GRID, drag = racing && EVENTS[race.event].type == RT_DRAG;
         if (drag) { in.manual = true; in.handbrake = false; in.up = p.z; }
 
@@ -243,7 +248,7 @@ int main(void)
         if (tested) dyno_pose(&cars[0], time_now);
         if (!racing) styled = -1;
         else {
-            if (styled != race.event + (race.event == BOSS ? race.r[1].veh * 1000 : 0)) { styled = race.event + (race.event == BOSS ? race.r[1].veh * 1000 : 0); for (int k = 1; k < race.nr; k++) look_random(&theirs[k], race.event * 131 + k * 977, fminf(3, EVENTS[race.event].tier + (EVENTS[race.event].hard > .6f))); if (race.event == DUEL) theirs[1] = game.rival; }
+            if (styled != race.event + (race.event == BOSS ? race.r[1].veh * 1000 : 0)) { styled = race.event + (race.event == BOSS ? race.r[1].veh * 1000 : 0); for (int k = 1; k < race.nr; k++) if (race_field.on && race.r[k].human) look_of(&theirs[k], &(ride_t){ .paint = netplay_paint(netplay_seat(race.r[k].id)) }); else look_random(&theirs[k], race.event * 131 + race.r[k].id * 977, fminf(3, EVENTS[race.event].tier + (EVENTS[race.event].hard > .6f))); if (race.event == DUEL) theirs[1] = game.rival; }
             for (int k = 1; k < race.nr; k++) {
                 const car_t *c = race.r[k].c; const carinput_t *q = &race.r[k].in;
                 cars[n++] = (drawcar_t){ .veh = race.r[k].veh, .look = &theirs[k], .x = c->x, .y = c->y, .z = c->z, .h = c->h, .pitch = c->pitch, .roll = c->roll, .tpitch = c->tpitch, .troll = c->troll, .steer = c->steer, .spin_f = c->spin_f, .spin_r = c->spin_r,
@@ -261,6 +266,8 @@ int main(void)
         hud_frame(); hud_draw(&car, spec, &hi); car.lost = false;
         if (bench_scene() >= 0) game.fade = 0;
         ui_fade();
+        if (game.online) race.r[0].in = in;
+        netplay_send(dt);
         render_end();
         mixer_try_play();
 

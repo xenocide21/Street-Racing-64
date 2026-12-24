@@ -26,6 +26,7 @@ FONTS := filesystem/fonts/small.font64 filesystem/fonts/big.font64 filesystem/fo
 ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/track.bin filesystem/hall.bin filesystem/cars.bin filesystem/engines.bin
 
 all: $(ROMNAME).z64
+	python3 tools/netcart_tag.py $(ROMNAME).z64 "STREET RACER 64"
 .PHONY: all clean assets
 
 # name.format.png: the format is part of the file name; road textures get mipmaps so they don't shimmer

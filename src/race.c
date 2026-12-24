@@ -10,7 +10,7 @@
 #include "race_table.h"
 
 int race_set(int cls, int tier) { return (cls == CLASS_HEAVY ? 4 : 0) + tier - TIER_C; }
-race_t race;
+race_t race; race_field_t race_field; void (*race_remote)(int k, float dt);
 static car_t rival[RACERS - 1];
 static carspec_t rival_spec[RACERS - 1];
 static float want_v[RACERS][PATH_MAX_];         /* the speed each racer's tyres allow, point by point */
@@ -226,7 +226,8 @@ static void drive(int who, float dt, const float (*ob)[2], int nob)
     in->steer = clampf(err * 3.4f, -1, 1);
 
     /* a little faster when behind the player, a little slower in front, so it stays a race */
-    float ease = who ? clampf((race.r[0].at - r->at) * 0.0012f, -0.10f, 0.05f) : 0;
+    float lead = race.r[0].at; for (int k = 1; k < race.nr; k++) if (race.r[k].human) lead = fmaxf(lead, race.r[k].at);
+    float ease = who && !r->human ? clampf((lead - r->at) * 0.0012f, -0.10f, 0.05f) : 0;
     fast = fminf(fast * (1 + ease), slow);
     if (ease < 0 && fast > 30) fast = fminf(fast, 90 * (1 + 3.2f * ease));
     if (drag()) fast = r->at < race.end ? 99 : fast;
@@ -299,23 +300,29 @@ void race_prepare(int event) { if (EVENTS[event].layout) build_track(&EVENTS[eve
 void race_begin(int event, car_t *player, const carspec_t *spec)
 {
     const event_t *e = &EVENTS[event]; race.event = event; race.nfence = 0; if (e->layout) build_track(e); else build(e);
-    race.nr = e->type == RT_DRIFT ? 1 : !e->rival[1][0] ? 2 : RACERS;
+    const race_field_t *f = &race_field; const int players = f->on ? f->players : 1;
+    race.nr = e->type == RT_DRIFT ? players : !e->rival[1][0] ? 2 : RACERS;
     race.lap = 1; race.score = race.banked = race.chain = 0; race.lost = false;
     static const float LANE[RACERS] = { -2.6f, 2.4f, -2.2f, 2.8f }, STRIP[RACERS] = { -2.7f, 2.7f, -7.6f, 7.6f };
     for (int k = 0; k < race.nr; k++) {
-        racer_t *r = &race.r[k]; *r = (racer_t){ .lane = e->type == RT_DRAG ? STRIP[k] : k ? LANE[k] : 0, .place = k ? k : race.nr };
-        if (k) {        /* each rival is good at something */
-            rival_spec[k - 1] = rival_level(r->veh = e->veh[k - 1], e->tier, e->hard, 0.05f * (k - 2)); r->c = &rival[k - 1]; r->spec = &rival_spec[k - 1];
+        /* online: every console has its own player as racer 0, but all agree on the places on the grid, which go round among the players */
+        const int id = f->on ? (k == 0 ? f->mine : k <= f->mine ? k - 1 : k) : k, bots = race.nr - players;
+        int slot = !f->on ? (k ? k - 1 : race.nr - 1) : id >= players ? id - players : bots + (id + f->round) % players;
+        const int strip = f->on ? slot : k;
+        racer_t *r = &race.r[k]; *r = (racer_t){ .lane = e->type == RT_DRAG ? STRIP[strip] : k ? LANE[k] : 0, .place = slot + 1, .id = id, .human = id < players, .name = k ? e->rival[(id - players) & 3] : "YOU" };
+        if (f->on && k && r->human) { rival_spec[k - 1] = level_spec(r->veh = f->veh[id], 0, 0); r->c = &rival[k - 1]; r->spec = &rival_spec[k - 1]; r->name = f->name[id]; r->lane = 0; }
+        else if (k) {        /* each rival is good at something */
+            rival_spec[k - 1] = rival_level(r->veh = e->veh[id - players], e->tier, e->hard, 0.05f * (id - players - 1)); r->c = &rival[k - 1]; r->spec = &rival_spec[k - 1];
         } else { r->c = player; r->spec = spec; }
-        int slot = k ? k - 1 : race.nr - 1; float x, z, h;      /* the player starts at the back */
+        float x, z, h;      /* the player starts at the back */
         r->at = race.line - 5 - (race.nr > 2 ? 6.5f * (slot >> 1) + 1.5f * (slot & 1) : 0); float side = slot & 1 ? -2.4f : 2.4f;
-        if (e->type == RT_DRAG) { r->at = race.line - 4; side = STRIP[k]; }
+        if (e->type == RT_DRAG) { r->at = race.line - 4; side = STRIP[strip]; }
         if (race.nr == 1) side = 0;
         race_point(r->at, &x, &z, &h);
         place_car(r->c, x + cosf(h) * side, z - sinf(h) * side, h);
         speeds(k);
     }
-    race.state = RACE_GRID; race.clock = -4.2f; race.wrong_way = false; race.passed = 0;
+    race.state = RACE_GRID; race.clock = -4.2f; race.wrong_way = false; race.passed = 0; race.hold = f->on;
 }
 
 void race_skip(float by)
@@ -330,21 +337,34 @@ void race_skip(float by)
 
 void race_quit(void) { race.state = RACE_OFF; }
 
+int race_board(board_t *o)
+{
+    const event_t *e = &EVENTS[race.event]; int n = 0;
+    if (e->type != RT_DRIFT) { for (int k = 0; k < race.nr; k++) o[race.r[k].place - 1] = (board_t){ race.r[k].name, k, 0 }; return race.nr; }
+    for (int k = 0; k < RACERS; k++) {
+        const int t = k - race.nr; board_t b = t < 0 ? (board_t){ race.r[k].name, k, race.r[k].score } : (board_t){ e->rival[t], -1, e->target[t] };
+        /* level with a score to beat is good enough; level with a player, the lower number goes first */
+        int at = n; while (at > 0 && (o[at - 1].score < b.score || (o[at - 1].score == b.score && b.k >= 0 && o[at - 1].k >= 0 && race.r[b.k].id < race.r[o[at - 1].k].id))) { o[at] = o[at - 1]; at--; }
+        o[at] = b; n++;
+    }
+    return n;
+}
+
 void race_step(float dt, const float (*ob)[2], int nob)
 {
     if (race.state == RACE_OFF) return;
-    race.clock += dt;
+    if (!race.hold) race.clock += dt;
     if (race.state == RACE_GRID && race.clock >= 0) race.state = RACE_ON;
     const event_t *e = &EVENTS[race.event];
     for (int k = 0; k < race.nr; k++) {
         racer_t *r = &race.r[k]; locate(r);
-        if (!r->finish && race.state != RACE_GRID && r->at >= race.end) r->finish = race.clock;
+        if (!r->finish && !r->remote && race.state != RACE_GRID && r->at >= race.end) r->finish = race.clock;
     }
     for (int k = 0; k < race.nr; k++) {
         racer_t *a = &race.r[k]; a->place = 1;
         for (int o = 0; o < race.nr; o++) {
             const racer_t *b = &race.r[o]; if (o == k) continue;
-            bool ahead = b->finish && a->finish ? b->finish < a->finish || (b->finish == a->finish && o < k) : b->finish || a->finish ? b->finish > 0 : b->at > a->at || (b->at == a->at && o < k);
+            bool ahead = b->finish && a->finish ? b->finish < a->finish || (b->finish == a->finish && b->id < a->id) : b->finish || a->finish ? b->finish > 0 : b->at > a->at || (b->at == a->at && b->id < a->id);
             a->place += ahead;
         }
     }
@@ -357,14 +377,16 @@ void race_step(float dt, const float (*ob)[2], int nob)
         if (now < race.chain) { race.banked += race.chain; race.chain = 0; }
         race.chain = now; race.score = race.banked + now;
         if (race.clock >= (e->layout ? DRIFT_TIME_TRACK : DRIFT_TIME) && !p->finish) p->finish = race.clock;
-        p->place = 1; for (int k = 0; k < RACERS - 1; k++) p->place += race.score < e->target[k];
+        p->score = race.score;
     }
+    if (e->type == RT_DRIFT) { board_t b[RACERS]; int n = race_board(b); for (int k = 0; k < n; k++) if (b[k].k >= 0) race.r[b[k].k].place = k + 1; }
     if (p->finish && race.state == RACE_ON) race.state = RACE_DONE;
     while (race.passed < race.ncheck && p->at >= race.check[race.passed].at) race.passed++;
     int k = clampf(p->at / PATH_STEP, 0, race.n - 1);
     race.wrong_way = race.state == RACE_ON && p->c->speed > 6 && cosf(p->c->h - race.h[k]) < -0.3f && fabsf(p->c->beta) < 1;
     for (int k = 1; k < race.nr; k++) {
-        racer_t *r = &race.r[k]; drive(k, dt, ob, nob);
+        racer_t *r = &race.r[k]; if (r->remote) { if (race.state != RACE_GRID) race_remote(k, dt); continue; }
+        drive(k, dt, ob, nob);
         if (race.state == RACE_GRID) continue;
         int n = dt * 60 + 0.5f;        /* half as often as the player's car: nobody can tell */ if (n < 1) n = 1;
         for (int s = 0; s < n; s++) { ground_t g = city_surface(r->c->x, r->c->z); car_step(r->c, r->spec, &r->in, city_ground(r->c->x, r->c->z) == 2 ? .74f : 1, &g, city_collide, dt / n); }
@@ -375,5 +397,5 @@ void race_step(float dt, const float (*ob)[2], int nob)
             if (lost[k] > 6 && dx * dx + dz * dz > 90 * 90) { float x, z, h, n = r->c->nitro; race_point(r->at, &x, &z, &h); place_car(r->c, x, z, h); r->c->nitro = n; r->stuck = r->back = lost[k] = 0; }
         }
     }
-    if (race.state != RACE_GRID) for (int a = 0; a < race.nr; a++) for (int b = a + 1; b < race.nr; b++) car_bump(race.r[a].c, race.r[a].spec, race.r[b].c, race.r[b].spec);
+    if (race.state != RACE_GRID && e->type != RT_DRIFT) for (int a = 0; a < race.nr; a++) for (int b = a + 1; b < race.nr; b++) car_bump(race.r[a].c, race.r[a].spec, race.r[b].c, race.r[b].spec);
 }

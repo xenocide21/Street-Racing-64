@@ -4,6 +4,7 @@
 #include "city.h"
 #include "game.h"
 #include "hud.h"
+#include "netplay.h"
 #include "sound.h"
 #include "track.h"
 #include "ui.h"
@@ -36,9 +37,13 @@ int front_vehicle(void) { int l[NUM_VEHICLES], n = lot(l); return l[pick.veh % n
 int front_race(void) { const int set = race_set(pick.cls, pick.tier); return pick.race < SET_RACES ? set * SET_RACES + pick.race : TRACK_EVENT + set * SET_SPONSORS + pick.race - SET_RACES; }
 static int turn(int v, int d, int n) { return (v + d + n) % n; }
 
+void front_lobby(void) { if (game.online) row = netplay.host ? (row == 4 ? 4 : 0) : row == 4 ? 4 : 3; }
+
 /* ---------------------------------------------------------------- menus */
-enum { M_CONTINUE, M_NEW, M_QUICK, M_OPTIONS };
-static int menu_items(int *item) { int n = 0; if (front_has_game()) item[n++] = M_CONTINUE; item[n++] = M_NEW; item[n++] = M_QUICK; item[n++] = M_OPTIONS; return n; }
+#define SCAN_MS 1500
+static int lobbies(void) { const int n = net_lobby_count(); return n > 4 ? 4 : n; }
+enum { M_CONTINUE, M_NEW, M_QUICK, M_NET, M_OPTIONS };
+static int menu_items(int *item) { int n = 0; if (front_has_game()) item[n++] = M_CONTINUE; item[n++] = M_NEW; item[n++] = M_QUICK; if (net_present()) item[n++] = M_NET; item[n++] = M_OPTIONS; return n; }
 static void go(int page, int at) { game.page = page; row = at; idle = 0; sound_play(SND_CHECK); }
 
 static bool step_options(int dx, int dy)         /* also used by the pause menu */
@@ -56,12 +61,13 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
     switch (game.page) {
     case FRONT_TITLE: if (p.start || p.a) skipped = true, go(FRONT_MENU, 0); break;
     case FRONT_MENU: {
-        int item[4], n = menu_items(item); if (dy) { row = turn(row, dy, n); sound_play(SND_MOVE); }
+        int item[5], n = menu_items(item); if (dy) { row = turn(row, dy, n); sound_play(SND_MOVE); }
         if (p.b) { go(FRONT_TITLE, 0); break; }
         if (!p.a && !p.start) break;
         if (item[row] == M_CONTINUE) { sound_play(SND_GO); return FRONT_PLAY; }
         if (item[row] == M_NEW) { if (front_has_game()) go(FRONT_ERASE, 0); else { sound_play(SND_GO); return FRONT_NEW; } }
         else if (item[row] == M_QUICK) { sound_play(SND_CHECK); row = 0; return FRONT_ENTER_LOBBY; }
+        else if (item[row] == M_NET) { go(FRONT_NET, 0); netplay_do(NC_SCAN, SCAN_MS); }
         else { changed = false; go(FRONT_OPTIONS, 0); }
         break; }
     case FRONT_ERASE:
@@ -69,18 +75,56 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
         if (p.b || (p.a && !row)) go(FRONT_MENU, 0); else if (p.a) { sound_play(SND_GO); return FRONT_NEW; }
         break;
     case FRONT_OPTIONS:
-        changed |= step_options(dx, dy); if (p.b || p.a || p.start) { if (changed) save_store(); int item[4]; go(FRONT_MENU, menu_items(item) - 1); }
+        changed |= step_options(dx, dy); if (p.b || p.a || p.start) { if (changed) save_store(); int item[5]; go(FRONT_MENU, menu_items(item) - 1); }
         break;
+    case FRONT_NET: {
+        const int found = lobbies(), state = net_state(); if (row >= 2 + found) row = 1;
+        if (state == NS_HOSTING || state == NS_LOBBY || netplay.on) { go(FRONT_SEATS, 0); break; }
+        if (dy) { row = turn(row, dy, 2 + found); sound_play(SND_MOVE); }
+        static float again; again = row == 1 && !netplay_doing() ? again + dt : 0;         /* looks again while FIND A GAME is picked */
+        if (netplay_doing()) break;
+        if (again > 2) netplay_do(NC_SCAN, SCAN_MS);
+        if (p.b) { int item[5]; go(FRONT_MENU, menu_items(item) - 2); break; }
+        if (!p.a && !p.start) break;
+        sound_play(SND_CHECK); if (row == 0) netplay_do(NC_HOST, NET_MAX_NODES); else if (row == 1) netplay_do(NC_SCAN, SCAN_MS); else netplay_do(NC_JOIN, row - 2);
+        break; }
+    case FRONT_SEATS: {
+        /* NetCart's own lobby: who is in is settled here, the races in the lobby after it */
+        const int state = net_state(); if (netplay.on) { row = net_is_host() ? 0 : 3; sound_play(SND_GO); return FRONT_ENTER_LOBBY; }
+        if (netplay_doing()) break;
+        if (state != NS_HOSTING && state != NS_LOBBY) { go(FRONT_NET, 0); break; }
+        if (p.b) { sound_play(SND_MOVE); netplay_do(NC_LEAVE, 0); break; }
+        const unsigned in = net_peers(), ready = net_ready_mask();
+        if (state == NS_LOBBY) { if (net_node() >= 0 && !(ready >> net_node() & 1)) netplay_do(NC_READY, 1); }        /* a guest has nothing to decide yet */
+        else if (p.start || p.a) { const bool ok = (in & (in - 1)) && (in & ready) == in; sound_play(ok ? SND_CHECK : SND_NO); if (ok) netplay_do(NC_START, 0); }
+        break; }
     case FRONT_LOBBY: {
         int l[NUM_VEHICLES];
-        if (dy) { row = turn(row, dy, 5); sound_play(SND_MOVE); }
+        if (game.online) {
+            const int low = netplay.host ? 0 : 3;         /* the host picks the race, everyone their vehicle */
+            if (!netplay.host && (pick.cls != netplay.pick.cls || pick.tier != netplay.pick.tier) && netplay.pick.tier) { pick.cls = netplay.pick.cls; pick.tier = netplay.pick.tier; pick.veh = 0; netplay.ready = false; }
+            if (!netplay.host) pick.race = netplay.pick.race;
+            if (row < low) row = low;
+            if (dy) { row = low + turn(row - low, dy, 5 - low); sound_play(SND_MOVE); }
+            if (dx && row == 3) netplay.ready = false;
+        }
+        else if (dy) { row = turn(row, dy, 5); sound_play(SND_MOVE); }
         if (dx && row < 4) {
             sound_play(SND_MOVE);
             if (row == 0) { pick.cls = pick.cls == CLASS_HEAVY ? CLASS_STREET : CLASS_HEAVY; pick.veh = 0; } else if (row == 1) { pick.tier = TIER_C + turn(pick.tier - TIER_C, dx, 4); pick.veh = 0; }
             else if (row == 2) pick.race = turn(pick.race, dx, SET_RACES + SET_SPONSORS); else pick.veh = turn(pick.veh, dx, lot(l));
         }
+        if (game.online) {
+            netplay.pick = (netpick_t){ pick.cls, pick.tier, pick.race };
+            if (p.start || (p.a && row == 4)) {
+                if (!netplay.host) { netplay.ready ^= 1; sound_play(SND_CHECK); }
+                else if (netplay_all_ready()) netplay_start(front_race()); else sound_play(SND_NO);
+            } else if (p.a) { row++; sound_play(SND_MOVE); }
+            else if (p.b && !netplay_doing()) { sound_play(SND_CHECK); netplay_do(netplay.host ? NC_END_GAME : NC_LEAVE, 0); }
+            break;
+        }
         if (p.start || (p.a && row == 4)) { sound_play(SND_GO); return FRONT_RACE; }
-        if (p.a) { row++; sound_play(SND_MOVE); } else if (p.b) { sound_play(SND_CHECK); int item[4]; row = menu_items(item) - 2; return FRONT_LEAVE_LOBBY; }
+        if (p.a) { row++; sound_play(SND_MOVE); } else if (p.b) { sound_play(SND_CHECK); int item[5]; row = menu_items(item) - (net_present() ? 3 : 2); return FRONT_LEAVE_LOBBY; }
         break; }
     }
     return FRONT_STAY;
@@ -125,21 +169,66 @@ static void route(const event_t *e, float cx, float cy, float half)
     AT(0, sx, sy); rdpq_set_prim_color(RGBA32(255, 80, 90, 255)); rdpq_fill_rectangle(sx - 2, sy - 2, sx + 3, sy + 3);
 }
 
+/* who is here, and what they are doing */
+static void players(float x0, float y0, float x1)
+{
+    hud_flat(); hud_box(x0, y0, x1, y0 + 14 + 4 * 18, DARK); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, x0 + 6, y0 + 10, "PLAYERS");
+    for (int s = 0; s < NET_MAX_NODES; s++) {
+        const netplayer_t *p = &netplay.player[s]; const float y = y0 + 21 + s * 18; hud_flat(); hud_box(x0 + 6, y - 6, x0 + 9, y + 9, p->here ? netplay_color(s) : RGBA32(60, 66, 90, 255));
+        hud_text(F_SMALL, p->here ? s == netplay.seat ? S_GOLD : S_WHITE : S_DIM, ALIGN_LEFT, x0 + 13, y, p->here ? p->name : "BOT"); if (!p->here) continue;
+        hud_text(F_SMALL, S_DIM, ALIGN_LEFT, x0 + 13, y + 8, VEHICLES[p->veh].model);
+        hud_text(F_SMALL, p->racing ? S_BLUE : p->ready || !s ? S_GREEN : S_DIM, ALIGN_RIGHT, x1 - 5, y + 8, p->racing ? "RACING" : !s ? "HOST" : p->ready ? "READY" : "...");
+    }
+}
+
+static void net_page(void)
+{
+    char b[48]; hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "NETCART");
+    if (game.page == FRONT_SEATS) {
+        const unsigned in = net_peers(), ready = net_ready_mask(); const bool host = net_is_host(); int n = 0;
+        static net_player_t who[NET_MAX_NODES]; static float seen; if (age - seen > .5f || age < seen) { seen = age; for (int s = 0; s < NET_MAX_NODES; s++) net_player(s, &who[s]); }
+        for (int s = 0; s < NET_MAX_NODES; s++) {
+            const bool here = in >> s & 1; const float y = 112 + s * 17; n += here; hud_flat(); hud_box(18, y - 9, 154, y + 5, RGBA32(30, 36, 62, 170)); hud_box(18, y - 9, 20, y + 5, here ? netplay_color(s) : RGBA32(60, 66, 90, 255));
+            snprintf(b, sizeof b, "%s", here && who[s].present ? who[s].name : here ? "..." : "FREE"); for (char *c = b; *c; c++) if (*c == '$' || *c == '^') *c = ' ';
+            hud_text(F_SMALL, here ? s == net_node() ? S_GOLD : S_WHITE : S_DIM, ALIGN_LEFT, 26, y, b); if (here && !s) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 150, y, "HOST");
+        }
+        const bool all = n > 1 && (in & ready) == in;
+        hud_text(F_SMALL, all ? S_GREEN : S_BLUE, ALIGN_LEFT, 22, 190, !host ? "WAITING FOR THE HOST" : all ? "START: LET'S GO" : "WAITING FOR PLAYERS");
+        hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: LEAVE");
+    } else {
+        const int doing = netplay_doing(); static int found; if (doing != NC_SCAN) found = lobbies(); line(28, 114, "HOST A GAME", row == 0); line(28, 134, "FIND A GAME", row == 1);
+        static net_lobby_t l[4]; static float seen; if (doing != NC_SCAN && (age - seen > .5f || age < seen)) { seen = age; for (int k = 0; k < found; k++) net_lobby(k, &l[k]); }
+        for (int k = 0; k < found; k++) {
+            const float y = 152 + k * 12; const bool on = row == k + 2; if (on) { hud_flat(); hud_box(18, y - 8, 154, y + 3, LIT); }
+            snprintf(b, sizeof b, "%s", l[k].name); for (char *c = b; *c; c++) if (*c == '$' || *c == '^') *c = ' ';
+            hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, 28, y, b); sprintf(b, l[k].in_game ? "PLAYING" : "%d/%d", l[k].players, l[k].max_players); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 150, y, b);
+        }
+        if (found && (!doing || doing == NC_SCAN)) { } else if (doing == NC_SCAN) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 28, 152, "LOOKING..."); else if (doing) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 28, 202, "ONE MOMENT..."); else if (!found) hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 28, 152, "NO GAMES FOUND YET");
+        hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "A: CHOOSE    B: BACK");
+    }
+    if (netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_LEFT, 22, 205, netplay.say);
+}
+
 static void lobby(void)
 {
     static const char *const N[] = { "CLASS", "TIER", "RACE", "VEHICLE" }, *const TYPE[] = { "SPRINT", "CIRCUIT", "DRAG", "DRIFT" }; char b[64];
     const event_t *e = &EVENTS[front_race()]; const vehicle_t *v = &VEHICLES[front_vehicle()];
     hud_flat(); hud_box(12, 12, 160, 228, DARK); hud_box(12, 12, 160, 14, GOLD); hud_box(226, 12, 308, 96, DARK);
-    hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 20, 32, "QUICKPLAY"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, 43, "STOCK VEHICLES, ANY RACE");
+    hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 20, 32, game.online ? "NETCART RACE" : "QUICKPLAY"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, 43, game.online ? netplay.host ? "YOU PICK THE RACE" : "THE HOST PICKS THE RACE" : "STOCK VEHICLES, ANY RACE");
     char tier[4] = { " CBAS"[pick.tier], 0 }; const char *const now[] = { pick.cls == CLASS_HEAVY ? "HEAVY" : "STREET", tier, e->name, v->model };
     for (int k = 0; k < 4; k++) {
         const bool on = k == row; const float y = 62 + k * 28; hud_flat(); hud_box(16, y - 8, 156, y + 16, on ? LIT : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 8, 18, y + 16, GOLD);
-        hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 24, y, N[k]); hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, 24, y + 11, now[k]); if (on) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 152, y, "<  >");
+        hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 24, y, N[k]); hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, 24, y + 11, now[k]); if (on) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 152, y, "<  >"); else if (game.online && !netplay.host && k < 3) hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 152, y, "HOST");
     }
     if (e->type == RT_DRIFT) sprintf(b, "DRIFT, %d TO WIN", e->target[0]); else if (e->type == RT_CIRCUIT) sprintf(b, "CIRCUIT, %d %s", e->laps, e->laps == 1 ? "LAP" : "LAPS"); else if (e->type == RT_DRAG) sprintf(b, "DRAG, %s MILE", e->dist ? "EIGHTH" : "QUARTER"); else sprintf(b, "%s", TYPE[e->type]);
     hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 180, b); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 190, e->layout ? "AT THE RACEWAY" : "IN THE CITY");
-    line(28, 212, "START RACE", row == 4);
     route(e, 267, 54, 36);
+    if (game.online) {
+        const bool all = netplay_all_ready(); line(28, 212, !netplay.host ? netplay.ready ? "READY!" : "READY?" : all ? "START RACE" : "WAITING", row == 4); players(186, 142, 308);
+        if (netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_LEFT, 20, 198, netplay.say);
+        return;
+    }
+    line(28, 212, "START RACE", row == 4);
     sprintf(b, "%s %s", MAKE_NAME[v->make], v->model); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 302, 214, b); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 302, 225, v->body);
 }
 
@@ -159,11 +248,12 @@ void front_draw(void)
     }
     hud_flat(); hud_box(12, 12, 160, 228, DARK); hud_box(12, 12, 160, 14, GOLD); logo(86, 20, .5f);
     if (game.page == FRONT_MENU) {
-        static const char *const N[] = { "CONTINUE", "NEW GAME", "QUICKPLAY", "OPTIONS" }; int item[4], n = menu_items(item); char b[64];
-        for (int k = 0; k < n; k++) line(28, 96 + k * 24, N[item[k]], k == row);
-        const char *say = "PICK A RACE AND GO"; if (item[row] == M_CONTINUE) { sprintf(b, "CHAPTER %d   REP %ld", me.story.chapter < 8 ? me.story.chapter + 1 : 8, (long)me.rep); say = b; } else if (item[row] == M_NEW) say = "START FROM NOTHING"; else if (item[row] == M_OPTIONS) say = "SOUND AND SPEED";
+        static const char *const N[] = { "CONTINUE", "NEW GAME", "QUICKPLAY", "NETCART", "OPTIONS" }; int item[5], n = menu_items(item); char b[64];
+        for (int k = 0; k < n; k++) line(28, (n > 4 ? 92 : 96) + k * (n > 4 ? 22 : 24), N[item[k]], k == row);
+        const char *say = "PICK A RACE AND GO"; if (item[row] == M_NET) say = "RACE WITH UP TO 3 OTHERS"; else if (item[row] == M_CONTINUE) { sprintf(b, "CHAPTER %d   REP %ld", me.story.chapter < 8 ? me.story.chapter + 1 : 8, (long)me.rep); say = b; } else if (item[row] == M_NEW) say = "START FROM NOTHING"; else if (item[row] == M_OPTIONS) say = "SOUND AND SPEED";
         hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 202, say); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "A: CHOOSE    B: BACK");
-    } else if (game.page == FRONT_ERASE) {
+    } else if (game.page == FRONT_NET || game.page == FRONT_SEATS) net_page();
+    else if (game.page == FRONT_ERASE) {
         hud_text(F_HEAD, S_RED, ALIGN_LEFT, 22, 96, "NEW GAME?"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 112, "IT REPLACES YOUR SAVE:"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 123, "VEHICLES, MONEY, REP"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 134, "AND CAMPAIGN ARE GONE.");
         line(28, 164, "KEEP MY SAVE", row == 0); line(28, 188, "START AGAIN", row == 1);
     } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 116); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
