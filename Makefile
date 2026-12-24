@@ -23,15 +23,15 @@ gfxname = $(firstword $(subst ., ,$(basename $(notdir $(1)))))
 SPRITES := $(foreach f,$(GFX),filesystem/gfx/$(call gfxname,$(f)).sprite)
 SOUNDS := $(patsubst assets/audio/%.wav,filesystem/audio/%.wav64,$(wildcard assets/audio/*.wav))
 FONTS := filesystem/fonts/small.font64 filesystem/fonts/big.font64 filesystem/fonts/head.font64
-ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/track.bin filesystem/hills.bin filesystem/highway.bin filesystem/hall.bin filesystem/cars.bin filesystem/engines.bin
+ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/track.bin filesystem/hills.bin filesystem/highway.bin filesystem/airport.bin filesystem/hall.bin filesystem/cars.bin filesystem/engines.bin
 
 all: $(ROMNAME).z64
 	python3 tools/netcart_tag.py $(ROMNAME).z64 "STREET RACER 64"
 .PHONY: all clean assets
 
 # name.format.png: the format is part of the file name; road textures get mipmaps so they don't shimmer
-PLAINMAPS := map trackmap hillmap hwaymap
-MIPS := road4 road2 asph walk grass xwalk bays track hway
+PLAINMAPS := map trackmap hillmap hwaymap airmap
+MIPS := road4 road2 asph walk grass xwalk bays track hway apron
 define sprite_rule
 filesystem/gfx/$(call gfxname,$(1)).sprite: $(1)
 	@mkdir -p filesystem/gfx $(BUILD_DIR)/gfx
@@ -57,7 +57,7 @@ filesystem/fonts/big.font64: assets/fonts/SairaStencilOne-Regular.ttf
 filesystem/fonts/head.font64: assets/fonts/SairaStencilOne-Regular.ttf
 	@mkdir -p $(dir $@) $(BUILD_DIR)/h; $(N64_MKFONT) --outline 1 -s 13 -o $(BUILD_DIR)/h $< && mv $(BUILD_DIR)/h/SairaStencilOne-Regular.font64 $@
 # not compressed: the engines are read piece by piece, and the worlds go straight to their place in memory
-PLAIN := $(patsubst %,filesystem/%.bin,engines city track hills highway hall)
+PLAIN := $(patsubst %,filesystem/%.bin,engines city track hills highway airport hall)
 $(PLAIN): filesystem/%.bin: assets/data/%.bin
 	@mkdir -p filesystem; echo "    [DATA] $@"; cp $< $@
 filesystem/%.bin: assets/data/%.bin
@@ -70,6 +70,7 @@ assets:
 	python3 tools/gen_track.py
 	python3 tools/gen_hills.py
 	python3 tools/gen_highway.py
+	python3 tools/gen_airport.py
 	python3 tools/gen_hall.py
 	python3 tools/gen_car.py
 	python3 tools/gen_audio.py

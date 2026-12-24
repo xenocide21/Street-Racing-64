@@ -7,7 +7,7 @@ import numpy as np
 from mesh import Packer, MAT
 
 SC = 16; GS = 2.0; CELL = 24.0; FAR = 430.0; QC = 32.0; HC = 8.0       # 1/16 m; squares of ground types, sight, colliders and heights
-GROUND = ("road4", "road2", "asph", "xwalk", "bays", "walk", "grass", "track", "kerb", "turf")
+GROUND = ("road4", "road2", "asph", "xwalk", "bays", "walk", "grass", "track", "kerb", "turf", "apron")
 
 class World:
     """chunks: objects with name, m {(material, detail): Mesh}, glows. lights: (x, y, z, r, g, b, power, radius)
