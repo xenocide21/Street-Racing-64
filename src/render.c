@@ -611,9 +611,10 @@ static rspq_block_t *blur_from(surface_t *from)
     for (; k < BUFFERS && made[k].b; k++) if (made[k].buffer == from->buffer) return made[k].b;
     assertf(k < BUFFERS, "more frame buffers than expected");
     made[k].buffer = from->buffer;
-    rspq_block_begin();
+    render_aside(true); rspq_block_begin();
     rdpq_tex_blit(from, 160, 126, &(rdpq_blitparms_t){ .cx = 160, .cy = 126, .scale_x = 1.045f, .scale_y = 1.045f, .filtering = true });
-    return made[k].b = rspq_block_end();
+    made[k].b = rspq_block_end(); render_aside(false);
+    return made[k].b;
 }
 
 /* Downtown as it looks from the highway: too far away for this world's numbers, so it stands nearer and is that much smaller. It is the
@@ -647,6 +648,14 @@ static void draw_airliner(const camera_t *cam, float time)
 
 static void in_bars(void) { rdpq_set_scissor(0, bars, 320, 240 - bars); }
 
+/* The RSP's own queue holds 4 KB: when the RSP is behind, as it is while it works through the town, the CPU stands still at the next
+   command. So a picture's commands go into lists as long as they need to be, and are handed over whole: the first when the town
+   is in it, the second at the end. A display list cannot be recorded into a list, so render_aside() steps out for that. */
+static rspq_queue_t *list[BUFFERS][2], *writing;
+static void list_begin(int part) { rspq_queue_t **q = &list[fb][part]; if (*q) rspq_queue_clear(*q); else *q = rspq_queue_create(); rspq_queue_switch(writing = *q); }
+static void list_send(void) { rspq_queue_switch(NULL); rspq_queue_run(writing); rspq_flush(); writing = NULL; }
+void render_aside(bool on) { if (writing) rspq_queue_switch(on ? NULL : writing); }
+
 /* waits for a free picture and clears its depths */
 static void frame_begin(void)
 {
@@ -655,6 +664,7 @@ static void frame_begin(void)
     rstats.wait_ms = (get_ticks_us() - t0) * 1e-3f; job[fb].to = cur; job[fb].began = get_ticks_us();
     surface_t *zb = display_get_zbuf();
     rdpq_attach(cur, zb);
+    list_begin(0);
     /* a plain RDP fill: rdpq_clear_z's RSP path leaves gaps in some emulators */
     rdpq_set_color_image(zb); rdpq_set_mode_fill(color_from_packed16(0xFFFC)); rdpq_fill_rectangle(0, 0, 320, 240); rdpq_set_color_image(cur);
     if (bars) { rdpq_sync_pipe(); rdpq_set_mode_fill(RGBA32(0, 0, 0, 255)); rdpq_fill_rectangle(0, 0, 320, bars); rdpq_fill_rectangle(0, 240 - bars, 320, 240); in_bars(); }
@@ -769,6 +779,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     }
     city_pass(ORDER, sizeof ORDER, mat_on, mat_n[fb]);
     if (airliner < MAX_CHUNKS) draw_airliner(cam, time);
+    list_send(); list_begin(1);
 
     /* tyre marks */
     q0 = nquad;
@@ -902,4 +913,4 @@ bool render_spot(float x, float y, float z, float *px, float *py, float *far)
     t3d_viewport_calc_viewspace_pos(&vp, &o, &p); *px = o.v[0]; *py = o.v[1]; return true;
 }
 
-void render_end(void) { rdpq_detach_cb(frame_done, (void *)fb); last = cur; }
+void render_end(void) { list_send(); rdpq_detach_cb(frame_done, (void *)fb); last = cur; }

@@ -28,6 +28,7 @@ void render_world(int which);       /* moves to the city or the track; between f
 /* a frame: the world and the cars, then the caller draws its HUD and calls render_end */
 void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float time, float blur);
 void render_end(void);
+void render_aside(bool on);     /* around the recording of a display list while a picture is drawn */
 void render_blank(void);        /* a black frame instead of render_scene */
 void render_cut(void);          /* the next frame has nothing to do with this one: no smoke, marks or blur carry over */
 float render_gpu_ms(void);      /* graphics time of the newest finished frame */

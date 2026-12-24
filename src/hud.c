@@ -55,7 +55,7 @@ void hud_text(int font, int style, int align, float x, float y, const char *s)
     }
     kept[k].used = now; kept[k].x = x; kept[k].y = y;
     if (!again && kept[k].b) { drop(kept[k].b); kept[k].b = NULL; }
-    if (again && !kept[k].b) { rspq_block_begin(); rdpq_paragraph_render(kept[k].p, x, y); kept[k].b = rspq_block_end(); }
+    if (again && !kept[k].b) { render_aside(true); rspq_block_begin(); rdpq_paragraph_render(kept[k].p, x, y); kept[k].b = rspq_block_end(); render_aside(false); }
     if (kept[k].b) rspq_block_run(kept[k].b); else rdpq_paragraph_render(kept[k].p, x, y);
 }
 
