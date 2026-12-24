@@ -188,7 +188,7 @@ int main(void)
         if (cine_on()) {
             const bool skip = p.start || (cine_demo() && p.a);
             if (!skip && cine_frame(dt)) {
-                mixer_try_play(); render_end(); mixer_try_play(); report(&car, &hi, (get_ticks_us() - now) * 1e-3f - rstats.wait_ms, now * 1e-6f); continue;
+                render_end(); mixer_try_play(); report(&car, &hi, (get_ticks_us() - now) * 1e-3f - rstats.wait_ms, now * 1e-6f); continue;
             }
             cine_stop(); if (world_now != WORLD_CITY) render_world(WORLD_CITY); render_cut();
             front_place(&car); traffic_init(TRAFFIC, 40); front_reveal(!skip); p = (joypad_buttons_t){ 0 };
