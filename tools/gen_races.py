@@ -134,7 +134,7 @@ for n, s in enumerate(SETS):
         w = who(kind); ids[name] = 154 + n * 5 + k
         hway.append('    { "%s", { "%s", "%s", "%s" }, RT_%s, CLASS_%s, TIER_%s, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d, .layout = LAYOUT_%s, .veh = { %s }%s },' % (name, *w, kind, cls, t, money(pay), d, need, rep, lay, drives(k + 1), extra))
     for k, (pair, (kind, d)) in enumerate(zip(AIR[s].split("|"), AIR_SLOTS)):
-        name, lay = pair.split(":"); pay = mix(PRIZE[t], d) * 1.2 * {"DRAG": .8}.get(kind, 1); rep = round(mix(REP[t], d) * 1.3); need = 0 if d <= .1 else int(round(mix(NEED[t], d) / 5) * 5); extra = ""
+        name, lay = pair.split(":"); pay = mix(PRIZE[t], d) * 1.2 * {"DRAG": .8}.get(kind, 1); rep = round(mix(REP[t], d) * 1.3); need = 0 if d <= .1 or kind == "SPEED" else int(round(mix(NEED[t], d) / 5) * 5); extra = ""
         if kind == "CIRCUIT": extra = ", .laps = %d" % AIR_LAPS.get(lay, {}).get(t, 1)
         if kind == "SPEED": extra = ", .target = { %d, %d, %d }" % tuple(int(round(AIR_TARGET[n] * f / 10) * 10) for f in (1, .92, .82))
         if kind == "DRAG" and d > .5: extra = ", .dist = 804"; d = .5         # the strength of the engines is all there is to it
