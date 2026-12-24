@@ -14,7 +14,7 @@ game_t game;
 place_t places[NUM_PLACES];
 const part_t PARTS[NUM_PARTS] = {
     [PART_ENGINE]  = { "ENGINE",  "MORE POWER AND MORE REVS",      { 1000, 2600, 6000 } },
-    [PART_TURBO]   = { "TURBO",   "POWER, AND TOP SPEED WITH IT",  { 1200, 3000, 7000 } },
+    [PART_TURBO]   = { "TURBO",   "POWER AND TOP SPEED",  { 1200, 3000, 7000 } },
     [PART_TYRES]   = { "TYRES",   "FASTER THROUGH EVERY CORNER",   { 800, 2200, 5000 } },
     [PART_BRAKES]  = { "BRAKES",  "BRAKE LATER",                   { 500, 1400, 3200 } },
     [PART_WEIGHT]  = { "WEIGHT",  "LIGHTER DOES IT ALL BETTER", { 700, 1900, 4400 } },

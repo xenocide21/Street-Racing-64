@@ -165,6 +165,7 @@ int main(void)
         n += traffic_draw(cars + n);
         render_scene(&cam, cars, n, time, blur);
         hud_draw(&car, spec, &hi);
+        if (bench_scene() >= 0) game.fade = 0;
         ui_fade();
         render_end();
         mixer_try_play();

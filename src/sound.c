@@ -12,15 +12,16 @@ static const float BASE[3] = { 1600, 3400, 6200 };     /* rpm each engine loop w
 static float load, skid, nitro;
 static int gear = 1; static float hit;
 
+/* every sound stays in memory (600 KB): reading them from the cartridge as they play cost about 1 ms a frame each */
 void sound_init(void)
 {
     audio_init(26000, 4); mixer_init(NUM_CH);
     for (int k = 0; k < NUM_CH; k++) {
-        char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = wav64_load(b, NULL);
+        char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = wav64_load(b, &(wav64_loadparms_t){ .streaming_mode = WAV64_STREAMING_NONE });
         mixer_ch_set_limits(k, 0, k <= CH_HI || k == CH_RIVAL ? 48000 : 32000, 0);
         if (k < CH_HIT || k == CH_RIVAL) wav64_set_loop(wav[k], true);
     }
-    for (int k = 0; k < NUM_SND; k++) { char b[40]; sprintf(b, "rom:/audio/%s.wav64", UI_NAME[k]); ui[k] = wav64_load(b, NULL); }
+    for (int k = 0; k < NUM_SND; k++) { char b[40]; sprintf(b, "rom:/audio/%s.wav64", UI_NAME[k]); ui[k] = wav64_load(b, &(wav64_loadparms_t){ .streaming_mode = WAV64_STREAMING_NONE }); }
 }
 
 /* a loop at this volume and pitch; silent ones are stopped, since every channel costs mixing time */
@@ -55,7 +56,7 @@ void sound_car(const car_t *c, const carspec_t *s, float throttle, bool paused)
     gear = c->gear;
 }
 
-void sound_play(int which) { wav64_play(ui[which], CH_UI); mixer_ch_set_vol(CH_UI, .42f, .42f); }
+void sound_play(int which) { wav64_play(ui[which], CH_UI); mixer_ch_set_vol(CH_UI, .36f, .36f); }
 
 void sound_rival(const car_t *r, float dist, float side)
 {

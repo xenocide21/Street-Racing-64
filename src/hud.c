@@ -22,24 +22,29 @@ void hud_init(void)
     tach = sprite_load("rom:/gfx/tach.sprite"); hud_map = sprite_load("rom:/gfx/map.sprite");
 }
 
-/* Laying out a line of text costs far more than drawing it, so the layouts are kept until they go unused. */
+/* Laying out a line of text costs far more than drawing it, and sending its letters one by one is not free either.
+   So layouts are kept until they go unused, and one that stays in place is recorded as a display list. */
 void hud_text(int font, int style, int align, float x, float y, const char *s)
 {
-    static struct { rdpq_paragraph_t *p; uint32_t used; uint8_t font, style, align; char s[61]; } kept[48];
+    static struct { rdpq_paragraph_t *p; rspq_block_t *b; uint32_t used; float x, y; uint8_t font, style, align; char s[61]; } kept[48];
     static uint32_t now; now++; int k = 0, old = 0;
     if (!*s) return;
     for (; k < 48; k++) {
         if (kept[k].p && kept[k].font == font && kept[k].style == style && kept[k].align == align && !strcmp(kept[k].s, s)) break;
         if (!kept[k].p || (kept[old].p && kept[k].used < kept[old].used)) old = k;
     }
+    x = align == ALIGN_CENTER ? x - 150 : align == ALIGN_RIGHT ? x - 300 : x;
+    bool again = k < 48 && kept[k].x == x && kept[k].y == y;            /* the same as the last time it was drawn */
     if (k == 48) {
         k = old; int n = strlen(s); if (n > 60) n = 60;
         if (kept[k].p) rdpq_paragraph_free(kept[k].p);
         kept[k].font = font; kept[k].style = style; kept[k].align = align; memcpy(kept[k].s, s, n); kept[k].s[n] = 0;
         kept[k].p = rdpq_paragraph_build(&(rdpq_textparms_t){ .style_id = style, .align = align, .width = align == ALIGN_LEFT ? 290 : 300 }, font, kept[k].s, &n);
     }
-    kept[k].used = now;
-    rdpq_paragraph_render(kept[k].p, align == ALIGN_CENTER ? x - 150 : align == ALIGN_RIGHT ? x - 300 : x, y);
+    kept[k].used = now; kept[k].x = x; kept[k].y = y;
+    if (!again && kept[k].b) { rdpq_call_deferred((void (*)(void *))rspq_block_free, kept[k].b); kept[k].b = NULL; }       /* once the RSP is done with it */
+    if (again && !kept[k].b) { rspq_block_begin(); rdpq_paragraph_render(kept[k].p, x, y); kept[k].b = rspq_block_end(); }
+    if (kept[k].b) rspq_block_run(kept[k].b); else rdpq_paragraph_render(kept[k].p, x, y);
 }
 
 void hud_box(float x0, float y0, float x1, float y1, color_t c) { rdpq_set_prim_color(c); rdpq_fill_rectangle(x0, y0, x1, y1); }
