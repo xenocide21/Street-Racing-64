@@ -384,8 +384,19 @@ def way_out():
                 e_ = [S[i, :2] + n[i] * (S[i, 3] + .1) * side for i in idx]; o_ = [S[i, :2] + n[i] * (S[i, 3] + .8) * side for i in idx]
                 for a in range(len(e_) - 1):               # no parapet where the loop joins the deck
                     i, j = idx[a], idx[a + 1]
-                    if min(over(k, *((e_[a] + e_[a + 1]) / 2)), 9) > -.7: continue
-                    ha, hb = S[i, 2], S[j, 2]; m = ch.mesh("barrier"); u = (s[i] * 8 % 32, s[i] * 8 % 32 + (s[j] - s[i]) * 8); lo = lambda q: float(ground_at(*q)) - .2
+                    def part(P, Q, d):                        # as far as it stands free: to where the two parapets cross
+                        at_ = lambda t: over(k, *(P + (Q - P) * t)) + d; f0, f1 = at_(0) > 0, at_(1) > 0
+                        if f0 and f1: return None
+                        if f0 == f1: return 0.0, 1.0
+                        lo_, hi_ = 0.0, 1.0
+                        for _ in range(20): md = (lo_ + hi_) / 2; lo_, hi_ = (md, hi_) if (at_(md) > 0) == f0 else (lo_, md)
+                        return (lo_, 1.0) if f0 else (0.0, lo_)
+                    free = part(e_[a], e_[a + 1], .1)
+                    if not free: continue
+                    ta, tb = free; free = part(o_[a], o_[a + 1], .8) or ((tb, tb) if ta == 0 else (ta, ta))
+                    keep = e_[a], e_[a + 1], o_[a], o_[a + 1]; cut_ = lambda p, q, t: p + (q - p) * t
+                    e_[a], e_[a + 1], o_[a], o_[a + 1] = cut_(keep[0], keep[1], ta), cut_(keep[0], keep[1], tb), cut_(keep[2], keep[3], free[0]), cut_(keep[2], keep[3], free[1])
+                    ha, hb = cut_(S[i, 2], S[j, 2], ta), cut_(S[i, 2], S[j, 2], tb); L_ = (s[j] - s[i]) * 8; u0_ = s[i] * 8 % 32 + L_ * ta; m = ch.mesh("barrier"); u = (u0_, u0_ + L_ * (tb - ta)); lo = lambda q: float(ground_at(*q)) - .2
                     q4 = lambda mat, P, Q, y, v, c, lit=1.0: ch.mesh(mat).grid([[A(P[0], y[0], P[1], u[0], v[0], c, lit), A(Q[0], y[1], Q[1], u[1], v[0], c, lit)], [A(P[0], y[2], P[1], u[0], v[1], c, lit), A(Q[0], y[3], Q[1], u[1], v[1], c, lit)]])
                     f = (lambda P, Q: (P, Q)) if side < 0 else (lambda P, Q: (Q, P)); F = lambda ya, yb: (ya, yb) if side < 0 else (yb, ya)
                     P, Q = f(e_[a + 1], e_[a]); y = F(hb, ha); q4("barrier", P, Q, (*y, y[0] + 1.05, y[1] + 1.05), (31, 1), (235, 235, 235))        # towards the road
@@ -400,6 +411,7 @@ def way_out():
                         for ax, az in ((.09, 0), (0, .09)): fl.quad(V(q[0] - ax, y0, q[1] - az, c=c, lit=.4), V(q[0] + ax, y0, q[1] + az, c=c, lit=.4), V(q[0] + ax, y0 + 6, q[1] + az, c=c, lit=.4), V(q[0] - ax, y0 + 6, q[1] - az, c=c, lit=.4))
                         r = d * 1.6; w_ = np.array([-d[1], d[0]]) * .16; fl.quad(*[V(*np.insert(q + v, 1, y0 + 6), c=(255, 232, 190), lit=0) for v in (-w_, w_, r + w_, r - w_)]); fl.quad(*[V(*np.insert(q + v, 1, y0 + 6), c=(255, 232, 190), lit=0) for v in (w_, -w_, r - w_, r + w_)])
                         ch.glows.append((*np.insert(q + r, 1, y0 + 5.9), SODIUM, 2.6, 1)); light(q[0] + r[0] * 2, y0 + 5, q[1] + r[1] * 2, SODIUM, 1.6, 10)
+                    e_[a], e_[a + 1], o_[a], o_[a + 1] = keep
             r = [i for i in idx if S[i, 1] > zd - 5 and p > 6]
             if k and len(r) > 1: ch.mesh("conc").grid(face_up([[A(*np.insert(S[i, :2] + n[i] * (S[i, 3] + .8) * q, 1, S[i, 2] - 1.5), q * 24, S[i, 1] * 4, c=Under) for q in (1, -1)] for i in r])[::-1])
             if k == 0:                                      # its underside, where one drives below it
@@ -441,6 +453,7 @@ def way_out():
 
 def street_side(x, z):
     """can this point be seen from a street at ground level (not inside a block)?"""
+    if abs(abs(x - deck_plan.DECK_X) - deck_plan.DECK_HALF - .8) < 3 and ZS[4] < z < ZS[6]: return True        # it stands beside the way out
     xi, zi = int((x - GX0) / GS), int((z - GZ0) / GS)
     return 0 <= xi < OPEN.shape[1] and 0 <= zi < OPEN.shape[0] and OPEN[zi, xi]
 

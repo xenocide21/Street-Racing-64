@@ -11,6 +11,7 @@
 #include "netplay.h"
 #include "track.h"
 #include "sound.h"
+#include "streets.h"
 #include "traffic.h"
 #include "tune.h"
 #include "tuner.h"
@@ -348,7 +349,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     case G_FREE: {
         if (finds_step(car, dt)) game.saved = save_store();
         game.near = -1;
-        for (int k = 0; k < game.places; k++) { float dx = car->x - places[k].x, dz = car->z - places[k].z; if (!places[k].gone && k != BRIDGE && dx * dx + dz * dz < 5.5f * 5.5f) game.near = k; }
+        for (int k = 0; k < game.places; k++) { float dx = car->x - places[k].x, dz = car->z - places[k].z; if (!places[k].gone && k != BRIDGE && car->y < city_height(places[k].x, places[k].z) + 3 && dx * dx + dz * dz < 5.5f * 5.5f) game.near = k; }
         if (on_hills() ? car->x < -520 && fabsf(car->z - 150) < 14 : car->z > 416) { if (!fading) then(DO_CROSS); }
         float rx, rz; bool out = traffic_find_rival(&rx, &rz); game.duel = game.near < 0 && out && (rx - car->x) * (rx - car->x) + (rz - car->z) * (rz - car->z) < 17 * 17;
 #ifdef DUEL_ANYWHERE

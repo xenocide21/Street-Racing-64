@@ -13,7 +13,7 @@ def strips(ground):
     def deck_h(q): q = np.asarray(q, float); return top - .6 * smooth(170, 262, q) - 4.2 * smooth(215, 440, q)
     deck = np.stack([np.full(len(z), DECK_X), z, deck_h(z), np.full(len(z), DECK_HALF)], 1)
     a = np.linspace(np.pi, 0, 24); cx = LOOP_X + LOOP_R
-    line = np.concatenate([[(LOOP_X, q) for q in np.arange(337, LOOP_TOP, -4.0)], np.stack([cx + LOOP_R * np.cos(a), LOOP_TOP - LOOP_R * np.sin(a)], 1), [(LOOP_X + 2 * LOOP_R + 11.5 * float(smooth(LOOP_TOP + 2, 346, q)), q) for q in np.arange(LOOP_TOP + 4, 353, 4.0)]])
+    line = np.concatenate([[(LOOP_X, q) for q in np.arange(337, LOOP_TOP, -4.0)], np.stack([cx + LOOP_R * np.cos(a), LOOP_TOP - LOOP_R * np.sin(a)], 1), [(LOOP_X + 2 * LOOP_R + 14.8 * float(smooth(LOOP_TOP + 2, 349, q)), q) for q in np.arange(LOOP_TOP + 4, 353, 4.0)]])
     s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))]); up = float(np.interp(1, [0, 1], [0, 1]))
     join = s[np.flatnonzero((line[:, 0] > cx) & (line[:, 1] >= LOOP_TOP - 2))[0]]              # from here on it runs beside the deck, as high as that
     t = np.clip((s - 3) / (join - 3), 0, 1); e = .1; m = 1 / (1 - e); share = np.where(t < e, m * t * t / (2 * e), np.where(t > 1 - e, 1 - m * (1 - t) ** 2 / (2 * e), m * (t - e / 2)))

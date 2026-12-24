@@ -73,7 +73,7 @@ def clipped(poly, f):
         if a > 0: out.append(p)
         if (a > 0) != (b > 0): t = a / (a - b); out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
     return out
-C = 8.0; EDGE = -.7
+C = 8.0; EDGE = -.7; QUAY = -472.0          # here the land ends under the bridge, in a wall
 def shade(x, z):
     e = 6.0; gx, gz = float(height(x + e, z) - height(x - e, z)) / 12, float(height(x, z + e) - height(x, z - e)) / 12; k = np.clip(1 - gx * .35 - gz * .5, .6, 1.35)      # the moon stands in the north-west
     patch = .5 + .5 * np.sin(x * .045 + 2 * np.sin(z * .021)) * np.sin(z * .052 + 1.3); c = np.array([64, 104, 62]) * (1 - patch) + np.array([88, 108, 56]) * patch; steep = smooth(.35, .7, np.hypot(gx, gz)); return tuple(int(v) for v in np.clip((c * (1 - steep) + np.array([104, 96, 88]) * steep) * k, 0, 255))
@@ -106,7 +106,7 @@ def land_mesh():
         for i in range(nx):
             if sea[j, i] and sea[j, i + 1] and sea[j + 1, i] and sea[j + 1, i + 1]: full[j, i] = False; continue
             f = [D[j, i], D[j, i + 1], D[j + 1, i + 1], D[j + 1, i]]; near = min(f) < 5; cx, cz = gx[i] + 4, gz[j] + 4
-            if gx[i] < -446 and abs(cz - 150) < 18: full[j, i] = False; continue                     # the bridge: water below
+            if gx[i] < QUAY and abs(cz - 150) < 18: full[j, i] = False; continue                     # the bridge: water below
             if not near: continue
             full[j, i] = False; ch = at(cx, cz); ox, oz = np.floor(gx[i] / 32) * 32, np.floor(gz[j] / 32) * 32; mat = "walk" if village(cx, cz) and room(cx, cz) > -3 else "grass"
             q = [(gx[i], gz[j]), (gx[i] + C, gz[j]), (gx[i] + C, gz[j] + C), (gx[i], gz[j] + C)]; probe = edge(gx[i] + np.array([2, 4, 6, 4, 4]), gz[j] + np.array([4, 2, 4, 6, 4])) - EDGE
@@ -295,7 +295,13 @@ for s, zz in ((1, BZ + half), (-1, BZ - half)):
     for xs, ch, f, y in ((ends, far, F, lambda x: DECK), (np.arange(X0, -445, 14.0), None, A, lambda x: DECK)):
         for k in range(len(xs) - 1):
             c = ch or at(xs[k] + 2, zz); p, q = (xs[k], zz), (xs[k + 1], zz)
-            for a, b in ((p, q), (q, p)): wall(c, "flat", a, b, DECK - 2.6, DECK + (.9 if f is F else 0), (0, 0, 0, 0), DARK, 0 if f is F else .5, f=f)
+            for a, b in ((p, q), (q, p)):
+                wall(c, "flat", a, b, DECK - 2.6, DECK + (.9 if f is F else 0), (0, 0, 0, 0), DARK, 0 if f is F else .5, f=f)
+                if f is A: wall(c, "barrier", a, b, DECK, DECK + 1.05, ((xs[k] + 560) * 8 % 32, (xs[k] + 560) * 8 % 32 + 112, 1, 31), (235, 235, 235), 1.0, f=f)
+for a, b in ((BZ - 18, BZ - half), (BZ + half, BZ + 18)): wall(at(QUAY + 2, a), "stone", (QUAY + 2, a), (QUAY + 2, b), -9.5, 1.0, (0, 40, 0, 84), (190, 186, 190), .6, n=2)
+for x in np.arange(-508, -455, 17.0):
+    for s in (1, -1):
+        if (int(x + 508) // 17 + (s > 0)) % 2: lamp(x, BZ + s * (half - .4), 0, -s, 6.5, 2.0, (255, 190, 120), 1.6, 11)
 def leg(x, zz, w, y0, y1, c): 
     for dx, dz in ((1, 0), (0, 1)): far.mesh("flat").quad(F(x - w * dx, y0, zz - w * dz, c=DARK), F(x + w * dx, y0, zz + w * dz, c=DARK), F(x + w * dx, y1, zz + w * dz, c=c), F(x - w * dx, y1, zz - w * dz, c=c))
 for tx in (-584.0, -800.0):
