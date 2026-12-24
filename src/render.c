@@ -602,19 +602,20 @@ static bool in_view(const chunk_t *c, bool mirror)
     return t3d_frustum_vs_aabb(&vp.viewFrustum, &lo, &hi);
 }
 
-/* the picture in a frame buffer, slightly enlarged. Cutting it into texture-memory tiles is
-   slow, so the commands are recorded once for each frame buffer (tens of KB each: no more of them than that). */
+/* The picture in a frame buffer, slightly enlarged. Cutting it into texture-memory tiles is slow, so the commands are
+   recorded once (tens of KB), for whichever picture slot PICTURE points at when they run. */
+#define PICTURE 1
 static rspq_block_t *blur_from(surface_t *from)
 {
-    static struct { void *buffer; rspq_block_t *b; } made[BUFFERS];
-    int k = 0;
-    for (; k < BUFFERS && made[k].b; k++) if (made[k].buffer == from->buffer) return made[k].b;
-    assertf(k < BUFFERS, "more frame buffers than expected");
-    made[k].buffer = from->buffer;
-    render_aside(true); rspq_block_begin();
-    rdpq_tex_blit(from, 160, 126, &(rdpq_blitparms_t){ .cx = 160, .cy = 126, .scale_x = 1.045f, .scale_y = 1.045f, .filtering = true });
-    made[k].b = rspq_block_end(); render_aside(false);
-    return made[k].b;
+    static rspq_block_t *b;
+    if (!b) {
+        surface_t any = surface_make_placeholder_linear(PICTURE, FMT_RGBA16, 320, 240);
+        render_aside(true); rspq_block_begin();
+        rdpq_tex_blit(&any, 160, 126, &(rdpq_blitparms_t){ .cx = 160, .cy = 126, .scale_x = 1.045f, .scale_y = 1.045f, .filtering = true });
+        b = rspq_block_end(); render_aside(false);
+    }
+    rdpq_set_lookup_address(PICTURE, from->buffer);
+    return b;
 }
 
 /* Downtown as it looks from the highway: too far away for this world's numbers, so it stands nearer and is that much smaller. It is the
