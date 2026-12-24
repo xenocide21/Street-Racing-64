@@ -1,11 +1,13 @@
 #include <libdragon.h>
+#include <malloc.h>
 #include <math.h>
 #include "sound.h"
 #include "city.h"
+#include "garage.h"
 
-enum { CH_LO, CH_MID, CH_HI, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_RADIO, CH_UI, NUM_CH };
-static wav64_t *wav[NUM_CH];
-static const char *const NAME[NUM_CH] = { "engine_lo", "engine_mid", "engine_hi", "skid", "wind", "nitro", "crash", "shift", "engine_mid", "radio", "move" };
+enum { CH_LO, CH_MID, CH_HI, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_WHISTLE, CH_BLOW, CH_RADIO, CH_UI, NUM_CH };
+static wav64_t *wav[NUM_CH], *flutter;
+static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", "radio", "move" };        /* the engines are below */
 static wav64_t *ui[NUM_SND];
 static const char *const UI_NAME[NUM_SND] = { "count", "go", "check", "move", "no", "buy", "win", "lose" };
 static const float BASE[3] = { 1600, 3400, 6200 };     /* rpm each engine loop was made at */
@@ -30,31 +32,57 @@ static wav64_t *load_ram(const char *f)
     return w;
 }
 
-/* every sound stays in memory (about 1 MB): reading them from the cartridge as they play cost about 1 ms a frame each */
+/* Engines: tools/gen_audio.py makes three loops for each voice, for low, middle and high revs. The middle ones all stay in
+   memory, since any rival may come near; the other two only for the player's engine. */
+static struct { waveform_t w[3]; int voice; } mine = { .voice = -1 };
+static waveform_t mid[NUM_VOICES];
+static struct { uint32_t at, len; } loops[NUM_VOICES][3]; static int engine_file; static int16_t *low, *high;
+
+static void read_loop(int16_t *to, int voice, int k) { dfs_seek(engine_file, sizeof loops + loops[voice][k].at * 2, SEEK_SET); dfs_read(to, 1, loops[voice][k].len * 2, engine_file); }
+static waveform_t loop_of(int16_t *s, int voice, int k) { int n = loops[voice][k].len; return (waveform_t){ .name = "engine", .bits = 16, .channels = 1, .frequency = 22050, .len = n, .loop_len = n, .read = ram_read, .ctx = s }; }
+static void engines_load(void)
+{
+    engine_file = dfs_open("/engines.bin"); assertf(engine_file >= 0, "no engines.bin"); dfs_read(loops, 1, sizeof loops, engine_file);
+    uint32_t most = 0; for (int v = 0; v < NUM_VOICES; v++) for (int k = 0; k < 3; k += 2) if (loops[v][k].len > most) most = loops[v][k].len;
+    low = memalign(16, 16 + most * 2); high = memalign(16, 16 + most * 2);
+    for (int v = 0; v < NUM_VOICES; v++) { int16_t *s = memalign(16, 16 + loops[v][1].len * 2); read_loop(s, v, 1); mid[v] = loop_of(s, v, 1); }
+}
+static void my_engine(int voice)
+{
+    if (voice == mine.voice) return;
+    for (int k = CH_LO; k <= CH_HI; k++) if (mixer_ch_playing(k)) mixer_ch_stop(k);
+    mine.voice = voice; read_loop(low, voice, 0); read_loop(high, voice, 2);
+    mine.w[0] = loop_of(low, voice, 0); mine.w[1] = mid[voice]; mine.w[2] = loop_of(high, voice, 2);
+}
+
+/* every other sound stays in memory (about 1 MB): reading them from the cartridge as they play cost about 1 ms a frame each */
 void sound_init(void)
 {
     audio_init(26000, 4); mixer_init(NUM_CH);
     for (int k = 0; k < NUM_CH; k++) {
+        mixer_ch_set_limits(k, 0, NAME[k] ? 32000 : 48000, 0); if (!NAME[k]) continue;
         char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = load_ram(b);
-        mixer_ch_set_limits(k, 0, k <= CH_HI || k == CH_RIVAL ? 48000 : 32000, 0);
-        if (k < CH_HIT || k == CH_RIVAL || k == CH_RADIO) wav64_set_loop(wav[k], true);
+        if (k < CH_HIT || k == CH_WHISTLE || k == CH_RADIO) wav64_set_loop(wav[k], true);
     }
+    engines_load(); flutter = load_ram("rom:/audio/flutter.wav64");
     for (int k = 0; k < NUM_SND; k++) { char b[40]; sprintf(b, "rom:/audio/%s.wav64", UI_NAME[k]); ui[k] = load_ram(b); }
 }
 
 /* a loop at this volume and pitch; silent ones are stopped, since every channel costs mixing time */
-static void loop(int ch, float vol, float freq)
+static void loop_wave(waveform_t *w, int ch, float vol, float freq)
 {
     bool on = mixer_ch_playing(ch);
     if (vol < 0.004f) { if (on) mixer_ch_stop(ch); return; }
-    if (!on) wav64_play(wav[ch], ch);
+    if (!on) mixer_ch_play(ch, w);
     mixer_ch_set_vol(ch, vol, vol);
     if (freq > 0) mixer_ch_set_freq(ch, freq);
 }
 
-void sound_car(const car_t *c, const carspec_t *s, float throttle, bool paused)
+static void loop(int ch, float vol, float freq) { loop_wave(&wav[ch]->wave, ch, vol, freq); }
+
+void sound_car(const car_t *c, int vehicle, float throttle, bool paused)
 {
-    float m = paused ? 0 : 1;
+    float m = paused ? 0 : 1; my_engine(VOICE[vehicle]);
     load += (throttle - load) * 0.25f;
     /* three recordings cross-faded, each kept near its own pitch */
     float w[3], r = c->rpm;
@@ -62,7 +90,7 @@ void sound_car(const car_t *c, const carspec_t *s, float throttle, bool paused)
     w[0] = CLAMP(w[0], 0, 1); w[2] = CLAMP(w[2], 0, 1); w[1] = 1 - fmaxf(w[0], w[2]);
     for (int k = 0; k < 3; k++) {
         float v = sqrtf(w[k]) * (0.20f + 0.26f * load) * m;
-        loop(k, v, CLAMP(22050.0f * r / BASE[k], 4000, 47000));
+        loop_wave(&mine.w[k], k, v, CLAMP(22050.0f * r / BASE[k], 4000, 47000));
     }
     float want = c->slip * fminf(1, c->speed * 0.12f); if (want < 0.12f) want = 0;
     skid += (want - skid) * 0.3f; loop(CH_SKID, skid * .30f * m, 19000 + 3500 * skid + c->speed * 40);
@@ -78,11 +106,20 @@ void sound_land(float v) { v = fminf(.5f, v * .06f); wav64_play(wav[CH_HIT], CH_
 
 void sound_play(int which) { wav64_play(ui[which], CH_UI); mixer_ch_set_vol(CH_UI, .36f, .36f); }
 
-void sound_rival(const car_t *r, float dist, float side)
+void sound_rival(const car_t *r, int vehicle, float dist, float side)
 {
+    static int voice; if (r && VOICE[vehicle] != voice) { voice = VOICE[vehicle]; if (mixer_ch_playing(CH_RIVAL)) mixer_ch_stop(CH_RIVAL); }
     float v = r && dist < 60 ? .34f / (1 + dist * .10f) : 0;
-    loop(CH_RIVAL, v, r ? CLAMP(22050.0f * r->rpm / BASE[1], 4000, 47000) : 0);
+    loop_wave(&mid[voice], CH_RIVAL, v, r ? CLAMP(22050.0f * r->rpm / BASE[1], 4000, 47000) : 0);
     if (v > 0.004f) mixer_ch_set_vol(CH_RIVAL, v * (1 - .6f * side), v * (1 + .6f * side));
+}
+
+void sound_turbo(float boost, float psi, float flow)
+{
+    static bool ready; const float much = psi / 20;
+    loop(CH_WHISTLE, boost > .25f ? (boost - .25f) * .09f * much : 0, 13000 + 11000 * boost);
+    if (flow > .3f && boost > .4f) ready = true;
+    if (ready && flow <= 0) { ready = false; float v = fminf(.55f, .15f + .4f * boost * much); wav64_play(psi > 17 ? flutter : wav[CH_BLOW], CH_BLOW); mixer_ch_set_vol(CH_BLOW, v, v); }
 }
 
 void sound_radio(float v) { loop(CH_RADIO, v, 0); }

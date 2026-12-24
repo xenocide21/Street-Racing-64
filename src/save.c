@@ -1,10 +1,11 @@
 #include <libdragon.h>
 #include <string.h>
+#include "race.h"
 #include "save.h"
 
 /* Two copies, written in turn: if the power goes during one, the other still loads. */
 #define MAGIC 0x53523634
-#define SAVE_VERSION 3
+#define SAVE_VERSION 4
 #define SLOT(k) (4096 + (k) * 4096)
 #define OLD_SLOT(k) ((k) * 512)         /* where versions 1 and 2 were */
 
@@ -23,6 +24,13 @@ typedef struct {
 } old2_t;
 _Static_assert(sizeof(old2_t) == 480, "and so is version 2");
 
+/* version 3: twelve races in the city and eight at the raceway. It was where version 4 is */
+typedef struct {
+    uint32_t magic; uint16_t version, size; uint32_t turn; int32_t cash, rep; uint16_t races, wins; uint8_t cur, radio; uint16_t rewards; float rank;
+    ride_t ride[MAX_RIDES]; float best[16]; uint8_t place[16]; float tbest[8]; uint8_t tplace[8], cash_found[8], tips_found[4], spare[52]; uint32_t sum;
+} old3_t;
+_Static_assert(sizeof(old3_t) == 2140 && NUM_EVENTS <= MAX_EVENTS, "nor does version 3 change");
+
 profile_t me;
 static bool chip; static int slot;
 static profile_t io __attribute__((aligned(16)));
@@ -36,21 +44,33 @@ static uint32_t checksum(const void *p, size_t n)
 
 static bool good(const profile_t *p) { return p->version == SAVE_VERSION && p->size == sizeof *p && p->sum == checksum(p, offsetof(profile_t, sum)); }
 
-/* a version 1 save: its car and parts are now the first of the garage */
+/* results go where those races are now */
+static void results(profile_t *p, const float *best, const uint8_t *place, const float *tbest, const uint8_t *tplace)
+{
+    for (int k = 0; k < 20; k++) { bool track = k >= 12; if (track && !tbest) break; p->best[OLD_EVENT[k]] = track ? tbest[k - 12] : best[k]; p->place[OLD_EVENT[k]] = track ? tplace[k - 12] : place[k]; }
+}
+
+/* an older save becomes one of today's; a version 1 save's car and parts are the first of the garage */
 static bool convert(profile_t *p)
 {
+    static old3_t s; memcpy(&s, p, sizeof s);
+    if (s.version == 3 && s.size == sizeof s && s.sum == checksum(&s, offsetof(old3_t, sum))) {
+        *p = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof *p, .turn = s.turn, .cash = s.cash, .rep = s.rep, .races = s.races, .wins = s.wins, .cur = s.cur, .radio = s.radio, .rewards = s.rewards, .rank = s.rank };
+        memcpy(p->ride, s.ride, sizeof s.ride); memcpy(p->cash_found, s.cash_found, sizeof s.cash_found); memcpy(p->tips_found, s.tips_found, sizeof s.tips_found);
+        results(p, s.best, s.place, s.tbest, s.tplace); return true;
+    }
     old2_t t; memcpy(&t, p, sizeof t);
     if (t.version == 2 && t.size == sizeof t && t.sum == checksum(&t, offsetof(old2_t, sum))) {
         *p = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof *p, .turn = t.turn, .cash = t.cash, .rep = t.rep, .races = t.races, .wins = t.wins, .cur = t.cur, .radio = t.radio, .rewards = t.rewards, .rank = t.rank };
         for (int k = 0; k < 12; k++) memcpy(&p->ride[k], &t.ride[k], sizeof t.ride[k]);
-        memcpy(p->best, t.best, sizeof t.best); memcpy(p->place, t.place, sizeof t.place); memcpy(p->tbest, t.tbest, sizeof t.tbest); memcpy(p->tplace, t.tplace, sizeof t.tplace);
+        results(p, t.best, t.place, t.tbest, t.tplace);
         return true;
     }
     old_t o; memcpy(&o, p, sizeof o);
     if (o.version != 1 || o.size != sizeof o || o.sum != checksum(&o, offsetof(old_t, sum))) return false;
     *p = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof *p, .turn = o.turn, .cash = o.cash, .rep = o.rep, .races = o.races, .wins = o.wins, .rank = o.races ? 100.0f * o.wins / o.races * .6f : 0 };
     p->ride[0].own = 1; memcpy(p->ride[0].part, o.part, 6); p->ride[0].paint = o.paint;
-    memcpy(p->best, o.best, sizeof p->best); memcpy(p->place, o.place, sizeof p->place);
+    results(p, o.best, o.place, NULL, NULL);
     return true;
 }
 
@@ -60,7 +80,7 @@ bool save_load(void)
     bool found = false; memset(&me, 0, sizeof me); slot = 0;
     for (int k = 0; k < 2 && chip; k++) {
         sram_read(&io, SLOT(k), sizeof io);
-        if (io.magic != MAGIC || !good(&io)) continue;
+        if (io.magic != MAGIC || (!good(&io) && !convert(&io))) continue;
         if (!found || io.turn > me.turn) { me = io; slot = k ^ 1; found = true; }
     }
     /* none in this version's place: is there one from before? */

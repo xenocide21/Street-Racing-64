@@ -27,26 +27,32 @@ static streets_t load(const char *name)
     return plan;
 }
 
+/* which: a vehicle, or -1 for every one that can be in the race's tier; from, to: events. Each is driven with the parts of level 0 to 3 that keep it in the tier. */
 int main(int argc, char **argv)
 {
-    const streets_t city = load(argv[1]), track = load(argv[2]); argc--; argv++;
-    int path = argc > 2 && atoi(argv[2]);
-    for (int e = argc > 4 ? atoi(argv[4]) : 0; e < NUM_EVENTS; e++) for (int up = 0; up <= 3 && e != DUEL; up++) {
-        streets = EVENTS[e].layout ? track : city;
-        static car_t me; int v = argc > 3 ? atoi(argv[3]) : EVENTS[e].cls == CLASS_HEAVY ? V_PARCEL : EVENTS[e].need > 120 && e != 2 && EVENTS[e].veh[0] != V_TENSHI ? V_OUTLAW : V_TENSHI; if (!(EVENTS[e].cls & vehicle_class(v))) continue; carspec_t spec = level_spec(v, up / 3.0f, 0);
-        /* PROFILE=n: with real parts of that level and that profile; 0 is the one that suits the race */
-        if (getenv("PROFILE")) { ride_t r = { .own = 1, .profile = atoi(getenv("PROFILE")) }; for (int k = 0; k < NUM_PARTS; k++) r.part[k] = up; static const int SUITS[NUM_RACE_TYPES] = { P_SPRINT, P_CIRCUIT, P_DRAG, P_DRIFT, P_SPRINT }; spec = tuned_spec(v, &r, SUITS[EVENTS[e].type]); }
+    const streets_t city = load(argv[1]), track = load(argv[2]);
+    int which = argc > 3 ? atoi(argv[3]) : -1, from = argc > 4 ? atoi(argv[4]) : 0, to = argc > 5 ? atoi(argv[5]) : NUM_EVENTS - 1; bool wheres = getenv("WHERE") != NULL;
+    static const int SUITS[NUM_RACE_TYPES] = { P_SPRINT, P_CIRCUIT, P_DRAG, P_DRIFT, P_SPRINT };
+    for (int e = from; e <= to; e++) for (int v = 0, first = 1; v < NUM_VEHICLES && e != DUEL; v++) for (int up = 0; up <= 3; up++) {
+        const event_t *ev = &EVENTS[e]; if ((which >= 0 && v != which) || vehicle_class(v) != ev->cls) continue;
+        ride_t ride = { .own = 1 }; for (int k = 0; k < NUM_PARTS; k++) ride.part[k] = up;
+        if (ride_tier(v, &ride) != ev->tier) continue;
+        streets = ev->layout ? track : city; static car_t me; carspec_t spec = tuned_spec(v, &ride, SUITS[ev->type]);
         race_begin(e, &me, &spec); int hits[RACERS] = { 0 }, backs[RACERS] = { 0 }; float worst[RACERS] = { 0 }, top[RACERS] = { 0 }, was[RACERS] = { 0 }; const float dt = 1 / 30.0f;
-        if (path && !up) for (int k = 0; k < race.n; k++) printf("P %d %.1f %.1f\n", e, race.x[k], race.z[k]);
         for (float t = 0; t < 400; t += dt) {
             race_step(dt, NULL, 0); carinput_t in = { 0 }; race_autopilot(&in);
             if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { ground_t g = city_surface(me.x, me.z); car_step(&me, &spec, &in, city_ground(me.x, me.z) == 2 ? .74f : 1, &g, city_collide, dt / 4); }
             bool all = true;
-            for (int k = 0; k < race.nr; k++) { racer_t *r = &race.r[k]; if (r->c->hit > 2 && was[k] <= 2) { hits[k]++; if (path) printf("H e%d up%d r%d at %.0f of %.0f off %.1f v %.0f hit %.1f\n", e, up, k, r->at, race.end, r->off, r->c->speed * 3.6f, r->c->hit); } was[k] = r->c->hit; if (r->back > 1.05f) backs[k]++; if (!r->finish) { all = false; worst[k] = fmaxf(worst[k], fabsf(r->off)); top[k] = fmaxf(top[k], r->c->speed * 3.6f); } }
+            for (int k = 0; k < race.nr; k++) {
+                racer_t *r = &race.r[k];
+                if (r->c->hit > 2 && was[k] <= 2) { hits[k]++; if (wheres) printf("H e%d v%d up%d r%d at %.0f of %.0f off %.1f v %.0f hit %.1f\n", e, v, up, k, r->at, race.end, r->off, r->c->speed * 3.6f, r->c->hit); }
+                was[k] = r->c->hit; if (r->back > 1.05f) backs[k]++;
+                if (!r->finish) { all = false; worst[k] = fmaxf(worst[k], fabsf(r->off)); top[k] = fmaxf(top[k], r->c->speed * 3.6f); }
+            }
             if (all) break;
         }
-        if (!up) printf("%s: %.0f m, %d points, %d arrows\n", EVENTS[e].name, race.end - race.line, race.n, race.nturn);
-        printf("  %s parts %d/3:%s", VEHICLES[v].model, up, EVENTS[e].type == RT_DRIFT ? " drift" : ""); if (EVENTS[e].type == RT_DRIFT) printf(" %.0f", race.score);
+        if (first) { first = 0; printf("%d %s: %.0f m, %d points, %d arrows, %d checkpoints\n", e, ev->name, race.end - race.line, race.n, race.nturn, race.ncheck); }
+        printf("  %s parts %d/3 perf %d:%s", VEHICLES[v].model, up, score_perf(&spec), ev->type == RT_DRIFT ? " drift" : ""); if (ev->type == RT_DRIFT) printf(" %.0f of %d", race.score, ev->target[0]);
         for (int k = 0; k < race.nr; k++) printf("  %s %.1fs P%d top %.0f hits %d stuck %d off %.0f |", k ? "rival" : "YOU", race.r[k].finish, race.r[k].place, top[k], hits[k], backs[k], worst[k]);
         printf("\n");
     }

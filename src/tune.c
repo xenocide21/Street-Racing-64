@@ -125,3 +125,9 @@ void tune_text(char *b, int k, int v, const carspec_t *base, const carspec_t *s,
         int g = k - T_GEAR1 + 1; float ratio = car_ratio(s, g) / s->final; sprintf(b, "%.2f  %d KM/H", ratio, (int)(s->redline / 9.549f / car_ratio(s, g) * .31f * 3.6f)); }
     }
 }
+
+float ride_psi(int v, const ride_t *r, int suits)
+{
+    tune_t t; int p = r->profile < NUM_PROFILES ? r->profile : P_AUTO;
+    tune_profile(&t, v, r, p == P_AUTO ? suits : p); return tune_psi(r, &t);
+}

@@ -288,6 +288,12 @@ for k in range(10):
     b = d.textbbox((0, 0), str(k), font=f); p = c + u * 21.5 * K
     d.text((p[0] - (b[0] + b[2]) / 2, p[1] - (b[1] + b[3]) / 2), str(k), font=f, fill=col)
 save("tach.rgba32", im.resize((72, 72), Image.BOX))
+# the boost gauge: 0 to 25 psi over 240 degrees, red from 20
+im = Image.new("RGBA", (32 * 8, 32 * 8), (0, 0, 0, 0)); d = ImageDraw.Draw(im); c = 128
+d.ellipse([4, 4, 252, 252], fill=(8, 10, 24, 175)); d.arc([10, 10, 246, 246], 150, 342, fill=(255, 150, 60, 255), width=11); d.arc([10, 10, 246, 246], 342, 390, fill=(255, 60, 70, 255), width=11)
+for k in range(6):
+    a = np.radians(150 + 48 * k); d.line([c + 88 * np.cos(a), c + 88 * np.sin(a), c + 112 * np.cos(a), c + 112 * np.sin(a)], fill=(255, 255, 255, 255), width=10)
+save("boost.rgba32", im.resize((32, 32), Image.BOX))
 print("textures:", len(glob.glob(OUT + "/*.png")))
 
 # ---------------------------------------------------------------- holograms

@@ -6,6 +6,7 @@
 #include "sound.h"
 #include "hud.h"
 #include "bench.h"
+#include "tune.h"
 #include "tuner.h"
 #include "game.h"
 #include "ui.h"
@@ -141,7 +142,7 @@ int main(void)
 #ifdef AUTOPILOT
                 if (racing) race_autopilot(&in);
 #endif
-                if (game.mode == G_RESULTS || bench_race()) race_autopilot(&in);
+                if (game.mode == G_RESULTS || bench_race()) { race_autopilot(&in); in.nitro = false; }
                 if (grid) { car.rpm += (900 + (drag ? spec->redline : 5200) * in.throttle - car.rpm) * fminf(1, (drag ? 1.7f : 6) * dt); acc = 0; lined_up = true; }        /* rev all you like */
                 else {
                     if (lined_up && drag) { float t = car.rpm / spec->redline; car_call(&car, t < LAUNCH_LO ? CALL_EARLY : t > LAUNCH_HI ? CALL_LATE : CALL_PERFECT); if (car.call == CALL_LATE) car.shift = .35f; }      /* too much: the wheels spin */
@@ -163,11 +164,24 @@ int main(void)
         blur += ((car.nitro_on && car.speed > 12 ? 1 : fminf(.55f, fmaxf(0, car.speed - 52) * .03f)) - blur) * fminf(1, 6 * dt);
         const bool tested = game.mode == G_SHOP && shop_tuning(), pull = tested && dyno_on() && !hi.paused;
         if (pull) { car.rpm = dyno_revs(); dyno_smoke(&car, dt); fx_step(dt); }
-        sound_car(&car, spec, pull ? 1 : in.throttle, hi.paused || (still && !pull));
-        const car_t *closest = NULL; float cd = 60;
-        if (racing && !still) for (int k = 1; k < race.nr; k++) { float d = hypotf(race.r[k].c->x - car.x, race.r[k].c->z - car.z); if (d < cd) { cd = d; closest = race.r[k].c; } }
-        sound_rival(closest, cd, closest ? CLAMP(((closest->z - car.z) * sinf(cam_h) - (closest->x - car.x) * cosf(cam_h)) / (cd + 4), -1, 1) : 0);
-        sound_radio(me.radio && !hi.paused && game.mode != G_SHOP && game.mode != G_HOME ? .09f + .055f * me.ride[me.cur].stereo : (game.mode == G_SHOP || game.mode == G_HOME) && !pull ? .16f : 0);
+        /* at the dealer and in the garage, R revs the vehicle that is looked at */
+        static float revs; int show = me.cur; ride_t unused; bool rev = false;
+        if (!hi.paused && (game.mode == G_HOME || (game.mode == G_SHOP && !tested)) && game.fade < .1f) {
+            if (game.mode == G_HOME) show = home_vehicle(); else shop_preview(&show, &unused);
+            revs += ((j.btn.r ? VEHICLES[show].spec.redline : 700) - revs) * fminf(1, (j.btn.r ? 2.4f : 2.8f) * dt); rev = j.btn.r || revs > 1000;
+        } else revs = 700;
+        if (rev) { car_t c = car; c.rpm = revs; c.slip = c.speed = 0; c.nitro_on = false; sound_car(&c, show, j.btn.r ? 1 : 0, false); }
+        else sound_car(&car, me.cur, pull ? dyno_gas() : in.throttle, hi.paused || (still && !pull));
+        {   /* boost comes with the revs while the throttle is open, and goes when it shuts or the clutch is in */
+            carspec_t other; const carspec_t *q = spec; float psi = bench_scene() >= 0 ? 0 : game.psi, rpm = car.rpm, flow = pull ? dyno_gas() : hi.paused || still ? 0 : car.shift > 0 ? 0 : in.throttle;
+            if (rev) { other = tuned_spec(show, &me.ride[show], P_STREET); q = &other; psi = me.ride[show].own ? ride_psi(show, &me.ride[show], P_STREET) : 0; rpm = revs; flow = j.btn.r; }
+            float want = psi > 0 ? flow * car_boost(q, rpm) : 0; game.boost += (want - game.boost) * fminf(1, (want > game.boost ? 5 : 9) * dt);
+            if (!hi.paused) sound_turbo(game.boost, psi, flow);
+        }
+        const car_t *closest = NULL; float cd = 60; int cv = 0;
+        if (racing && !still) for (int k = 1; k < race.nr; k++) { float d = hypotf(race.r[k].c->x - car.x, race.r[k].c->z - car.z); if (d < cd) { cd = d; closest = race.r[k].c; cv = race.r[k].veh; } }
+        sound_rival(closest, cv, cd, closest ? CLAMP(((closest->z - car.z) * sinf(cam_h) - (closest->x - car.x) * cosf(cam_h)) / (cd + 4), -1, 1) : 0);
+        sound_radio(me.radio && !hi.paused && game.mode != G_SHOP && game.mode != G_HOME ? .09f + .055f * me.ride[me.cur].stereo : (game.mode == G_SHOP || game.mode == G_HOME) && !pull && !rev ? .16f : 0);
         mixer_try_play();
 
         const float time_now = get_ticks_us() * 1e-6f; camera_t cam; if (!game_camera(&car, time_now, &cam)) cam = chase(j.btn.c_down && !menu, dt);
@@ -180,7 +194,7 @@ int main(void)
         if (tested) dyno_pose(&cars[0], time_now);
         if (!racing) styled = -1;
         else {
-            if (styled != race.event) { styled = race.event; for (int k = 1; k < race.nr; k++) look_random(&theirs[k], race.event * 131 + k * 977, 1 + (EVENTS[race.event].need > 60) + (EVENTS[race.event].need > 140)); if (race.event == DUEL) theirs[1] = game.rival; }
+            if (styled != race.event) { styled = race.event; for (int k = 1; k < race.nr; k++) look_random(&theirs[k], race.event * 131 + k * 977, fminf(3, EVENTS[race.event].tier + (EVENTS[race.event].hard > .6f))); if (race.event == DUEL) theirs[1] = game.rival; }
             for (int k = 1; k < race.nr; k++) {
                 const car_t *c = race.r[k].c; const carinput_t *q = &race.r[k].in;
                 cars[n++] = (drawcar_t){ .veh = race.r[k].veh, .look = &theirs[k], .x = c->x, .y = c->y, .z = c->z, .h = c->h, .pitch = c->pitch, .roll = c->roll, .tpitch = c->tpitch, .troll = c->troll, .steer = c->steer, .spin_f = c->spin_f, .spin_r = c->spin_r,

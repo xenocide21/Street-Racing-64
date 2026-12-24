@@ -7,29 +7,9 @@
 #define G 9.81f
 #define PI 3.14159265f
 
-event_t EVENTS[NUM_EVENTS] = {      /* saved by number: only add at the end */
-    { "DOWNTOWN DASH",  { "VEGA", "ROOK", "DELTA" },   RT_SPRINT,  CLASS_STREET, 5, { { 3, 4 }, { 3, 2 }, { 1, 2 }, { 1, 5 }, { 4, 5 } }, 1500, 0.00f, 0, 20, { V_TENSHI, V_TENSHI, V_TANUKI }, .cap = TIER_B },
-    { "RING RUNNER",    { "NOVA", "KNOX", "SABLE" },   RT_SPRINT,  CLASS_STREET, 4, { { 0, 5 }, { 0, 0 }, { 6, 0 }, { 6, 4 } }, 3000, 0.34f, 40, 35, { V_NORDEN, V_ESTATE, V_GRILLO }, .cap = TIER_B },
-    { "NEON ZIGZAG",    { "JINX", "ONYX", "BLAZE" },   RT_SPRINT,  CLASS_STREET, 7, { { 5, 5 }, { 5, 4 }, { 3, 4 }, { 3, 2 }, { 2, 2 }, { 2, 1 }, { 5, 1 } }, 6000, 0.60f, 150, 60, { V_GRILLO, V_NORDEN, V_WASP }, .cap = TIER_B },
-    { "MARKET LOOP",    { "PIKE", "WREN", "MOSS" },    RT_CIRCUIT, CLASS_STREET, 4, { { 1, 2 }, { 3, 2 }, { 3, 4 }, { 1, 4 } }, 2200, 0.12f, 20, 25, { V_TENSHI, V_GRILLO, V_RANCHER }, 2, .cap = TIER_B },
-    { "GRAND LOOP",     { "ACE", "RAVEN", "DUKE" },    RT_CIRCUIT, CLASS_STREET, 4, { { 4, 2 }, { 6, 2 }, { 6, 5 }, { 4, 5 } }, 7500, 0.12f, 180, 70, { V_OUTLAW, V_ARASHI, V_KOMET }, 3 },
-    { "AVENUE QUARTER", { "BOLT", "TORCH", "HEX" },    RT_DRAG,    CLASS_STREET, 2, { { 3, 6 }, { 3, 0 } }, 1200, 0.02f, 10, 20, { V_TENSHI, V_NORDEN, V_TANUKI }, .cap = TIER_B },
-    { "TOP END",        { "VAPOR", "GHOST", "ZERO" },   RT_DRAG,    CLASS_STREET, 2, { { 0, 3 }, { 6, 3 } }, 5000, 0.12f, 130, 50, { V_RIDGEBACK, V_RONIN, V_N60 } },
-    { "HARBOUR SLIDE",  { "KIRA", "TAO", "LUX" },      RT_DRIFT,   CLASS_ANY,    8, { { 4, 6 }, { 2, 6 }, { 2, 5 }, { 1, 5 }, { 1, 4 }, { 3, 4 }, { 3, 3 }, { 1, 3 } }, 1800, 0.10f, 15, 25, { 0 }, 0, { 1900, 1200, 600 } },
-    { "NEON SLIDE",     { "KIRA", "SAGE", "MIKO" },    RT_DRIFT,   CLASS_ANY,    8, { { 4, 3 }, { 4, 4 }, { 5, 4 }, { 5, 3 }, { 3, 3 }, { 3, 2 }, { 4, 2 }, { 4, 0 } }, 4800, 0.55f, 110, 50, { 0 }, 0, { 1700, 1100, 600 } },
-    { "HEAVY HAUL",     { "TANK", "OAK", "BRICK" },    RT_SPRINT,  CLASS_HEAVY,  4, { { 5, 2 }, { 5, 0 }, { 2, 0 }, { 2, 3 } }, 3200, 0.12f, 20, 35, { V_PARCEL, V_TERRANE, V_PARCEL }, .cap = TIER_B },
-    { "BIG RIG RING",   { "MASON", "GRIT", "STONE" },   RT_CIRCUIT, CLASS_HEAVY,  4, { { 0, 1 }, { 0, 4 }, { 2, 4 }, { 2, 1 } }, 5500, 0.40f, 90, 50, { V_TERRANE, V_HAULMASTER, V_YAMA }, 2, .cap = TIER_A },
-    { "TONNAGE",        { "ANVIL", "DOZER", "TITAN" }, RT_DRAG,    CLASS_HEAVY,  2, { { 6, 3 }, { 0, 3 } }, 2800, 0.08f, 50, 35, { V_TERRANE, V_SIDEWINDER, V_PARCEL }, .cap = TIER_B },
-    { "STREET DUEL",    { "RIVAL", "", "" },           RT_DUEL,    CLASS_ANY },
-    { "BRISKO COLA CUP",     { "COLT", "IVY", "RUSH" },      RT_CIRCUIT, CLASS_STREET, .prize = 3500,  .level = 0.15f, .need = 30,  .rep = 35,  .veh = { V_TENSHI, V_NORDEN, V_GRILLO },   .laps = 2, .layout = LAYOUT_CLUB,       .bonus = 3000, .cap = TIER_B },
-    { "KUROGAI TIRE SLIDE",  { "KIRA", "TAO", "MIKO" },      RT_DRIFT,   CLASS_ANY,    .prize = 4500,  .level = 0.30f, .need = 60,  .rep = 40,  .laps = 1, .target = { 4200, 3000, 1800 }, .layout = LAYOUT_SWITCHBACK, .bonus = 4000 },
-    { "OKTANIA TRUCK TROPHY", { "TANK", "GRIT", "TITAN" },   RT_CIRCUIT, CLASS_HEAVY,  .prize = 6000,  .level = 0.25f, .need = 80,  .rep = 45,  .veh = { V_PARCEL, V_TERRANE, V_HAULMASTER }, .laps = 2, .layout = LAYOUT_CLUB_BACK, .bonus = 5000, .cap = TIER_A },
-    { "ZENKA AUDIO NIGHT",   { "NOVA", "ECHO", "SABLE" },    RT_CIRCUIT, CLASS_STREET, .prize = 7000,  .level = 0.45f, .need = 110, .rep = 50,  .veh = { V_ESTATE, V_WASP, V_RANCHER },  .laps = 2, .layout = LAYOUT_HILL,       .bonus = 6000, .cap = TIER_B },
-    { "GRIPWORKS CHALLENGE", { "JINX", "BLAZE", "PIKE" },    RT_CIRCUIT, CLASS_STREET, .prize = 8500,  .level = 0.65f, .need = 150, .rep = 60,  .veh = { V_GRILLO, V_NORDEN, V_ESTATE },   .laps = 2, .layout = LAYOUT_SWITCHBACK, .bonus = 8000, .cap = TIER_B },
-    { "NITRONIX 200",        { "GHOST", "VAPOR", "RAZOR" },  RT_CIRCUIT, CLASS_STREET, .prize = 11000, .level = 0.30f, .need = 200, .rep = 70,  .veh = { V_OUTLAW, V_FRECCIA, V_ARASHI },    .laps = 2, .layout = LAYOUT_HILL_BACK,  .bonus = 10000 },
-    { "GALLUCCI TROPHY",     { "ENZA", "MARCO", "LUCA" },    RT_CIRCUIT, CLASS_STREET, .prize = 15000, .level = 0.50f, .need = 260, .rep = 85,  .veh = { V_TEMPESTA, V_N60, V_RONIN },     .laps = 2, .layout = LAYOUT_TOUR,       .bonus = 15000 },
-    { "RACEWAY GRAND PRIX",  { "ACE", "ZERO", "DUKE" },      RT_CIRCUIT, CLASS_STREET, .prize = 20000, .level = 0.80f, .need = 320, .rep = 100, .veh = { V_KOMET, V_COMET, V_TEMPESTA },     .laps = 2, .layout = LAYOUT_GRAND_PRIX, .bonus = 25000 },
-};
+#include "race_table.h"
+
+int race_set(int cls, int tier) { return (cls == CLASS_HEAVY ? 4 : 0) + tier - TIER_C; }
 race_t race;
 static car_t rival[RACERS - 1];
 static carspec_t rival_spec[RACERS - 1];
@@ -101,7 +81,7 @@ static void build(const event_t *e)
     for (int k = 0; k < race.n; k++) { int a = k > 0 ? k - 1 : 0, b = k < race.n - 1 ? k + 1 : k; race.h[k] = atan2f(race.x[b] - race.x[a], race.z[b] - race.z[a]); }
     race.line = LINE_AT; race.end = (race.n - 1) * PATH_STEP - 46;
     race.lap_len = race.end - race.line;
-    if (e->type == RT_DRAG) race.end = race.line + 402;                 /* a quarter mile; the rest is for stopping */
+    if (e->type == RT_DRAG) race.end = race.line + (e->dist ? e->dist : 402);       /* a quarter mile; the rest is for stopping */
     if (e->type == RT_CIRCUIT) {        /* the end is where the last lap comes past the line again */
         int line = race.line / PATH_STEP, best = race.n - 1; float bd = 1e9f;
         for (int k = race.n - 80; k < race.n; k++) { float qx = race.x[k] - race.x[line], qz = race.z[k] - race.z[line], d = qx * qx + qz * qz; if (d < bd) { bd = d; best = k; } }
@@ -188,7 +168,7 @@ static void speeds(int who)
     for (int k = 0; k < race.n; k++) {
         int a = k > 2 ? k - 2 : 0, b = k + 2 < race.n ? k + 2 : race.n - 1;
         float bend = fabsf(wrap(race.h[b] - race.h[a])) / ((b - a) * PATH_STEP);
-        v[k] = fminf(90, sqrtf((who ? 0.70f + 0.23f * EVENTS[race.event].level : 0.88f) * hold(s) * G / fmaxf(bend, 1e-4f)));
+        v[k] = fminf(90, sqrtf((who ? 0.71f + 0.21f * EVENTS[race.event].hard : 0.88f) * hold(s) * G / fmaxf(bend, 1e-4f)));
     }
     v[race.n - 1] = v[race.n - 2] = 0;
     int stop = drag() ? race.end / PATH_STEP + 1 : 0;       /* nobody brakes before the line of a drag race */
@@ -253,7 +233,7 @@ static void drive(int who, float dt, const float (*ob)[2], int nob)
     if (r->finish) { fast = fminf(fast, sqrtf(2 * 5 * fmaxf(room, 0))); if (c->speed < 1.5f && room < 6) { r->parked = true; *in = (carinput_t){ .handbrake = true }; return; } }
     float over = c->speed - fast;
     in->throttle = over < -0.5f ? (fabsf(c->beta) > 0.35f ? 0.4f : 1) : over < 0.6f ? 0.45f : 0; in->brake = over > 1.4f ? clampf(over * 0.35f, 0, 1) : 0;
-    in->nitro = who && EVENTS[race.event].level > 0 && fast > c->speed + 14 && c->speed > 14 && fabsf(err) < 0.06f && c->nitro > 0.25f && ease > -0.03f;
+    in->nitro = (!who || EVENTS[race.event].hard > 0.3f) && fast > c->speed + 14 && c->speed > 14 && fabsf(err) < 0.06f && c->nitro > 0.25f && ease > -0.03f;
 
     /* wedged against something: back off, then try again */
     if (r->back > 0) { r->back -= dt; *in = (carinput_t){ .brake = 1, .steer = -in->steer }; if (r->back <= 0) r->stuck = 0; }
@@ -266,7 +246,7 @@ void race_autopilot(carinput_t *in) { if (race.state != RACE_OFF) { drive(0, 1 /
 /* ---------------------------------------------------------------- the race */
 static float rnd(unsigned *s) { *s = *s * 1664525u + 1013904223u; return (*s >> 8) * (1.0f / 16777216.0f); }
 
-void race_duel(const car_t *c, int cls, float level, unsigned seed)
+void race_duel(const car_t *c, int cls, int tier, float hard, unsigned seed)
 {
     static const char *const NAME[] = { "JINX", "RAZOR", "ECHO", "FANG", "COBALT", "MARLOW", "SPARK", "DUSK" };
     /* by tier, C first */
@@ -289,9 +269,16 @@ void race_duel(const car_t *c, int cls, float level, unsigned seed)
         if (!IN(i + di, j + dj)) { di = -di; dj = -dj; }
     }
     #undef IN
-    float v = rnd(&seed); int tier = level < .25f ? 0 : level < .6f ? v * 1.6f : 1 + v * 2.2f;
-    e->rival[0] = NAME[(int)(rnd(&seed) * 8)]; e->veh[0] = DRIVES[cls == CLASS_HEAVY][tier][(int)(rnd(&seed) * 5)]; e->cls = cls; e->level = level * (tier > 1 ? .4f : tier ? .6f : 1);
-    e->prize = 500 + 200 * (int)(level * 9 + tier); e->rep = 8 + level * 16;
+    e->rival[0] = NAME[(int)(rnd(&seed) * 8)]; e->veh[0] = DRIVES[cls == CLASS_HEAVY][tier - TIER_C][(int)(rnd(&seed) * 5)]; e->cls = cls; e->tier = tier; e->hard = hard;
+    static const int PAYS[] = { 0, 500, 1200, 3000, 7000 }; e->prize = PAYS[tier] * (1 + hard) / 100; e->prize *= 100; e->rep = 4 + 5 * tier + hard * 8;
+}
+
+/* a rival's vehicle: as many parts as the race is hard, but never so many that it belongs in the next tier */
+static carspec_t rival_level(int v, int tier, float hard, float bias)
+{
+    float l = hard * (tier == TIER_C ? .4f : tier == TIER_B ? .5f : 1); carspec_t s = level_spec(v, l, bias);
+    while (l > 0 && tier_of(v, &s, NULL) > tier) s = level_spec(v, l -= .04f, bias);
+    return s;
 }
 
 void race_begin(int event, car_t *player, const carspec_t *spec)
@@ -303,7 +290,7 @@ void race_begin(int event, car_t *player, const carspec_t *spec)
     for (int k = 0; k < race.nr; k++) {
         racer_t *r = &race.r[k]; *r = (racer_t){ .lane = e->type == RT_DRAG ? STRIP[k] : k ? LANE[k] : 0, .place = k ? k : race.nr };
         if (k) {        /* each rival is good at something */
-            rival_spec[k - 1] = level_spec(r->veh = e->veh[k - 1], e->level, 0.05f * (k - 2)); r->c = &rival[k - 1]; r->spec = &rival_spec[k - 1];
+            rival_spec[k - 1] = rival_level(r->veh = e->veh[k - 1], e->tier, e->hard, 0.05f * (k - 2)); r->c = &rival[k - 1]; r->spec = &rival_spec[k - 1];
         } else { r->c = player; r->spec = spec; }
         int slot = k ? k - 1 : race.nr - 1; float x, z, h;      /* the player starts at the back */
         r->at = race.line - 5 - (race.nr > 2 ? 6.5f * (slot >> 1) + 1.5f * (slot & 1) : 0); float side = slot & 1 ? -2.4f : 2.4f;

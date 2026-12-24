@@ -8,7 +8,7 @@
 #define SECONDS 5.0f
 #define SETTLE  (scene == 0 ? 2.5f : 0.5f)     /* not counted: start-up, and the jump to a new scene */
 
-#define HAIRPINS 17        /* the event run there: the Gripworks Challenge */
+#define HAIRPINS 87        /* the event run there: the Gripworks Challenge */
 
 bench_row_t bench_row[BENCH_ROWS];
 static const struct { const char *name; int street, from, dir; bool alongx; float v; } SCENE[BENCH_ROWS] = {

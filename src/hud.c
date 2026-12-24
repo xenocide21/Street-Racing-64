@@ -8,7 +8,7 @@
 #include "game.h"
 #include "ui.h"
 
-static sprite_t *tach, *maps[WORLDS]; sprite_t *hud_map;
+static sprite_t *tach, *dial, *maps[WORLDS]; sprite_t *hud_map;
 
 void hud_init(void)
 {
@@ -19,7 +19,7 @@ void hud_init(void)
         for (int s = 0; s < 6; s++) rdpq_font_style(f, s, &(rdpq_fontstyle_t){ .color = C[s], .outline_color = RGBA32(4, 6, 16, 255) });
         rdpq_text_register_font(F_SMALL + k, f);
     }
-    tach = sprite_load("rom:/gfx/tach.sprite"); maps[WORLD_HALL] = maps[WORLD_CITY] = hud_map = sprite_load("rom:/gfx/map.sprite"); maps[WORLD_TRACK] = sprite_load("rom:/gfx/trackmap.sprite");
+    tach = sprite_load("rom:/gfx/tach.sprite"); dial = sprite_load("rom:/gfx/boost.sprite"); maps[WORLD_HALL] = maps[WORLD_CITY] = hud_map = sprite_load("rom:/gfx/map.sprite"); maps[WORLD_TRACK] = sprite_load("rom:/gfx/trackmap.sprite");
 }
 
 /* Display lists that are no longer drawn are freed a few frames later, when nothing can still be reading them. (rdpq_call_deferred
@@ -99,6 +99,12 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     float a = (135 + 30 * c->rpm / 1000) * 0.0174533f, ux = cosf(a), uy = sinf(a);
     rdpq_set_prim_color(RGBA32(255, 90, 60, 255));
     rdpq_triangle(&TRIFMT_FILL, (float[]){ cx + ux * 30, cy + uy * 30 }, (float[]){ cx - uy * 2, cy + ux * 2 }, (float[]){ cx + uy * 2, cy - ux * 2 });
+    if (game.psi > 0 && bench_scene() < 0) {        /* the turbo's own dial, beside it */
+        const float bx = cx - 45, by = cy - 33, psi = game.boost * game.psi; a = (150 + 9.6f * fminf(25, psi)) * 0.0174533f; ux = cosf(a); uy = sinf(a);
+        rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_TEX); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_sprite_blit(dial, bx - 16, by - 16, NULL);
+        hud_flat(); rdpq_set_prim_color(RGBA32(255, 235, 200, 255)); rdpq_triangle(&TRIFMT_FILL, (float[]){ bx + ux * 12, by + uy * 12 }, (float[]){ bx - uy * 1.6f, by + ux * 1.6f }, (float[]){ bx + uy * 1.6f, by - ux * 1.6f });
+        sprintf(b, "%d", (int)(psi + .5f)); hud_text(F_SMALL, psi > 20 ? S_RED : S_GOLD, ALIGN_CENTER, bx, by + 13, b); hud_flat();
+    }
     /* nitrous bar */
     hud_box(cx - 31, cy + 37, cx + 31, cy + 43, RGBA32(8, 10, 24, 170)); hud_box(cx - 30, cy + 38, cx - 30 + 60 * c->nitro, cy + 42, c->nitro_on ? RGBA32(200, 235, 255, 255) : RGBA32(60, 140, 255, 255));
     sprintf(b, "%d", (int)(c->speed * 3.6f + 0.5f)); hud_text(F_BIG, S_WHITE, ALIGN_CENTER, cx, cy + 24, b);

@@ -11,7 +11,8 @@
 typedef enum { G_FREE, G_MAP, G_SHOP, G_RACE, G_RESULTS, G_RACEWAY, G_HOME } gmode_t;
 
 typedef struct { const char *name, *what; int icon, event, shop; float x, z, h; color_t color; } place_t;     /* event: -1 for a shop, the raceway or the garage */
-#define NUM_PLACES (CITY_EVENTS + NUM_SHOPS + 2)
+#define SHOP_PLACE SET_RACES            /* the first shop; the races of the vehicle's set come before */
+#define NUM_PLACES (SET_RACES + NUM_SHOPS + 2)
 #define RACEWAY (NUM_PLACES - 2)
 #define HOME (NUM_PLACES - 1)           /* the player's garage */
 extern place_t places[NUM_PLACES];
@@ -25,18 +26,23 @@ typedef struct {
     bool duel;                  /* a rival is near enough to challenge */
     float fade;                 /* 1 is black */
     carspec_t spec;             /* the player's car */
+    float psi, boost;           /* the most boost its turbo makes, 0 without one; how much of that there is now, 0 to 1 */
+    int set;                    /* the races on offer: those for the class and tier of the vehicle, see race_set */
     int pick;                   /* in the raceway's list */
     int prize, bonus, rep, place; bool best; float shown;                /* results; seconds they have been up */
     bool arrow; float aim;      /* the way to go: an angle from the car's nose, left is positive */
     bool saved;                 /* the last save worked */
     char note[56]; float note_t;        /* news for the player, and how long it stays */
+    char next_note[56];         /* follows it */
     int tip; float tip_t;       /* the tip on screen, and how long it stays */
 } game_t;
 extern game_t game;
 
-extern const char *const CLASS_NAME[4];
 const char *race_rule(int event);
-bool game_may_enter(int event);         /* enough rep, and in the right class */
+bool game_may_enter(int event);         /* enough rep, and of the class and tier */
+int game_sponsor(int k);                /* the event of the k-th sponsor race on offer */
+int game_won(int first, int n);         /* how many of these events were won */
+const char *game_tier(void);            /* "STREET B+": what the player is driving */
 void game_changed(void);                /* the player bought something: work out the car again, hand out rewards, save */
 void game_init(void);
 /* one frame of menus and rules; says whether the world stands still */

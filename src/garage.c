@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "garage.h"
 
 const char *const MAKE_NAME[NUM_MAKES] = { "KAZE", "NORDEN", "BRANNOCK", "ORYX", "HALCYON", "WASP", "HOSHU", "STRAUBEN", "ALBARO", "GALLUCCI" };
@@ -7,7 +8,7 @@ int vehicle_class(int v) { return VEHICLES[v].kind == KIND_MEDIUM || VEHICLES[v]
 /* The ladder: a vehicle with every part is about as quick as one a tier up with none. S is hardly any quicker than A; it is there to be seen in. */
 const vehicle_t VEHICLES[NUM_VEHICLES] = {
     /*                 make            model          body                 kind         tier      price  rep   gain   mass torque redline final mu     brake  drag  nitro  shift stiff */
-    [V_TENSHI]     = { MAKE_KAZE,      "TENSHI",     "COUPE",             KIND_CAR,    TIER_C,      0,   0, 1.00f, { "", 1180,  182, 7200, 4.30f, 1.16f, 0.98f, 0.44f,  2300, 0.17f, 1.0f } },
+    [V_TENSHI]     = { MAKE_KAZE,      "TENSHI",     "COUPE",             KIND_CAR,    TIER_C,      0,   0, 1.12f, { "", 1180,  182, 7200, 4.30f, 1.16f, 0.98f, 0.44f,  2300, 0.17f, 1.0f } },
     [V_NORDEN]     = { MAKE_NORDEN,    "N40",        "SEDAN",             KIND_CAR,    TIER_C,   4500,   0, 0.95f, { "", 1330,  225, 6900, 4.10f, 1.20f, 1.02f, 0.45f,  2500, 0.17f, 1.1f } },
     [V_ESTATE]     = { MAKE_NORDEN,    "N40 ESTATE", "WAGON",             KIND_CAR,    TIER_C,   6000,  20, 0.95f, { "", 1420,  262, 6800, 4.05f, 1.21f, 1.04f, 0.46f,  2700, 0.16f, 1.1f } },
     [V_RANCHER]    = { MAKE_BRANNOCK,  "RANCHER",    "PICKUP",            KIND_LIGHT,  TIER_C,   7500,  30, 0.95f, { "", 1480,  300, 6000, 3.90f, 1.17f, 0.98f, 0.55f,  3000, 0.18f, 0.9f } },
@@ -39,6 +40,14 @@ const vehicle_t VEHICLES[NUM_VEHICLES] = {
     [V_IMPERATORE] = { MAKE_GALLUCCI,  "IMPERATORE", "HYPERCAR",          KIND_EXOTIC, TIER_S, 750000, 420, 0.43f, { "", 1330,  490, 8600, 3.70f, 1.73f, 1.47f, 0.36f,  4950, 0.07f, 2.0f } },
 };
 
+const char *const VOICE_NAME[NUM_VOICES] = { "4-CYL", "BOXER", "ROTARY", "V8", "V6", "V12", "DIESEL", "V10", "V-TWIN" };
+const uint8_t VOICE[NUM_VEHICLES] = {   /* the rest are fours */
+    [V_ARASHI] = VOICE_BOXER, [V_TANUKI] = VOICE_BOXER, [V_YAMA] = VOICE_BOXER, [V_RONIN] = VOICE_ROTARY,
+    [V_OUTLAW] = VOICE_V8, [V_VIGILANTE] = VOICE_V8, [V_RIDGEBACK] = VOICE_V8, [V_COPPERHEAD] = VOICE_V8, [V_SANDSTORM] = VOICE_V8, [V_COMET] = VOICE_V8, [V_GIPFEL] = VOICE_V8,
+    [V_ESTATE] = VOICE_SIX, [V_N60] = VOICE_SIX, [V_KURIER] = VOICE_SIX, [V_KOMET] = VOICE_SIX, [V_RAIJIN] = VOICE_SIX, [V_RANCHER] = VOICE_SIX, [V_TERRANE] = VOICE_SIX, [V_SIDEWINDER] = VOICE_SIX,
+    [V_TEMPESTA] = VOICE_TEN, [V_MASTINO] = VOICE_TWELVE, [V_IMPERATORE] = VOICE_TWELVE, [V_WASP] = VOICE_TWIN, [V_HAULMASTER] = VOICE_DIESEL, [V_IRONSIDE] = VOICE_DIESEL,
+};
+
 carspec_t spec_tune(const carspec_t *b, float gain, float power, float grip, float brakes, float weight, float nitro, float gearbox, float susp)
 {
     const carspec_t *lo = &CAR_TUNES[TUNE_STOCK], *hi = &CAR_TUNES[TUNE_MAX];
@@ -67,6 +76,23 @@ int score_perf(const carspec_t *s)
 {
     const carspec_t *b = &CAR_TUNES[TUNE_STOCK];
     return 100 * (.5f * (s->torque * s->redline / s->mass) / (b->torque * b->redline / b->mass) + .32f * s->mu / b->mu + .18f * s->brake / b->brake) + .5f;
+}
+
+int tier_of(int v, const carspec_t *s, bool *plus)
+{
+    /* the score that makes a C a B, a B an A, and gives an A and an S their plus; heavy vehicles score lower */
+    static const short UP[2][5] = { { 0, 150, 195, 244, 256 }, { 0, 135, 172, 218, 220 } };
+    const int score = score_perf(s), own = VEHICLES[v].tier; bool up = score >= UP[vehicle_class(v) == CLASS_HEAVY][own];
+    if (plus) *plus = own >= TIER_A ? up : v == V_TENSHI && score >= 200;
+    return own < TIER_A && up ? own + 1 : own;
+}
+
+int ride_tier(int v, const ride_t *r) { carspec_t s = ride_spec(v, r); return tier_of(v, &s, NULL); }
+
+const char *ride_tier_name(int v, const ride_t *r)
+{
+    static const char *const NAME[2][5] = { { "", "C", "B", "A", "S" }, { "", "C+", "B+", "A+", "S+" } };
+    carspec_t s = ride_spec(v, r); bool plus; int t = tier_of(v, &s, &plus); return NAME[plus][t];
 }
 
 int score_looks(const ride_t *r)

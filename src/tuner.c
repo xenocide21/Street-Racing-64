@@ -43,8 +43,12 @@ void dyno_smoke(const car_t *car, float dt)
     for (; acc > 1; acc -= 1) { bool tyre = rand() & 1; float o = rand() & 1 ? .72f : -.72f, q = rough(), b = tyre ? 1.35f : tail; fx_smoke(car->x - s * b + c * o, car->y + (tyre ? .2f : .4f), car->z - c * b - s * o, -s * (1.2f + 2 * t) + q * .5f, .5f + .3f * q, -c * (1.2f + 2 * t) - q * .5f, .22f, .5f + .3f * t, RGBA32(170, 172, 188, (int)(40 + 80 * t))); }
 }
 
+#ifndef DYNO_IDLE
+#define DYNO_IDLE 1.8f          /* seconds before the pull */
+#endif
 bool dyno_on(void) { return state == READY || state == PULL || state == COAST; }
 float dyno_revs(void) { return rpm; }
+bool dyno_gas(void) { return state == PULL; }
 
 static void figures(void)       /* what it would do on a strip and flat out */
 {
@@ -72,7 +76,7 @@ static void finish(void)
 static void dyno_step(bool nitrous, float dt)
 {
     clock_ += dt;
-    if (state == READY) { rpm += (1500 + 90 * sinf(clock_ * 9) - rpm) * fminf(1, 4 * dt); if (clock_ > 1.4f) { state = PULL; clock_ = 0; rpm = 1500; } }
+    if (state == READY) { rpm += ((clock_ < DYNO_IDLE - .8f ? 950 + 40 * sinf(clock_ * 9) : 1500) - rpm) * fminf(1, 5 * dt); if (clock_ > DYNO_IDLE) { state = PULL; clock_ = 0; rpm = 1500; } }
     else if (state == PULL) {
         float nm = car_torque(&spec, rpm); bool gas = nitrous && rpm > 2500; if (gas) { nm += spec.nitro * .31f / car_ratio(&spec, DYNO_GEAR); run.gas = true; }
         gas_t = gas ? .2f : fmaxf(0, gas_t - dt);

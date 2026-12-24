@@ -95,10 +95,9 @@ static void place_facts(int k, float y)
     if (p->event >= 0) {
         const event_t *e = &EVENTS[p->event]; float best = *best_of(p->event); int place = *place_of(p->event);
         if (me.rep < e->need) { sprintf(b, "OPENS AT %d REP. YOU HAVE %ld", e->need, (long)me.rep); style = S_RED; }
-        else if (!game_may_enter(p->event)) { sprintf(b, "%s ONLY", race_rule(e - EVENTS)); style = S_RED; }
         else if (e->type == RT_DRIFT && best > 0) sprintf(b, "WIN %s   BEST %d   %s", ui_money(c, e->prize), (int)best, PLACE[place]);
         else sprintf(b, "WIN %s   BEST %s   %s", ui_money(c, e->prize), clock_(t, best), place ? PLACE[place] : "NOT RACED YET");
-    } else if (k == RACEWAY) { int won = 0; for (int e = 0; e < TRACK_EVENTS; e++) won += me.tplace[e] == 1; sprintf(b, "SPONSOR RACES   WON %d OF %d", won, TRACK_EVENTS); }
+    } else if (k == RACEWAY) { sprintf(b, "%s SPONSOR RACES   WON %d OF %d", race_rule(game_sponsor(0)), game_won(game_sponsor(0), SET_SPONSORS), SET_SPONSORS); }
     else if (k == HOME) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) n += me.ride[v].own; sprintf(b, "%d OF %d VEHICLES. PICK ONE TO DRIVE", n, NUM_VEHICLES); }
     else sprintf(b, "%s", SHOPS[p->shop].about);
     hud_text(F_SMALL, style, ALIGN_CENTER, 160, y, b);
@@ -123,6 +122,7 @@ static void map_screen(const car_t *c)
     int far = nav.left; if (p->event >= 0) sprintf(b, "%s - %s %s - %d M", p->name, race_rule(p->event), p->what, far - far % 10); else sprintf(b, "%s - %s - %d M", p->name, p->what, far - far % 10); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 210, b);
     place_facts(game.cursor, 220);
     sprintf(b, "CASH %d/%d", finds_cash(), NUM_CASH); hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 8, 40, b); sprintf(b, "TIPS %d/%d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 8, 50, b);
+    hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 66, game_tier()); sprintf(b, "WON %d/%d", game_won(game.set * SET_RACES, SET_RACES), SET_RACES); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 76, b);
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 231, game.target == game.cursor ? "A: ARROW OFF    STICK: MOVE    B: BACK" : "A: SHOW ME THE WAY    STICK: MOVE    B: BACK");
 }
 
@@ -189,14 +189,16 @@ static void raceway_screen(void)
 {
     char b[80], t[24]; hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 228));
     hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 18, 24, "SR64 RACEWAY"); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 24, ui_money(b, me.cash));
-    for (int k = 0; k < TRACK_EVENTS; k++) {
-        const event_t *e = &EVENTS[TRACK_EVENT + k]; int y = 44 + k * 15; bool on = k == game.pick, open = game_may_enter(TRACK_EVENT + k);
-        hud_flat(); hud_box(16, y - 9, 158, y + 4, on ? RGBA32(255, 206, 70, 70) : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 9, 18, y + 4, GOLD);
+    sprintf(b, "RACES FOR %s", race_rule(game_sponsor(0))); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 18, 42, b);
+    for (int k = 0; k < SET_SPONSORS; k++) {
+        const int id = game_sponsor(k), place = *place_of(id); const event_t *e = &EVENTS[id]; int y = 60 + k * 28; bool on = k == game.pick, open = game_may_enter(id);
+        hud_flat(); hud_box(16, y - 10, 158, y + 14, on ? RGBA32(255, 206, 70, 70) : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 10, 18, y + 14, GOLD);
         hud_text(F_SMALL, on ? S_GOLD : open ? S_WHITE : S_DIM, ALIGN_LEFT, 22, y, e->name);
-        if (me.tplace[k]) hud_text(F_SMALL, me.tplace[k] == 1 ? S_GREEN : S_BLUE, ALIGN_RIGHT, 156, y, me.tplace[k] == 1 ? "1" : me.tplace[k] == 2 ? "2" : me.tplace[k] == 3 ? "3" : "4");
+        if (open) sprintf(b, "%s   %s", e->type == RT_DRIFT ? "DRIFT" : "CIRCUIT", ui_money(t, e->prize)); else sprintf(b, "OPENS AT %d REP", e->need);
+        hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, y + 10, b); if (place) hud_text(F_SMALL, place == 1 ? S_GREEN : S_BLUE, ALIGN_RIGHT, 155, y + 10, PLACE[place]);
     }
     /* the layout: closed roads dark, open ones lit, with the way they run */
-    const event_t *e = &EVENTS[TRACK_EVENT + game.pick]; const layout_t *l = &LAYOUTS[e->layout]; const float S = .178f, X = 236, Y = 98;
+    const event_t *e = &EVENTS[game_sponsor(game.pick)]; const layout_t *l = &LAYOUTS[e->layout]; const float S = .178f, X = 236, Y = 98;
     hud_flat(); hud_box(164, 35, 306, 162, RGBA32(20, 26, 50, 200));
     for (int pass = 0; pass < 2; pass++) for (int s = 0; s < track_sections(); s++) if (track_uses(e->layout, s) == pass) {
         rdpq_set_prim_color(pass ? RGBA32(255, 206, 70, 255) : RGBA32(74, 84, 122, 255)); int n = track_points(s);
@@ -206,11 +208,10 @@ static void raceway_screen(void)
     hud_box(x - 1, z - 4, x + 1, z + 5, RGBA32(255, 255, 255, 255)); rdpq_set_prim_color(RGBA32(255, 90, 90, 255)); rdpq_triangle(&TRIFMT_FILL, (float[]){ x + d * 13, z + 8 }, (float[]){ x + d * 5, z + 4 }, (float[]){ x + d * 5, z + 12 });
     hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 235, 46, l->name);
     hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 160, 177, l->about);
-    if (e->type == RT_DRIFT) sprintf(b, "DRIFT, ONE LAP, %d TO WIN   WIN %s", e->target[0], ui_money(t, e->prize)); else sprintf(b, "%d LAPS   %s   WIN %s", e->laps, race_rule(e - EVENTS), ui_money(t, e->prize));
+    if (e->type == RT_DRIFT) sprintf(b, "DRIFT, ONE LAP, %d TO WIN   WIN %s", e->target[0], ui_money(t, e->prize)); else sprintf(b, "%d %s   WIN %s", e->laps, e->laps == 1 ? "LAP" : "LAPS", ui_money(t, e->prize));
     hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 189, b);
     if (me.rep < e->need) { sprintf(b, "OPENS AT %d REP. YOU HAVE %ld", e->need, (long)me.rep); hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 201, b); }
-    else if (!game_may_enter(TRACK_EVENT + game.pick)) { sprintf(b, "%s ONLY", race_rule(e - EVENTS)); hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 201, b); }
-    else if (me.tplace[game.pick] == 1) { float v = me.tbest[game.pick]; char c[24]; if (e->type == RT_DRIFT) sprintf(c, "%d", (int)v); else clock_(c, v); sprintf(b, "SPONSOR BONUS PAID   BEST %s", c); hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 201, b); }
+    else if (*place_of(e - EVENTS) == 1) { float v = *best_of(e - EVENTS); char c[24]; if (e->type == RT_DRIFT) sprintf(c, "%d", (int)v); else clock_(c, v); sprintf(b, "SPONSOR BONUS PAID   BEST %s", c); hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 201, b); }
     else { sprintf(b, "SPONSOR BONUS FOR YOUR FIRST WIN: %s", ui_money(t, e->bonus)); hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 201, b); }
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 222, "A: RACE    STICK: CHOOSE    B: BACK TO THE CITY");
 }
@@ -241,7 +242,7 @@ bool ui_draw(const car_t *c, bool paused)
             hud_flat(); hud_box(26, 64, 294, 102, DARK); hud_box(26, 64, 294, 66, GOLD); sprintf(b, "TIP %d OF %d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 76, b);
             hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 87, TIPS[game.tip][0]); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 97, TIPS[game.tip][1]);
         }
-        sprintf(b, "REP %ld", (long)me.rep); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 38, b);
+        sprintf(b, "%s   REP %ld", game_tier(), (long)me.rep); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 38, b);
         break;
     }
     (void)t;

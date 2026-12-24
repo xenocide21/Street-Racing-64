@@ -5,14 +5,17 @@ Drive round a night city, enter races at the holograms, challenge rivals you mee
 at six shops. The Expansion Pak is required. Progress is saved in the cartridge's SRAM (256 kbit).
 
 - **City**: 7 by 7 streets over hills up to 46 m high; fast cars leave the ground on the crests.
-- **Raceway**: one circuit whose sections open and close (roundabout, hairpins, chicane, esses, hill, straights), so eight
+- **Raceway**: one circuit whose sections open and close (roundabout, hairpins, chicane, esses, hill, straights), so the
   sponsor races run on seven layouts of 1.8 to 2.4 km. Closed roads get a red holographic fence. Each sponsor pays a bonus for
   your first win.
-- **Races**: twelve in the city. Sprints, circuits with laps, quarter-mile drag races with manual gears, and drift runs
-  against the scores to beat. Some are for the street class (cars, light trucks and exotics), some for the heavy class
-  (SUVs and medium trucks), and the drift runs take anything. Many have a highest tier. Many open once you have enough rep.
+- **Races**: what you drive decides which are there. The street class (cars, light trucks and exotics) and the heavy class
+  (SUVs and medium trucks) each have a set for tiers C, B, A and S: ten races in the city (three sprints, three circuits, two
+  drag races with manual gears, two drift runs against scores) and four sponsor races. That makes 112. The rivals, also those
+  in the traffic, are of the same class and tier. One of each kind is open from the start, the rest ask for rep.
 - **Vehicles**: thirty from ten makers, all invented, sold at MOTOR ROW: cars, light and medium trucks, SUVs and exotics in tiers
   C, B, A and S. Fully tuned, a vehicle is about level with one a tier up. S is about status: hardly quicker than A, and very expensive.
+  Enough parts move a C into tier B and a B into tier A; A and S earn a plus.
+- **Sound**: nine kinds of engine, from a V-twin to a V12. A turbo brings a whistle, a blow-off valve and a boost gauge.
 - **Shops**: REDLINE (eight performance parts), WIDEBODY (kits, wings, scoops, tyres), CHROMA (paint, effects, decals,
   rims), BASSLINE (tint, neon and a stereo that plays music as you drive), MOTOR ROW and DIALED IN.
 - **Tuning**: DIALED IN sets a vehicle up for each kind of race or your own way. AUTO picks the best setup for the parts you
@@ -79,8 +82,8 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 - `tools/handling.c` measures the driving model on a PC:
   `cc -O2 -Isrc tools/handling.c src/car.c -lm -o handling && ./handling`
 
-- `tools/racesim.c` runs every race on a PC with a stock to a maxed car and prints times, places and crashes; the
-  command is at the top of the file. `PROFILE=n` races with a tuning profile.
+- `tools/racesim.c` runs every race on a PC with every vehicle and level of parts its tier allows and prints times, places
+  and crashes; the command is at the top of the file. `tools/gen_races.py` makes the races.
 - `make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT"` starts at the first place on the map with that much money and
   rep, in vehicle 4, and lets the computer drive it in races. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `SRAM=file` makes `run.js` keep the save between runs.
 

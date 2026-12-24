@@ -23,7 +23,7 @@ gfxname = $(firstword $(subst ., ,$(basename $(notdir $(1)))))
 SPRITES := $(foreach f,$(GFX),filesystem/gfx/$(call gfxname,$(f)).sprite)
 SOUNDS := $(patsubst assets/audio/%.wav,filesystem/audio/%.wav64,$(wildcard assets/audio/*.wav))
 FONTS := filesystem/fonts/small.font64 filesystem/fonts/big.font64 filesystem/fonts/head.font64
-ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/track.bin filesystem/hall.bin filesystem/cars.bin
+ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/track.bin filesystem/hall.bin filesystem/cars.bin filesystem/engines.bin
 
 all: $(ROMNAME).z64
 .PHONY: all clean assets
@@ -49,6 +49,9 @@ filesystem/fonts/big.font64: assets/fonts/SairaStencilOne-Regular.ttf
 	@mkdir -p $(dir $@) $(BUILD_DIR)/b; $(N64_MKFONT) --outline 1 -s 21 -o $(BUILD_DIR)/b $< && mv $(BUILD_DIR)/b/SairaStencilOne-Regular.font64 $@
 filesystem/fonts/head.font64: assets/fonts/SairaStencilOne-Regular.ttf
 	@mkdir -p $(dir $@) $(BUILD_DIR)/h; $(N64_MKFONT) --outline 1 -s 13 -o $(BUILD_DIR)/h $< && mv $(BUILD_DIR)/h/SairaStencilOne-Regular.font64 $@
+# read piece by piece, so not compressed
+filesystem/engines.bin: assets/data/engines.bin
+	@mkdir -p filesystem; echo "    [DATA] $@"; cp $< $@
 filesystem/%.bin: assets/data/%.bin
 	@mkdir -p filesystem; echo "    [DATA] $@"; $(N64_BINDIR)/mkasset -c 2 -o filesystem $<
 

@@ -1,6 +1,7 @@
 #ifndef SR_GARAGE_H
 #define SR_GARAGE_H
 /* The vehicles, what a player's parts and looks do to one, and its scores. Plain C with no N64 calls. */
+#include <stdbool.h>
 #include <stdint.h>
 #include "car.h"
 
@@ -30,6 +31,9 @@ typedef struct {
     float gain;                 /* how much parts help: the better the car, the less there is left to find */
     carspec_t spec;
 } vehicle_t;
+enum { VOICE_FOUR, VOICE_BOXER, VOICE_ROTARY, VOICE_V8, VOICE_SIX, VOICE_TWELVE, VOICE_DIESEL, VOICE_TEN, VOICE_TWIN, NUM_VOICES };     /* what an engine sounds like; the order of tools/gen_audio.py */
+extern const uint8_t VOICE[NUM_VEHICLES];
+extern const char *const VOICE_NAME[NUM_VOICES];
 extern const vehicle_t VEHICLES[NUM_VEHICLES];
 extern const char *const MAKE_NAME[NUM_MAKES], *const KIND_NAME[NUM_KINDS];
 int vehicle_class(int v);
@@ -38,5 +42,10 @@ carspec_t spec_tune(const carspec_t *base, float gain, float power, float grip, 
 carspec_t ride_spec(int vehicle, const ride_t *r);
 carspec_t level_spec(int vehicle, float level, float bias);        /* a rival's: parts from 0 to 1, power traded for grip by the bias */
 int score_perf(const carspec_t *s);         /* the first car straight from the shop is 100 */
+/* The tier it races in: parts can lift a vehicle one tier above its own (C to B, B to A). Tiers A and S stay what they
+ * are and earn a plus; so does the TENSHI in tier B, for reasons nobody can explain. plus may be NULL. */
+int tier_of(int vehicle, const carspec_t *s, bool *plus);
+int ride_tier(int vehicle, const ride_t *r);
+const char *ride_tier_name(int vehicle, const ride_t *r);           /* "B", "A+" */
 int score_looks(const ride_t *r);
 #endif

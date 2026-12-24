@@ -8,10 +8,14 @@
 #include "garage.h"
 
 #define RACERS     4
-#define CITY_EVENTS 12
+/* The races come in sets: one for each class and tier, street C to S and then heavy C to S. */
+#define SETS        8
+#define SET_RACES   10                  /* in the city */
+#define SET_SPONSORS 4                  /* at the raceway */
+#define CITY_EVENTS (SETS * SET_RACES)
 #define DUEL        CITY_EVENTS         /* the event made up when a rival is challenged in traffic */
 #define TRACK_EVENT (DUEL + 1)          /* the first of the sponsors' races at the raceway */
-#define TRACK_EVENTS 8
+#define TRACK_EVENTS (SETS * SET_SPONSORS)
 #define NUM_EVENTS  (TRACK_EVENT + TRACK_EVENTS)
 #define PATH_MAX_  2000
 #define PATH_STEP  4.0f         /* metres between points of a route */
@@ -20,16 +24,18 @@ typedef enum { RT_SPRINT, RT_CIRCUIT, RT_DRAG, RT_DRIFT, RT_DUEL, NUM_RACE_TYPES
 
 typedef struct {
     const char *name, *rival[RACERS - 1];
-    race_type_t type; uint8_t cls;      /* which vehicle classes may enter */
+    race_type_t type; uint8_t cls, tier;    /* whose race it is */
     int n; signed char at[8][2];        /* the junctions where it starts, turns and ends; a circuit's corners, from the first after the line */
-    int prize; float level;             /* how good the rivals' cars are: 0 stock, 1 maxed */
+    int prize; float hard;              /* 0 the easiest of its set, 1 the hardest: how well the rivals drive, and how much is done to their vehicles */
     int need, rep;                      /* rep needed to enter; rep for a win */
     uint8_t veh[RACERS - 1];            /* what the rivals drive */
     int laps, target[RACERS - 1];       /* of a circuit; the rivals' scores in a drift event */
     int layout, bonus;                  /* at the raceway: which way round it goes (track.h), and what the sponsor adds for the first win */
-    uint8_t cap;                        /* the highest tier that may enter; 0: any */
+    int dist;                           /* of a drag race, metres; 0: a quarter mile */
 } event_t;
 extern event_t EVENTS[NUM_EVENTS];
+extern const uint8_t OLD_EVENT[20];     /* the numbers races had in older saves */
+int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...] and EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] */
 
 #define CHECKS 20
 #define DRIFT_TIME 80.0f        /* seconds a drift run may take */
@@ -74,6 +80,6 @@ void race_step(float dt, const float (*obstacle)[2], int nobstacle);
 /* what a rival would do in the player's seat: drives on after the finish, and tests */
 void race_autopilot(carinput_t *in);
 void race_point(float at, float *x, float *z, float *h);
-/* makes up EVENTS[DUEL]: a sprint from the street the car is on, turning corners as it goes */
-void race_duel(const car_t *c, int cls, float level, unsigned seed);
+/* makes up EVENTS[DUEL]: a sprint from the street the car is on, turning corners as it goes, against somebody of this class and tier */
+void race_duel(const car_t *c, int cls, int tier, float hard, unsigned seed);
 #endif

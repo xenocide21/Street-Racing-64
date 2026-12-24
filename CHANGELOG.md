@@ -3,7 +3,18 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.10.0 (2026-12-24): your garage
+## 0.11.0 (2026-12-24): races for every class and tier
+
+- What you drive decides which races are in the city. Street and heavy class each have sets for tiers C, B, A and S: 80 city races
+  (sprints, circuits, drags, drifts) and 32 sponsor races, of which you see ten and four at a time
+- Rivals in races and in the traffic are always of your class and tier
+- Parts move a vehicle up a tier: C to B, B to A. A and S earn a plus. The TENSHI can get to B+. The parts shop warns before a part does it
+- Eighth-mile drag races
+- Nine engine sounds: 4-cylinder, boxer, rotary, V8, 6-cylinder, V10, V12, V-twin and diesel. Hold R at the dealer or in your garage to hear one
+- With a turbo: a boost gauge beside the rev counter, its whistle, and the blow-off valve when you lift or shift
+- Results of races from older saves are kept
+
+## 0.10.0 (2026-12-24, d9f22f6): your garage
 
 - A garage of your own beside the start. Inside is a hall with room for all thirty vehicles: every one you own stands there as you built it
 - Look along the row, see how each one compares, take one and drive out in it

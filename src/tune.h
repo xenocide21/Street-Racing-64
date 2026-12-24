@@ -32,4 +32,5 @@ carspec_t tuned_spec(int vehicle, const ride_t *r, int suits);
 /* the engine: how far timing and fuel are from where this much boost wants them; 0 is spot on */
 void tune_engine(const ride_t *r, const tune_t *t, int *timing_off, int *fuel_off);
 float tune_psi(const ride_t *r, const tune_t *t);
+float ride_psi(int vehicle, const ride_t *r, int suits);       /* the most boost it makes with the profile it runs; 0 without a turbo */
 #endif

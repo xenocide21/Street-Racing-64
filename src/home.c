@@ -23,6 +23,8 @@ static carspec_t spec; static float to100; static int perf;
 
 static void facts(void) { int v = own[at]; spec = ride_spec(v, &me.ride[v]); to100 = shop_to100(&spec); perf = score_perf(&spec); }
 
+int home_vehicle(void) { return own[at]; }
+
 void home_open(void)
 {
     /* a class at a time, the cheapest first, as at the dealer's */
@@ -78,16 +80,16 @@ static void meter(float x, float y, const char *name, float v, float lo, float h
 
 void home_draw(void)
 {
-    static const char TIERS[] = " CBAS"; static const uint8_t TINT_[] = { S_WHITE, S_WHITE, S_GREEN, S_BLUE, S_GOLD };
+    static const uint8_t TINT_[] = { S_WHITE, S_WHITE, S_GREEN, S_BLUE, S_GOLD };
     char b[80], m[24]; int v = own[at]; const vehicle_t *c = &VEHICLES[v]; const color_t gold = RGBA32(255, 206, 110, 255);
     hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 18, 28, "YOUR GARAGE"); sprintf(b, "%d OF %d VEHICLES", count, NUM_VEHICLES); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 18, 39, b);
-    hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 28, ui_money(m, me.cash)); sprintf(b, "REP %ld", (long)me.rep); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 39, b);
+    hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 28, ui_money(m, me.cash)); sprintf(b, "REP %ld", (long)me.rep); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 39, b); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 302, 50, "HOLD R: HEAR IT");
     hud_flat(); hud_box(14, 164, 306, 228, RGBA32(6, 8, 20, 205)); hud_box(14, 164, 306, 166, gold);
     ui_badge(c->make, 20, 171);
-    hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 58, 183, c->model); sprintf(b, "%c", TIERS[c->tier]); hud_text(F_HEAD, TINT_[c->tier], ALIGN_RIGHT, 178, 183, b);
+    hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 58, 183, c->model); hud_text(F_HEAD, TINT_[ride_tier(v, &me.ride[v])], ALIGN_RIGHT, 178, 183, ride_tier_name(v, &me.ride[v]));
     hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 58, 193, c->body);
     bool heavy = vehicle_class(v) == CLASS_HEAVY; hud_text(F_SMALL, heavy ? S_RED : S_BLUE, ALIGN_LEFT, 58, 203, heavy ? "HEAVY CLASS" : "STREET CLASS"); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 178, 203, MAKE_NAME[c->make]);
-    sprintf(b, "LOOKS %d   PERF %d", score_looks(&me.ride[v]), perf); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 20, 213, b);
+    sprintf(b, "LOOKS %d   PERF %d", score_looks(&me.ride[v]), perf); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 20, 213, b); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 178, 213, VOICE_NAME[VOICE[v]]);
     meter(188, 171, "POWER", spec.torque * spec.redline / spec.mass, 500, 3300); meter(188, 180, "GRIP", spec.mu, .8f, 2.0f); meter(188, 189, "BRAKES", spec.brake, .7f, 1.65f); meter(188, 198, "NITROUS", spec.nitro / spec.mass, 1, 5.4f);
     sprintf(b, "0-100 KM/H  %.1f S", to100); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 188, 213, b);
     bool mine = v == me.cur; hud_text(F_SMALL, !game.saved ? S_RED : mine ? S_GREEN : S_WHITE, ALIGN_CENTER, 160, 224, !game.saved ? "NOT SAVED: NO SAVE CHIP" : mine ? count > 1 ? "YOU DRIVE THIS ONE    < >: LOOK    A: DRIVE OUT" : "YOU DRIVE THIS ONE    A: DRIVE OUT" : "< >: LOOK    A: TAKE THIS ONE    B: LEAVE");
