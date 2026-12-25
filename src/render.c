@@ -637,7 +637,8 @@ void render_sight(const float (*xz)[2], int n) { sight = xz; nsight = n; }
 /* how far to draw: everything, what is mirrored in the road, and the small things. The fog closes in with it */
 static float reach = FAR_M, reach_wet = MIRROR_M, reach_small = DETAIL_M;
 void render_reach(float all, float mirrored, float small) { reach = all; reach_wet = mirrored; reach_small = small; }
-/* a film's black bars, above and below: a third less picture to fill, which is half of what a frame costs an emulator */
+/* A film's black bars, above and below. The camera leaves out what is behind them, and they are painted over the rest.
+   Not with the scissor: the film was what stopped a real console, and a scissor around the picture was all that only the film had. */
 static int bars;
 void render_bars(int lines) { bars = lines; }
 static struct { float amount; } rain;
@@ -718,7 +719,6 @@ static void draw_airliner(const camera_t *cam, float time)
     quads_mode(spr_glow, true, 0); quads_flush(q0); quads_done();
 }
 
-static void in_bars(void) { rdpq_set_scissor(0, bars, 320, 240 - bars); }
 
 /* The RSP's own queue holds 4 KB: when the RSP is behind, as it is while it works through the town, the CPU stands still at the next
    command. So a picture's commands go into lists as long as they need to be, and are handed over whole: the first when the town
@@ -739,10 +739,10 @@ static void frame_begin(void)
     list_begin(0);
     /* a plain RDP fill: rdpq_clear_z's RSP path leaves gaps in some emulators */
     rdpq_set_color_image(zb); rdpq_set_mode_fill(color_from_packed16(0xFFFC)); rdpq_fill_rectangle(0, 0, 320, 240); rdpq_set_color_image(cur);
-    if (bars) { rdpq_sync_pipe(); rdpq_set_mode_fill(RGBA32(0, 0, 0, 255)); rdpq_fill_rectangle(0, 0, 320, bars); rdpq_fill_rectangle(0, 240 - bars, 320, 240); in_bars(); }
 }
 
 void render_blank(void) { fb = (fb + 1) % BUFFERS; rstats = (rstats_t){ .detail = detail }; frame_begin(); rdpq_sync_pipe(); rdpq_set_mode_fill(RGBA32(0, 0, 0, 255)); rdpq_fill_rectangle(0, 0, 320, 240); }
+void render_bars_draw(void) { if (!bars) return; rdpq_sync_pipe(); rdpq_set_mode_fill(RGBA32(0, 0, 0, 255)); rdpq_fill_rectangle(0, 0, 320, bars); rdpq_fill_rectangle(0, 240 - bars, 320, 240); }
 void render_cut(void) { last = NULL; memset(skid, 0, sizeof skid); memset(smoke, 0, sizeof smoke); pen[0].down = pen[1].down = false; }
 
 void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float time, float blur)
@@ -768,10 +768,11 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     t3d_frame_start();
     T3DVec3 eye = { { (cam->x - sx) * UNITS, cam->y * UNITS, (cam->z - sz) * UNITS } }, at = { { (cam->tx - sx) * UNITS, cam->ty * UNITS, (cam->tz - sz) * UNITS } };
     T3DVec3 up = { { crx * sinf(cam->roll), cosf(cam->roll), crz * sinf(cam->roll) } };
-    t3d_viewport_set_perspective(&vp, cam->fov, 320.0f / 240.0f, NEAR_M * UNITS, FAR_M * UNITS);
+    const float tall = 240 - 2 * bars; t3d_viewport_set_area(&vp, 0, bars, 320, tall);
+    t3d_viewport_set_perspective(&vp, 2 * atanf(tanf(cam->fov * .5f) * tall / 240), 320 / tall, NEAR_M * UNITS, FAR_M * UNITS);
     t3d_viewport_look_at(&vp, &eye, &at, &up);
     eye_x = cam->x; eye_y = cam->y; eye_z = cam->z; { const float a = cam->tx - cam->x, b = cam->ty - cam->y, c = cam->tz - cam->z, l = 1 / sqrtf(a * a + b * b + c * c + 1e-6f); look_x = a * l; look_y = b * l; look_z = c * l; }
-    t3d_viewport_attach(&vp); if (bars) in_bars();
+    rdpq_sync_pipe(); t3d_viewport_attach(&vp); if (bars) rdpq_set_scissor(0, 0, 320, 240);
     rdpq_set_fog_color(FOG);
     t3d_fog_set_range(fminf(70, far_m * .3f) * UNITS, far_m * UNITS);
     t3d_fog_set_enabled(true);
@@ -964,9 +965,9 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         rdpq_set_prim_color(RGBA32(0, 0, 0, (int)(blur * 150)));
         rspq_block_t *b = blur_from(last);
         /* two bands, going round the map and the dial so they leave no ghosts */
-        rdpq_set_scissor(0, bars, 320, 142); rspq_block_run(b);
-        rdpq_set_scissor(88, 142, 222, 240 - bars); rspq_block_run(b);
-        rdpq_set_scissor(0, 0, 320, 240);
+        rdpq_set_scissor(0, 0, 320, 142); rspq_block_run(b);
+        rdpq_sync_pipe(); rdpq_set_scissor(88, 142, 222, 240); rspq_block_run(b);
+        rdpq_sync_pipe(); rdpq_set_scissor(0, 0, 320, 240);
     }
 }
 

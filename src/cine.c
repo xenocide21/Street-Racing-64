@@ -310,7 +310,8 @@ static void build(look_t *l, float *lift, float t)
     if (t < drop) *lift += up * .15f; else { float q = t - drop; *lift += q < .16f ? .15f * (1 - q * q / .0256f) : -.06f * expf(-(q - .16f) * 7) * sinf((q - .16f) * 24); }
 }
 
-static void level(color_t c, float a) { if (a > .01f) { hud_flat(); hud_box(0, 0, 320, 240, RGBA32(c.r, c.g, c.b, (int)(fminf(1, a) * 255))); } }
+static int edge;           /* lines of black bar above and below */
+static void level(color_t c, float a) { if (a > .01f) { hud_flat(); hud_box(0, edge, 320, 240 - edge, RGBA32(c.r, c.g, c.b, (int)(fminf(1, a) * 255))); } }
 
 bool cine_frame(float dt)
 {
@@ -372,7 +373,7 @@ bool cine_frame(float dt)
     fx_step(dt);
 
     /* ---- the camera, and the picture */
-    const int edge = reel == FILM && s->kind != NIGHT ? BARS : 0;            /* the black bars */
+    edge = reel == FILM && s->kind != NIGHT ? BARS : 0;            /* the black bars */
     camera_t cam; camera(s, t, dt, &cam); render_sight(s->sight, s->nsight);
 #ifdef TRAILER
     static float road[24][2]; if (s->kind == RACED && s->nkey && !s->nsight) { for (int q = 0; q < 24; q++) { float h; race_point(race.r[0].at + (q - 6) * 14, &road[q][0], &road[q][1], &h); } render_sight(road, s->key[0].y > 6 ? 24 : 0); }
@@ -402,10 +403,10 @@ bool cine_frame(float dt)
         render_scene(&cam, cars, n, sky, blur);
     }
     else render_blank();
-    render_sight(NULL, 0); render_rain(0); render_reach(370, 115, 105); render_bars(0);
+    render_sight(NULL, 0); render_rain(0); render_reach(370, 115, 105); render_bars_draw(); render_bars(0);
 
     /* ---- over it: the dials of a race, the lights going, captions */
-    rdpq_sync_pipe(); rdpq_set_scissor(0, edge, 320, 240 - edge); hud_frame();
+    hud_frame();
     float dim = s->dim; if (s->flicker) { int f = now * 15; float p = pseudo(f); if (p > .72f) dim += s->flicker * (.25f + .35f * pseudo(f + 5)); if (s->from == BAR(0) && t < .5f) dim = p > .5f ? .95f : .3f; }
     if (s->kind == RACED && s->hud) {
 #ifdef TRAILER
@@ -413,9 +414,7 @@ bool cine_frame(float dt)
 #else
         const float shown = cine_demo() ? 1 : t > .25f && t < 2.0f;
 #endif
-        rdpq_set_scissor(0, 0, 320, 240);
         if (shown) { const gmode_t was = game.mode; game.mode = G_RACE; game.fade = 0; game_race_aim(&act[0].c, dt); hudinfo_t hi = { 0 }; hud_draw(&act[0].c, &act[0].spec, &hi); game.mode = was; }
-        rdpq_set_scissor(0, edge, 320, 240 - edge);
     }
     if (s->from == 0 && reel == FILM) {         /* out of the black, with lightning */
         dim = fmaxf(0, 1 - fmaxf(0, now - 1.2f) / 1.6f); float bolt = now < 1.2f ? 0 : 0; const float B[] = { .30f, .44f, 4.0f, 4.12f }; for (int i = 0; i < 4; i++) if (now > B[i]) bolt = fmaxf(bolt, (i < 2 ? .5f : .30f) * expf(-(now - B[i]) * 13));
@@ -432,7 +431,6 @@ bool cine_frame(float dt)
     if (s->flash && t < .3f) level(RGBA32(255, 250, 240, 0), .8f * (1 - t / .3f));
     const float left = reel[k + 1].from - now; if (s->close && left < .28f) level(RGBA32(0, 0, 0, 0), 1 - left / .28f);
     if (cine_demo()) { if (fmodf(now, 1.1f) < .7f) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 222, "PRESS START"); if (t < .3f) level(RGBA32(0, 0, 0, 0), 1 - t / .3f); if (left < .3f) level(RGBA32(0, 0, 0, 0), 1 - left / .3f); }
-    if (edge) rdpq_set_scissor(0, 0, 320, 240);
 #ifdef TRAILER
     {   /* what the recorder has to know, in the top lines of the picture: the take, the frame, and what the driver's hands do */
         const carinput_t *in = &act[0].in; const int f = clock_ * 30 + .5f, st = CLAMP((int)(in->steer * 7.4f), -7, 7) + 8;

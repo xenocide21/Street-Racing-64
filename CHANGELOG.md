@@ -3,6 +3,13 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.22.2 (2026-12-25): the opening film on a real console
+
+- The opening film is drawn in a different way. Players reported that it freezes a real N64, and that pressing START before it
+  gets round that. What only the film did is gone: it no longer limits drawing to the picture between its black bars, and paints
+  the bars over it instead. Not confirmed on a console yet
+- NetCart: 0.22.2 also meets 0.22.1
+
 ## 0.22.1 (2026-12-25, 832a24c): barriers in the stadium
 
 - The stadium has barriers now, set up differently for each of its six races: tight lanes, rings and hairpins instead of one open floor.
