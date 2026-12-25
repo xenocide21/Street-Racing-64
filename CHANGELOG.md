@@ -3,7 +3,17 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.18.0 (2026-12-24): the airport
+## 0.19.0 (2026-12-24): roads to earn
+
+- The HILLSIDE opens when you beat KIRA, the boss of chapter 2, and the AIRPORT when you beat ENZA, the boss of chapter 5. Until then
+  a red fence of light stands across the bridge and the airport's gate. The highway is open from the start, and Quickplay has every race
+- The map, the whole map and the campaign's pages show what is still closed and who opens it
+- Races ask for more rep in every tier: up to 160 in C, 400 in B, 900 in A and 1,600 in S. Some races in every tier are always
+  open, and so are the races your chapter asks for
+- In a shared city over NetCart everyone can go where the host can
+- Older saves keep working, wins and all; an area can be closed again until its boss is beaten. All players need this version
+
+## 0.18.0 (2026-12-24, ec91d75): the airport
 
 - A fourth area: the AIRPORT, through the gate in the north of the highway, which is open now. A main runway, a drag strip on the
   second runway, a banked speedway with grandstands and a road course inside, taxiways past the parked airliners, a terminal, hangars

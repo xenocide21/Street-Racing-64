@@ -28,6 +28,7 @@ at six shops. The Expansion Pak is required. Progress is saved in the cartridge'
   the clocks, and the speeds are added up. The rivals, also those in the traffic, are of the same class and tier. One of each kind is open from the start, the rest ask for rep.
 - **Campaign**: eight chapters. Each has a crew, goals that ask for a bit of everything (races, parts, looks, sound, rank) and a
   boss who turns up in the city once they are met. Sponsors offer one deal a chapter, for two to three times the prize.
+  Beating the bosses of chapters 2 and 5 opens the hillside and the airport.
 - **Vehicles**: thirty from ten makers, all invented, sold at MOTOR ROW: cars, light and medium trucks, SUVs and exotics in tiers
   C, B, A and S. Fully tuned, a vehicle is about level with one a tier up. S is about status: hardly quicker than A, and very expensive.
   Enough parts move a C into tier B and a B into tier A; A and S earn a plus.
