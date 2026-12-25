@@ -180,6 +180,7 @@ SPON = [("spona", 0), ("spona", 16), ("sponb", 0), ("sponb", 16), ("sponc", 0), 
 def board(x, z, tx, tz, w, y0, h, k=None):
     """an advert, w wide, facing the road on its left; (tx, tz) is the way along it"""
     mat, v = SPON[rng.integers(6) if k is None else k]; wall(at(x, z), mat, (x - tx * w / 2, z - tz * w / 2), (x + tx * w / 2, z + tz * w / 2), y0, y0 + h, (.5, 63.5, v + .5, v + 15.5))
+    n = np.array([-tz, tx]) * .12; back = [np.array(q) - n for q in ((x + tx * w / 2, z + tz * w / 2), (x - tx * w / 2, z - tz * w / 2))]; wall(at(x, z), "flat", *back, y0, y0 + h, (0, 0, 0, 0), (36, 36, 44), 0)
 islands = 0
 for L in contour(WALL):
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]); 
@@ -221,7 +222,7 @@ for k in range(5):
         ch.mesh("stand").grid([[V(x, y, z, (x1 - x) * 4, 31, W3, .45) for x in np.linspace(x1, x0, 4)], [V(x, y + 2.3, z + 4.4, (x1 - x) * 4, 1, W3, .45) for x in np.linspace(x1, x0, 4)]]); y += 2.3; z += 4.4
     for s, a, b in ((x0, 251.5, z), (x1, z, 251.5)): ch.mesh("flat").quad(V(s, -.2, a, c=(60, 62, 76), lit=.4), V(s, -.2, b, c=(60, 62, 76), lit=.4), V(s, y if b > a else 1.6, b, c=(80, 82, 96), lit=.4), V(s, 1.6 if b > a else y, a, c=(80, 82, 96), lit=.4))
     ch.mesh("flat").quad(V(x1, 14.2, 253, c=(70, 74, 96), lit=.3), V(x0, 14.2, 253, c=(70, 74, 96), lit=.3), V(x0, 15.4, z + 1, c=(120, 126, 150), lit=.2), V(x1, 15.4, z + 1, c=(120, 126, 150), lit=.2))
-    mat, v = SPON[k]; wall(ch, mat, (x1 - 8, 252.9), (x0 + 8, 252.9), 13.9, 17.6, (.5, 63.5, v + .5, v + 15.5)); wall(ch, "conc", (x0, z), (x1, z), 0, 15.4, (0, 184, 0, 62), (120, 124, 140), .3, n=3); blocks.append((x0, 252, x1, z, 14))
+    mat, v = SPON[k]; wall(ch, mat, (x1 - 8, 252.9), (x0 + 8, 252.9), 13.9, 17.6, (.5, 63.5, v + .5, v + 15.5)); wall(ch, "conc", (x0, z), (x1, z), 0, 15.4, (0, 184, 0, 62), (120, 124, 140), .3, n=3); wall(ch, "conc", (x1, z - .1), (x0, z - .1), y - .1, 15.4, (0, 184, 0, 20), (120, 124, 140), .3, n=3); blocks.append((x0, 252, x1, z, 14))
     for x in (x0 + 11, x1 - 11): ch.glows.append((x, 13.6, 254, (255, 236, 200), 3, 0)); light(x, 7, 256, (255, 232, 190), 1.6, 12)
 box(-190, 190, 10, 206, 7, "garage", (235, 235, 245), lambda L: L * 4)
 for x in np.arange(-180, 10, 24): light(x, 3, 209, (235, 240, 255), 1.2, 9)
@@ -252,7 +253,9 @@ for a, b, e, f in ((-1400, -1400, 1400, Z0), (-1400, Z1, 1400, 1400), (-1400, Z0
 
 # ================================================================ pack it
 if __name__ == "__main__":
-    chunks = [squares[k] for k in sorted(squares)] + [sky]; chunks = [c for c in chunks if c.m]; GS = 2.0; GW, GH = int((X1 - X0) / GS), int((Z1 - Z0) / GS); gx, gz = np.meshgrid(X0 + (np.arange(GW) + .5) * GS, Z0 + (np.arange(GH) + .5) * GS); D = dist(gx, gz)
+    chunks = [squares[k] for k in sorted(squares)] + [sky]
+    for a, b, c, d in world.holes(chunks, lambda x, z: dist(x, z) < WALL + 3, X0, Z0, X1, Z1, ("skirt",)): at((a + c) / 2, (b + d) / 2).mesh("asph").grid([[V(x, -.14, z, (x - a) * 5, (z - b) * 5, (150, 152, 164)) for x in (a, c)] for z in (d, b)])
+    chunks = [c for c in chunks if c.m]; GS = 2.0; GW, GH = int((X1 - X0) / GS), int((Z1 - Z0) / GS); gx, gz = np.meshgrid(X0 + (np.arange(GW) + .5) * GS, Z0 + (np.arange(GH) + .5) * GS); D = dist(gx, gz)
     HM = np.zeros((GH, GW), np.float32); CM = np.full((GH, GW), -1, np.int32); ids = {c.name: k for k, c in enumerate(chunks)}
     for a, b, c, d, h in blocks: HM[int((b - Z0) / GS):int((d - Z0) / GS), int((a - X0) / GS):int((c - X0) / GS)] = h
     for j in range(GH):

@@ -47,16 +47,16 @@ static volatile uint32_t done_at, gpu_us;
 static const color_t FOG = { 34, 26, 58, 255 };
 
 typedef struct { const char *file; uint8_t kind, mirrored; } matdef_t;
-enum { K_ROAD, K_WATER, K_SOLID, K_DECK, K_FLAT, K_CUT, K_CAR };        /* deck: solid, and wins from the ground it lies on */
+enum { K_ROAD, K_WATER, K_SOLID, K_DECK, K_SHEET, K_FLAT, K_CUT, K_CAR };        /* deck: solid, and wins from the ground it lies on; sheet: solid, and drawn from both sides */
 static const matdef_t DEF[NUM_MATS] = {
     [M_ROAD4] = { "road4", K_ROAD }, [M_ROAD2] = { "road2", K_ROAD }, [M_ASPH] = { "asph", K_ROAD }, [M_XWALK] = { "xwalk", K_ROAD }, [M_BAYS] = { "bays", K_ROAD },
     [M_WALK] = { "walk", K_SOLID }, [M_GRASS] = { "grass", K_SOLID }, [M_WATER] = { NULL, K_WATER },
     [M_OFFICE] = { "office", K_SOLID, 1 }, [M_GLASS] = { "glass", K_SOLID, 1 }, [M_APT] = { "apt", K_SOLID, 1 }, [M_BRICK] = { "brick", K_SOLID, 1 }, [M_CONC] = { "conc", K_SOLID, 1 },
     [M_SHOPA] = { "shopa", K_SOLID, 1 }, [M_SHOPB] = { "shopb", K_SOLID, 1 }, [M_SHOPC] = { "shopc", K_SOLID, 1 }, [M_NEONA] = { "neona", K_SOLID, 1 }, [M_NEONB] = { "neonb", K_SOLID, 1 },
-    [M_BOARDA] = { "boarda", K_SOLID, 1 }, [M_BOARDB] = { "boardb", K_SOLID, 1 }, [M_BARRIER] = { "barrier", K_SOLID, 1 }, [M_FLAT] = { NULL, K_FLAT }, [M_TREE] = { "tree", K_CUT }, [M_GARAGE] = { "garage", K_SOLID, 1 },
+    [M_BOARDA] = { "boarda", K_SOLID, 1 }, [M_BOARDB] = { "boardb", K_SOLID, 1 }, [M_BARRIER] = { "barrier", K_SHEET, 1 }, [M_FLAT] = { NULL, K_FLAT }, [M_TREE] = { "tree", K_CUT }, [M_GARAGE] = { "garage", K_SOLID, 1 },
     [M_DEALER] = { "dealer", K_SOLID, 1 }, [M_BODY] = { "body", K_SOLID, 1 }, [M_CHROMA] = { "chroma", K_SOLID, 1 }, [M_BASSLINE] = { "bassline", K_SOLID, 1 },
     [M_TRACK] = { "track", K_DECK }, [M_KERB] = { "kerb", K_DECK }, [M_STAND] = { "stand", K_SOLID }, [M_SPONA] = { "spona", K_SOLID }, [M_SPONB] = { "sponb", K_SOLID }, [M_SPONC] = { "sponc", K_SOLID }, [M_TUNER] = { "tuner", K_SOLID, 1 }, [M_HOME] = { "home", K_SOLID, 1 }, [M_BANNER] = { "banner", K_SOLID, 1 },
-    [M_COTTAGE] = { "cottage", K_SOLID, 1 }, [M_TILES] = { "tiles", K_SOLID, 1 }, [M_STONE] = { "stone", K_SOLID, 1 }, [M_PINE] = { "pine", K_CUT }, [M_PEAK] = { "peak", K_SOLID, 1 }, [M_VISTA] = { "vista", K_SOLID, 1 }, [M_VINE] = { "vine", K_SOLID, 1 },
+    [M_COTTAGE] = { "cottage", K_SOLID, 1 }, [M_TILES] = { "tiles", K_SHEET, 1 }, [M_STONE] = { "stone", K_SHEET, 1 }, [M_PINE] = { "pine", K_CUT }, [M_PEAK] = { "peak", K_SOLID, 1 }, [M_VISTA] = { "vista", K_SOLID, 1 }, [M_VINE] = { "vine", K_SOLID, 1 },
     [M_LACQUER] = { "lacquer", K_SOLID, 1 }, [M_OWL] = { "owl", K_SOLID, 1 }, [M_BARN] = { "barn", K_SOLID, 1 }, [M_HWAY] = { "hway", K_ROAD }, [M_SIGNS] = { "signs", K_SOLID, 1 }, [M_WAYS] = { "ways", K_SOLID, 1 },
     [M_APRON] = { "apron", K_ROAD }, [M_TERMINAL] = { "terminal", K_SOLID, 1 }, [M_HANGAR] = { "hangar", K_SOLID, 1 }, [M_AIRSIGNS] = { "airsigns", K_SOLID, 1 }, [M_PLANE] = { "plane", K_SOLID, 1 },
     [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
@@ -77,7 +77,7 @@ static void texture(sprite_t *s, bool mirror_s)
 static rspq_block_t *material(int m, bool mirror)
 {
     int kind = DEF[m].kind;
-    uint32_t cull = kind == K_FLAT || kind == K_CUT ? 0 : mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
+    uint32_t cull = kind == K_SHEET || kind == K_FLAT || kind == K_CUT ? 0 : mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
     rspq_block_begin();
     rdpq_sync_pipe();
     rdpq_set_mode_standard();

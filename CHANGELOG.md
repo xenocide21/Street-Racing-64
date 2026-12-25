@@ -3,6 +3,19 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.20.0 (2026-12-24): real sizes
+
+- Collisions: every vehicle has its own real width and length, and a street kit or wide body adds to it. Before, all 30 bumped as one
+  and the same size, so wide cars and trucks went into each other. The same goes for traffic, for walls and for other players
+- Front fenders reach over the outer edge of the tires: the IMPERATORE, and also the TEMPESTA, COMET, FRECCIA and RAIJIN, where the
+  gap was small
+- See-through places closed in all areas: the underside of the city's freeway, backs of billboards and boards, building fronts above
+  the ground, the airliners, the grandstands, the highway's parapets, and missing ground at the airport, the raceway and the highway
+- `tools/check_world.py` looks for such places from 12,000 spots in every area. What it still finds are hairline cracks at road edges
+- Vehicles' models are loaded when one comes near. About 600 KB of memory are free at the worst moment, 200 before
+- Rivals that get wedged after a crash find their way out: they back off farther each time and turn another way
+- All players need this version
+
 ## 0.19.2 (2026-12-24, ff8c951): solid cars
 
 - All 30 vehicles are closed from below: a black floor from sill to sill, real wheel arches, and axles under the high ones

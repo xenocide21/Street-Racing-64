@@ -10,7 +10,7 @@
 #include "tune.h"
 
 #define GAME_ID  0x53523634u    /* "SR64" */
-#define GAME_VER 7              /* raise it with any change to the packets, the races or how vehicles drive */
+#define GAME_VER 8              /* raise it with any change to the packets, the races or how vehicles drive */
 #define RATE     (1 / 15.0f)
 #define SILENCE  2.0f           /* seconds without a word in a race until others drive that player's car on. It is given back when they are heard again */
 #define PATIENCE 12.0f          /* seconds the start waits for a console that does not answer */
@@ -37,7 +37,7 @@ static uint8_t begun[NET_MAX_NODES], count, ask_id, to_lead, to_ask; static bool
 static struct { uint8_t lead, round, racing, where; uint16_t seq; bool any; float quiet; } at_[NET_MAX_NODES];
 static float stamp[RACERS], asked_t;    /* the clock of the newest news of each car, by its number */
 static ghost_t ghost[RACERS];           /* by racer */
-typedef struct { bool on, own, apart; int veh, seed, style; car_t c; look_t look; ghost_t g; bool brake; } visitor_t;
+typedef struct { bool on, own, apart; int veh, seed, style; car_t c; carspec_t spec; look_t look; ghost_t g; bool brake; } visitor_t;
 static visitor_t visitor[NET_MAX_NODES][RACERS];
 static bool runs; static float silence;         /* this console runs the traffic; seconds since another did */
 
@@ -110,9 +110,9 @@ static void car_news(const pk_car_t *p, float clock)
 static void visit(int seat, int k, const pk_car_t *p, float late)
 {
     visitor_t *v = &visitor[seat][k]; const int veh = p->veh % NUM_VEHICLES, style = p->flags / CF_STYLE & 3; const bool fresh = !v->on || v->veh != veh || v->seed != p->seed;
-    if (fresh) { *v = (visitor_t){ .on = true, .veh = veh, .seed = p->seed, .style = style }; v->c.x = p->x; v->c.z = p->z; v->c.h = p->h; v->c.y = p->y; if (style) look_random(&v->look, p->seed, style); }
+    if (fresh) { *v = (visitor_t){ .on = true, .veh = veh, .seed = p->seed, .style = style, .spec = VEHICLES[veh].spec }; v->c.x = p->x; v->c.z = p->z; v->c.h = p->h; v->c.y = p->y; if (style) look_random(&v->look, p->seed, style); }
     v->own = !k; if (!style) look_of(&v->look, &netplay.player[seat].ride);
-    news(&v->c, &v->g, p, late); v->brake = p->flags & CF_BRAKE;
+    spec_size(&v->spec, veh, v->look.kit, v->look.wide); news(&v->c, &v->g, p, late); v->brake = p->flags & CF_BRAKE;
 }
 
 static void begin(const uint8_t *seat, const uint8_t *veh, int n)
@@ -323,14 +323,14 @@ void netplay_move(car_t *car, const carspec_t *spec, float dt)
         visitor_t *v = &visitor[s][k]; move(&v->c, &v->g, dt); const float d = hypotf(v->c.x - car->x, v->c.z - car->z);
         /* who turns up in the same spot, as when leaving a shop, does not push until they are apart */
         if (d > 5.5f) v->apart = true; if (!v->apart) continue;
-        if (d < 7) car_bump(car, spec, &v->c, &VEHICLES[v->veh].spec);
-        if (race.state == RACE_ON || race.state == RACE_DONE) for (int q = 1; q < race.nr; q++) if (!race.r[q].remote) car_bump(race.r[q].c, race.r[q].spec, &v->c, &VEHICLES[v->veh].spec);
+        if (d < 7) car_bump(car, spec, &v->c, &v->spec);
+        if (race.state == RACE_ON || race.state == RACE_DONE) for (int q = 1; q < race.nr; q++) if (!race.r[q].remote) car_bump(race.r[q].c, race.r[q].spec, &v->c, &v->spec);
     }
 }
 
 int netplay_meet(meet_t *o)
 {
-    int n = 0; if (netplay.on) for (int s = 0; s < NET_MAX_NODES; s++) if (seen(s)) for (int k = 0; k < RACERS; k++) if (visitor[s][k].on) o[n++] = (meet_t){ &visitor[s][k].c, &VEHICLES[visitor[s][k].veh].spec, false, visitor[s][k].own };
+    int n = 0; if (netplay.on) for (int s = 0; s < NET_MAX_NODES; s++) if (seen(s)) for (int k = 0; k < RACERS; k++) if (visitor[s][k].on) o[n++] = (meet_t){ &visitor[s][k].c, &visitor[s][k].spec, false, visitor[s][k].own };
     return n;
 }
 

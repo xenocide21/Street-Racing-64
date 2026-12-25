@@ -30,6 +30,7 @@ typedef struct {
     float bias;             /* braking moved to the front (+) or the back (-), as a share */
     float abs, tc;          /* anti-lock brakes and traction control: 0 off, 1 on */
     float bottle, heat;     /* nitrous: how much faster it empties, and refills */
+    float half, nose, tail; /* its size: half the width, and how far it reaches forward and back from the middle; 0 is an ordinary car's */
 } carspec_t;
 
 enum { TUNE_STOCK, TUNE_STREET, TUNE_MAX, NUM_TUNES };
@@ -85,9 +86,14 @@ void car_impulse(car_t *c, const carspec_t *s, float px, float pz, float jx, flo
 
 void car_knock(car_t *c);   /* the car touched something: a drift's points are lost */
 
+/* two bodies that touch: which way the first has to go, how far, and where they meet */
+typedef struct { float x, z, h, half, nose, tail; } body_t;
+body_t car_body(const car_t *c, const carspec_t *s);
+bool car_touch(const body_t *a, const body_t *b, float *nx, float *nz, float *depth, float *px, float *pz);
+
 /* two cars touching: pushes them apart and trades their momentum; returns how hard they met */
 float car_bump(car_t *a, const carspec_t *sa, car_t *b, const carspec_t *sb);
 
-#define CAR_DISC 0.92f      /* two discs stand in for the body */
-#define CAR_DISC_Z 1.22f
+#define CAR_HALF 0.92f      /* an ordinary car's size */
+#define CAR_LONG 2.14f
 #endif

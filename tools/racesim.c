@@ -41,7 +41,7 @@ int main(int argc, char **argv)
         ride_t ride = { .own = 1 }; for (int k = 0; k < NUM_PARTS; k++) ride.part[k] = up;
         if (ride_tier(v, &ride) != ev->tier) continue;
         streets = (const streets_t[]){ city, track, hills, highway, airport }[race_venue(e)]; road_net(streets.airport ? NET_AIRPORT : streets.highway ? NET_HIGHWAY : NET_HILLS); static car_t me; carspec_t spec = tuned_spec(v, &ride, SUITS[ev->type]);
-        race_begin(e, &me, &spec); int hits[RACERS] = { 0 }, backs[RACERS] = { 0 }; float worst[RACERS] = { 0 }, top[RACERS] = { 0 }, was[RACERS] = { 0 }; const float dt = 1 / 30.0f;
+        race_begin(e, &me, &spec); int hits[RACERS] = { 0 }, backs[RACERS] = { 0 }; float worst[RACERS] = { 0 }, top[RACERS] = { 0 }, was[RACERS] = { 0 }; bool backing[RACERS] = { 0 }; const float dt = 1 / 30.0f;
         for (float t = 0; t < 600; t += dt) {
             race_step(dt, NULL, 0); carinput_t in = { 0 }; race_autopilot(&in);
             if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { ground_t g = city_surface(me.x, me.y, me.z); car_step(&me, &spec, &in, g.kind == 2 ? .74f : 1, &g, city_collide, dt / 4); }
@@ -49,7 +49,7 @@ int main(int argc, char **argv)
             for (int k = 0; k < race.nr; k++) {
                 racer_t *r = &race.r[k];
                 if (r->c->hit > 2 && was[k] <= 2) { hits[k]++; if (wheres) printf("H e%d v%d up%d r%d at %.0f of %.0f off %.1f v %.0f hit %.1f\n", e, v, up, k, r->at, race.end, r->off, r->c->speed * 3.6f, r->c->hit); }
-                was[k] = r->c->hit; if (r->back > 1.05f) backs[k]++;
+                was[k] = r->c->hit; if (r->back > 0 && !backing[k]) backs[k]++; backing[k] = r->back > 0;
                 if (!r->finish) { all = false; worst[k] = fmaxf(worst[k], fabsf(r->off)); top[k] = fmaxf(top[k], r->c->speed * 3.6f); }
             }
             if (all) break;

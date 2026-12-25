@@ -303,7 +303,7 @@ def jet(ch, m, h, c, g0=2.0, lamps=True):
         out = []
         for k in range(K + 1): t = 2 * np.pi * k / K; out.append(P(a, np.sin(t) * R * s, y + np.cos(t) * R * s, (20 - a) * 4, (t if t <= np.pi + .01 else 2 * np.pi - t) / np.pi * 31))
         return out
-    rows = [ring_(*q) for q in S]; ch.mesh("plane").grid([w[::-1] for w in rows][::-1])
+    rows = [ring_(*q) for q in S]; ch.mesh("plane").grid(rows[::-1])
     for y0, y1, b in ((2.5, 3.1, 1.2), ): fl.quad(P(18.2, b * .9, y0, col=(20, 26, 44), lit=0), P(18.2, -b * .9, y0, col=(20, 26, 44), lit=0), P(17.0, -b, y1, col=(60, 80, 120), lit=0), P(17.0, b, y1, col=(60, 80, 120), lit=0))
     G, D = (226, 228, 236), (176, 180, 194)
     for s in (1, -1):
@@ -370,7 +370,7 @@ def stand(x, z, w, d, face):
     for i in range(m):
         a, b = A(i / m), A((i + 1) / m); wall("conc", (a, front), (b, front), -.3, 1.4, (0, 128, 40, 46), (210, 210, 222), .7); y = 1.4; q = front
         for r in range(n): at((a + b) / 2, z).mesh("stand").grid([[V(p, y, q, (p - a) * face * 4, 31, W3, .3) for p in (a, (a + b) / 2, b)], [V(p, y + 2.3, q - face * 4.4, (p - a) * face * 4, 1, W3, .3) for p in (a, (a + b) / 2, b)]]); y += 2.3; q -= face * 4.4
-        wall("conc", (b, q), (a, q), -.3, y + 6, (0, 128, 0, 60), (150, 154, 170), .7); rf = [[V(p, y + 6 + (2.4 if s else 0), (front + face * 2) if s else q, c=(60, 66, 92), lit=0) for p in (a, b)] for s in (0, 1)]; at((a + b) / 2, z).mesh("flat").grid(face_up(rf)); at((a + b) / 2, z).mesh("flat").grid([[[*v[:5], (120, 116, 130, 255), *v[6:]] for v in w_] for w_ in face_up(rf)[::-1]])
+        wall("conc", (b, q), (a, q), -.3, y + 6, (0, 128, 0, 60), (150, 154, 170), .7); wall("conc", (a, q + face * .1), (b, q + face * .1), y - .1, y + 6, (0, 128, 0, 24), (120, 124, 140), .5); rf = [[V(p, y + 6 + (2.4 if s else 0), (front + face * 2) if s else q, c=(60, 66, 92), lit=0) for p in (a, b)] for s in (0, 1)]; at((a + b) / 2, z).mesh("flat").grid(face_up(rf)); at((a + b) / 2, z).mesh("flat").grid([[[*v[:5], (120, 116, 130, 255), *v[6:]] for v in w_] for w_ in face_up(rf)[::-1]])
         wall("flat", (a, front + face * 2.05), (b, front + face * 2.05), y + 7.4, y + 8.6, (0, 0, 0, 0), (255, 90, 190) if i % 2 else (90, 220, 255), 0); glow((a + b) / 2, y + 7.6, front + face * 2.4, WHITE, 4.5, 1); light((a + b) / 2, 7, front + face * 10, WHITE, 1.8, 17)
     for s in (0, 1): c = A(s); lo, hi = (c, front), (c, q); a, b = (hi, lo) if s == 0 else (lo, hi); at(x, z).mesh("flat").add([V(a[0], -.3, a[1], c=(90, 94, 112), lit=.6), V(b[0], -.3, b[1], c=(90, 94, 112), lit=.6), V(*np.insert(hi, 1, y), c=(90, 94, 112), lit=.6)], [[0, 1, 2]])
 for k, (x, z, w, d) in enumerate(STANDS): stand(x, z, w, d, -1 if z > OC[1] else 1)
@@ -423,7 +423,9 @@ sky = skyline(Chunk("skyline"), V, 1436.0, range(4, 12))
 
 # ================================================================ pack it
 if __name__ == "__main__":
-    chunks = [squares[k] for k in sorted(squares)] + [far, flying, sky]; chunks = [c for c in chunks if c.m]; GS = 2.0; GW, GH = int((X1 - X0) / GS), int((Z1 - Z0) / GS); gx, gz = np.meshgrid(X0 + (np.arange(GW) + .5) * GS, Z0 + (np.arange(GH) + .5) * GS)
+    chunks = [squares[k] for k in sorted(squares)] + [far, flying, sky]
+    for a, b, c, d in world.holes(chunks, lambda x, z: room(x, z) > -3, X0, Z0, X1, Z1, ("far", "flying", "skyline")): at((a + c) / 2, (b + d) / 2).mesh("asph").grid([[V(x, -.14, z, (x - a) * 5, (z - b) * 5, (150, 152, 164)) for x in (a, c)] for z in (d, b)])
+    chunks = [c for c in chunks if c.m]; GS = 2.0; GW, GH = int((X1 - X0) / GS), int((Z1 - Z0) / GS); gx, gz = np.meshgrid(X0 + (np.arange(GW) + .5) * GS, Z0 + (np.arange(GH) + .5) * GS)
     HM = np.zeros((GH, GW), np.float32); CM = np.full((GH, GW), -1, np.int32); ids = {c.name: k for k, c in enumerate(chunks)}; n = int(CS / GS)
     for x0, z0, x1, z1, h in blocks: s = (gx > x0) & (gx < x1) & (gz > z0) & (gz < z1); HM[s] = np.maximum(HM[s], h)
     for j in range(int(np.ceil((Z1 - Z0) / CS))):

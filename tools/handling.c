@@ -5,7 +5,7 @@
 #include "car.h"
 #define DT (1.0f / 120)
 #define DEG 57.29578f
-static bool wall(float x, float z, float r, float *nx, float *nz, float *d) { if (x + r > 8) { *nx = -1; *nz = 0; *d = x + r - 8; return true; } return false; }
+static bool wall(float x, float y, float z, float r, float *nx, float *nz, float *d) { if (x + r > 8) { *nx = -1; *nz = 0; *d = x + r - 8; return true; } return false; }
 int main(void)
 {
     for (int k = 0; k < NUM_TUNES; k++) {

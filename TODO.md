@@ -6,14 +6,14 @@ Done things move to `CHANGELOG.md`.
 ## Looks
 
 - [x] Cars one could see through: undersides, tires, body kits (0.19.2)
-- [ ] The same check for the city, the hillside, the highway, the airport and the raceway: walls and roofs missing on one side, like
-      the tunnel by DIALED IN was
+- [x] The same check for the city, the hillside, the highway, the airport and the raceway (0.20.0)
+- [x] Fenders that let the front tires through (0.20.0)
 - [ ] Go through every body kit, wing and decal on every vehicle by eye: shape, and how it sits
 
 ## Solid as a rock
 
-- [ ] More free memory: keep only the vehicles in memory that are around, instead of all 30. Only about 200 KB are free at the
-      worst moment, and that limits everything else on this list
+- [x] More free memory: about 600 KB at the worst moment instead of 200 (0.20.0)
+- [x] Collisions at each vehicle's real size, body kits included (0.20.0)
 - [ ] Play the whole campaign from start to end once, on one save
 - [ ] NetCart with two copies on two real PCs: a whole evening of races, one of them leaving mid-race
 - [ ] A race in the hillside with three or four players

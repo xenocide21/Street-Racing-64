@@ -168,7 +168,7 @@ def draw_building(b):
     for s, (p, q) in ends.items():
         dx, dz = SIDES[s]; L = abs(p[0] - q[0]) + abs(p[1] - q[1])
         pts = [(p[0] + (q[0] - p[0]) * t + dx * 1.0, p[1] + (q[1] - p[1]) * t + dz * 1.0) for t in (.04, .25, .5, .75, .96)]
-        low = min(height_at(x, z, b) for x, z in pts); onroad = any(street_side(x, z) for x, z in pts)
+        low = min(height_at(x, z, b) for x, z in pts); onroad = s in b["front"] or any(street_side(x, z) for x, z in pts)
         if low >= h: continue
         y0 = max(low - 4 if low else 0, 0 if onroad else 7.0)            # a neighbour may stand lower
         if y0 >= h: continue
@@ -200,6 +200,7 @@ def draw_building(b):
         if front and 12 < h < 34 and L >= 16 and rng.random() < .3:       # rooftop billboard
             mx, mz = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2; ux, uz = (q[0] - p[0]) / L * 7, (q[1] - p[1]) / L * 7; W3 = (255, 255, 255)
             wall(ch, ["boarda", "boardb"][rng.integers(2)], (mx - ux, mz - uz), (mx + ux, mz + uz), h + .6 + level - float(ground_at(mx, mz)), h + 7.6 + level - float(ground_at(mx, mz)), (.5, 63.5, .5, 31.5), W3, W3, (0, 0))
+            mx, mz = mx - dx * .15, mz - dz * .15; wall(ch, "flat", (mx + ux, mz + uz), (mx - ux, mz - uz), h + .6 + level - float(ground_at(mx, mz)), h + 7.6 + level - float(ground_at(mx, mz)), (0, 0, 0, 0), (36, 36, 44), (36, 36, 44), (0, 0))
     if h > 70: ch.glows.append(((x0 + x1) / 2, h + 1, (z0 + z1) / 2, (255, 40, 40), 6, 2))
 
 def row(ch, a, b, make, dist, lens=(16, 24, 24, 32)):
@@ -314,6 +315,7 @@ def rim():
                 p, q = ((u0, bl), (u1, bl)) if horiz else ((bl, u0), (bl, u1))
                 inward = {"n": True, "s": False, "w": False, "e": True}[side]
                 if not inward: p, q = q, p
+                k0, k1 = [((v[0], out) if horiz else (out, v[1])) for v in (p, q)]; wall(ch, "flat", k0, k1, -.15, CURB, (0, 0, 0, 0), (110, 110, 116), (180, 180, 186), n=max(1, int((u1 - u0) / 18)))        # the kerb
                 wall(ch, "barrier", p, q, 0, 1.15, (0, max(1, round((u1 - u0) / 4)) * 32, 1, 31), (235, 235, 235), (235, 235, 235), n=max(2, int((u1 - u0) / 12)))
             for f in (.25, .75):
                 t = t0 + (t1 - t0) * f; t += 14 * (t > g) if abs(t - g) < GATE_HALF + 3 else 0; lx, lz = (t, bl - sg * .5) if horiz else (bl - sg * .5, t); lamp(ch, lx, lz, 0 if horiz else -sg, -sg if horiz else 0)
@@ -329,6 +331,12 @@ def rim():
     for k in range(6):
         xa, xb = X0 - 420 + k * 270, X0 - 420 + (k + 1) * 270
         ch.mesh("water").quad(V(xa, 0, Z1 + 430, c=(24, 40, 84), lit=0), V(xb, 0, Z1 + 430, c=(24, 40, 84), lit=0), V(xb, 0, Z1 + O + B, c=(16, 26, 56), lit=0), V(xa, 0, Z1 + O + B, c=(16, 26, 56), lit=0))
+    FAR_C, NEAR_C = (24, 40, 84), (16, 26, 56); wq = lambda *q: ch.mesh("water").add([V(x, 0, z, c=c, lit=0) for x, z, c in q], [list(range(len(q)))]); zs, zc = Z1 + O + B, Z1 - R       # and round the two corners: beyond the bend, and out behind the houses
+    for sx, X in ((1, X0), (-1, X1)):
+        cx = X + sx * R; t = np.linspace(0, np.pi / 2, 13); arc = [(cx - sx * (R + O + B - .3) * np.cos(k), zc + (R + O + B - .3) * np.sin(k)) for k in t]; edge = [((x, z, NEAR_C), (x, zs, NEAR_C)) for x, z in arc]
+        for near, end in (zip(edge, edge[1:])): q = [near[1], end[1], near[0], end[0]] if sx > 0 else [near[0], end[0], near[1], end[1]]; wq(*q)
+        e = X - sx * (O + B - .3); o = X - sx * 420; q = [(o, zs, FAR_C), (e, zs, NEAR_C), (o, zc, FAR_C), (e, zc, NEAR_C)]; wq(*(q if sx > 0 else [q[1], q[0], q[3], q[2]]))
+        e = X - sx * (O + B + 28); q = [(o, zc, FAR_C), (e, zc, NEAR_C), (o, zc - 420, FAR_C), (e, zc - 420, NEAR_C)]; wq(*(q if sx > 0 else [q[1], q[0], q[3], q[2]]))
     for a in (0, 1):
         for b in (0, 1):
             sx, sz = (1 if a == 0 else -1), (1 if b == 0 else -1); X, Z = (X0 if a == 0 else X1), (Z0 if b == 0 else Z1)
@@ -340,6 +348,7 @@ def rim():
                 ch.mesh("road4").grid(face_up(rows))
             rows = [[V(*np.insert(P(t, r), 1, CURB), *(np.array(P(t, r)) - (X, Z)) * 8, (190, 190, 196)) for t in an] for r in (R + 11, R + 14)]; ch.mesh("walk").grid(face_up(rows))
             rows = [[V(*np.insert(P(t, R + 14), 1, y), t * 76 * 8, v, (235, 235, 235)) for t in an[::-1]] for y, v in ((0, 31), (1.15, 1))]; ch.mesh("barrier").grid(rows)
+            ch.mesh("flat").grid([[V(*np.insert(P(t, R + 11), 1, y), c=c) for t in an[::-1]] for y, c in ((-.15, (110, 110, 116)), (CURB, (180, 180, 186)))])
             if b == 0 or True:
                 rows = [[V(*np.insert(P(t, r), 1, CURB if b == 0 else -.02), *(np.array(P(t, r)) - (X, Z)) * 4, (50, 70, 60)) for t in an[::2]] for r in (R + 14, R + 34)]
                 if b == 0: ch.mesh("grass").grid(face_up(rows))
@@ -569,7 +578,7 @@ def tunnel():
 def freeway():
     j = FREEWAY; z = ZS[j]; x0, x1 = XS[0] - 21.5, XS[-1] + 21.5; U, F, R_ = (120, 118, 132), (196, 192, 204), (150, 150, 160)
     for ch, xs in along(x0, x1, j, 13):
-        strip(ch, "conc", xs, [(6.4, 11.6, F), (6.4, 9.6, R_), (5.2, 9.2, U), (-5.2, 9.2, U), (-6.4, 9.6, R_), (-6.4, 11.6, F)], z)
+        strip(ch, "conc", xs, [(6.4, 11.6, F), (6.4, 9.6, R_), (5.2, 9.2, U), (-5.2, 9.2, U), (-6.4, 9.6, R_), (-6.4, 11.6, F)][::-1], z)
         strip(ch, "road2", xs, [(6.2, 10.7, R_), (-6.2, 10.7, R_)], z, tex=5)
         for s in (6.2, -6.2): strip(ch, "barrier", xs, [(s, 10.7, F), (s, 11.6, F)] if s > 0 else [(s, 11.6, F), (s, 10.7, F)], z, lit=.6)
     for i in range(NX - 1):

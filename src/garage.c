@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include "garage.h"
+#include "car_sizes.h"
 
 const char *const MAKE_NAME[NUM_MAKES] = { "KAZE", "NORDEN", "BRANNOCK", "ORYX", "HALCYON", "WASP", "HOSHU", "STRAUBEN", "ALBARO", "GALLUCCI" };
 const char *const KIND_NAME[NUM_KINDS] = { "CARS", "LIGHT TRUCKS", "MEDIUM TRUCKS", "SUVS", "EXOTICS" };
@@ -58,18 +59,22 @@ carspec_t spec_tune(const carspec_t *b, float gain, float power, float grip, flo
     #undef BY
 }
 
+_Static_assert(sizeof CAR_SIZE / sizeof CAR_SIZE[0] == NUM_VEHICLES, "run tools/gen_car.py");
+void spec_size(carspec_t *s, int v, int kit, int wide) { const float *z = CAR_SIZE[v][kit % 3], t = z[3] + .057f * wide; s->half = z[0] > t ? z[0] : t; s->nose = z[1]; s->tail = z[2]; }
+
 carspec_t ride_spec(int v, const ride_t *r)
 {
     const float k = 1.0f / MAX_LEVEL; const uint8_t *l = r->part;
     carspec_t s = spec_tune(&VEHICLES[v].spec, VEHICLES[v].gain, (l[PART_ENGINE] * .55f + l[PART_TURBO] * .45f) * k, l[PART_TYRES] * k, l[PART_BRAKES] * k, l[PART_WEIGHT] * k, l[PART_NITROUS] * k, l[PART_GEARBOX] * k, l[PART_SUSPENSION] * k);
     s.mu *= 1 + 0.015f * r->wide; s.torque *= 1 + 0.02f * l[PART_GEARBOX] * k;
+    spec_size(&s, v, r->kit, r->wide % 3);
     return s;
 }
 
 carspec_t level_spec(int v, float l, float bias)
 {
     #define LIM(x) ((x) < 0 ? 0 : (x) > 1 ? 1 : (x))
-    return spec_tune(&VEHICLES[v].spec, VEHICLES[v].gain, LIM(l - bias), LIM(l + bias), l, l, l, l, l);
+    carspec_t s = spec_tune(&VEHICLES[v].spec, VEHICLES[v].gain, LIM(l - bias), LIM(l + bias), l, l, l, l, l); spec_size(&s, v, 0, 0); return s;
 }
 
 int score_perf(const carspec_t *s)

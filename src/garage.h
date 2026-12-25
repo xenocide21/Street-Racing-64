@@ -41,6 +41,7 @@ int vehicle_class(int v);
 carspec_t spec_tune(const carspec_t *base, float gain, float power, float grip, float brakes, float weight, float nitro, float gearbox, float suspension);     /* each 0..1 */
 carspec_t ride_spec(int vehicle, const ride_t *r);
 carspec_t level_spec(int vehicle, float level, float bias);        /* a rival's: parts from 0 to 1, power traded for grip by the bias */
+void spec_size(carspec_t *s, int vehicle, int kit, int wide);       /* as big as the vehicle is with that kit and those wheels */
 int score_perf(const carspec_t *s);         /* the first car straight from the shop is 100 */
 /* The tier it races in: parts can lift a vehicle one tier above its own (C to B, B to A). Tiers A and S stay what they
  * are and earn a plus; so does the TENSHI in tier B, for reasons nobody can explain. plus may be NULL. */

@@ -250,9 +250,10 @@ static void drive(int who, float dt, const float (*ob)[2], int nob)
     in->throttle = over < -0.5f ? (fabsf(c->beta) > 0.35f ? 0.4f : 1) : over < 0.6f ? 0.45f : 0; in->brake = over > 1.4f ? clampf(over * 0.35f, 0, 1) : 0;
     in->nitro = (!who || EVENTS[race.event].hard > 0.3f) && fast > c->speed + 14 && c->speed > 14 && fabsf(err) < 0.06f && c->nitro > 0.25f && ease > -0.03f;
 
-    /* wedged against something: back off, then try again */
-    if (r->back > 0) { r->back -= dt; *in = (carinput_t){ .brake = 1, .steer = -in->steer }; if (r->back <= 0) r->stuck = 0; }
-    else { r->stuck = c->speed < 1.8f && fast > 4 ? r->stuck + dt : fmaxf(0, r->stuck - dt); if (r->stuck > 1.1f) r->back = 1.1f; }
+    /* wedged against something: back off, then try again; if that brings it back to the same wall, farther each time and with another lock */
+    if (c->speed > 14) r->wedged = 0;
+    if (r->back > 0) { r->back -= dt; *in = (carinput_t){ .brake = 1, .steer = (int)r->wedged % 3 == 2 ? 0 : (int)r->wedged % 3 ? -in->steer : in->steer }; if (r->back <= 0) r->stuck = 0; }
+    else { r->stuck = c->speed < 1.8f && fast > 4 ? r->stuck + dt : fmaxf(0, r->stuck - dt); if (r->stuck > 1.1f) { r->back = 1.1f + .5f * fminf(r->wedged, 5); r->wedged++; } }
     in->manual = !who && drag(); in->up = c->rpm > r->spec->redline * 0.92f && c->shift <= 0;
 }
 
@@ -313,6 +314,7 @@ static void build_track(const event_t *e)
 /* works out the line of a race at the raceway beforehand, so that it begins at once */
 void race_prepare(int event) { if (EVENTS[event].layout) build_track(&EVENTS[event]); }
 
+void race_size(int k, int kit, int wide) { if (k) spec_size(&rival_spec[k - 1], race.r[k].veh, kit, wide); }
 void race_begin(int event, car_t *player, const carspec_t *spec)
 {
     const event_t *e = &EVENTS[event]; race.event = event; race.nfence = 0; if (e->layout) build_track(e); else build(e);

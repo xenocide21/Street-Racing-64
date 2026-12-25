@@ -191,8 +191,8 @@ void traffic_step(const meet_t *who, int nwho, bool racing, float dt)
             float v = sqrtf(c->vx * c->vx + c->vz * c->vz), drop = fminf(1, 7.0f * dt / (v + .01f));
             c->vx -= c->vx * drop; c->vz -= c->vz * drop; c->r *= 1 - 1.8f * dt; c->x += c->vx * dt; c->z += c->vz * dt; c->h += c->r * dt;
             for (int e = -1; e <= 1; e += 2) {
-                float nx, nz, dep, ox = sinf(c->h) * CAR_DISC_Z * e, oz = cosf(c->h) * CAR_DISC_Z * e;
-                if (city_collide(c->x + ox, ON_GROUND, c->z + oz, CAR_DISC, &nx, &nz, &dep)) { c->x += nx * dep; c->z += nz * dep; float vn = c->vx * nx + c->vz * nz; if (vn < 0) { c->vx -= 1.4f * vn * nx; c->vz -= 1.4f * vn * nz; c->r += (oz * nx - ox * nz) * -vn * 0.25f; } }
+                float nx, nz, dep, o = CAR_LONG - CAR_HALF, ox = sinf(c->h) * o * e, oz = cosf(c->h) * o * e;
+                if (city_collide(c->x + ox, ON_GROUND, c->z + oz, CAR_HALF, &nx, &nz, &dep)) { c->x += nx * dep; c->z += nz * dep; float vn = c->vx * nx + c->vz * nz; if (vn < 0) { c->vx -= 1.4f * vn * nx; c->vz -= 1.4f * vn * nz; c->r += (oz * nx - ox * nz) * -vn * 0.25f; } }
             }
             c->still = v < 0.5f ? c->still + dt : 0; c->brake = true;
         } else if (!run) {
@@ -224,20 +224,17 @@ void traffic_step(const meet_t *who, int nwho, bool racing, float dt)
         /* against the player and the racers */
         if (!hidden || !k) for (int o = 0; o < nwho; o++) if (who[o].mine) {
         car_t *pl = who[o].c; const carspec_t *spec = who[o].spec; dx = c->x - pl->x; dz = c->z - pl->z; if (dx * dx + dz * dz > 7 * 7 || pl->y - city_height(c->x, c->z) > 1.4f) continue;     /* or flying over it */
-        for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2) {
-            float ax = pl->x + sinf(pl->h) * CAR_DISC_Z * a, az = pl->z + cosf(pl->h) * CAR_DISC_Z * a, bx = c->x + sinf(c->h) * CAR_DISC_Z * b, bz = c->z + cosf(c->h) * CAR_DISC_Z * b;
-            float nx = ax - bx, nz = az - bz, d = sqrtf(nx * nx + nz * nz) + 1e-4f;
-            if (d >= 2 * CAR_DISC) continue;
-            nx /= d; nz /= d; float pen = 2 * CAR_DISC - d; pl->x += nx * pen * .5f; pl->z += nz * pen * .5f; c->x -= nx * pen * .5f; c->z -= nz * pen * .5f;
-            float px = ax - nx * CAR_DISC - pl->x, pz = az - nz * CAR_DISC - pl->z, vn = (pl->vx + pl->r * pz - c->vx) * nx + (pl->vz - pl->r * px - c->vz) * nz;
-            if (vn >= 0) continue;
-            float j = -1.25f * vn / (1 / spec->mass + 1 / 1300.0f);
-            car_impulse(pl, spec, pl->x + px, pl->z + pz, nx * j, nz * j);
-            c->vx -= nx * j / 1300; c->vz -= nz * j / 1300; float rx = bx + nx * CAR_DISC - c->x, rz = bz + nz * CAR_DISC - c->z; c->r -= (rz * nx - rx * nz) * j / (1300 * 1.9f); c->r = CLAMP(c->r, -5, 5);
-            if (-vn > 1.5f) { c->loose = true; if (!run) c->hold = .6f; }
-            if (-vn > 0.6f) car_knock(pl);
-            if (-vn > pl->hit) { pl->hit = -vn; pl->hx = ax - nx * CAR_DISC; pl->hz = az - nz * CAR_DISC; }
-        }
+        carspec_t own = { 0 }; spec_size(&own, c->veh, c->rival ? rival_look.kit : 0, c->rival ? rival_look.wide : 0); const body_t me = car_body(pl, spec), it = { c->x, c->z, c->h, own.half, own.nose, own.tail };
+        float nx, nz, pen, hx, hz; if (!car_touch(&me, &it, &nx, &nz, &pen, &hx, &hz)) continue;
+        pl->x += nx * pen * .5f; pl->z += nz * pen * .5f; c->x -= nx * pen * .5f; c->z -= nz * pen * .5f;
+        const float px = hx - pl->x, pz = hz - pl->z, vn = (pl->vx + pl->r * pz - c->vx) * nx + (pl->vz - pl->r * px - c->vz) * nz;
+        if (vn >= 0) continue;
+        const float j = -1.25f * vn / (1 / spec->mass + 1 / 1300.0f), rx = hx - c->x, rz = hz - c->z;
+        car_impulse(pl, spec, hx, hz, nx * j, nz * j);
+        c->vx -= nx * j / 1300; c->vz -= nz * j / 1300; c->r -= (rz * nx - rx * nz) * j / (1300 * 1.9f); c->r = CLAMP(c->r, -5, 5);
+        if (-vn > 1.5f) { c->loose = true; if (!run) c->hold = .6f; }
+        if (-vn > 0.6f) car_knock(pl);
+        if (-vn > pl->hit) { pl->hit = -vn; pl->hx = hx; pl->hz = hz; }
         }
     }
 }

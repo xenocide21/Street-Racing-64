@@ -60,7 +60,7 @@ typedef struct {
     float off;                  /* metres beside it, left is positive */
     float finish;               /* time over the line; 0 until then */
     bool parked;                /* after the race */
-    float lane, dodge, stuck, back;
+    float lane, dodge, stuck, back, wedged;
     int place;                  /* 1..4 */
     const char *name; float score;      /* what the board calls it; drift points */
     int id; bool human, remote; /* online: its number in race_field; somebody drives it, but not here: race_remote moves it */
@@ -93,6 +93,7 @@ extern race_t race;
 /* where to line up for an event, and facing which way */
 void race_start_spot(int event, float *x, float *z, float *h);
 void race_prepare(int event);
+void race_size(int k, int kit, int wide);   /* the kit and wheels a rival wears, which make it wider */
 void race_begin(int event, car_t *player, const carspec_t *spec);
 /* moves the whole field this many metres down the route and lets it go (the benchmark starts at the worst place) */
 void race_skip(float by);

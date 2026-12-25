@@ -208,8 +208,8 @@ for d in DECKS:
     ch.mesh("asph").grid(face_up([[A(*np.insert(P_(k, s), 1, h), s * 5, k * 5 % 640, c=(188, 190, 200)) for s in (-w, 0, w)] for k in ks]))
     ch.mesh("flat").grid(face_up([[A(*np.insert(P_(k, s), 1, h - 1.1), c=(48, 48, 58), lit=.5) for s in (-w, w)] for k in ks])[::-1])
     for s in (w, -w):
-        e = [P_(k, s) for k in ks]
-        for q, back in ((e, 0), (e[::-1], 1)):
+        e, i_ = [P_(k, s) for k in ks], [P_(k, s * (1 - .15 / w)) for k in ks]          # the inner side a little further in: it is drawn from both sides
+        for q, back in ((e, 0), (i_[::-1], 1)):
             if s < 0: q = q[::-1]
             inner = back == (0 if s > 0 else 0); y0, y1 = (h - 1.3, h + 1.05) if not back else (h - .05, h + 1.05)
             ch.mesh("barrier" if back else "conc").grid([[A(*np.insert(p, 1, y), i * 32, v, c=(225, 225, 230) if back else (170, 172, 182), lit=.8) for i, p in enumerate(q)] for y, v in (((y0, 31), (y1, 1)) if back else ((y0, 62), (y1, 46)))])
@@ -391,7 +391,9 @@ sky = skyline(Chunk("skyline"), V)
 
 # ================================================================ pack it
 if __name__ == "__main__":
-    chunks = [squares[k] for k in sorted(squares)] + [plains[k] for k in sorted(plains)] + [far, span, sky]; chunks = [c for c in chunks if c.m]; GS = 2.0; GW, GH = int((X1 - X0) / GS), int((Z1 - Z0) / GS); gx, gz = np.meshgrid(X0 + (np.arange(GW) + .5) * GS, Z0 + (np.arange(GH) + .5) * GS); D = edge(gx, gz)
+    chunks = [squares[k] for k in sorted(squares)] + [plains[k] for k in sorted(plains)] + [far, span, sky]
+    for a, b, c, d in world.holes(chunks, lambda x, z: room(x, z) > 0, X0, Z0, X1, Z1, ("far", "span", "skyline")): at((a + c) / 2, (b + d) / 2).mesh("asph").grid([[V(x, -.14, z, (x - a) * 5, (z - b) * 5, (150, 152, 164)) for x in (a, c)] for z in (d, b)])
+    chunks = [c for c in chunks if c.m]; GS = 2.0; GW, GH = int((X1 - X0) / GS), int((Z1 - Z0) / GS); gx, gz = np.meshgrid(X0 + (np.arange(GW) + .5) * GS, Z0 + (np.arange(GH) + .5) * GS); D = edge(gx, gz)
     HM = np.zeros((GH, GW), np.float32); CM = np.full((GH, GW), -1, np.int32); ids = {c.name: k for k, c in enumerate(chunks)}
     for q, h in blocks: HM[cells(q)] = np.maximum(HM[cells(q)], h)
     for j in range(int((Z1 - Z0) / CS)):

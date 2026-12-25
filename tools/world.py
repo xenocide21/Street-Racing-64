@@ -14,6 +14,35 @@ class World:
     HM: how tall what stands on each 2 m square is; OPEN: squares a player can be on; CM: chunk there, or -1"""
     def __init__(self, **k): self.rects, self.circles, self.wall, self.xs, self.zs, self.always, self.shown, self.lift, self.ambient = [], [], None, [], [], (), (), None, (46, 50, 92.0); self.__dict__.update(k)
 
+def holes(chunks, inside, x0, z0, x1, z1, skip=()):
+    """where one can be and there is no floor, in rectangles (x0, z0, x1, z1) of whole metres, a metre wider all round; for the generators, before write()"""
+    GX, GZ = int(x1 - x0) + 1, int(z1 - z0) + 1; floor = np.zeros((GZ, GX), bool); out = []
+    for c in chunks:
+        if c.name in skip: continue
+        for (mat, det), m in c.m.items():
+            if det == 2: continue
+            for vl, st in m.patches:
+                for s in st:
+                    for w, k in enumerate(zip(s, s[1:], s[2:])):
+                        up = (vl[k[1]][2] - vl[k[0]][2]) * (vl[k[2]][0] - vl[k[0]][0]) - (vl[k[1]][0] - vl[k[0]][0]) * (vl[k[2]][2] - vl[k[0]][2])
+                        if abs(up) < 1e-3 or mat != "flat" and (up < 0) != (w & 1): continue           # walls, and ceilings
+                        T = np.array([[vl[i][0] - x0, vl[i][2] - z0] for i in k]); a = np.maximum(np.floor(T.min(0)).astype(int), 0); b = np.minimum(np.ceil(T.max(0)).astype(int) + 1, (GX, GZ))
+                        if (b <= a).any(): continue
+                        x, z = np.meshgrid(np.arange(a[0], b[0]), np.arange(a[1], b[1])); e = np.array([(T[(q + 1) % 3][0] - T[q][0]) * (z - T[q][1]) - (T[(q + 1) % 3][1] - T[q][1]) * (x - T[q][0]) for q in range(3)])
+                        floor[a[1]:b[1], a[0]:b[0]] |= (e.min(0) >= -1e-3) | (e.max(0) <= 1e-3)
+    for j in range(0, GZ, 200):
+        z, x = np.nonzero(~floor[j:j + 200])
+        if len(x): ok = inside(x + float(x0), z + float(j + z0)); floor[z[~ok] + j, x[~ok]] = True
+    todo = ~floor
+    for j, i in zip(*np.nonzero(todo)):
+        if not todo[j, i]: continue
+        e = i
+        while e < GX and e - i < 12 and todo[j, e]: e += 1
+        k = j
+        while k < GZ and k - j < 12 and todo[k, i:e].all(): todo[k, i:e] = False; k += 1
+        out.append((i + x0 - 1, j + z0 - 1, e + x0, k + z0))
+    print(len(out), "holes in the floor filled"); return out
+
 def bake(W):
     L = np.array(W.lights); LG = {}
     for k, l in enumerate(L): LG.setdefault((int(l[0] // 30), int(l[2] // 30)), []).append(k)
