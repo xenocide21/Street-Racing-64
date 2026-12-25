@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.21.0 (2026-12-25): heavy crashes
+## 0.21.0 (2026-12-25, bdee266): heavy crashes
 
 - Heavy crashes: ram somebody at a crazy speed, or slam straight into a wall at more than about 115 km/h, and the car is thrown about,
   the hardest ones roll it over once or twice. You see it from outside, in slow motion at first, and have no control until it is
