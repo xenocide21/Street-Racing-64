@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.22.2 (2026-12-25): the opening film on a real console
+## 0.22.2 (2026-12-25, d1a1a10): the opening film on a real console
 
 - The opening film is drawn in a different way. Players reported that it freezes a real N64, and that pressing START before it
   gets round that. What only the film did is gone: it no longer limits drawing to the picture between its black bars, and paints
