@@ -3,6 +3,12 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.20.1 (2026-12-25): shops no longer crash
+
+- Pressing C right at a shop while still rolling could crash the game ("Floating point integer cast overflow"): if the car left the
+  hologram before the screen was black, the game no longer knew which shop it was. It now remembers the one you chose
+- Saves are not affected. Plays with 0.20.0 over NetCart
+
 ## 0.20.0 (2026-12-24, d0505b8): real sizes
 
 - Collisions: every vehicle has its own real width and length, and a street kit or wide body adds to it. Before, all 30 bumped as one

@@ -252,6 +252,7 @@ bool game_drives(void) { return game.mode == G_FREE || (game.mode == G_RACE && r
 bool game_cut_off(void) { return game.online && !netplay.on; }
 void game_leave_race(void) { fading = true; wait_for = !game.quick ? DO_CITY : game_cut_off() ? DO_NET : DO_LOBBY; }
 static void then(int what) { fading = true; wait_for = what; }
+static int entering;        /* the shop DO_SHOP goes into: game.near may be gone by then, the car rolls on while the screen fades */
 
 static bool beaten;            /* the race just won was against the boss: the story goes on after the results */
 
@@ -308,7 +309,7 @@ static void act(car_t *car)
         if (game_together() && world != WORLD_TRACK) traffic_hide(t == RT_DRAG || world == WORLD_AIRPORT);       /* the others are still out there: the traffic stays, but a drag strip is clear */
         else traffic_init(game.online || t == RT_DRAG || world == WORLD_TRACK || world == WORLD_AIRPORT ? 0 : t == RT_DRIFT ? 3 : world == WORLD_HILLS ? RACE_TRAFFIC - 2 : RACE_TRAFFIC, 70);
         game.mode = G_RACE; game.near = game.target = -1; game.duel = false; break; }
-    case DO_SHOP: { const place_t *p = &places[game.near]; place_car(car, p->x, p->z, p->h); game.mode = G_SHOP; shop_open(p->shop); if (game.target == game.near) game.target = -1; break; }
+    case DO_SHOP: { const place_t *p = &places[game.near = entering]; place_car(car, p->x, p->z, p->h); game.mode = G_SHOP; shop_open(p->shop); if (game.target == game.near) game.target = -1; break; }
     case DO_RACEWAY: game.mode = G_RACEWAY; if (game.target == RACEWAY) game.target = -1; break;
     case DO_HOME: render_world(WORLD_HALL); home_open(); game.mode = G_HOME; if (game.target == HOME) game.target = -1; break;
     case DO_LEAVE_HOME: { const place_t *p = &places[HOME]; render_world(game.area); gather_places(); gather_boss(); place_car(car, p->x, p->z, p->h); set_up(-1); new_rival(car); traffic_init(game_together() ? 1 : TRAFFIC, 50); game.mode = G_FREE; break; }
@@ -448,7 +449,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         const unsigned beside = game.near >= 0 ? netplay_beside(car) : 0;
         if (game.near >= 0 && p.c_right) {
             int e = places[game.near].event;
-            if (e < 0) { sound_play(SND_CHECK); then(game.near == RACEWAY ? DO_RACEWAY : game.near == HOME ? DO_HOME : DO_SHOP); }
+            if (e < 0) { sound_play(SND_CHECK); entering = game.near; then(game.near == RACEWAY ? DO_RACEWAY : game.near == HOME ? DO_HOME : DO_SHOP); }
             else if (!game_may_enter(e)) sound_play(SND_NO);
             else if (beside && e != BOSS) { sound_play(SND_CHECK); netplay_ask(e, beside); }
             else { sound_play(SND_CHECK); race_event = e; then(DO_RACE); }
