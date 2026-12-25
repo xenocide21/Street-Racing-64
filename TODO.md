@@ -35,6 +35,6 @@ Done things move to `CHANGELOG.md`.
 
 - [ ] Bug reports from the itch.io page
 - [x] The itch.io downloads with the newest NetCart Desktop, also for Windows (0.20.0 with NetCart Desktop 0.3.1)
-- [ ] A try on a real Nintendo 64 with a flash cart, by someone who has one
+- [ ] Crash at startup on a real Nintendo 64 (a player's report from itch, PAL console with a SummerCart): find it, fix it, and have it tried
 - [ ] 1.0
 - [ ] Last of all: new footage for the trailer

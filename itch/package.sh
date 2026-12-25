@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the itch.io downloads: the game with NetCart Desktop, for Windows (zip) and Linux (tar.gz), and the ROM and manual alone.
 #   itch/package.sh <NetCart Desktop for Windows, unzipped> <the Linux one, unpacked> <new folder for the results>
-# Both come from a release of N64-NetCart: NetCart-Desktop-<version>-win.zip and -linux-x64.tar.gz. Used for 0.20.1: 0.3.1 (both).
+# Both come from a release of N64-NetCart: NetCart-Desktop-<version>-win.zip and -linux-x64.tar.gz. Used for 0.22.1: 0.3.1 (both).
 set -eu
 WIN="$1"; LIN="$2"; mkdir "$3"; OUT="$(cd "$3" && pwd)"
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(dirname "$here")"
