@@ -253,7 +253,7 @@ static void drive(int who, float dt, const float (*ob)[2], int nob)
     /* wedged against something: back off, then try again; if that brings it back to the same wall, farther each time and with another lock */
     if (c->speed > 14) r->wedged = 0;
     if (r->back > 0) { r->back -= dt; *in = (carinput_t){ .brake = 1, .steer = (int)r->wedged % 3 == 2 ? 0 : (int)r->wedged % 3 ? -in->steer : in->steer }; if (r->back <= 0) r->stuck = 0; }
-    else { r->stuck = c->speed < 1.8f && fast > 4 ? r->stuck + dt : fmaxf(0, r->stuck - dt); if (r->stuck > 1.1f) { r->back = 1.1f + .5f * fminf(r->wedged, 5); r->wedged++; } }
+    else if (c->wreck <= 0) { r->stuck = c->speed < 1.8f && fast > 4 ? r->stuck + dt : fmaxf(0, r->stuck - dt); if (r->stuck > 1.1f) { r->back = 1.1f + .5f * fminf(r->wedged, 5); r->wedged++; } }
     in->manual = !who && drag(); in->up = c->rpm > r->spec->redline * 0.92f && c->shift <= 0;
 }
 
@@ -404,7 +404,7 @@ void race_step(float dt, const float (*ob)[2], int nob)
     if (race_scored(e)) { board_t b[RACERS]; int n = race_board(b); for (int k = 0; k < n; k++) if (b[k].k >= 0) race.r[b[k].k].place = k + 1; }
     if (p->finish && race.state == RACE_ON) race.state = RACE_DONE;
     int k = clampf(p->at / PATH_STEP, 0, race.n - 1);
-    race.wrong_way = race.state == RACE_ON && p->c->speed > 6 && cosf(p->c->h - race.h[k]) < -0.3f && fabsf(p->c->beta) < 1;
+    race.wrong_way = race.state == RACE_ON && p->c->wreck <= 0 && p->c->speed > 6 && cosf(p->c->h - race.h[k]) < -0.3f && fabsf(p->c->beta) < 1;
     for (int k = 1; k < race.nr; k++) {
         racer_t *r = &race.r[k]; if (r->remote) { if (race.state != RACE_GRID) race_remote(k, dt); continue; }
         drive(k, dt, ob, nob);

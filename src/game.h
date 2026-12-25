@@ -25,6 +25,7 @@ typedef struct {
     gmode_t mode;
     int area;                   /* where the player drives about: WORLD_CITY, WORLD_HILLS, WORLD_HIGHWAY or WORLD_AIRPORT */
     int places;                 /* how many there are now */
+    bool bench;                 /* the title's options ask for the benchmark; main.c starts it */
     int page;                   /* of the campaign, see campaign.h; or of the menus, see front.h */
     bool online;                /* with others, over NetCart: always from its lobby */
     bool joined, friendly;      /* the race is with other players; and for nothing but the win */

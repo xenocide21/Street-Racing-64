@@ -65,6 +65,13 @@ function png(file, w, h, rgba) {
     if (every && f % every === 0) shot = "f" + String(f).padStart(5, "0");
     if (shot) { const w = M._or_fb_w(), h = M._or_fb_h(); png(path.join(OUT, shot + ".png"), w, h, M.HEAPU8.subarray(M._or_fb(), M._or_fb() + w * h * 4)); console.log(shot, w + "x" + h, "|", tele()); }
   }
+  if (process.env.TEXTS) {                   // what a build with -DTEXT_CHECK found
+    const base = M._or_ram() >> 2, n = M._or_ram_size() >> 2; let said = false;
+    for (let i = 0; i + 1 < n; i++) if (M.HEAPU32[base + i] === 0x54585453 && M.HEAPU32[base + i + 1] < 12000) {
+      const len = M.HEAPU32[base + i + 1]; let t = ""; for (let k = 0; k < len; k++) t += String.fromCharCode(M.HEAPU32[base + i + 2 + (k >> 2)] >>> (24 - 8 * (k & 3)) & 255);
+      if (!said || len) console.log("texts that meet:\n" + t); said = true;
+    }
+  }
   if (sram) fs.writeFileSync(sram, Buffer.from(M.HEAPU8.slice(M._or_sram(), M._or_sram() + M._or_sram_size())));
   if (process.env.AUDIO) fs.writeFileSync(process.env.AUDIO, Buffer.concat(audio));       // raw 16-bit stereo
   if (process.env.DUMP) fs.writeFileSync(process.env.DUMP, Buffer.from(M.HEAPU32.buffer, M._or_ram(), M._or_ram_size()));

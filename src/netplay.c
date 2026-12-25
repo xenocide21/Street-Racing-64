@@ -10,7 +10,7 @@
 #include "tune.h"
 
 #define GAME_ID  0x53523634u    /* "SR64" */
-#define GAME_VER 8              /* raise it with any change to the packets, the races or how vehicles drive */
+#define GAME_VER 9              /* raise it with any change to the packets, the races or how vehicles drive */
 #define RATE     (1 / 15.0f)
 #define SILENCE  2.0f           /* seconds without a word in a race until others drive that player's car on. It is given back when they are heard again */
 #define PATIENCE 12.0f          /* seconds the start waits for a console that does not answer */
@@ -28,7 +28,7 @@ typedef struct { uint8_t id, flags, gear, veh; int8_t steer, pitch, roll, slip; 
 typedef struct { uint8_t kind, lead, round, n, where, pad; uint16_t seq; float clock; pk_car_t car[RACERS]; } pk_cars_t;      /* round 0: in no race with others. The player's own car comes first */
 typedef struct { uint8_t kind, n, pad[2]; float signals; pk_traffic_t car[MAX_TRAFFIC]; } pk_flow_t;                         /* from the console that runs the traffic */
 typedef struct { uint8_t kind, n, which[4], pad[2]; pk_traffic_t car[4]; } pk_hit_t;                                         /* to it, when somebody else hits one */
-enum { CF_BRAKE = 1, CF_NITRO = 2, CF_AIR = 4, CF_PARKED = 8, CF_STYLE = 16 };      /* style: of a bot's looks, 1 to 3; 0 is the player's own vehicle */
+enum { CF_BRAKE = 1, CF_NITRO = 2, CF_AIR = 4, CF_PARKED = 8, CF_STYLE = 16, CF_WRECK = 64 };      /* in a heavy crash, steer is how far it has rolled over; style: of a bot's looks, 1 to 3; 0 is the player's own vehicle */
 
 typedef struct { float x, z, h; bool set; } ghost_t;      /* where a car should be; it is drawn on its way there */
 static int doing, event, lead, round_, starts, list[RACERS]; static bool in_race, has_clock; static float since, waited;
@@ -75,6 +75,7 @@ static void move(car_t *c, ghost_t *g, float dt)
     c->vx = vx; c->vz = vz; g->x += vx * dt; g->z += vz * dt; g->h = wrap(g->h + a);
     c->x = g->x + ex; c->z = g->z + ez; c->h = wrap(g->h + eh); c->speed = sqrtf(vx * vx + vz * vz);
     const ground_t on = city_surface(c->x, c->y, c->z); float tp, tr; car_tilt(&on, c->h, &tp, &tr); const float ease = fminf(1, 14 * dt);
+    if (c->wreck > 0) { c->flip = wrap(c->flip + c->flips * dt); c->wreck = fmaxf(0, c->wreck - dt); if (c->wreck <= 0) c->flip = 0; }
     if (c->air > 0) { c->vy -= 9.81f * dt; c->y += c->vy * dt; if (c->y < on.y) { c->y = on.y; c->air = 0; } else c->air += dt; }
     else c->y += (on.y - c->y) * fminf(1, 20 * dt);
     c->tpitch += (tp - c->tpitch) * ease; c->troll += (tr - c->troll) * ease;
@@ -87,14 +88,15 @@ static void remote(int k, float dt) { move(race.r[k].c, &ghost[k], dt); }
 static bool sound(const pk_car_t *p) { return isfinite(p->x + p->z + p->h + p->vx + p->vz + p->r + p->y + p->vy + p->at + p->finish + p->score); }
 static void news(car_t *c, ghost_t *g, const pk_car_t *p, float late)
 {
-    const float a = p->r * late;
+    const float a = p->r * late; const bool wreck = p->flags & CF_WRECK, was = c->wreck > 0;
+    if (wreck) { const float to = p->steer * (3.14159265f / 127); if (!was) c->flip = to; c->flips = wrap(to - c->flip) * 15; c->wreck = .4f; } else c->wreck = c->flip = 0;
     c->r = CLAMP(p->r, -9, 9); c->vx = p->vx * cosf(a) + p->vz * sinf(a); c->vz = p->vz * cosf(a) - p->vx * sinf(a);
     g->x = p->x + (p->vx + c->vx) * .5f * late; g->z = p->z + (p->vz + c->vz) * .5f * late; g->h = wrap(p->h + a); g->set = true;
     if (p->flags & CF_AIR) { c->y = p->y + p->vy * late - 4.9f * late * late; c->vy = p->vy - 9.81f * late; c->air = fmaxf(c->air, .05f); } else c->air = 0;
     const float dx = c->x - g->x, dz = c->z - g->z;
     if (dx * dx + dz * dz > 14 * 14) { c->x = g->x; c->z = g->z; c->h = g->h; c->y = p->y; }       /* too far out to glide there */
     else if (fabsf(c->y - p->y) > 3) c->y = p->y;       /* on the road above or below */
-    c->rpm = p->rpm; c->gear = p->gear; c->steer = p->steer * .01f; c->pitch = p->pitch * .002f; c->roll = p->roll * .002f; c->slip = p->slip * .01f; c->nitro_on = p->flags & CF_NITRO;
+    c->rpm = p->rpm; c->gear = p->gear; c->steer = wreck ? 0 : p->steer * .01f; c->pitch = p->pitch * .002f; c->roll = p->roll * .002f; c->slip = p->slip * .01f; c->nitro_on = p->flags & CF_NITRO;
 }
 
 static void car_news(const pk_car_t *p, float clock)
@@ -230,8 +232,8 @@ void netplay_receive(float dt)
 static pk_car_t car_of(const car_t *c, const carinput_t *in, int id, int veh, int style, int seed)
 {
     #define B(v, s) (int8_t)CLAMP((v) * (s), -127, 127)
-    return (pk_car_t){ .id = id, .flags = (in->brake > 0 || in->handbrake) * CF_BRAKE | c->nitro_on * CF_NITRO | (c->air > 0) * CF_AIR | style * CF_STYLE, .gear = c->gear, .veh = veh, .seed = seed,
-        .steer = B(c->steer, 100), .pitch = B(c->pitch, 500), .roll = B(c->roll, 500), .slip = B(c->slip, 100), .rpm = c->rpm, .x = c->x, .y = c->y, .z = c->z, .h = c->h, .vx = c->vx, .vy = c->vy, .vz = c->vz, .r = c->r };
+    return (pk_car_t){ .id = id, .flags = (in->brake > 0 || in->handbrake) * CF_BRAKE | c->nitro_on * CF_NITRO | (c->air > 0) * CF_AIR | (c->wreck > 0) * CF_WRECK | style * CF_STYLE, .gear = c->gear, .veh = veh, .seed = seed,
+        .steer = c->wreck > 0 ? B(wrap(c->flip), 127 / 3.14159265f) : B(c->steer, 100), .pitch = B(c->pitch, 500), .roll = B(c->roll, 500), .slip = B(c->slip, 100), .rpm = c->rpm, .x = c->x, .y = c->y, .z = c->z, .h = c->h, .vx = c->vx, .vy = c->vy, .vz = c->vz, .r = c->r };
 }
 
 void netplay_send(float dt, const car_t *car, const carinput_t *in, float weather)
@@ -339,6 +341,7 @@ int netplay_cars(drawcar_t *o, float x, float z)
     int n = 0; if (netplay.on) for (int s = 0; s < NET_MAX_NODES; s++) if (seen(s)) for (int k = 0; k < RACERS; k++) {
         const visitor_t *v = &visitor[s][k]; const car_t *c = &v->c; if (!v->on || hypotf(c->x - x, c->z - z) > 235) continue;
         o[n++] = (drawcar_t){ .veh = v->veh, .look = &v->look, .x = c->x, .y = c->y, .z = c->z, .h = c->h, .pitch = c->pitch, .roll = c->roll, .tpitch = c->tpitch, .troll = c->troll, .steer = c->steer, .spin_f = c->spin_f, .spin_r = c->spin_r, .brake = v->brake, .nitro = c->nitro_on, .beam = .45f };
+        car_flipped(c, &o[n - 1].x, &o[n - 1].y, &o[n - 1].z, &o[n - 1].troll);
     }
     return n;
 }

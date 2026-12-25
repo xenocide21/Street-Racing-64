@@ -8,7 +8,13 @@ Done things move to `CHANGELOG.md`.
 - [x] Cars one could see through: undersides, tires, body kits (0.19.2)
 - [x] The same check for the city, the hillside, the highway, the airport and the raceway (0.20.0)
 - [x] Fenders that let the front tires through (0.20.0)
+- [x] Level lots for the shops, holes at the bridge and in the corners by the bay, texts that ran together (0.21.0)
 - [ ] Go through every body kit, wing and decal on every vehicle by eye: shape, and how it sits
+
+## Drift maps (next)
+
+- [ ] Places built for drifting instead of long city streets: a parking garage with ramps, a drift arena with grandstands, and more
+- [ ] Several routes through each of them, so that no two drift matches play the same
 
 ## Solid as a rock
 
@@ -30,3 +36,4 @@ Done things move to `CHANGELOG.md`.
 - [x] The itch.io downloads with the newest NetCart Desktop, also for Windows (0.20.0 with NetCart Desktop 0.3.1)
 - [ ] A try on a real Nintendo 64 with a flash cart, by someone who has one
 - [ ] 1.0
+- [ ] Last of all: new footage for the trailer

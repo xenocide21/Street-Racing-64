@@ -72,6 +72,33 @@ void car_knock(car_t *c) { if (c->drift_score > 0) c->lost = true; c->drift_scor
 
 body_t car_body(const car_t *c, const carspec_t *s) { return s->half > 0 ? (body_t){ c->x, c->z, c->h, s->half, s->nose, s->tail } : (body_t){ c->x, c->z, c->h, CAR_HALF, CAR_LONG, CAR_LONG }; }
 
+void car_wreck(car_t *c, float dv, float turn)
+{
+    if (c->wreck > 0 || c->calm > 0) return;
+    const float side = turn < 0 ? -1 : 1; car_knock(c);
+    c->wreck = c->wreck_len = clampf(1.5f + dv * 0.016f, 1.9f, 2.6f); c->from = c->h; c->turn = turn; c->flip = 0;
+    c->flips = dv > 52 ? side * 4 * PI : dv > 34 ? side * 2 * PI : 0;       /* the hardest ones roll it over, once or twice */
+    c->vy = fmaxf(c->vy, 2) + fminf(4.5f, dv * 0.07f); c->nitro_on = false; c->boost = c->shift = 0;
+}
+/* one that hits another car goes round once and ends up facing the way it came; so whoever drives it can go on */
+void car_wreck_by_car(car_t *c, float dv) { car_wreck(c, dv, c->r < 0 ? -2 * PI : 2 * PI); }
+
+/* one that hits a wall ends up facing along it, the way it was going, and a little away */
+static void wreck_by_wall(car_t *c, float dv, float nx, float nz, float along)
+{
+    if (fabsf(along) < 2) along = nx * cosf(c->h) - nz * sinf(c->h);
+    const float s = along < 0 ? -1 : 1; float turn = atan2f(-nz * s + nx * 0.25f, nx * s + nz * 0.25f) - c->h;
+    while (turn > PI) turn -= 2 * PI; while (turn < -PI) turn += 2 * PI;
+    car_wreck(c, dv, dv > 40 ? turn + (turn < 0 ? -2 * PI : 2 * PI) : turn);
+}
+
+void car_flipped(const car_t *c, float *x, float *y, float *z, float *roll)
+{
+    if (c->flip == 0) return;
+    const float H = 0.62f, s = sinf(c->flip), k = cosf(c->flip);            /* about its middle, which rises so that no corner goes into the ground */
+    *x += cosf(c->h) * s * H; *z -= sinf(c->h) * s * H; *y += 0.95f * fabsf(s) + H * fabsf(k) - H * k; *roll += c->flip;
+}
+
 /* against walls, discs as wide as the body stand in for it: at the nose, at the tail, and for the long ones in the middle too */
 static void collide(car_t *c, const carspec_t *s, car_collide_fn hit)
 {
@@ -84,6 +111,7 @@ static void collide(car_t *c, const carspec_t *s, car_collide_fn hit)
         float rx = px - c->x - nx * w, rz = pz - c->z - nz * w;
         float vx = c->vx + c->r * rz, vz = c->vz - c->r * rx, vn = vx * nx + vz * nz;
         if (vn >= 0) continue;
+        const float fast = sqrtf(c->vx * c->vx + c->vz * c->vz), along = c->vz * nx - c->vx * nz;
         /* bounce a little, scrape along the wall, and let the nose be turned along it */
         float cr = rz * nx - rx * nz, im = 1.0f / s->mass, ii = 1.0f / (s->mass * 1.9f);
         float j = -1.22f * vn / (im + cr * cr * ii), tx = -nz, tz = nx, vt = vx * tx + vz * tz;
@@ -92,18 +120,43 @@ static void collide(car_t *c, const carspec_t *s, car_collide_fn hit)
         c->r *= 0.80f;
         if (-vn > 0.6f) car_knock(c);
         if (-vn > c->hit) { c->hit = -vn; c->hx = px - nx * w; c->hz = pz - nz * w; }
+        if (-vn > WRECK_WALL && -vn > WRECK_ANGLE * fast) wreck_by_wall(c, -1.22f * vn, nx, nz, along);
     }
+}
+
+/* thrown about: it spins, rolls over and bounces, slides to a stop, and is on its wheels again at the end */
+static void wreck_step(car_t *c, const carspec_t *s, const ground_t *ground, car_collide_fn hit, float dt)
+{
+    c->wreck -= dt; const float p = clampf(1 - c->wreck / c->wreck_len, 0, 1), q = fminf(1, p / 0.85f), left = 1 - p;
+    c->h = c->from + c->turn * (1 - left * left); if (c->h > PI) c->h -= 2 * PI * ceilf((c->h - PI) / (2 * PI)); else if (c->h < -PI) c->h += 2 * PI * ceilf((-PI - c->h) / (2 * PI));
+    c->flip = c->flips != 0 ? c->flips * (1 - (1 - q) * (1 - q)) : 0.55f * sinf(p * 15) * left * left * (c->turn < 0 ? -1 : 1);
+    if (c->flips != 0 && q >= 1) c->flip = 0;
+    const bool down = c->y <= ground->y + 0.02f; const float slow = expf(-(down ? 1.5f : 0.5f) * dt);
+    c->vx *= slow; c->vz *= slow; c->speed = sqrtf(c->vx * c->vx + c->vz * c->vz); if (down && c->speed > 0.1f) { const float k = fmaxf(0, 1 - 5 * dt / c->speed); c->vx *= k; c->vz *= k; }
+    c->x += c->vx * dt; c->z += c->vz * dt;
+    const float up = c->vx * ground->gx + c->vz * ground->gz; c->vy -= G * dt; c->y += c->vy * dt;
+    if (c->y < ground->y) { const float v = up - c->vy; c->y = ground->y; if (v > 1.5f) { c->land = fmaxf(c->land, v); c->vy = up + v * 0.4f; } else c->vy = up; }
+    c->air = c->y > ground->y + 0.05f ? c->air + dt : 0; c->load = c->air > 0 ? 0 : 1;
+    c->pitch = 0.13f * sinf(p * 19) * left; c->roll = c->vpitch = c->vroll = 0; c->steer = 0.4f * sinf(p * 9) * left; c->beta = c->drift = 0; c->slip = down ? clampf(c->speed * 0.08f, 0, 1) : 0; c->gear = 1;
+    c->rpm += (900 - c->rpm) * fminf(1, 3 * dt); c->spin_f = fmodf(c->spin_f + c->speed * dt / WHEEL_R, 2 * PI); c->spin_r = c->spin_f;
+    float gp, gr; car_tilt(ground, c->h, &gp, &gr); c->tpitch += (gp - c->tpitch) * fminf(1, 8 * dt); c->troll += (gr - c->troll) * fminf(1, 8 * dt);
+    c->drift_end += dt; c->call_t += dt; c->hit = fmaxf(0, c->hit - 40 * dt); c->r = 0;
+    if (hit) collide(c, s, hit);
+    c->r = 0;
+    if (c->wreck <= 0) { c->wreck = c->flip = c->slip = 0; c->calm = 1.5f; const float sh = sinf(c->h), ch = cosf(c->h), u = fmaxf(0, c->vx * sh + c->vz * ch); c->vx = u * sh; c->vz = u * ch; }
 }
 
 void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, const ground_t *ground, car_collide_fn hit, float dt)
 {
+    static const ground_t FLAT; if (!ground) ground = &FLAT;
+    if (c->wreck > 0) { wreck_step(c, s, ground, hit, dt); return; }
+    c->calm = fmaxf(0, c->calm - dt);
     float sh = sinf(c->h), ch = cosf(c->h);
     float u = c->vx * sh + c->vz * ch;              /* forward */
     float v = c->vx * ch - c->vz * sh;              /* to the left */
     float au = fabsf(u);
     c->speed = sqrtf(u * u + v * v);
     c->beta = c->speed > 3.0f ? atan2f(v, au) : 0.0f;
-    static const ground_t FLAT; if (!ground) ground = &FLAT;
     /* no weight on the tyres, no grip. Low and stiff is quick on a smooth road and skips over bumps and crests */
     float bump = clampf((fabsf(c->y - ground->y) - 0.006f) * 14, 0, 1);
     float mu = s->mu * grip * fmaxf(c->load, 0.02f) * (1 + 0.020f * s->low + 0.012f * s->firm - bump * (0.10f * s->low + 0.08f * s->firm));
@@ -280,6 +333,7 @@ float car_bump(car_t *a, const carspec_t *sa, car_t *b, const carspec_t *sb)
     const float ax = px - a->x, az = pz - a->z, bx = px - b->x, bz = pz - b->z;
     const float vn = (a->vx + a->r * az - b->vx - b->r * bz) * nx + (a->vz - a->r * ax - b->vz + b->r * bx) * nz;
     if (vn >= 0) return 0;
+    const float fast = hypotf(a->vx - b->vx, a->vz - b->vz);
     const float j = -1.25f * vn / (1 / sa->mass + 1 / sb->mass);
     /* a soft touch only shoves; it takes a real hit to turn a car round */
     const float turn = clampf(-vn * 0.12f, 0.15f, 0.8f), ra = a->r, rb = b->r;
@@ -288,5 +342,6 @@ float car_bump(car_t *a, const carspec_t *sa, car_t *b, const carspec_t *sb)
     if (-vn > 0.6f) { car_knock(a); car_knock(b); }
     if (-vn > a->hit) { a->hit = -vn; a->hx = px; a->hz = pz; }
     if (-vn > b->hit) { b->hit = -vn; b->hx = px; b->hz = pz; }
+    if (-vn > WRECK_ANGLE * fast) { if (j / sa->mass > WRECK_CAR) car_wreck_by_car(a, j / sa->mass); if (j / sb->mass > WRECK_CAR) car_wreck_by_car(b, j / sb->mass); }
     return -vn;
 }

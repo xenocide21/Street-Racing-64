@@ -29,7 +29,7 @@ static volatile struct { uint32_t magic[2], n; float v[24]; } tele __attribute__
 static car_t car;
 static int view;
 static float cam_h, cam_x, cam_z, fov, shake;
-/* for tests: make DEFS="-DSPOT=3,196,3.14" starts at that x, z and heading;
+/* for tests: make DEFS="-DSPOT=3,196,3.14" starts at that x, z and heading, a fourth number is the height to look down from (bridges);
    make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT" starts at the first place on the map with that much
    money, and has the computer drive the player's car in races */
 static void start(void)
@@ -45,7 +45,10 @@ static void start(void)
 #endif
     place_car(&car, 3.2f, 196, 3.14159f);
 #ifdef SPOT
-    place_car(&car, SPOT);
+    { static const float at[4] = { SPOT }; place_car_at(&car, at[0], at[3] ? at[3] : ON_GROUND, at[1], at[2]); }
+#ifdef SPEED             /* and at so many m/s */
+    car.vx = sinf(car.h) * SPEED; car.vz = cosf(car.h) * SPEED;
+#endif
 #endif
 #ifdef START_AT
     place_car(&car, places[START_AT].x, places[START_AT].z, places[START_AT].h);
@@ -117,6 +120,42 @@ static camera_t chase(bool back, float dt)
     high += (car.y - high) * fminf(1, (v == 2 ? 40 : 16) * dt);
     float y = fmaxf(high + V[v].up + (tall ? .5f : 0) + lift - slope * d * .8f, city_surface(cam_x, car.y, cam_z).y + .9f);
     return (camera_t){ cam_x + jx, y + jy, cam_z, car.x + s * ahead + jx, high + V[v].look + slope * ahead * .9f + jy * 2, car.z + c * ahead, fov, view == 2 ? 0 : car.roll * -.25f };
+}
+
+/* A heavy crash is seen from outside: from a free spot beside the car, which slides along with it and goes slowly round it.
+   It starts in slow motion, except where others share the road. */
+static float crash_t;
+
+/* photo mode: the camera leaves the car and flies about near it */
+static struct { bool on; float t, x, y, z, h, tilt; int zoom; } photo;
+static void photo_step(joypad_inputs_t j, joypad_buttons_t p, float dt)
+{
+    photo.t += dt; if (p.a) { photo.zoom = (photo.zoom + 1) % 3; sound_play(SND_MOVE); }
+    photo.h -= stick(j.stick_x) * 1.6f * dt; photo.tilt = CLAMP(photo.tilt + stick(j.stick_y) * 1.2f * dt, -1.1f, .8f);
+    const float s = sinf(photo.h), c = cosf(photo.h), go = 5 * dt * (j.btn.c_up - j.btn.c_down), side = 5 * dt * (j.btn.c_left - j.btn.c_right); float nx, nz, d;
+    photo.x += s * go + c * side; photo.z += c * go - s * side; photo.y += 3 * dt * (j.btn.r - j.btn.z);
+    for (int k = 0; k < 2; k++) if (city_collide(photo.x, photo.y, photo.z, .5f, &nx, &nz, &d)) { photo.x += nx * d; photo.z += nz * d; }
+    const float dx = photo.x - car.x, dz = photo.z - car.z, far = sqrtf(dx * dx + dz * dz); if (far > 22) { photo.x = car.x + dx * 22 / far; photo.z = car.z + dz * 22 / far; }
+    photo.y = CLAMP(photo.y, city_surface(photo.x, photo.y, photo.z).y + .3f, car.y + 8);
+}
+static camera_t photo_camera(void) { static const float FOV[] = { 1.05f, .7f, .42f }; const float c = cosf(photo.tilt); return (camera_t){ photo.x, photo.y, photo.z, photo.x + sinf(photo.h) * c, photo.y + sinf(photo.tilt), photo.z + cosf(photo.h) * c, FOV[photo.zoom], 0 }; }
+static float crash_slow(void) { return crash_t < 1.3f ? .2f : fminf(1, .2f + (crash_t - 1.3f) * 1.4f); }
+static bool crash_camera(float dt, camera_t *cam)
+{
+    static bool on; static float at, far; if (car.wreck <= 0) { if (on) { cam_h = car.h; fov = 1.05f; } on = false; return false; }
+    if (!on) {
+        static const float TRY[] = { 2.3f, -2.3f, 1.5f, -1.5f, .8f, -.8f, 3.1f, 0 }; const float way = car.speed > 3 ? atan2f(car.vx, car.vz) : car.h; float best = -1; on = true;
+        for (int k = 0; k < 8; k++) {
+            const float a = way + TRY[k], s = sinf(a), c = cosf(a); float nx, nz, d, free = 0;
+            for (float r = 2.5f; r <= 7.0f && !city_collide(car.x + s * r, car.y, car.z + c * r, .6f, &nx, &nz, &d); r += .75f) free = r;
+            if (free > best + .5f) { best = free; at = a; }
+        }
+        far = fmaxf(3, best);
+    }
+    at += .30f * dt; float x = car.x + sinf(at) * far, z = car.z + cosf(at) * far, nx, nz, d; if (city_collide(x, car.y, z, .6f, &nx, &nz, &d)) { x += nx * d; z += nz * d; }
+    const float q = fminf(1, car.hit * .05f) * .12f, jx = ((rand() & 255) / 128.0f - 1) * q, jy = ((rand() & 255) / 128.0f - 1) * q;
+    const float y = fmaxf(car.y + 1.25f + .25f * crash_t, city_surface(x, car.y, z).y + .7f);
+    *cam = (camera_t){ x + jx, y + jy, z, car.x + jx, car.y + .75f + jy, car.z, .92f, .05f * sinf(at) }; return true;
 }
 
 /* with others about there can be more cars than the renderer takes: leaves out those too far off to be drawn */
@@ -197,32 +236,36 @@ int main(void)
             if (front_skipped() || sound_music_over()) sound_music(MUSIC_TITLE);         /* the film's own music rings out first */
             if (game.page == FRONT_TITLE && front_idle() > 30 && game.fade <= 0) { cine_start(CINE_DEMO); continue; }
         } else sound_music(MUSIC_NONE);
-        if (bench_done() || bench_scene() >= 0) { if (p.start || p.b) { bench_stop(); race_quit(); game.mode = G_FREE; start(); } p = (joypad_buttons_t){ 0 }; j = (joypad_inputs_t){ 0 }; }
+        static bool from_title; if (game.bench) { game.bench = false; from_title = true; view = 0; game.mode = G_FREE; game_go(WORLD_CITY); bench_start(); }
+        if (bench_done() || bench_scene() >= 0) { if (p.start || p.b) { bench_stop(); race_quit(); game.mode = G_FREE; if (from_title) game_title(); else start(); } p = (joypad_buttons_t){ 0 }; j = (joypad_inputs_t){ 0 }; }
         bool menu = game.mode != G_FREE && game.mode != G_RACE, still = hi.paused;
         if (p.start && !menu && !hi.paused) { hi.paused = still = true; pause_open(); p = (joypad_buttons_t){ 0 }; sound_play(SND_MOVE); }
         const bool racing_now = game.mode == G_RACE;
         if (game.online && netplay.on && hi.paused) still = false;     /* the others drive on */
         if (hi.paused && game_cut_off()) hi.paused = still = false;
-        if (hi.paused) {
+        if (!hi.paused) photo.on = false;
+        if (photo.on) { photo_step(j, p, dt); if (p.b || p.start) { photo.on = hi.paused = false; sound_play(SND_MOVE); } p = (joypad_buttons_t){ 0 }; }
+        else if (hi.paused) {
             static int wx, wy; int nx = j.stick_x > 45 ? 1 : j.stick_x < -45 ? -1 : 0, ny = j.stick_y < -45 ? 1 : j.stick_y > 45 ? -1 : 0, dx = nx != wx ? nx : 0, dy = ny != wy ? ny : 0; wx = nx; wy = ny;
             if (p.d_down || p.d_up) dy = p.d_down ? 1 : -1; if (p.d_left || p.d_right) dx = p.d_right ? 1 : -1; if (dy) dx = 0;
-            pause_does_t what = pause_step(p, dx, dy, racing_now); if (what != PAUSE_STAY) hi.paused = false;
+            pause_does_t what = pause_step(p, dx, dy, racing_now); if (what != PAUSE_STAY && what != PAUSE_PHOTO) hi.paused = false;
             switch (what) {
             case PAUSE_ROUTE: { float x, z, h; race_point(race.r[0].at, &x, &z, &h); place_car(&car, x, z, h); cam_h = h; break; }
+            case PAUSE_PHOTO: photo = (typeof(photo)){ .on = true, .x = cam_x, .y = car.y + 1.6f, .z = cam_z, .h = atan2f(car.x - cam_x, car.z - cam_z), .tilt = -.12f }; break;
             case PAUSE_LEAVE: game_leave_race(); break;
             case PAUSE_START: if (game.area != WORLD_CITY) { game_arrive(&car); cam_h = car.h; } else start(); break;
-            case PAUSE_BENCH: if (game.online) break; view = 0; game_go(WORLD_CITY); bench_start(); break;
+            case PAUSE_BENCH: if (game.online) break; from_title = false; view = 0; game_go(WORLD_CITY); bench_start(); break;
             case PAUSE_TITLE: game_title(); break;
             default: break;
             }
             p = (joypad_buttons_t){ 0 };
         } else if (bench_scene() < 0) {
-            gmode_t was = game.mode; const int there = world_now; still = game_step(&car, p, j.btn.r, j.stick_x, j.stick_y, dt);
+            gmode_t was = game.mode; const int there = world_now; if (car.wreck > 0) p.a = 0; still = game_step(&car, p, j.btn.r, j.stick_x, j.stick_y, dt);
             if (was == G_FRONT && game.mode != G_FRONT) { cam_h = car.h; hi.note = "START: PAUSE AND CONTROLS"; hi.note_t = 6; }
             if (was != game.mode && (game.mode == G_RACE || game.mode == G_SHOP || was == G_SHOP || was == G_HOME)) cam_h = car.h;
             if ((was == G_RESULTS && game.mode == G_RACE) || there != world_now) cam_h = car.h;
         }
-        if (p.l) hi.perf = !hi.perf;
+        if (p.l && !photo.on) hi.perf = !hi.perf;
         if (!menu && p.c_up) view = (view + 1) % 3;
         if (!menu && !hi.paused && p.d_up && me.ride[me.cur].stereo) { me.radio ^= 1; hi.note = me.radio ? "STEREO ON" : "STEREO OFF"; hi.note_t = 1.4f; }
         const carspec_t *spec = bench_scene() >= 0 ? &CAR_TUNES[TUNE_STOCK] : &game.spec;
@@ -236,6 +279,7 @@ int main(void)
         const bool racing = race.state != RACE_OFF, grid = race.state == RACE_GRID, drag = racing && EVENTS[race.event].type == RT_DRAG;
         if (drag) { in.manual = true; in.handbrake = false; in.up = p.z; }
 
+        const float real = dt; static bool wrecked; if (car.wreck > 0) { crash_t = wrecked ? crash_t + real : 0; if (!still && !game.online && bench_scene() < 0) dt *= crash_slow(); } wrecked = car.wreck > 0;
         if (!still) {
             time += dt; hi.note_t -= dt;
             if (bench_scene() >= 0 && !bench_race()) { if (bench_step(&car, &in, dt)) { cam_h = car.h; traffic_init(TRAFFIC, 22); } acc = 0; }
@@ -284,13 +328,14 @@ int main(void)
         sound_radio(me.radio && !hi.paused && game.mode != G_SHOP && game.mode != G_HOME ? .09f + .055f * me.ride[me.cur].stereo : (game.mode == G_SHOP || game.mode == G_HOME) && !pull && !rev ? .16f : 0);
         mixer_try_play();
 
-        const float time_now = get_ticks_us() * 1e-6f; camera_t cam; if (!game_camera(&car, time_now, &cam)) cam = chase(j.btn.c_down && !menu, dt);
+        const float time_now = get_ticks_us() * 1e-6f; camera_t cam; if (photo.on) cam = photo_camera(); else if (!game_camera(&car, time_now, &cam) && !crash_camera(hi.paused ? 0 : real, &cam)) cam = chase(j.btn.c_down && !menu, dt);
         int n = 0;
         static look_t mine, theirs[RACERS]; static int styled = -1; int veh = me.cur; ride_t ride = me.ride[me.cur];
         if (game.mode == G_SHOP) shop_preview(&veh, &ride);
         look_of(&mine, &ride);
         cars[n++] = (drawcar_t){ .veh = veh, .look = &mine, .x = car.x, .y = car.y, .z = car.z, .h = car.h, .pitch = car.pitch, .roll = car.roll, .tpitch = car.tpitch, .troll = car.troll, .steer = car.steer, .spin_f = car.spin_f, .spin_r = car.spin_r,
                                  .brake = in.brake || in.handbrake, .nitro = car.nitro_on, .player = true, .beam = .62f };
+        car_flipped(&car, &cars[0].x, &cars[0].y, &cars[0].z, &cars[0].troll);
         if (tested) dyno_pose(&cars[0], time_now);
         if (!racing) styled = -1;
         else {
@@ -299,6 +344,7 @@ int main(void)
                 const car_t *c = race.r[k].c; const carinput_t *q = &race.r[k].in;
                 cars[n++] = (drawcar_t){ .veh = race.r[k].veh, .look = &theirs[k], .x = c->x, .y = c->y, .z = c->z, .h = c->h, .pitch = c->pitch, .roll = c->roll, .tpitch = c->tpitch, .troll = c->troll, .steer = c->steer, .spin_f = c->spin_f, .spin_r = c->spin_r,
                                          .brake = q->brake > 0 || q->handbrake, .nitro = c->nitro_on, .beam = .45f };
+                car_flipped(c, &cars[n - 1].x, &cars[n - 1].y, &cars[n - 1].z, &cars[n - 1].troll);
             }
         }
         if (game.mode == G_HOME) n = home_cars(cars);
@@ -310,7 +356,7 @@ int main(void)
         }
         render_scene(&cam, cars, n, time, blur);
         if (racing && race.lost) car.lost = true;
-        hud_frame(); front_frame(); hud_draw(&car, spec, &hi); car.lost = false;
+        hud_frame(); front_frame(); if (photo.on) hud_photo(photo.t); else hud_draw(&car, spec, &hi); car.lost = false;
         if (bench_scene() >= 0) game.fade = 0;
         ui_fade();
         if (game.online) race.r[0].in = in;

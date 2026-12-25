@@ -491,7 +491,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         const drawcar_t *d = &cars[k];
         float dx = d->x - cx, dz = d->z - cz; dist[k] = sqrtf(dx * dx + dz * dz);
         T3DVec3 c = { { (d->x - sx) * UNITS, (mirror ? 2 * under[k].y - d->y - 0.7f : d->y + 0.7f) * UNITS, (d->z - sz) * UNITS } };
-        on[k] = dist[k] < (!mirror ? 230 : d->player || d->keep ? 60 : 63 * detail - 25) && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 3.0f * UNITS);
+        on[k] = !(mirror && d->rig) && dist[k] < (!mirror ? 230 : d->player || d->keep ? 60 : 63 * detail - 25) && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 3.0f * UNITS);
         if (!d->player && !d->keep && !mirror && dist[k] < 2.7f && fabsf(d->y + .8f - eye_y) < 1.7f) on[k] = false;       /* the camera is inside it */
         if (!on[k]) continue;
         const bool close = d->player || d->keep; const look_t *worn = d->look;

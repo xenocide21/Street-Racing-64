@@ -23,6 +23,25 @@ void hud_init(void)
     tach = sprite_load("rom:/gfx/tach.sprite"); dial = sprite_load("rom:/gfx/boost.sprite");
 }
 
+#ifdef TEXT_CHECK       /* for tests: says once which lines of a picture run into each other or off the screen */
+static struct { float x0, y0, x1, y1; char s[61]; } lines[64]; static int nline;
+static struct { uint32_t magic, n; char s[12000]; } texts __attribute__((aligned(16))) = { 0x54585453, 0 };       /* tools/run.js prints it at the end */
+static void text_check(const rdpq_paragraph_t *p, int font, float x, float y, const char *s)
+{
+    static uint32_t told[256]; static int ntold; if (nline == 64) return;
+    const float x0 = x + p->bbox.x0, x1 = x + p->bbox.x1, y0 = y - (font == F_BIG ? 15 : font == F_HEAD ? 10 : 6), y1 = y + 1;
+    for (int k = -1; k < nline; k++) {
+        const char *o = k < 0 ? "THE EDGE" : lines[k].s;
+        if (k < 0 ? x0 >= 8 && x1 <= 312 && y0 >= 6 && y1 <= 234 : x0 + 1 >= lines[k].x1 || x1 - 1 <= lines[k].x0 || y0 >= lines[k].y1 || y1 <= lines[k].y0) continue;
+        uint32_t h = 5381; for (const char *c = s; *c; c++) h = h * 33 + (*c >= '0' && *c <= '9' ? '0' : *c); for (const char *c = o; *c; c++) h = h * 33 + (*c >= '0' && *c <= '9' ? '0' : *c);
+        int t = 0; while (t < ntold && told[t] != h) t++;
+        if (t < ntold || ntold == 256) continue;
+        told[ntold++] = h; if (texts.n < sizeof texts.s - 250) { texts.n += sprintf(texts.s + texts.n, "mode %d page %d: \"%s\" (%.0f,%.0f-%.0f,%.0f) meets \"%s\"\n", game.mode, game.page, s, x0, y0, x1, y1, o); data_cache_hit_writeback(&texts, sizeof texts); }
+    }
+    lines[nline].x0 = x0; lines[nline].y0 = y0; lines[nline].x1 = x1; lines[nline].y1 = y1; strcpy(lines[nline].s, s); nline++;
+}
+#endif
+
 /* Display lists that are no longer drawn are freed a few frames later, when nothing can still be reading them. (rdpq_call_deferred
    counts one signal from the RSP per call; two in a row can count as one in the emulator, and then nothing is ever freed.) */
 #define KEEP_FRAMES 6
@@ -30,6 +49,9 @@ static struct { rspq_block_t *b[64]; int n; } bin[KEEP_FRAMES]; static int bin_n
 static void drop(rspq_block_t *b) { typeof(bin[0]) *q = &bin[bin_now]; assertf(q->n < 64, "too many texts dropped in a frame"); q->b[q->n++] = b; }
 void hud_frame(void)
 {
+#ifdef TEXT_CHECK
+    nline = 0;
+#endif
     bin_now = (bin_now + 1) % KEEP_FRAMES; typeof(bin[0]) *q = &bin[bin_now];
     while (q->n) rspq_block_free(q->b[--q->n]);
 }
@@ -54,6 +76,9 @@ void hud_text(int font, int style, int align, float x, float y, const char *s)
         kept[k].p = rdpq_paragraph_build(&(rdpq_textparms_t){ .style_id = style, .align = align, .width = align == ALIGN_LEFT ? 290 : 300 }, font, kept[k].s, &n);
     }
     kept[k].used = now; kept[k].x = x; kept[k].y = y;
+#ifdef TEXT_CHECK
+    text_check(kept[k].p, font, x, y, kept[k].s);
+#endif
     if (!again && kept[k].b) { drop(kept[k].b); kept[k].b = NULL; }
     if (again && !kept[k].b) { render_aside(true); rspq_block_begin(); rdpq_paragraph_render(kept[k].p, x, y); kept[k].b = rspq_block_end(); render_aside(false); }
     if (kept[k].b) rspq_block_run(kept[k].b); else rdpq_paragraph_render(kept[k].p, x, y);
@@ -107,6 +132,15 @@ static void minimap(const car_t *c)
     rdpq_triangle(&TRIFMT_FILL, (float[]){ x + s * 5, y + k * 5 }, (float[]){ x - s * 3 + k * 3, y - k * 3 - s * 3 }, (float[]){ x - s * 3 - k * 3, y - k * 3 + s * 3 });
 }
 
+void hud_photo(float t)
+{
+    if (t > 5) return;
+    rdpq_sync_pipe(); rdpq_set_scissor(0, 0, 320, 240); hud_flat(); hud_box(30, 176, 290, 222, RGBA32(6, 8, 20, 190)); hud_box(30, 176, 290, 178, RGBA32(90, 200, 255, 255));
+    hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 190, "STICK: LOOK    C BUTTONS: MOVE");
+    hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 202, "R / Z: UP AND DOWN    A: ZOOM");
+    hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 214, "B: BACK. THIS TEXT GOES AWAY");
+}
+
 void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
 {
     char b[64];
@@ -136,7 +170,8 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     sprintf(b, "%s", c->gear == 0 ? "R" : (char[]){ '0' + c->gear, 0 }); hud_text(F_HEAD, c->rpm > s->redline * .92f ? S_RED : S_BLUE, ALIGN_CENTER, cx, cy + 5, b);
 
     static float gone; if (c->lost) gone = 1.1f; else if (gone > 0) gone -= 1 / 30.0f;
-    if (gone > 0) hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 92, "DRIFT LOST");
+    if (c->wreck > 0) hud_text(F_BIG, S_RED, ALIGN_CENTER, 160, 214, "WRECKED");
+    else if (gone > 0) hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 92, "DRIFT LOST");
     else if (c->drift_score > 20 && c->drift_end < 2.2f) {
         hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 92, c->drift_end > 0 ? "NICE DRIFT" : "DRIFT");
         sprintf(b, "%d", (int)c->drift_score); hud_text(F_BIG, S_WHITE, ALIGN_CENTER, 160, 116, b);

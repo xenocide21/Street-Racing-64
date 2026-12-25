@@ -71,7 +71,7 @@ A ready-to-run ROM is in `builds/`; [CHANGELOG.md](CHANGELOG.md) says what each 
 | L | Frame counter |
 | C left | City map: pick a race or a shop and an arrow shows the way. R there opens the campaign |
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
-| Start | Pause: save game, controls, options, back to the start, benchmark, title screen; in a race, back on the route or leave it |
+| Start | Pause: save game, photo mode, controls, options (with the benchmark), back to the start, title screen; in a race, back on the route or leave it |
 
 YOUR GARAGE, beside the start, holds every vehicle you own: pick the one to drive there.
 
@@ -90,6 +90,7 @@ itself; the frame counter (L) shows by how much.
 The reference emulator runs the real RSP code but does not time how long the RDP takes to fill pixels, so its
 graphics times are lower than a console's.
 
+It is in the options, on the title screen and in the pause menu.
 `make clean && make BENCH=1` builds a ROM that starts with the benchmark; one is in `builds/`.
 
 What is still planned is in [TODO.md](TODO.md).
@@ -117,7 +118,9 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 - `make DEFS="-DCINE_AT=29.5"` begins the opening film there; `-DNO_FILM` goes straight to the title
 - `make DEFS="-DCHAPTER_AT=6 -DGOALS_MET=31"` starts in chapter 7 with its goals met and the boss waiting; `-DALWAYS_WIN` wins every race
 - `make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT"` starts at the first place on the map with that much money and
-  rep, in vehicle 4, and lets the computer drive it in races. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `-DSTART_AIRPORT`, `-DSTART_HIGHWAY` and `-DSTART_HILLS` start in those areas, and `-DTOUR=60` stops at each of their roads for that many frames. `SRAM=file` makes `run.js` keep the save between runs.
+  rep, in vehicle 4, and lets the computer drive it in races. `-DTEXT_CHECK` notes every text that
+  runs into another or off the screen, and `TEXTS=1 node tools/run.js` lists them at the end; `-DSPEED=60` with `-DSPOT` starts
+  at 60 m/s, for crashes. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `-DSTART_AIRPORT`, `-DSTART_HIGHWAY` and `-DSTART_HILLS` start in those areas, and `-DTOUR=60` stops at each of their roads for that many frames. `SRAM=file` makes `run.js` keep the save between runs.
 
 ## Release
 

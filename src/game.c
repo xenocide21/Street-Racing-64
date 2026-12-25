@@ -490,6 +490,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         case FRONT_NEW: then(DO_NEW); break;
         case FRONT_ENTER_LOBBY: then(DO_LOBBY); break;
         case FRONT_LEAVE_LOBBY: then(DO_TITLE); break;
+        case FRONT_BENCH: game.bench = true; break;
         case FRONT_RACE: me.cur = front_vehicle(); race_event = front_race(); then(DO_RACE); break;
         default: break;
         }

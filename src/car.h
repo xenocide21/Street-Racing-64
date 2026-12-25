@@ -66,6 +66,11 @@ typedef struct {
     int   call; float call_t;   /* how the last manual change went (CALL_...), and seconds since */
     float hit;              /* strength of the last knock, decays */
     float hx, hz;           /* where it was */
+    /* a heavy crash: nobody steers until it is over */
+    float wreck, wreck_len; /* seconds of it left, and in all */
+    float flip, flips;      /* how far the body has rolled over, rad, and how far it will */
+    float from, turn;       /* its heading at the impact, and how far it spins round */
+    float calm;             /* seconds until the next one can happen */
 } car_t;
 
 enum { CALL_NONE, CALL_PERFECT, CALL_EARLY, CALL_LATE };
@@ -85,6 +90,18 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, co
 void car_impulse(car_t *c, const carspec_t *s, float px, float pz, float jx, float jz);    /* a shove at a world point */
 
 void car_knock(car_t *c);   /* the car touched something: a drift's points are lost */
+
+/* A heavy crash, when an impact changes the car's speed by dv (m/s) at once: it is thrown about for a couple of seconds and
+   comes to rest on its wheels, turned by `turn`. car_step does the rest; collisions call it when they are hard enough. */
+void car_wreck(car_t *c, float dv, float turn);
+void car_wreck_by_car(car_t *c, float dv);
+#ifndef WRECK_CAR
+#define WRECK_CAR  32.0f    /* what another car has to take off or add: about 185 km/h between two of a weight */
+#endif
+#define WRECK_WALL 32.0f    /* straight into a wall at 115 km/h; a car that comes in at less than 20 degrees scrapes along it instead */
+#define WRECK_ANGLE .35f
+/* where to draw a car that rolls over: moves its origin and gives the roll to add */
+void car_flipped(const car_t *c, float *x, float *y, float *z, float *roll);
 
 /* two bodies that touch: which way the first has to go, how far, and where they meet */
 typedef struct { float x, z, h, half, nose, tail; } body_t;

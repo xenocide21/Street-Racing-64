@@ -298,6 +298,9 @@ for s, zz in ((1, BZ + half), (-1, BZ - half)):
             for a, b in ((p, q), (q, p)):
                 wall(c, "flat", a, b, DECK - 2.6, DECK + (.9 if f is F else 0), (0, 0, 0, 0), DARK, 0 if f is F else .5, f=f)
                 if f is A: wall(c, "barrier", a, b, DECK, DECK + 1.05, ((xs[k] + 560) * 8 % 32, (xs[k] + 560) * 8 % 32 + 112, 1, 31), (235, 235, 235), 1.0, f=f)
+for s in (1, -1):                           # the floor beside the lanes, out to the walls
+    for x in np.arange(X0, -447, 14.0):
+        at(x + 2, BZ + s * 9).mesh("asph", MID).grid(face_up([[V(q, -.02, BZ + s * o, (q - x) * 5, o * 5, (120, 122, 134)) for q in (x, x + 14)] for o in (W - .1, half + .05)]))
 for a, b in ((BZ - 18, BZ - half), (BZ + half, BZ + 18)): wall(at(QUAY + 2, a), "stone", (QUAY + 2, a), (QUAY + 2, b), -9.5, 1.0, (0, 40, 0, 84), (190, 186, 190), .6, n=2)
 for x in np.arange(-508, -455, 17.0):
     for s in (1, -1):
@@ -343,7 +346,7 @@ if __name__ == "__main__":
     for j in range(GH):
         for i in range(GW): CM[j, i] = ids.get("h%d_%d" % (int((gx[j, i] - X0) // CS), int((gz[j, i] - Z0) // CS)), -1)
     world.HC = 4.0
-    world.write(world.World(chunks=chunks, lights=lights, HM=HM, OPEN=RM > 0, CM=CM, raised=np.where((D > .8) & ~village(gx, gz), 2, 0).astype(np.uint8), x0=X0, z0=Z0, height=height, always=("far",), ambient=(38, 42, 74.0), wall=room), ROOT + "/assets/data/hills.bin")
+    world.write(world.World(chunks=chunks, lights=lights, HM=HM, OPEN=RM > 0, CM=CM, raised=np.where((D > .8) & ~village(gx, gz) & ~((gx < -447) & (abs(gz - 150) < 13)), 2, 0).astype(np.uint8), x0=X0, z0=Z0, height=height, always=("far",), ambient=(38, 42, 74.0), wall=room), ROOT + "/assets/data/hills.bin")
 
     Wm, Hm = int((X1 - X0) / 3) // 8 * 8 + 8, int((Z1 - Z0) / 3) + 1; K = 4; im = Image.new("L", (Wm * K, Hm * K)); d = ImageDraw.Draw(im); T = lambda L: [((x - X0) / 3 * K, (z - Z0) / 3 * K) for x, z in L]
     for R in ROADS.values():

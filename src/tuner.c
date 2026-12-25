@@ -102,7 +102,7 @@ void dyno_pose(drawcar_t *d, float time)
 void dyno_camera(const car_t *car, float time, camera_t *cam)
 {
     bool live = dyno_on(); 
-    float a = car->h + (live ? 3.14159f - .78f + .12f * sinf(time * .35f) : .42f + .30f * sinf(time * .3f)), s = sinf(a), c = cosf(a), far = live ? 6.9f : 7.1f, side = live ? 1.45f : 2.5f, q = state == PULL ? .012f * rpm / spec.redline : 0;
+    float a = car->h + (live ? 3.14159f - .78f + .12f * sinf(time * .35f) : .60f + .20f * sinf(time * .3f)), s = sinf(a), c = cosf(a), far = live ? 6.9f : 7.1f, side = live ? 1.45f : 2.5f, q = state == PULL ? .012f * rpm / spec.redline : 0;
     /* aims beside the vehicle, so it stands to the right of the panel */
     float rx = -c, rz = s;      /* the picture's left */
     cam->x = car->x + s * far + q * rough(); cam->z = car->z + c * far; cam->y = car->y + (live ? 2.05f : 1.8f) + q * rough();
@@ -155,7 +155,8 @@ static void results(void)
     char b[48]; hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 232));
     hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 18, 25, "DYNO RESULT"); sprintf(b, "%s %s   %s", MAKE_NAME[VEHICLES[me.cur].make], VEHICLES[me.cur].model, PROFILE_NAME[mine()->profile]); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 304, 24, b);
     graph(18, 38, 160, 116);
-    hud_flat(); hud_box(18, 168, 24, 170, GOLD); hud_box(76, 168, 82, 170, CYAN); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 28, 172, "POWER"); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 86, 172, "TORQUE"); if (last.n) hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 178, 172, "DARK: BEFORE");
+    hud_flat(); hud_box(18, 168, 24, 170, GOLD); hud_box(70, 168, 76, 170, CYAN); if (last.n) { hud_box(127, 167, 133, 168, RGBA32(110, 86, 40, 255)); hud_box(127, 170, 133, 171, RGBA32(34, 84, 112, 255)); }
+    hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 28, 172, "POWER"); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 80, 172, "TORQUE"); if (last.n) hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 178, 172, "BEFORE");
     int n = 0; sprintf(b, "%d HP", (int)(run.peak_hp + .5f)); fact(n++, "PEAK POWER", b, S_GOLD); sprintf(b, "AT %d RPM", (int)(run.hp_at / 50) * 50); fact(n++, "", b, S_DIM);
     sprintf(b, "%d LB-FT", (int)(run.peak_tq + .5f)); fact(n++, "PEAK TORQUE", b, S_BLUE); sprintf(b, "AT %d RPM", (int)(run.tq_at / 50) * 50); fact(n++, "", b, S_DIM);
     sprintf(b, "%d-%d", (int)(run.band_lo / 100) * 100, (int)(run.band_hi / 100) * 100); fact(n++, "POWER BAND", b, S_WHITE);
@@ -229,7 +230,7 @@ void tuner_draw(void)
             if (open) sprintf(b, "%d OF %d", open, n); else sprintf(b, "STOCK"); hud_text(F_SMALL, open ? S_WHITE : S_DIM, ALIGN_RIGHT, 154, y + 9, b);
         }
         hud_flat(); hud_box(16, 160, 192, 176, row == ROW_DYNO ? PICKED : RGBA32(70, 46, 10, 255)); hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 104, 173, "RUN THE DYNO");
-        hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, 189, row == 0 ? "PICK HOW IT IS SET UP" : row == ROW_DYNO ? "POWER AND TORQUE, LIVE" : mine()->part[GROUPS[row - 1].part] ? "A: ADJUST IT" : "BUY THE PART AT REDLINE FIRST");
+        hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, 189, row == 0 ? "PICK HOW IT IS SET UP" : row == ROW_DYNO ? "POWER AND TORQUE, LIVE" : mine()->part[GROUPS[row - 1].part] ? "HOW YOUR PARTS ARE SET" : "BUY THE PART AT REDLINE FIRST");
         if (run.n && run.peak_hp > 0) sprintf(b, "LAST RUN  %d HP  %d LB-FT", (int)(run.peak_hp + .5f), (int)(run.peak_tq + .5f)); else sprintf(b, "NOT ON THE DYNO YET"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 20, 201, b);
     } else {
         uint8_t list[NUM_SETTINGS]; int n = members(page - 1, list), k = list[line]; for (int q = 0; q < n; q++) setting(34 + q * 16, list[q], q == line);

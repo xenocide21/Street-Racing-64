@@ -3,6 +3,23 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.21.0 (2026-12-25): heavy crashes
+
+- Heavy crashes: ram somebody at a crazy speed, or slam straight into a wall at more than about 115 km/h, and the car is thrown about,
+  the hardest ones roll it over once or twice. You see it from outside, in slow motion at first, and have no control until it is
+  back on its wheels, about two seconds of the race later. Rivals wreck the same way. Taps, brushing a car and scraping along a wall
+  are as before. Over NetCart there is no slow motion, because the others drive on, and everyone sees the car roll
+- Photo mode in the pause menu: a camera that flies about freely near your car, with zoom and without a HUD
+- Every shop in the city stands on level ground with a level lot, and banks lead up or down to the streets around it. The dyno and the
+  car on it at DIALED IN sit flat now
+- The hillside end of the bridge has a floor on both sides of the road, up to the barriers
+- The two corners of the ring road at the bay had a gap beside the corner building that led behind the houses, where there was no floor
+- Dyno: no reflection of the car through the platform, the fan no longer gets in front of the camera, and the legend of the result is
+  readable
+- Texts that ran into each other: hints and reward notes in the shops, and the benchmark's own
+- The benchmark moved from the pause menu into the options, which the title screen has too
+- All players need this version
+
 ## 0.20.1 (2026-12-25, b40c993): shops no longer crash
 
 - Pressing C right at a shop while still rolling could crash the game ("Floating point integer cast overflow"): if the car left the

@@ -229,12 +229,14 @@ void traffic_step(const meet_t *who, int nwho, bool racing, float dt)
         pl->x += nx * pen * .5f; pl->z += nz * pen * .5f; c->x -= nx * pen * .5f; c->z -= nz * pen * .5f;
         const float px = hx - pl->x, pz = hz - pl->z, vn = (pl->vx + pl->r * pz - c->vx) * nx + (pl->vz - pl->r * px - c->vz) * nz;
         if (vn >= 0) continue;
+        const float fast = hypotf(pl->vx - c->vx, pl->vz - c->vz);
         const float j = -1.25f * vn / (1 / spec->mass + 1 / 1300.0f), rx = hx - c->x, rz = hz - c->z;
         car_impulse(pl, spec, hx, hz, nx * j, nz * j);
         c->vx -= nx * j / 1300; c->vz -= nz * j / 1300; c->r -= (rz * nx - rx * nz) * j / (1300 * 1.9f); c->r = CLAMP(c->r, -5, 5);
         if (-vn > 1.5f) { c->loose = true; if (!run) c->hold = .6f; }
         if (-vn > 0.6f) car_knock(pl);
         if (-vn > pl->hit) { pl->hit = -vn; pl->hx = hx; pl->hz = hz; }
+        if (j / spec->mass > WRECK_CAR && -vn > WRECK_ANGLE * fast) car_wreck_by_car(pl, j / spec->mass);
         }
     }
 }

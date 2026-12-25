@@ -1,5 +1,6 @@
 #include <math.h>
 #include <string.h>
+#include "bench.h"
 #include "campaign.h"
 #include "city.h"
 #include "game.h"
@@ -342,10 +343,14 @@ bool ui_draw(const car_t *c, bool paused)
     case G_RACEWAY: raceway_screen(); return true;
     case G_HOME: home_draw(); return true;
     case G_STORY: campaign_draw(game.page); return true;
-    case G_SHOP: shop_draw(); if (game.note_t > 0) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 302, 224, game.note); return true;
+    case G_SHOP: shop_draw(); if (game.note_t > 0) {        /* beside the panel, on two lines */
+            strcpy(b, game.note); char *two = strstr(b, ": "); if (two) { *two = 0; hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 302, 72, two + 2); } hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 302, 62, b);
+        }
+        return true;
     case G_RESULTS: results(); return true;
     case G_RACE: name_tags(); race_info(); if (game.online && netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 90, netplay.say); break;
     case G_FREE:
+        if (bench_scene() >= 0 || bench_done()) break;
         hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 28, ui_money(b, me.cash));
         name_tags();
         if (company()) { }

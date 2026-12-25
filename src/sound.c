@@ -100,8 +100,9 @@ void sound_car(const car_t *c, int vehicle, float throttle, bool paused)
     skid += (want - skid) * 0.3f; loop(CH_SKID, skid * .30f * m, 19000 + 3500 * skid + c->speed * 40);
     float wd = fminf(1, c->speed / 60); wd *= wd * .55f * m; loop(CH_WIND, wd, 0);
     nitro += ((c->nitro_on ? 1 : 0) - nitro) * 0.2f; loop(CH_NITRO, nitro * .34f * m, 0);
-    if (c->hit > hit + 1.5f) { float v = fminf(.68f, c->hit * .07f) * fminf(1, far_vol); wav64_play(wav[CH_HIT], CH_HIT); vol(CH_HIT, v, v); }
-    hit = c->hit;
+    static bool wrecked; if (c->wreck > 0 && !wrecked) { wav64_play(wav[CH_HIT], CH_HIT); mixer_ch_set_freq(CH_HIT, 9000); vol(CH_HIT, .8f * fminf(1, far_vol), .8f * fminf(1, far_vol)); }      /* long and deep */
+    else if (c->wreck <= 0 && c->hit > hit + 1.5f) { float v = fminf(.68f, c->hit * .07f) * fminf(1, far_vol); wav64_play(wav[CH_HIT], CH_HIT); vol(CH_HIT, v, v); }
+    hit = c->hit; wrecked = c->wreck > 0;
     if (c->gear != gear && c->gear > 1 && throttle > .3f) { wav64_play(wav[CH_SHIFT], CH_SHIFT); vol(CH_SHIFT, .30f * m, .30f * m); }
     gear = c->gear;
 }

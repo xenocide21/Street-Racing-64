@@ -47,10 +47,10 @@ enum { M_CONTINUE, M_NEW, M_QUICK, M_NET, M_OPTIONS };
 static int menu_items(int *item) { int n = 0; if (front_has_game()) item[n++] = M_CONTINUE; item[n++] = M_NEW; item[n++] = M_QUICK; if (net_present()) item[n++] = M_NET; item[n++] = M_OPTIONS; return n; }
 static void go(int page, int at) { game.page = page; row = at; idle = 0; sound_play(SND_CHECK); }
 
-static bool step_options(int dx, int dy)         /* also used by the pause menu */
+static bool step_options(int dx, int dy, int n)         /* also used by the pause menu; the fourth is the benchmark, which a race leaves out */
 {
-    if (dy) { row = turn(row, dy, 3); sound_play(SND_MOVE); }
-    if (!dx) return false;
+    if (dy) { row = turn(row, dy, n); sound_play(SND_MOVE); }
+    if (!dx || row == 3) return false;
     if (row == 2) me.set.mph ^= 1;
     else { uint8_t *v = row ? &me.set.quiet_fx : &me.set.quiet_music; int to = *v - dx; if (to < 0 || to > 10) return false; *v = to; }
     sound_levels(1 - me.set.quiet_music * .1f, 1 - me.set.quiet_fx * .1f); sound_play(SND_MOVE); return true;
@@ -76,7 +76,7 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
         if (p.b || (p.a && !row)) go(FRONT_MENU, 0); else if (p.a) { sound_play(SND_GO); return FRONT_NEW; }
         break;
     case FRONT_OPTIONS:
-        changed |= step_options(dx, dy); if (p.b || p.a || p.start) { if (changed) save_store(); int item[5]; go(FRONT_MENU, menu_items(item) - 1); }
+        changed |= step_options(dx, dy, 4); if (p.b || p.a || p.start) { if (changed) save_store(); if (row == 3 && !p.b) { sound_play(SND_GO); return FRONT_BENCH; } int item[5]; go(FRONT_MENU, menu_items(item) - 1); }
         break;
     case FRONT_NET: {
         const int found = lobbies(), state = net_state(); if (row >= 2 + found) row = 1;
@@ -153,12 +153,13 @@ static void line(float x, float y, const char *s, bool on)
     hud_text(F_HEAD, on ? S_GOLD : S_WHITE, ALIGN_LEFT, x, y, s);
 }
 
-static void options(float x0, float x1, float y)
+static void options(float x0, float x1, float y, int n)
 {
-    static const char *const N[] = { "MUSIC", "EFFECTS", "SPEED IN" };
-    for (int k = 0; k < 3; k++) {
+    static const char *const N[] = { "MUSIC", "EFFECTS", "SPEED IN", "BENCHMARK" };
+    for (int k = 0; k < n; k++) {
         const bool on = k == row; const float v = y + k * 24; hud_flat(); hud_box(x0, v - 10, x1, v + 9, on ? LIT : RGBA32(30, 36, 62, 170));
         if (k < 2) { const int full = 10 - (k ? me.set.quiet_fx : me.set.quiet_music); for (int b = 0; b < 10; b++) hud_box(x1 - 68 + b * 6, v - 3 - b * .4f, x1 - 64 + b * 6, v + 4, b < full ? GOLD : RGBA32(74, 84, 122, 255)); }
+        else if (k == 3) hud_text(F_SMALL, on ? S_GOLD : S_DIM, ALIGN_RIGHT, x1 - 8, v + 3, "A: START");
         else hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, x1 - 8, v + 3, me.set.mph ? "MPH" : "KM/H");
         hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, x0 + 6, v + 3, N[k]);
     }
@@ -269,13 +270,13 @@ void front_draw(void)
     else if (game.page == FRONT_ERASE) {
         hud_text(F_HEAD, S_RED, ALIGN_LEFT, 22, 96, "NEW GAME?"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 112, "IT REPLACES YOUR SAVE:"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 123, "VEHICLES, MONEY, REP"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 134, "AND CAMPAIGN ARE GONE.");
         line(28, 164, "KEEP MY SAVE", row == 0); line(28, 188, "START AGAIN", row == 1);
-    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 116); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
+    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 116, 4); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
 }
 
 /* ---------------------------------------------------------------- pause */
 static enum { P_MENU, P_CONTROLS, P_OPTIONS } leaf; static bool set_changed; static int stored;       /* 1: saved by hand just now, 2: no chip to save to */
-static const char *const PAUSED[2][7] = { { "RESUME", "SAVE GAME", "CONTROLS", "OPTIONS", "BACK TO THE START", "BENCHMARK", "TITLE SCREEN" }, { "RESUME", "BACK ON THE ROUTE", "CONTROLS", "OPTIONS", "LEAVE THE RACE" } };
-static const uint8_t DOES[2][7] = { { PAUSE_RESUME, 102, 100, 101, PAUSE_START, PAUSE_BENCH, PAUSE_TITLE }, { PAUSE_RESUME, PAUSE_ROUTE, 100, 101, PAUSE_LEAVE } };
+static const char *const PAUSED[2][7] = { { "RESUME", "SAVE GAME", "PHOTO MODE", "CONTROLS", "OPTIONS", "BACK TO THE START", "TITLE SCREEN" }, { "RESUME", "BACK ON THE ROUTE", "PHOTO MODE", "CONTROLS", "OPTIONS", "LEAVE THE RACE" } };
+static const uint8_t DOES[2][7] = { { PAUSE_RESUME, 102, PAUSE_PHOTO, 100, 101, PAUSE_START, PAUSE_TITLE }, { PAUSE_RESUME, PAUSE_ROUTE, PAUSE_PHOTO, 100, 101, PAUSE_LEAVE } };
 
 void pause_open(void) { leaf = P_MENU; row = 0; set_changed = false; stored = 0; }
 
@@ -283,8 +284,8 @@ pause_does_t pause_step(joypad_buttons_t p, int dx, int dy, bool racing)
 {
     if (p.start) { if (set_changed) save_store(); return PAUSE_RESUME; }
     if (leaf == P_CONTROLS) { if (p.a || p.b) { leaf = P_MENU; sound_play(SND_MOVE); } return PAUSE_STAY; }
-    if (leaf == P_OPTIONS) { set_changed |= step_options(dx, dy); if (p.a || p.b) { leaf = P_MENU; row = 0; sound_play(SND_MOVE); } return PAUSE_STAY; }
-    if (dy) { row = turn(row, dy, racing ? 5 : 7); stored = 0; sound_play(SND_MOVE); }
+    if (leaf == P_OPTIONS) { set_changed |= step_options(dx, dy, racing ? 3 : 4); if (p.a && row == 3) { if (set_changed) game.saved = save_store(); sound_play(SND_CHECK); return PAUSE_BENCH; } if (p.a || p.b) { leaf = P_MENU; row = 0; sound_play(SND_MOVE); } return PAUSE_STAY; }
+    if (dy) { row = turn(row, dy, racing ? 6 : 7); stored = 0; sound_play(SND_MOVE); }
     if (!p.a && !p.b) return PAUSE_STAY;
     int d = p.b ? PAUSE_RESUME : DOES[racing][row]; if (d != 102) sound_play(SND_CHECK);
     if (d == 102) { game.saved = save_store(); stored = game.saved ? 1 : 2; set_changed = false; sound_play(game.saved ? SND_WIN : SND_NO); return PAUSE_STAY; }
@@ -303,7 +304,7 @@ void pause_draw(bool racing)
         for (int k = 0; k < COUNT(L); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 80 + k * 12, L[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 122, 80 + k * 12, L[k][1]); }
         return;
     }
-    if (leaf == P_OPTIONS) { options(60, 284, 92); return; }
-    for (int k = 0; k < (racing ? 5 : 7); k++) line(64, racing ? 88 + k * 20 : 84 + k * 17, PAUSED[racing][k], k == row);
+    if (leaf == P_OPTIONS) { options(60, 284, 92, racing ? 3 : 4); return; }
+    for (int k = 0; k < (racing ? 6 : 7); k++) line(64, racing ? 86 + k * 19 : 84 + k * 17, PAUSED[racing][k], k == row);
     if (stored) hud_text(F_SMALL, stored == 1 ? S_GOLD : S_RED, ALIGN_RIGHT, 298, 100, stored == 1 ? "GAME SAVED" : "NO SAVE CHIP");
 }

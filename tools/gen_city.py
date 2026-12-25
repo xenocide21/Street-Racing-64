@@ -39,9 +39,33 @@ def ease(v, at, half):
     k = np.clip(np.searchsorted(at, v, side="right") - 1, 0, len(at) - 2); a, b = np.array(at, float)[k], np.array(at, float)[k + 1]; h = np.array([half(q) + 4.0 for q in range(len(at))])
     t = np.clip((v - a - h[k]) / (b - a - h[k] - h[k + 1]), 0, 1); c = .22                          # c: the share that curves, at each end
     m = 1 / (1 - c); return k, np.where(t < c, m * t * t / (2 * c), np.where(t > 1 - c, 1 - m * (1 - t) ** 2 / (2 * c), m * (t - c / 2)))
-def ground_at(x, z):
+def streets_at(x, z):
+    """as high as the streets would have it"""
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); i, u = ease(x, XS, hwx); j, v = ease(z, ZS, hwz)
     return (HILLS[j, i] * (1 - u) + HILLS[j, i + 1] * u) * (1 - v) + (HILLS[j + 1, i] * (1 - u) + HILLS[j + 1, i + 1] * u) * v
+# a shop's lot is level where the shop, its forecourt and the dyno are; banks go up or down to the streets round it.
+# The game keeps a height every 8 m, so the banks have their corners there, and nothing outside a lot changes.
+GRID, G0X, G0Z = 8.0, XS[0] - 90, ZS[0] - 90
+def _lots():
+    out = []
+    for i, j in SHOPS:
+        x0, x1 = XS[i] + hwx(i), XS[i + 1] - hwx(i + 1); z0, z1 = ZS[j] + hwz(j), ZS[j + 1] - hwz(j + 1); xm, zm = (x0 + x1) / 2, (z0 + z1) / 2
+        nx = G0X + GRID * np.arange(np.floor((x0 - G0X) / GRID), np.ceil((x1 - G0X) / GRID) + 1); nz = G0Z + GRID * np.arange(np.floor((z0 - G0Z) / GRID), np.ceil((z1 - G0Z) / GRID) + 1); X, Z = np.meshgrid(nx, nz); zm = min(zm, nz[nz <= z1 - 8].max() - 32.5)        # the back of the shop is on level ground too
+        up = lambda v, at, to: np.clip((v - at) / (to - at), 0, 1)
+        w = np.minimum(np.minimum(up(X, x0 + 7.9, xm - 35), up(-X, 7.9 - x1, -xm - 35)), up(Z, z0 + 7.9, zm - 19))
+        inside = (X >= x0 + 8) & (X <= x1 - 8) & (Z >= z0 + 8) & (Z <= z1 - 8); w = np.where(inside, w, 0); g = streets_at(X, Z); level = float(streets_at(xm, zm))
+        out.append(dict(at=(i, j), zm=zm, box=(x0, z0, x1, z1), nx=nx, nz=nz, g=g, h=g + w * (level - g), level=level))
+    return out
+LOTS = _lots()
+def _between(L, H, x, z):
+    a, b = (x - L["nx"][0]) / GRID, (z - L["nz"][0]) / GRID; i, j = np.clip(a.astype(int), 0, len(L["nx"]) - 2), np.clip(b.astype(int), 0, len(L["nz"]) - 2); a, b = a - i, b - j
+    return (H[j, i] * (1 - a) + H[j, i + 1] * a) * (1 - b) + (H[j + 1, i] * (1 - a) + H[j + 1, i + 1] * a) * b
+def ground_at(x, z):
+    x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); h = np.array(streets_at(x, z), float)
+    for L in LOTS:
+        x0, z0, x1, z1 = L["box"]; m = (x > x0) & (x < x1) & (z > z0) & (z < z1)
+        if m.any(): X, Z = x[m], z[m]; k = np.clip(1 - np.minimum(np.minimum(X - x0, x1 - X), np.minimum(Z - z0, z1 - Z)) / 8, 0, 1); h[m] = _between(L, L["h"], X, Z) + k * (h[m] - _between(L, L["g"], X, Z))
+    return h
 DECK = deck_plan.strips(ground_at)                         # the way out to the hillside
 def is_corner(i, j): return i in (0, NX - 1) and j in (0, NZ - 1)
 
@@ -233,12 +257,33 @@ def garage(ch, xm, zm, tex, col):
         circles.append((x + .5, z0 + .15, .9))
     rects.append((x0, z0, x1, z1)); buildings.append(dict(ch=ch, r=(x0, z0, x1, z1), h=h, done=True))
 
+def lot(ch, L):
+    """the ground of a shop's lot: bays along the streets, asphalt, and grass where a bank is too steep to park on"""
+    x0, z0, x1, z1 = L["box"]; xs = [x0, *[x for x in L["nx"] if x0 + 1.5 < x < x1 - 1.5], x1]; zs = [z0, z0 + 6, *[z for z in L["nz"] if z0 + 7.5 < z < z1 - 7.5], z1 - 6, z1]; NI, NJ = len(xs) - 1, len(zs) - 1
+    def steep(a, b):
+        if not 0 < b < NJ - 1 or not 0 <= a < NI: return False
+        q = ground_at(np.array([xs[a], xs[a + 1], xs[a], xs[a + 1]]), np.array([zs[b], zs[b], zs[b + 1], zs[b + 1]])); return float(np.hypot(max(abs(q[1] - q[0]), abs(q[3] - q[2])) / (xs[a + 1] - xs[a]), max(abs(q[2] - q[0]), abs(q[3] - q[1])) / (zs[b + 1] - zs[b]))) > .30
+    G = np.array([[steep(a, b) for a in range(NI)] for b in range(NJ)])
+    for b in range(NJ):
+        a = 0
+        while a < NI:
+            e = a + 1
+            while e < NI and e - a < 7 and G[b, e] == G[b, a]: e += 1
+            mat = "grass" if G[b, a] else "bays" if b in (0, NJ - 1) else "asph"; y = CURB if G[b, a] else 0; c = (70, 130, 80) if G[b, a] else GREY; ox, oz = (xs[a] // 8) * 8, (zs[b] // 8) * 8
+            uv = (lambda x, z: ((x - xs[a]) * 11.85, (z - zs[b]) * 4)) if mat == "bays" else (lambda x, z: ((x - ox) * 4, (z - oz) * 4))
+            ch.mesh(mat).grid([[V(x, y, z, *uv(x, z), c) for x in xs[a:e + 1]] for z in (zs[b + 1], zs[b])]); a = e
+    at = lambda a, b: 0 <= a < NI and 0 <= b < NJ and G[b, a]
+    for b in range(NJ):                       # the kerb round the grass
+        for a in range(NI):
+            if not G[b, a]: continue
+            for q, p0, p1 in (((a, b + 1), (xs[a], zs[b + 1]), (xs[a + 1], zs[b + 1])), ((a + 1, b), (xs[a + 1], zs[b + 1]), (xs[a + 1], zs[b])), ((a, b - 1), (xs[a + 1], zs[b]), (xs[a], zs[b])), ((a - 1, b), (xs[a], zs[b]), (xs[a], zs[b + 1]))):
+                if not at(*q): wall(ch, "flat", p0, p1, -.1, CURB, (0, 0, 0, 0), (110, 110, 116), (180, 180, 186))
+
 def block(i, j):
     x0, x1 = XS[i] + hwx(i), XS[i + 1] - hwx(i + 1); z0, z1 = ZS[j] + hwz(j), ZS[j + 1] - hwz(j + 1)
     cxm, czm = (x0 + x1) / 2, (z0 + z1) / 2; dist = district(cxm, czm)
     if (i, j) in PARKING:
-        ch = Chunk(f"lot{i}{j}"); ground(ch, "asph", x0, z0 + 6, x1, z1 - 6, 0, 11)
-        for a, b in ((z0, z0 + 6), (z1 - 6, z1)): ground(ch, "bays", x0, a, x1, b, 0, 11, uv=lambda x, z: ((x - x0) * 11.85, (z - z0) * 4) )
+        L = next(L for L in LOTS if L["at"] == (i, j)); czm = L["zm"]; lot(Chunk(f"lot{i}{j}"), L); ch = chunks[-1]
         for fx in (.25, .75):
             for fz in (.3, .7): lamp(ch, x0 + (x1 - x0) * fx, z0 + (z1 - z0) * fz, 1 if fx < .5 else -1, 0, 1.5, 9)
         garage(Chunk(f"shop{i}{j}"), cxm, czm, *SHOPS[i, j]); print("shop", SHOPS[i, j][0], "marker", cxm, czm - .5)
@@ -278,6 +323,9 @@ def block(i, j):
         rows = [[V(*np.insert(P(t, ri), 1, y), c=(150, 150, 156)) for t in an] for y in (0, CURB)]
         ch.mesh("flat").grid(rows)
         q = sorted((X + sx * 26, X + sx * ri)); r_ = sorted((Z + sz * 26, Z + sz * ri))
+        lo, hi = (wz0, wz1) if a == 0 else (ez0, ez1)
+        if 0 < hi - lo < 12:                  # too little room for a house beside it: this one reaches the row behind, or there would be a way in between
+            u0, u1 = sorted((X + sx * WALK, q[0] if a == 0 else q[1])); ground(ch, "grass", u0, lo, u1, hi, CURB, 14, c=(70, 130, 80)); r_ = [lo, r_[1]] if b == 1 else [r_[0], hi]
         building(ch, q[0], r_[0], q[1], r_[1], ("w" if a == 0 else "e") + ("n" if b == 0 else "s"), dist)
         for t in (.25, .5, .75): lx, lz = P(t * np.pi / 2, ri - 1); lamp(ch, lx, lz, -sx * np.cos(t * np.pi / 2), -sz * np.sin(t * np.pi / 2))
         for t in (.15, .38, .62, .85): tree(ch, *P(t * np.pi / 2, ri - 9))

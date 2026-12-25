@@ -121,7 +121,7 @@ def _height(x, z):
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); h = land(x, z).ravel()
     for ids, near, d in _near(x, z):
         e = np.maximum(d - PW[near] - 3, 0); w = 1 / (e * e + .5) ** 2 * np.exp(-(d / 9) ** 2 * .02); r = (w * PH[near]).sum(1) / w.sum(1); t = smooth(3, 46, (d - PW[near]).min(1)); h[ids] = r * (1 - t) + h[ids] * t
-    h = h.reshape(x.shape); k = smooth(-2, 24, x - coast(z)) ; on = smooth(14, 9, abs(z - 150)) * (x < -430)         # down to the sea, but not under the bridge
+    h = h.reshape(x.shape); k = smooth(-2, 24, x - coast(z)) ; on = smooth(18, 14, abs(z - 150)) * (x < -430)        # down to the sea, but not under the bridge, up to its walls
     k = np.maximum(k, on); return h * k - 2.5 * (1 - k)
 HC = 4.0; HX, HZ = np.arange(X0, X1 + 1, HC), np.arange(Z0, Z1 + 1, HC); HG = np.round(_height(*np.meshgrid(HX, HZ)) * 128) / 128
 def height(x, z):
