@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.22.0 (2026-12-25): built for drifting
+## 0.22.0 (2026-12-25, 2570f99): built for drifting
 
 - Three new places made for drifting: a parking garage with four levels, ramps and a spiral, a drift stadium with grandstands and
   screens, and a container yard. Every drift event of the city is on them now, each with a route of its own, and so is the first
