@@ -20,6 +20,8 @@ int  campaign_deal(void);                   /* the event it is for, or -1 */
 bool campaign_deal_done(void);
 bool campaign_sign(int event);              /* false: they want a vehicle that looks better, or this chapter's is done */
 int  campaign_deal_pays(int event);         /* what a win under the deal pays */
+int  campaign_needs(venue_t v);           /* how many chapters have to be won before the ways into that area open; 0: it always is */
+bool campaign_open(venue_t v);            /* they are, in this player's own story */
 bool campaign_opens(int event);             /* the chapter asks for a win here, so the race is open whatever the player's rep */
 int  campaign_deal_won(int event);          /* a race was won: what the deal pays on top, 0 if there is none */
 

@@ -50,6 +50,7 @@ typedef struct {
 extern game_t game;
 
 const char *race_rule(int event);
+int  game_closed(int world);            /* the chapter whose boss has to be beaten before the way into that area opens, 0: it is open */
 bool game_may_enter(int event);         /* enough rep, and of the class and tier */
 int game_sponsor(int k);                /* the event of the k-th sponsor race on offer */
 #define WHOLE_H 439                     /* lines of that picture, 10 m each */

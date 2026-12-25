@@ -34,6 +34,7 @@ typedef struct {
     netpick_t pick;             /* the host writes it, the others read it */
     int veh; bool ready;        /* this player's; for the lobby to set */
     netwhere_t where; bool free;        /* this player's; free: driving about, open to a race */
+    int chapters;               /* how many the host has won: the areas those open are open to everyone in the shared city */
     float sky;                  /* how far the host's weather is ahead of this console's */
     struct { bool on, paid, yes; int event, lead; } asked;                          /* somebody at a race marker wants this player along */
     struct { bool on, paid; int event; uint8_t with, yes, no; float left; } asking; /* this player asked these seats */

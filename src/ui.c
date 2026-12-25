@@ -71,13 +71,14 @@ static void draw_route(const mapview_t *m, bool racing)
         if (on_map(m, racing ? race.x[k] : nav.p[k][0], racing ? race.z[k] : nav.p[k][1], &x, &y, 1)) rdpq_fill_rectangle(x - 1, y - 1, x + 1, y + 1);
 }
 
+static int way_to(void) { return game.area == WORLD_CITY ? WORLD_HILLS : game.area == WORLD_HIGHWAY ? WORLD_AIRPORT : WORLD_CITY; }        /* where the place BRIDGE leads */
 static void draw_place(const mapview_t *m, int k, float size, bool keep)
 {
     if (places[k].gone) return;
     float x, y; bool in = on_map(m, places[k].x, places[k].z, &x, &y, size / 2);
     if (!in && !keep) return;
     x = CLAMP(x, m->x + size / 2, m->x1 - size / 2); y = CLAMP(y, m->y + size / 2, m->y1 - size / 2);
-    hud_flat(); hud_box(x - size / 2, y - size / 2, x + size / 2, y + size / 2, RGBA32(6, 8, 20, 230)); icon(places[k].icon, x, y, size, places[k].event >= 0 && !game_may_enter(places[k].event) ? RGBA32(150, 156, 184, 255) : places[k].color);
+    hud_flat(); hud_box(x - size / 2, y - size / 2, x + size / 2, y + size / 2, RGBA32(6, 8, 20, 230)); icon(places[k].icon, x, y, size, places[k].event >= 0 && !game_may_enter(places[k].event) ? RGBA32(150, 156, 184, 255) : k == BRIDGE && game_closed(way_to()) ? RGBA32(255, 80, 90, 255) : places[k].color);
 }
 
 void ui_minimap(int x, int y, int size, int s0, int t0)
@@ -111,6 +112,7 @@ static void place_facts(int k, float y)
         else sprintf(b, "WIN %s   BEST %s   %s", ui_money(c, e->prize), clock_(t, best), place ? PLACE[place] : "NOT RACED YET");
     } else if (k == RACEWAY) { sprintf(b, "%s SPONSOR RACES   WON %d OF %d", race_rule(game_sponsor(0)), game_won(game_sponsor(0), SET_SPONSORS), SET_SPONSORS); }
     else if (k == HOME) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) n += me.ride[v].own; sprintf(b, "%d OF %d VEHICLES. PICK ONE TO DRIVE", n, NUM_VEHICLES); }
+    else if (k == BRIDGE && game_closed(way_to())) { const int ch = game_closed(way_to()); sprintf(b, "CLOSED UNTIL YOU BEAT %s, CHAPTER %d", CHAPTER[ch - 1].boss, ch); style = S_RED; }
     else if (k == BRIDGE) sprintf(b, "%s", game.area == WORLD_AIRPORT ? "THE RING AROUND THE CITY" : game.area == WORLD_HIGHWAY ? "DRAG STRIP, SPEEDWAY AND RUNWAYS. ALL YOURS" : game.area == WORLD_HILLS ? "THE CITY, AND THE SR64 RACEWAY" : "MORE ROADS, RACES AND SHOPS. AND A GARAGE");
     else if (k == WAY_WEST || k == WAY_EAST) sprintf(b, "%s", game.area == WORLD_CITY ? "THE RING AROUND THE CITY. LONG, FAST RACES" : k == WAY_WEST ? "INTO THE CITY FROM THE WEST" : "INTO THE CITY, CLOSE TO THE BRIDGE");
     else sprintf(b, "%s", SHOPS[p->shop].about);
@@ -131,8 +133,10 @@ static void whole_map(const car_t *c)
     #define SEEN(y) ((y) - top > 6 && (y) - top < 226)
     for (int k = 0; k < 4; k++) if (SEEN(MARK[k].y)) hud_text(F_SMALL, S_DIM, ALIGN_CENTER, MARK[k].x, MARK[k].y - top, MARK[k].name);
     for (int k = 0; k < 5; k++) if (SEEN(AREA[k].y)) {
-        hud_text(F_HEAD, AREA[k].style, ALIGN_CENTER, AREA[k].x, AREA[k].y - top, AREA[k].name);
-        sprintf(b, "WON %d/%d", game_won(from[k], of[k]), of[k]); if (SEEN(AREA[k].y + 10)) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, AREA[k].x, AREA[k].y + 10 - top, b);
+        hud_text(F_HEAD, (k == 2 && game_closed(WORLD_HILLS)) || (k == 4 && game_closed(WORLD_AIRPORT)) ? S_DIM : AREA[k].style, ALIGN_CENTER, AREA[k].x, AREA[k].y - top, AREA[k].name);
+        const int ch = k == 2 ? game_closed(WORLD_HILLS) : k == 4 ? game_closed(WORLD_AIRPORT) : 0;
+        if (ch) sprintf(b, "BEAT %s TO OPEN", CHAPTER[ch - 1].boss); else sprintf(b, "WON %d/%d", game_won(from[k], of[k]), of[k]);
+        if (SEEN(AREA[k].y + 10)) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, AREA[k].x, AREA[k].y + 10 - top, b);
     }
     float x, y; hud_flat();
     if (game.online) for (int s = 0; s < NET_MAX_NODES; s++) { const car_t *o = netplay_car(s); if (!o) continue; game_whole(o->x, o->z, &x, &y); hud_box(x - 3, y - top - 3, x + 3, y - top + 3, RGBA32(6, 8, 20, 255)); hud_box(x - 2, y - top - 2, x + 2, y - top + 2, netplay_color(s)); }

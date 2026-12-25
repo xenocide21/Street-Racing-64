@@ -39,15 +39,18 @@ bool campaign_goal(int k, int *now)
     return done;
 }
 
+int campaign_needs(venue_t v) { return v == ON_HILLS ? 2 : v == AT_AIRPORT ? 5 : 0; }
+bool campaign_open(venue_t v) { return at->chapter >= campaign_needs(v); }
+
 /* A goal can always be met with what the player drives: while it asks for more wins than there are open races left to win,
- * the next ones open early, those that need the least rep first. They stay open until they are won. */
+ * the next ones open early, those that need the least rep first. They stay open until they are won. Races in areas that are still closed do not count. */
 bool campaign_opens(int e)
 {
-    if (campaign_won() || e == BOSS || e == DUEL || *place_of(e) == 1) return false;
+    if (campaign_won() || e == BOSS || e == DUEL || *place_of(e) == 1 || !campaign_open(race_venue(e))) return false;
     for (int k = 0; k < GOALS; k++) {
         const goal_t *g = &CHAPTER[at->chapter].goal[k]; if (g->kind != GOAL_WIN || at->done >> k & 1 || !counts(g, e)) continue;
         int before = 0;         /* races left to win that open sooner than this one */
-        for (int o = 0; o < NUM_EVENTS; o++) if (o != e && EVENTS[o].cls == EVENTS[e].cls && EVENTS[o].tier == EVENTS[e].tier && counts(g, o) && *place_of(o) != 1 && (EVENTS[o].need < EVENTS[e].need || (EVENTS[o].need == EVENTS[e].need && o < e))) before++;
+        for (int o = 0; o < NUM_EVENTS; o++) if (o != e && EVENTS[o].cls == EVENTS[e].cls && EVENTS[o].tier == EVENTS[e].tier && counts(g, o) && *place_of(o) != 1 && campaign_open(race_venue(o)) && (EVENTS[o].need < EVENTS[e].need || (EVENTS[o].need == EVENTS[e].need && o < e))) before++;
         if (before < g->n - have(g)) return true;
     }
     return false;
@@ -141,7 +144,8 @@ void campaign_draw(int page)
         if (slip >= 0) { ui_badge(VEHICLES[slip].make, 144, 160); sprintf(b, "%s %s IS YOURS. IT IS IN YOUR GARAGE", MAKE_NAME[VEHICLES[slip].make], VEHICLES[slip].model); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 204, b); }
         else if (slip_cash) { sprintf(b, "YOU HAVE ONE LIKE IT: %s INSTEAD", ui_money(m, slip_cash)); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 176, b); }
         if (campaign_won()) { hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 178, "KING OF THE CITY"); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 192, "EVERY RACE, VEHICLE AND PART STAYS OPEN."); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 202, "ONYX WILL ALWAYS WANT ANOTHER GO."); }
-        hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 224, "A: CONTINUE"); return;
+        for (venue_t a = IN_CITY; a <= AT_AIRPORT; a++) if (campaign_needs(a) == at->chapter) { hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 217, a == ON_HILLS ? "THE HILLSIDE IS OPEN: OVER THE BRIDGE" : "THE AIRPORT IS OPEN: OFF THE HIGHWAY"); }
+        hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 230, "A: CONTINUE"); return;
     }
     for (int k = 0, y = 142; k < GOALS && c->goal[k].kind; k++, y += 12) {
         const goal_t *g = &c->goal[k]; int now; bool done = campaign_goal(k, &now);
@@ -154,5 +158,6 @@ void campaign_draw(int page)
     int v = c->slip[vehicle_class(me.cur) == CLASS_HEAVY];
     if (campaign_won()) sprintf(b, "ALL %d CHAPTERS WON", CHAPTERS); else sprintf(b, "WIN %s%s%s", ui_money(m, c->cash), v ? " AND THE " : "", v ? VEHICLES[v].model : "");
     hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 24, 213, b);
+    if (!campaign_won()) for (venue_t a = IN_CITY; a <= AT_AIRPORT; a++) if (campaign_needs(a) == ch + 1) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 296, 213, a == ON_HILLS ? "OPENS THE HILLSIDE" : "OPENS THE AIRPORT");
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 230, page == PAGE_INTRO ? "A: START THE CHAPTER" : campaign_boss() && !campaign_won() ? "A: SHOW ME THE WAY TO THE BOSS    B: BACK" : "B: BACK");
 }

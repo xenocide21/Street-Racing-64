@@ -291,7 +291,7 @@ static void draw_holos(const camera_t *cam, float time)
     #define DIST2(h) ((h->x - cam->x) * (h->x - cam->x) + (h->z - cam->z) * (h->z - cam->z))
     #define COL(a) rgba(h->r, h->g, h->b, a)
     for (int k = 0; k < nholo; k++) {
-        const holo_t *h = &holos[k]; float d2 = DIST2(h), rx = cosf(h->h), rz = -sinf(h->h), g = city_height(h->x, h->z);
+        const holo_t *h = &holos[k]; float d2 = DIST2(h), rx = cosf(h->h), rz = -sinf(h->h), g = h->y ? h->y : city_height(h->x, h->z);
         if (h->kind == HOLO_PLACE) {
             float thin = CLAMP((sqrtf(d2) - 5) / 13, .16f, 1);          /* standing in it, you want to see out */
             if (d2 < 150 * 150) for (int s = 0; s < 12; s++) {
@@ -317,7 +317,7 @@ static void draw_holos(const camera_t *cam, float time)
     for (int sheet = 0; sheet < 4; sheet++) {
     q0 = nquad;
     for (int k = 0; k < nholo; k++) {
-        const holo_t *h = &holos[k]; float d2 = DIST2(h), u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1 & 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h), g = city_height(h->x, h->z);
+        const holo_t *h = &holos[k]; float d2 = DIST2(h), u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1 & 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h), g = h->y ? h->y : city_height(h->x, h->z);
         if (d2 > 260 * 260 || h->icon >> 2 != sheet) continue;
         if (h->kind == HOLO_TAG) { float w = .75f, y = g + 2.5f + .10f * sinf(time * 5); panel(h->x - crx * w, h->z - crz * w, h->x + crx * w, h->z + crz * w, y, y + 1.5f, u, u + 31, v, v + 31, COL(1), rgba(255, 255, 255, 1)); continue; }
         if (h->kind == HOLO_FIND) {

@@ -100,6 +100,33 @@ static const struct { uint8_t from, to; short x0, z0, x1, z1; float x, y, z, h; 
 #define NUM_WAYS (int)(sizeof WAYS / sizeof *WAYS)
 static int way_at(const car_t *c) { for (int k = 0; k < NUM_WAYS; k++) if (WAYS[k].from == game.area && c->x > WAYS[k].x0 && c->x < WAYS[k].x1 && c->z > WAYS[k].z0 && c->z < WAYS[k].z1) return k; return -1; }
 static int crossing;
+
+/* In a shared city everyone follows the host: what is open there is open to all. */
+int game_closed(int world)
+{
+    const venue_t v = world == WORLD_HILLS ? ON_HILLS : world == WORLD_AIRPORT ? AT_AIRPORT : IN_CITY;
+    return campaign_open(v) || (game_together() && netplay.on && netplay.chapters >= campaign_needs(v)) ? 0 : campaign_needs(v);
+}
+
+/* A closed way has a fence of light across it, some metres before the box. Returns its line, with its height in at, or false when the way k is open or not from here. */
+static bool way_fence(int k, gate_t *g)
+{
+    if (WAYS[k].from != game.area || !game_closed(WAYS[k].to)) return false;
+    const bool south = WAYS[k].to == WORLD_HILLS;
+    *g = (gate_t){ .x = south ? 214 : -2, .z = south ? 404 : -778, .h = south ? 0 : 3.14159f, .half = south ? 7 : 9 };
+    g->at = city_surface(g->x, 99, g->z).y;
+    return true;
+}
+/* Nobody drives through it. Seconds of notice before it: what opens the way */
+static void way_stops(car_t *c)
+{
+    gate_t g;
+    for (int k = 0; k < NUM_WAYS; k++) if (way_fence(k, &g) && c->x > WAYS[k].x0 && c->x < WAYS[k].x1) {
+        const float s = cosf(g.h) > 0 ? 1 : -1, left = (g.z - c->z) * s;         /* metres to go */
+        if (left < 60 && c->y > g.at - 4 && game.note_t <= .1f) { const int ch = game_closed(WAYS[k].to); sprintf(game.note, "%s OPENS WHEN YOU BEAT %s", WAYS[k].to == WORLD_HILLS ? "THE HILLSIDE" : "THE AIRPORT", CHAPTER[ch - 1].boss); game.note_t = 1; }
+        if (left < 2.4f) { c->z = g.z - 2.4f * s; if (c->vz * s > 0) { if (c->vz * s > 4) sound_play(SND_NO); c->vz *= -.25f; c->vx *= .7f; c->speed = c->vx * sinf(c->h) + c->vz * cosf(c->h); } }
+    }
+}
 void game_arrive(car_t *car) { for (int k = 0; k < NUM_WAYS; k++) if (WAYS[k].to == game.area) { place_car_at(car, WAYS[k].x, WAYS[k].y, WAYS[k].z, WAYS[k].h); return; } }
 
 /* the chapter's boss takes a place in the city, and nowhere else, once every goal is met, and drives something of the player's tier */
@@ -116,7 +143,7 @@ static void gather_boss(void)
 /* how far the player's rep has come through what the tier asks for */
 static float rep_level(void)
 {
-    static const short LO[5] = { 0, 0, 70, 200, 400 }, HI[5] = { 1, 80, 210, 420, 750 }; int t = my_tier();
+    static const short LO[5] = { 0, 0, 120, 400, 900 }, HI[5] = { 1, 160, 400, 900, 1600 }; int t = my_tier();
     return fmaxf(0, fminf(.9f, (float)(me.rep - LO[t]) / (HI[t] - LO[t])));
 }
 
@@ -264,7 +291,7 @@ static void finish_race(void)
     float level = fminf(1, (e->tier - 1) * .25f + e->hard * .25f), result = (duel ? (p->place == 1 ? 1 : .15f) : (RACERS - p->place) / 3.0f) * (62 + 38 * level); me.rank += (result - me.rank) * .22f;
     me.cash += game.prize + game.bonus + game.deal; me.races++; me.wins += p->place == 1; me.rep += game.rep;
     /* EVENTS[BOSS] stays as it is while the results show it */
-    if (id == BOSS && p->place == 1 && !campaign_won()) { campaign_beaten(); beaten = true; game.next_note[0] = 0; }
+    if (id == BOSS && p->place == 1 && !campaign_won()) { campaign_beaten(); beaten = true; game.next_note[0] = 0; for (venue_t v = IN_CITY; v <= AT_AIRPORT; v++) if (campaign_needs(v) == me.story.chapter) sprintf(game.next_note, "%s IS OPEN NOW", v == ON_HILLS ? "THE HILLSIDE" : "THE AIRPORT"); }
     rewards(); if (id != BOSS) gather_boss(); game.saved = save_store(); sound_play(p->place == 1 ? SND_WIN : SND_LOSE);
 }
 
@@ -392,6 +419,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         if (finds_step(car, dt)) game.saved = save_store();
         game.near = -1;
         for (int k = 0; k < game.places; k++) { float dx = car->x - places[k].x, dz = car->z - places[k].z; if (!places[k].gone && k != BRIDGE && k != WAY_WEST && k != WAY_EAST && car->y < city_height(places[k].x, places[k].z) + 3 && dx * dx + dz * dz < 5.5f * 5.5f) game.near = k; }
+        way_stops(car);
         if (!fading && way_at(car) >= 0) { crossing = way_at(car); then(DO_CROSS); }
         float rx, rz; bool out = traffic_find_rival(&rx, &rz); game.duel = game.near < 0 && out && (rx - car->x) * (rx - car->x) + (rz - car->z) * (rz - car->z) < 17 * 17;
 #ifdef DUEL_ANYWHERE
@@ -492,6 +520,10 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
             color_t c = places[k].color; if (places[k].event >= 0 && !game_may_enter(places[k].event)) c = RGBA32(110, 112, 130, 255);        /* not yet */
             h[n++] = (holo_t){ HOLO_PLACE, places[k].icon, places[k].x, places[k].z, .r = c.r, .g = c.g, .b = c.b };
         }
+    gate_t g; if (game.mode == G_FREE) for (int k = 0; k < NUM_WAYS; k++) if (way_fence(k, &g)) {
+        h[n++] = (holo_t){ HOLO_GATE, ICON_CHEVRON, g.x, g.z, g.h, g.half, .r = 255, .g = 60, .b = 70, .y = g.at };
+        h[n++] = (holo_t){ HOLO_FENCE, 0, g.x, g.z, g.h, g.half, .r = 255, .g = 50, .b = 60, .y = g.at };
+    }
     if (game.mode == G_FREE) n += finds_holos(car, h + n, 12);
     float tx, tz; if (game.mode == G_FREE && traffic_find_rival(&tx, &tz)) h[n++] = (holo_t){ HOLO_TAG, ICON_DUEL, tx, tz, .r = 255, .g = 70, .b = 70 };
     if (game.mode == G_RACE || game.mode == G_RESULTS) {

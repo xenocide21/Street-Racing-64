@@ -61,7 +61,7 @@ AIR_SLOTS = [("DRAG", .1), ("CIRCUIT", .35), ("SPEED", .5), ("CIRCUIT", .7), ("D
 AIR_TARGET = dict(enumerate((730, 930, 900, 1090, 710, 900, 910, 1000)))
 SHARD = [.2, .45, .65, 1.0]             # how hard the four are
 PRIZE = {"C": (1400, 3200), "B": (3500, 7500), "A": (8500, 17000), "S": (20000, 48000)}; REP = {"C": (12, 20), "B": (20, 32), "A": (30, 45), "S": (45, 65)}
-NEED = {"C": (0, 80), "B": (70, 210), "A": (200, 420), "S": (400, 750)}         # rep that opens the easiest and the hardest; one of each kind is always open
+NEED = {"C": (0, 160), "B": (120, 400), "A": (400, 900), "S": (900, 1600)}         # rep that opens the easiest and the hardest; one of each kind is always open
 LENGTH = {"SPRINT": {"C": (1000, 1700), "B": (1400, 2100), "A": (1800, 2700), "S": (2200, 3300)}, "CIRCUIT": {"C": (700, 1000), "B": (800, 1200), "A": (900, 1500), "S": (1000, 1800)}, "DRIFT": {t: (1500, 2300) for t in "CBAS"}}
 TARGET = {"C": 1700, "B": 2000, "A": 2500, "S": 3000}
 
