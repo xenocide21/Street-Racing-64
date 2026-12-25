@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.19.2 (2026-12-24): solid cars
+## 0.19.2 (2026-12-24, ff8c951): solid cars
 
 - All 30 vehicles are closed from below: a black floor from sill to sill, real wheel arches, and axles under the high ones
 - Tires: their tread was inside out and never drawn, so one saw through them. They also have a side towards the car now
