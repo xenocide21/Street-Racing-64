@@ -58,7 +58,7 @@ bool bench_step(car_t *c, carinput_t *in, float dt)
         r->fps = sum_f / k; r->cpu = sum_c / k; r->gpu = sum_g / k;
         debugf("BENCH %-20s fps %.2f cpu %.2f max %.2f gpu %.2f max %.2f\n", r->name, r->fps, r->cpu, r->cpu_max, r->gpu, r->gpu_max);
         t = 0; n = 0; sum_f = sum_c = sum_g = 0;
-        if (++scene == BENCH_ROWS) { bench_stop(); finished = true; race_quit(); }
+        if (++scene == BENCH_ROWS) { bench_stop(); finished = true; race_quit(); place_car(c, 3.2f, 196, 3.14159f); }       /* from the raceway back to a street */
     }
     return jumped;
 }
