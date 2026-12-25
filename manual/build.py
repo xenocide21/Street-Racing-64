@@ -57,7 +57,7 @@ page("Welcome to the night", f'''<p class="lead">It is past midnight. The shops 
 
 page("Getting started", shot(itch("03-title"), "", "half") + '''<h3>On a PC, with NetCart Desktop</h3><ol><li>Unzip the download and start <b>Play Street Racer 64.bat</b> (Windows) or <b>play.sh</b> (Linux).</li><li>NetCart Desktop opens with the game chosen. Pick <b>Play offline</b>, or host or join an online game, and press Start.</li><li><b>Esc</b> opens the emulator's own menu, <b>F11</b> is full screen.</li></ol>
 <p>The app picks its fastest core, ares, by itself. That one needs a graphics card with Vulkan; without it the app plays on Mupen64Plus.</p>
-<h3>On another emulator</h3><p>Use the ROM, <b>street_racing_64.z64</b>. It needs the <b>Expansion Pak</b> (8 MB of memory), and saves to the cartridge's <b>SRAM, 256 kbit</b>. It runs in the ares emulator. <b>On a real console it crashes at startup for now;</b> a fix is in the works.</p>
+<h3>On another emulator</h3><p>Use the ROM, <b>street_racing_64.z64</b>. It needs the <b>Expansion Pak</b> (8 MB of memory), and saves to the cartridge's <b>SRAM, 256 kbit</b>. It runs in the ares emulator, and on a real console with a flash cart.</p>
 <h3>The title screen</h3><p>START skips the opening film. Then pick <b>NEW GAME</b> or <b>CONTINUE</b> for the campaign, <b>QUICKPLAY</b> for any race right away, <b>NETCART</b> to play with others (when a NetCart is there), <b>ACHIEVEMENTS</b>, or <b>OPTIONS</b> for the volumes and KM/H or MPH.</p>
 <h3>Saving</h3><p>The game saves by itself after races, purchases and finds. <b>START, SAVE GAME</b> saves whenever you like. There is one save; NEW GAME asks before it replaces it.</p>''')
 

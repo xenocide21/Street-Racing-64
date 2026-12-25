@@ -33,8 +33,8 @@ Esc opens the emulator's pause menu. F11 is fullscreen. The game saves by
 itself; START > SAVE GAME saves at once.
 
 The ROM (street_racing_64.z64) also runs in the ares emulator. It needs the
-Expansion Pak (8 MB) and saves to SRAM, 256 kbit. On a real N64
-with a flash cart it crashes at startup for now; a fix is in the works. Online play needs
+Expansion Pak (8 MB) and saves to SRAM, 256 kbit. It runs on a real
+N64 with a flash cart, too: use 0.22.2 or newer. Online play needs
 NetCart Desktop (or a NetCart adapter, once the hardware exists).
 
 ------------------------------------------------------------------------
