@@ -49,6 +49,13 @@ typedef struct {
     bool level;                                 /* nobody leaves the ground */
     bool finish;                                /* the gate stands across the bridge */
     int hear;                                   /* whose engine is the loudest */
+#ifdef TRAILER                                  /* tools/trailer/takes.h */
+    float len, v;                               /* seconds; how fast the field of a race is going */
+    int corner; float run;                      /* begins this many metres before that corner, counted from 1, and not at skip */
+    float lead;                                 /* the first racer is this far before the others */
+    float plane;                                /* at the airport: how far along the runway its airliner is from the first racer */
+    float ahead;                                /* the camera stands by the road, this far down the route: its keys are metres left, up and on from there */
+#endif
 } shot_t;
 
 enum { L_STOCK, L_PURPLE, L_SEDAN, L_MUSCLE, L_WIDE, L_EXOTIC, L_TUNER, L_BLACK, L_WHITE, L_DEMO, NUM_LOOKS };
@@ -139,6 +146,10 @@ static const shot_t DEMO[] = {
     { 39 },
 };
 
+#ifdef TRAILER
+#include "../tools/trailer/takes.h"
+#endif
+
 /* ================================================================ playing it */
 #ifndef CINE_AT
 #define CINE_AT 0
@@ -152,7 +163,11 @@ void cine_stop(void) { on = false; race_quit(); render_sight(NULL, 0); render_ra
 
 void cine_start(int which)
 {
-    reel = which == CINE_DEMO ? DEMO : FILM; shot = -1; on = true; now = 0; began = get_ticks_us(); race_quit();
+    reel = which == CINE_DEMO ? DEMO : FILM; shot = -1;
+#ifdef TRAILER
+    reel = TAKES; { float at = 0; for (shot_t *s = TAKES; s->len; s++) { s->from = at; at += s->len; s[1].from = at; } }
+#endif
+     on = true; now = 0; began = get_ticks_us(); race_quit();
     if (reel == FILM) now = CINE_AT;         /* for tests: seconds into the film */
     for (const shot_t *s = reel; s[1].from; s++) if (s->kind == RACED && s->world == WORLD_TRACK) race_prepare(s->event);        /* while the screen is black */
     if (reel == FILM) sound_music(MUSIC_FILM);
@@ -169,6 +184,9 @@ static void set_going(car_t *c, const carspec_t *s, float v)
 
 static float pseudo(int k) { k = k * 1103515245 + 12345; k ^= k >> 13; return (k * 69069u >> 16 & 1023) / 1023.0f; }
 
+#ifdef TRAILER
+static float base_at;
+#endif
 static void open_shot(const shot_t *s)
 {
     if (world_now != s->world) render_world(s->world);
@@ -179,11 +197,19 @@ static void open_shot(const shot_t *s)
     }
     race_quit(); game.arrow = false;
     if (s->kind == RACED) { act[0].spec = level_spec(s->act[0].veh, .9f, 0); race_begin(s->event, &act[0].c, &act[0].spec); race_skip(s->skip); race.clock = .001f; race.state = RACE_ON; }
+#ifdef TRAILER
+    if (s->kind == RACED) {
+        if (s->corner) race_skip(race.turn[s->corner - 1].at - s->run - race.r[0].at);
+        if (s->lead) { racer_t *r = &race.r[0]; float x, z, h; r->at += s->lead; race_point(r->at, &x, &z, &h); place_car(r->c, x, z, h); }
+        if (s->v) for (int k = 0; k < race.nr; k++) set_going(race.r[k].c, race.r[k].spec, s->v);
+        base_at = race.r[0].at;
+    }
+#endif
     traffic_rival(-1, NULL); 
     traffic_init(s->traffic, s->clear); acc = 0; clock_ = 0;
     /* the light is red until bar 10.5: its cycle begins with green, and the lights at this junction are 45 s into it */
-    if (s->from >= BAR(9.4f) && s->from < BAR(11)) signal_time = 54 - 45 + (s->from - BAR(10.5f));
-    if (s->from >= BAR(11)) signal_time = 9.5f;
+    if (reel == FILM && s->from >= BAR(9.4f) && s->from < BAR(11)) signal_time = 54 - 45 + (s->from - BAR(10.5f));
+    if (reel == FILM && s->from >= BAR(11)) signal_time = 9.5f;
 }
 
 /* drives toward its next point, keeping to its line */
@@ -233,6 +259,9 @@ static void along(const camkey_t *key, int n, float t, float *out)
     }
 }
 
+#ifdef TRAILER
+static float side_h;
+#endif
 static float grip_h;            /* the way the camera behind a car faces: it lags */
 static void from_car(const car_t *c, float h, const float *v, float *o) { const float s = sinf(h), co = cosf(h), rise = -tanf(c->tpitch); o[0] = c->x + s * v[2] + co * v[0]; o[1] = c->y + v[1] + rise * v[2]; o[2] = c->z + co * v[2] - s * v[0]; }
 
@@ -242,6 +271,16 @@ static void camera(const shot_t *s, float t, float dt, camera_t *cam)
     if (s->kind == RACED) {
         const car_t *c = &act[0].c; float want = c->h + (fabsf(c->beta) < 1.5f ? c->beta * .5f : 0) - grip_h; while (want > PI) want -= 2 * PI; while (want < -PI) want += 2 * PI; grip_h = clock_ <= dt * 1.5f ? c->h : grip_h + want * fminf(1, 6.5f * dt);
         if (s->hud) { from_car(c, grip_h, (float[]){ 0, 1.95f, -5.9f }, e); from_car(c, grip_h, (float[]){ 0, .95f, 4.5f }, q); v[6] = 1.02f + c->speed * .0042f + c->nitro_on * .15f; }
+#ifdef TRAILER
+        else if (s->nkey) {
+            along(s->key, s->nkey, t, v); if (v[6] < .1f) v[6] = 1;
+            const car_t *look = race.r[s->at < 0 ? 0 : s->at].c;
+            if (s->ahead) { float x, z, h; race_point(base_at + s->ahead + v[2], &x, &z, &h); e[0] = x + cosf(h) * v[0]; e[2] = z - sinf(h) * v[0]; e[1] = city_surface(e[0], look->y, e[2]).y + v[1]; from_car(look, look->h, v + 3, q); }
+            else { c = race.r[s->on < 0 ? 0 : s->on].c; if (s->on > 0) { float w = c->h - side_h; while (w > PI) w -= 2 * PI; while (w < -PI) w += 2 * PI; side_h = clock_ <= dt * 1.5f ? c->h : side_h + w * fminf(1, 9 * dt); } const float h = s->on > 0 ? side_h : grip_h; from_car(c, h, v, e); from_car(c, h, v + 3, q); e[1] = fmaxf(e[1], city_surface(e[0], c->y, e[2]).y + .2f); }
+            const float sh = s->shake * .05f + (s->ahead ? 0 : fminf(.08f, c->hit * .012f) + c->nitro_on * .02f); const int n = now * 60; const float jx = (pseudo(n) - .5f) * sh, jy = (pseudo(n + 99) - .5f) * sh;
+            *cam = (camera_t){ e[0] + jx, e[1] + jy, e[2], q[0] + jx * 2, q[1] + jy * 2, q[2], v[6], v[7] }; return;
+        }
+#endif
         else { from_car(c, grip_h * .3f + 1.2f, (float[]){ 5.0f - t * 2, 8.5f - t * 1.5f, -13 + t * 1.5f }, e); from_car(c, c->h, (float[]){ 0, .4f, 2 }, q); v[6] = 1.0f; }      /* from a helicopter over the hill */
         e[1] = fmaxf(e[1], city_height(e[0], e[2]) + .9f);
     } else if (s->kind == REVOLVES) {
@@ -279,6 +318,10 @@ bool cine_frame(float dt)
      * different clocks, and in an emulator they can differ by seconds over the length of the film. */
     const uint32_t tick = get_ticks_us(); float step = (tick - began) * 1e-6f; began = tick;
     const float heard = reel == FILM ? sound_film_time() : -1; if (heard >= 0) { const float off = heard + CINE_AT - now - step; step = fabsf(off) > .4f ? step + off : step + off * .08f; }
+#ifdef TRAILER
+    step = 1 / 30.0f;                           /* a picture is a thirtieth of a second, however long it took */
+    static bool asked; if (!asked) { asked = true; const joypad_buttons_t h = joypad_get_buttons_held(JOYPAD_PORT_1); now = TAKES[h.d_up | h.d_left << 1 | h.c_left << 2 | h.c_right << 3 | h.z << 4 | h.a << 5].from; }      /* the take to begin with, on the pad */
+#endif
     step = fmaxf(0, step); now += step; dt = fminf(step, .1f); int k = fmaxf(0, shot);
     while (reel[k + 1].from && now >= reel[k + 1].from) k++;
     if (!reel[k + 1].from) { if (reel == DEMO) { cine_stop(); cine_start(CINE_FILM); k = 0; now = 0; } else { on = false; race_quit(); render_sight(NULL, 0); render_rain(0); sound_away(1, 1); return false; } }
@@ -288,7 +331,21 @@ bool cine_frame(float dt)
     /* ---- the vehicles, in the same small steps as in the game */
     static float others[MAX_TRAFFIC][2]; int nother = 0; meet_t who[ACTORS]; int nwho = 0;
     if (s->kind == RACED) {
+#ifdef TRAILER
+        const bool sliding = EVENTS[s->event].type == RT_DRIFT; static float tap; static int into; if (cut) { tap = 0; into = -1; }
+#endif
         race_autopilot(&act[0].in); act[0].in.nitro |= s->hud && clock_ > 1 && fmodf(clock_, 7) < 2.4f && act[0].c.nitro > .1f && fabsf(act[0].in.steer) < .3f;
+#ifdef TRAILER
+        if (sliding) {          /* in a drift event it goes round the corners as a player would: the handbrake, and the throttle through the slide */
+            const float at = race.r[0].at; carinput_t *in = &act[0].in; in->nitro = false;
+            for (int q = 0; q < race.nturn; q++) if (at > race.turn[q].at - 15 && at < race.turn[q].at && q != into && act[0].c.speed > 14) { into = q; tap = .45f; }
+            if (into >= 0 && at < race.turn[into].at + 22) {
+                float x, z, h, k; race_point(race.turn[into].at - 24, &x, &z, &k); race_point(race.turn[into].at + 26, &x, &z, &h); float turn = h - k, left = h - act[0].c.h; while (turn > PI) turn -= 2 * PI; while (turn < -PI) turn += 2 * PI; while (left > PI) left -= 2 * PI; while (left < -PI) left += 2 * PI;
+                const float way = turn > 0 ? 1 : -1; in->brake = 0; in->throttle = 1; in->handbrake = tap > 0; if (left * way > .30f) in->steer = way * (tap > 0 ? 1 : .75f);
+            }
+            tap -= dt;
+        }
+#endif
         for (acc += dt; acc >= 1 / 120.0f; acc -= 1 / 120.0f) { ground_t g = city_surface(act[0].c.x, act[0].c.y, act[0].c.z); car_step(&act[0].c, &act[0].spec, &act[0].in, 1, &g, city_collide, 1 / 120.0f); }
         traffic_positions(others, &nother); race_step(dt, (const float (*)[2])others, nother);
         for (int q = 0; q < race.nr; q++) { who[nwho] = (meet_t){ race.r[q].c, race.r[q].spec, true, !nwho }; nwho++; }
@@ -316,7 +373,11 @@ bool cine_frame(float dt)
 
     /* ---- the camera, and the picture */
     const int edge = reel == FILM && s->kind != NIGHT ? BARS : 0;            /* the black bars */
-    camera_t cam; camera(s, t, dt, &cam); render_sight(s->sight, s->nsight); render_rain(s->rain); render_reach(s->reach ? s->reach : REACH, REACH_WET, REACH_SMALL); render_bars(edge); if (cut) render_cut();
+    camera_t cam; camera(s, t, dt, &cam); render_sight(s->sight, s->nsight);
+#ifdef TRAILER
+    static float road[24][2]; if (s->kind == RACED && s->nkey && !s->nsight) { for (int q = 0; q < 24; q++) { float h; race_point(race.r[0].at + (q - 6) * 14, &road[q][0], &road[q][1], &h); } render_sight(road, s->key[0].y > 6 ? 24 : 0); }
+#endif
+ render_rain(s->rain); render_reach(s->reach ? s->reach : REACH, REACH_WET, REACH_SMALL); render_bars(edge); if (cut) render_cut();
     static drawcar_t cars[ACTORS + RACERS + MAX_TRAFFIC]; static look_t built, theirs[RACERS]; int n = 0; float lift = 0; if (s->kind == REVOLVES) build(&built, &lift, t);
     #define SHOW(c_) .x = (c_)->x, .y = (c_)->y, .z = (c_)->z, .h = (c_)->h, .pitch = (c_)->pitch, .roll = (c_)->roll, .tpitch = (c_)->tpitch, .troll = (c_)->troll, .steer = (c_)->steer, .spin_f = (c_)->spin_f, .spin_r = (c_)->spin_r, .nitro = (c_)->nitro_on
     if (s->kind == RACED) for (int q = 0; q < race.nr; q++) {
@@ -326,14 +387,20 @@ bool cine_frame(float dt)
         const actor_t *a = &s->act[q]; if (!a->does || cue(a, WAIT, t)) continue; const bool dark = a->dark && !cue(a, LIGHTS, t); const float far = hypotf(act[q].c.x - cam.x, act[q].c.z - cam.z), glare = fmaxf(0, 1 - far / 90);
         cars[n++] = (drawcar_t){ .veh = a->veh, .look = s->kind == REVOLVES ? &built : &LOOK[a->look], SHOW(&act[q].c), .brake = act[q].in.brake > 0 || act[q].in.handbrake, .player = q == (s->on >= 0 ? s->on : 0), .keep = true, .dark = dark, .beam = dark ? 0 : .6f, .flare = s->flare * (.35f + glare * glare), .lift = lift };
     }
-    if (s->world == WORLD_CITY && s->traffic) n += traffic_draw(cars + n);
+    if ((s->world == WORLD_CITY || reel != FILM) && s->traffic) n += traffic_draw(cars + n);
     static holo_t holo[48]; int nh = 0;
     if (s->finish) holo[nh++] = (holo_t){ HOLO_GATE, ICON_CHEQUERS, 84, 350, EAST, 11, .r = 255, .g = 225, .b = 120 };
     if (s->kind == RACED && s->hud) nh = game_race_holos(holo);
     render_holos(holo, nh);
     const car_t *ear = s->hear >= 0 ? &act[s->hear].c : NULL; const bool fast = s->on >= 0 && act[s->on].c.nitro_on;
     static float blur; blur = cut ? 0 : blur + ((fast ? .9f : s->on >= 0 && act[s->on].c.speed > 45 ? .3f : 0) - blur) * fminf(1, 7 * dt);
-    if (s->kind != NIGHT) render_scene(&cam, cars, n, now, blur);
+    if (s->kind != NIGHT) {
+        float sky = now;
+#ifdef TRAILER
+        static float over; if (cut) over = s->plane ? (act[0].c.x + s->plane + 1968) / 82 : 24 + 24; sky = over + t;
+#endif
+        render_scene(&cam, cars, n, sky, blur);
+    }
     else render_blank();
     render_sight(NULL, 0); render_rain(0); render_reach(370, 115, 105); render_bars(0);
 
@@ -341,7 +408,11 @@ bool cine_frame(float dt)
     rdpq_sync_pipe(); rdpq_set_scissor(0, edge, 320, 240 - edge); hud_frame();
     float dim = s->dim; if (s->flicker) { int f = now * 15; float p = pseudo(f); if (p > .72f) dim += s->flicker * (.25f + .35f * pseudo(f + 5)); if (s->from == BAR(0) && t < .5f) dim = p > .5f ? .95f : .3f; }
     if (s->kind == RACED && s->hud) {
+#ifdef TRAILER
+        const float shown = 1;
+#else
         const float shown = cine_demo() ? 1 : t > .25f && t < 2.0f;
+#endif
         rdpq_set_scissor(0, 0, 320, 240);
         if (shown) { const gmode_t was = game.mode; game.mode = G_RACE; game.fade = 0; game_race_aim(&act[0].c, dt); hudinfo_t hi = { 0 }; hud_draw(&act[0].c, &act[0].spec, &hi); game.mode = was; }
         rdpq_set_scissor(0, edge, 320, 240 - edge);
@@ -362,6 +433,13 @@ bool cine_frame(float dt)
     const float left = reel[k + 1].from - now; if (s->close && left < .28f) level(RGBA32(0, 0, 0, 0), 1 - left / .28f);
     if (cine_demo()) { if (fmodf(now, 1.1f) < .7f) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 222, "PRESS START"); if (t < .3f) level(RGBA32(0, 0, 0, 0), 1 - t / .3f); if (left < .3f) level(RGBA32(0, 0, 0, 0), 1 - left / .3f); }
     if (edge) rdpq_set_scissor(0, 0, 320, 240);
+#ifdef TRAILER
+    {   /* what the recorder has to know, in the top lines of the picture: the take, the frame, and what the driver's hands do */
+        const carinput_t *in = &act[0].in; const int f = clock_ * 30 + .5f, st = CLAMP((int)(in->steer * 7.4f), -7, 7) + 8;
+        const uint32_t code = 1u << 31 | (uint32_t)k << 23 | (uint32_t)f << 13 | st << 9 | (in->throttle > 0) << 8 | (in->brake > 0) << 7 | in->handbrake << 6 | in->nitro << 5 | in->up << 4 | 5;
+        hud_flat(); hud_box(0, 0, 320, 4, RGBA32(0, 0, 0, 255)); for (int b = 0; b < 32; b++) if (code >> (31 - b) & 1) hud_box(32 + b * 8, 0, 40 + b * 8, 4, RGBA32(255, 255, 255, 255));
+    }
+#endif
 
     /* ---- what it sounds like from where the camera is */
     const bool moving = ear && !cue(&s->act[s->hear], WAIT, t);
