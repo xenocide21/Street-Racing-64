@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.22.1 (2026-12-25): barriers in the stadium
+## 0.22.1 (2026-12-25, 832a24c): barriers in the stadium
 
 - The stadium has barriers now, set up differently for each of its six races: tight lanes, rings and hairpins instead of one open floor.
   They are solid, and hitting one costs you the slide you are in
