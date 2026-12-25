@@ -250,7 +250,7 @@ bool game_together(void) { return game.online && !game.quick; }
 
 bool game_drives(void) { return game.mode == G_FREE || (game.mode == G_RACE && race.state == RACE_ON); }
 bool game_cut_off(void) { return game.online && !netplay.on; }
-void game_leave_race(void) { fading = true; wait_for = game.quick ? DO_LOBBY : DO_CITY; }
+void game_leave_race(void) { fading = true; wait_for = !game.quick ? DO_CITY : game_cut_off() ? DO_NET : DO_LOBBY; }
 static void then(int what) { fading = true; wait_for = what; }
 
 static bool beaten;            /* the race just won was against the boss: the story goes on after the results */
@@ -262,7 +262,7 @@ static bool all_in(void)
     if (!game.joined) return true;
     if (since <= .5f) return false;
     if (game.quick || !netplay.paid || EVENTS[race.event].type != RT_SPEED || since > 20) return true;
-    for (int k = 1; k < race.nr; k++) if (!race.r[k].finish) return false;
+    for (int k = 1; k < race.nr; k++) if (race.r[k].remote && !race.r[k].finish) return false;          /* the cars of those who left do not count */
     return true;
 }
 
@@ -408,7 +408,10 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     else if (game.next_note[0] && game.mode == G_FREE && game.near < 0) { strcpy(game.note, game.next_note); game.next_note[0] = 0; game.note_t = 5; }
     else if (game.tip_t > 0 && game.mode == G_FREE && game.near < 0 && !game.duel) game.tip_t -= dt;       /* it waits while something else is in its place */
 
-    if (game_cut_off() && wait_for != DO_NET) {
+    const bool racing = game.mode == G_RACE || game.mode == G_RESULTS; static bool told; if (!game_cut_off() || !racing) told = false;
+    if (game_cut_off() && racing) {        /* a race goes on to its end, against bots in the cars of the others */
+        if (!told) { told = true; snprintf(netplay.say, sizeof netplay.say, "CONNECTION LOST. FINISH YOUR RACE"); netplay.say_t = 5; }
+    } else if (game_cut_off() && wait_for != DO_NET) {
         /* in the city a player whose link is gone just drives on alone */
         if (game.quick || net_linked()) then(DO_NET); else { game.online = false; strcpy(game.note, "CONNECTION LOST. YOU DRIVE ON ALONE"); game.note_t = 6; }
     }

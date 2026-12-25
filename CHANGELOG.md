@@ -3,7 +3,17 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.19.0 (2026-12-24): roads to earn
+## 0.19.1 (2026-12-24): nobody gets thrown out
+
+- NetCart: when the connection breaks in a race, you finish it, against bots in the cars of the others, and get what you win. Before,
+  Quickplay sent you straight back to the menu. In the campaign you drive on alone after it
+- NetCart: a player who leaves a race, or is not heard of for two seconds, gets a bot at the wheel, and you are told. Who comes back
+  gets the car back
+- NetCart: a race starts and keeps its clock when the one who set it up has gone
+- Fixed: the tunnel by DIALED IN had no walls or roof on the outside
+- All players need this version
+
+## 0.19.0 (2026-12-24, 270868e): roads to earn
 
 - The HILLSIDE opens when you beat KIRA, the boss of chapter 2, and the AIRPORT when you beat ENZA, the boss of chapter 5. Until then
   a red fence of light stands across the bridge and the airport's gate. The highway is open from the start, and Quickplay has every race

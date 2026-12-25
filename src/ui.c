@@ -199,7 +199,7 @@ static void name_tag(const car_t *c, const char *name, int seat)
 static void name_tags(void)
 {
     if (!game.online) return;
-    if (race_field.on && race.state != RACE_OFF) for (int k = 1; k < race.nr; k++) if (race.r[k].human) name_tag(race.r[k].c, race.r[k].name, netplay_seat(race.r[k].id));
+    if (race_field.on && race.state != RACE_OFF) for (int k = 1; k < race.nr; k++) if (race.r[k].human && netplay_drives(race.r[k].id)) name_tag(race.r[k].c, race.r[k].name, netplay_seat(race.r[k].id));
     for (int s = 0; s < NET_MAX_NODES; s++) { const car_t *c = netplay_car(s); if (c) name_tag(c, netplay.player[s].name, s); }
 }
 
@@ -270,7 +270,7 @@ static void results(void)
         hud_text(F_SMALL, st, ALIGN_RIGHT, 240, y, drift ? b : in ? clock_(t, in) : "RACING");
     }
     if (game.friendly) { hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 164, "FRIENDLY RACE"); if (game.shown > 1) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, "A: CONTINUE"); return; }
-    if (game.quick) { if (game.shown > 1) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, game.online ? "A: BACK TO THE LOBBY" : "A: BACK TO THE LOBBY    B: RACE AGAIN"); return; }
+    if (game.quick) { if (game.shown > 1) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, game_cut_off() ? "A: CONTINUE" : game.online ? "A: BACK TO THE LOBBY" : "A: BACK TO THE LOBBY    B: RACE AGAIN"); return; }
     int count = (game.prize + game.bonus + game.deal) * fminf(1, game.shown * .8f); char m[24]; sprintf(b, "%s   +%d REP", ui_money(m, count), game.rep); hud_text(F_HEAD, S_GREEN, ALIGN_CENTER, 160, 152, b);
     hud_text(F_SMALL, game.saved ? S_GOLD : S_RED, ALIGN_CENTER, 160, 164, !game.saved ? "NOT SAVED: NO SAVE CHIP" : game.deal ? "PAID IN FULL: YOUR SPONSOR DEAL" : game.bonus ? "SPONSOR BONUS INCLUDED" : game.best ? drift ? "NEW BEST SCORE" : "NEW BEST TIME" : "");
     sprintf(b, "REP %ld   DRIVER RANK %s (%d)", (long)me.rep, ui_rank(me.rank), (int)me.rank); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 176, b);
@@ -344,7 +344,7 @@ bool ui_draw(const car_t *c, bool paused)
     case G_STORY: campaign_draw(game.page); return true;
     case G_SHOP: shop_draw(); if (game.note_t > 0) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 302, 224, game.note); return true;
     case G_RESULTS: results(); return true;
-    case G_RACE: name_tags(); race_info(); if (game.online && netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 74, netplay.say); break;
+    case G_RACE: name_tags(); race_info(); if (game.online && netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 90, netplay.say); break;
     case G_FREE:
         hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 28, ui_money(b, me.cash));
         name_tags();

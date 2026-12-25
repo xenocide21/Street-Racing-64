@@ -10,8 +10,9 @@
 #include "tune.h"
 
 #define GAME_ID  0x53523634u    /* "SR64" */
-#define GAME_VER 6              /* raise it with any change to the packets, the races or how vehicles drive */
+#define GAME_VER 7              /* raise it with any change to the packets, the races or how vehicles drive */
 #define RATE     (1 / 15.0f)
+#define SILENCE  2.0f           /* seconds without a word in a race until others drive that player's car on. It is given back when they are heard again */
 #define PATIENCE 12.0f          /* seconds the start waits for a console that does not answer */
 
 
@@ -52,7 +53,11 @@ void netplay_do(int c, uint32_t arg) { if (!doing && net_command(c, arg, 0)) doi
 int netplay_doing(void) { return doing; }
 
 /* ---------------------------------------------------------------- who drives what */
-static bool racing(int seat) { return seat == netplay.seat ? in_race : netplay.player[seat].here && at_[seat].racing && at_[seat].round == round_ && at_[seat].lead == lead; }
+static uint8_t out;             /* the seats that dropped out of the race under way */
+static bool racing(int seat) { return seat == netplay.seat ? in_race : netplay.player[seat].here && at_[seat].racing && at_[seat].round == round_ && at_[seat].lead == lead && (race.hold || at_[seat].quiet < SILENCE); }
+bool netplay_drives(int id) { return id < race_field.players && racing(list[id & 3]); }
+/* whose clock counts and who says go: the leader, or the lowest seat in the race when that one is gone */
+static int chief(void) { if (racing(lead)) return lead; for (int s = 0; s < NET_MAX_NODES; s++) if (racing(s)) return s; return netplay.seat; }
 static int driver(int id)
 {
     if (id < race_field.players && racing(list[id])) return list[id];
@@ -119,7 +124,7 @@ static void begin(const uint8_t *seat, const uint8_t *veh, int n)
         f->spec[k] = tuned_spec(f->veh[k], &netplay.player[list[k]].ride, game_suits(EVENTS[event].type));
     }
     for (int k = 0; k < RACERS; k++) { stamp[k] = -99; ghost[k].set = false; }
-    netplay.ready = false; netplay.asked.on = netplay.asking.on = false; starts = 1; has_clock = false; waited = 0;
+    netplay.ready = false; netplay.asked.on = netplay.asking.on = false; starts = 1; has_clock = false; waited = 0; out = 0;
 }
 
 static void packet(int src, const uint8_t *b, int n)
@@ -137,7 +142,7 @@ static void packet(int src, const uint8_t *b, int n)
         pk_race_t p; memcpy(&p, b, sizeof p); if (p.event >= NUM_EVENTS || p.n > RACERS) return;
         bool listed = false; for (int k = 0; k < p.n; k++) listed |= p.seat[k] == netplay.seat;
         if (listed && !in_race && !starts && p.round != begun[src] && !p.run) { lead = src; begun[src] = round_ = p.round; event = p.event; netplay.paid = p.paid; begin(p.seat, p.veh, p.n); }
-        if (p.run && in_race && race.hold && p.round == round_ && src == lead) { race.hold = false; race.clock = p.clock + trip; has_clock = true; }
+        if (p.run && in_race && race.hold && p.round == round_ && (src == lead || src == chief())) { race.hold = false; race.clock = p.clock + trip; has_clock = true; }
     } else if (b[0] == PK_CARS && n >= (int)offsetof(pk_cars_t, car)) {
         static pk_cars_t p; memcpy(&p, b, n < (int)sizeof p ? n : (int)sizeof p);
         if (p.n > RACERS || n < (int)(offsetof(pk_cars_t, car) + p.n * sizeof(pk_car_t)) || !isfinite(p.clock)) return;
@@ -148,8 +153,8 @@ static void packet(int src, const uint8_t *b, int n)
             for (int k = 0; k < RACERS; k++) visitor[src][k].on = false;
             if (race.hold) return;
             /* one clock for all: the leader's. Not touched once this player's time stands */
-            if (src == lead && has_clock && !race.r[0].finish) { const float off = p.clock + trip - race.clock; if (fabsf(off) > .5f) race.clock += off; else race.clock += off * .05f; }
-            for (int k = 0; k < p.n; k++) if (p.car[k].id < RACERS) car_news(&p.car[k], p.clock);
+            if (src == chief() && has_clock && !race.r[0].finish) { const float off = p.clock + trip - race.clock; if (fabsf(off) > .5f) race.clock += off; else race.clock += off * .05f; }
+            for (int k = 0; k < p.n; k++) if (p.car[k].id < RACERS && driver(p.car[k].id) == src) car_news(&p.car[k], p.clock);
         } else if (netplay.mode == NM_CITY) for (int k = 0; k < RACERS; k++) if (k < p.n) visit(src, k, &p.car[k], fminf(trip, .3f)); else visitor[src][k].on = false;
     } else if (b[0] == PK_ASK && n >= (int)sizeof(pk_ask_t)) {
         pk_ask_t p; memcpy(&p, b, sizeof p); if (p.event >= NUM_EVENTS || !(p.with >> netplay.seat & 1) || !netplay.free || netplay.asking.on || (netplay.asked.on && netplay.asked.lead != src)) return;
@@ -207,7 +212,14 @@ void netplay_receive(float dt)
     if (netplay.asking.on) netplay.asking.left -= dt;
     if (in_race) {
         share_out();
-        if (lead == netplay.seat && race.hold) {        /* off once everyone has the race set up */
+        for (int k = 0; k < race_field.players; k++) {         /* who drops out, and who is back */
+            const int s = list[k];
+            const bool gone = s != netplay.seat && !race.hold && !racing(s), was_out = out >> s & 1; if (gone == was_out) continue;
+            out ^= 1 << s; bool in = false; for (int q = 1; q < race.nr; q++) if (race.r[q].id == k) in = race.r[q].finish > 0;
+            if (in || !netplay.player[s].here) continue;         /* home already; or NetCart's own news says it */
+            char b[40]; snprintf(b, sizeof b, !gone ? "%s IS BACK" : at_[s].racing && at_[s].round == round_ ? "NO WORD FROM %s" : "%s LEFT THE RACE", netplay.player[s].name); say(b);
+        }
+        if (chief() == netplay.seat && race.hold && (lead == netplay.seat || !netplay.player[lead].here || waited > PATIENCE / 2)) {        /* off once everyone has the race set up */
             waited += dt; bool all = true; for (int k = 0; k < race_field.players; k++) all &= racing(list[k]) || !netplay.player[list[k]].here;
             if (all || waited > PATIENCE) { race.hold = false; since = 0; }
         } else if (race.hold) { waited += dt; if (waited > 2 * PATIENCE) race.hold = false; }
@@ -226,11 +238,11 @@ void netplay_send(float dt, const car_t *car, const carinput_t *in, float weathe
 {
     if (!netplay.on) return;
     netplayer_t *mine = &netplay.player[netplay.seat]; mine->veh = netplay.veh = me.cur; mine->ride = me.ride[me.cur]; mine->ready = netplay.ready; mine->racing = in_race; mine->where = netplay.where; mine->free = netplay.free;
-    static float slow; slow -= dt; since -= dt; const bool holding = in_race && race.hold, leads = in_race && lead == netplay.seat;
+    static float slow; slow -= dt; since -= dt; const bool holding = in_race && race.hold, leads = in_race && chief() == netplay.seat;
     if (slow <= 0 || (holding && since <= 0)) {
         slow = .2f; pk_seat_t p = { PK_SEAT, lead, round_, in_race, netplay.ready, netplay.veh, netplay.where, netplay.free, to_lead, to_ask, to_yes, .ride = mine->ride }; net_send(NET_BROADCAST, &p, sizeof p);
         if (netplay.host) { pk_room_t r = { PK_ROOM, netplay.mode, .chapters = me.story.chapter, .pick = netplay.pick, .weather = weather }; net_send(NET_BROADCAST, &r, sizeof r); }
-        if (starts || (leads && race.clock < 4)) if (lead == netplay.seat) {
+        if ((starts && lead == netplay.seat) || (leads && race.clock < 4 && (lead == netplay.seat || !race.hold))) {
             pk_race_t r = { PK_RACE, round_, in_race && !race.hold, event, race_field.players, netplay.paid, .clock = race.clock };
             for (int k = 0; k < r.n; k++) { r.seat[k] = list[k]; r.veh[k] = race_field.veh[k]; }
             net_send(NET_BROADCAST, &r, sizeof r);

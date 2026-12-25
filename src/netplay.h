@@ -58,6 +58,7 @@ bool netplay_begins(int *event);        /* race_field is set for race_begin */
 void netplay_in_race(bool in);          /* this console has set the race up, or left it */
 color_t netplay_color(int seat);
 int  netplay_paint(int seat);           /* in the paint shop's list */
+bool netplay_drives(int id);            /* the player with this number in race_field still drives their own car */
 int  netplay_seat(int id);              /* whose car that is in race_field */
 
 /* the shared city */
