@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.20.0 (2026-12-24): real sizes
+## 0.20.0 (2026-12-24, d0505b8): real sizes
 
 - Collisions: every vehicle has its own real width and length, and a street kit or wide body adds to it. Before, all 30 bumped as one
   and the same size, so wide cars and trucks went into each other. The same goes for traffic, for walls and for other players
