@@ -27,6 +27,6 @@ Done things move to `CHANGELOG.md`.
 ## Release
 
 - [ ] Bug reports from the itch.io page
-- [ ] The itch.io downloads with the newest NetCart Desktop, also for Windows
+- [x] The itch.io downloads with the newest NetCart Desktop, also for Windows (0.20.0 with NetCart Desktop 0.3.1)
 - [ ] A try on a real Nintendo 64 with a flash cart, by someone who has one
 - [ ] 1.0

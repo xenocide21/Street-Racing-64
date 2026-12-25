@@ -24,12 +24,12 @@ Everything for the game's itch.io page. The description is an HTML block: open t
 
 ## Uploads
 
-Made by `package.sh` (its first lines say how). Version 0.19.1 has NetCart Desktop 0.3.0 for Windows and 0.3.1 for Linux.
+Made by `package.sh` (its first lines say how). Version 0.20.0 has NetCart Desktop 0.3.1 for both.
 
 | File | Tick | Display name |
 | --- | --- | --- |
-| `StreetRacer64-0.19.1-windows.zip` | Windows | Street Racer 64 for Windows (with NetCart Desktop) |
-| `StreetRacer64-0.19.1-linux.tar.gz` | Linux | Street Racer 64 for Linux (with NetCart Desktop) |
+| `StreetRacer64-0.20.0-windows.zip` | Windows | Street Racer 64 for Windows (with NetCart Desktop) |
+| `StreetRacer64-0.20.0-linux.tar.gz` | Linux | Street Racer 64 for Linux (with NetCart Desktop) |
 | `street_racing_64.z64` | nothing | N64 ROM only |
 | `StreetRacer64-Manual.pdf` | nothing; type: book or document | Manual |
 
