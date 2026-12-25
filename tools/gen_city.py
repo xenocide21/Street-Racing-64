@@ -552,7 +552,8 @@ def tunnel():
             p = [(9.5 * s, 0, T), (9.5 * s, 1.5, W)]; q = [(9.5 * s, 1.9, W), (9.5 * s, 4.3, T), (6.4 * s, 6.3, T), (0, 6.8, (120, 112, 110))]
             band = [(9.5 * s, 1.5, (255, 170, 70)), (9.5 * s, 1.9, (255, 170, 70))]
             for prof, mat, lit in ((p, "conc", 1), (q, "conc", 1), (band, "flat", 0)): strip(ch, mat, xs, prof if s < 0 else prof[::-1], z, lit=lit)
-        strip(ch, "conc", xs, [(12.6, 7.4, (70, 70, 84)), (-12.6, 7.4, (70, 70, 84))], z)     # its back, for whoever looks down on it
+        B, E = (92, 88, 102), (142, 134, 146)          # its outside: for whoever stands in the lot beside it, or looks down on it
+        for prof in ([(13, 0, B), (13, 8.6, E)], [(13, 8.6, (74, 74, 88)), (-13, 8.6, (74, 74, 88))], [(-13, 8.6, E), (-13, 0, B)]): strip(ch, "conc", xs, prof, z)
     for k, x in enumerate(np.arange(x0 + 5, x1 - 2, 10.5)):
         ch = segment(x, j); c = (255, 226, 178)
         for s in (1, -1):
