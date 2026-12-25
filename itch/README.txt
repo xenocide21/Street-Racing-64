@@ -1,0 +1,84 @@
+STREET RACER 64  -  version @VERSION@, in development
+An open-world street racer for the Nintendo 64, by Xenocide21
+
+------------------------------------------------------------------------
+PLAYING
+------------------------------------------------------------------------
+This download has the game's N64 ROM and NetCart Desktop, an N64 emulator
+with NetCart online play, set up to start the game.
+
+  Windows:  double-click "Play Street Racer 64.bat"
+  Linux:    run ./play.sh   (x86-64)
+
+Manual.pdf explains everything: races, shops, tuning, the campaign.
+
+WINDOWS WARNINGS: NetCart Desktop is not code-signed (certificates cost
+money), so Windows asks whether you trust it the first time:
+  - SmartScreen ("Windows protected your PC"): click More info, then
+    Run anyway.
+  - Windows Firewall, when you host or join online: allow it, or online
+    play cannot connect.
+  - Some antivirus programs flag unsigned apps they haven't seen before.
+    If yours blocks NetCart Desktop and you trust it, add an exception for
+    the folder you unzipped the game into.
+The app's full source is public (see below) if you want to check it.
+
+NetCart Desktop opens with the game chosen. Press Start, and pick:
+  Play offline       - the campaign and Quickplay on your own
+  Host online game   - others join you over the internet (UDP port 6464);
+                       then NETCART > HOST A GAME in the game's menu
+  Join online game   - type the host's address; then NETCART > FIND A GAME
+
+Esc opens the emulator's pause menu. F11 is fullscreen. The game saves by
+itself; START > SAVE GAME saves at once.
+
+The ROM (street_racing_64.z64) also runs in the ares emulator. It needs the
+Expansion Pak (8 MB) and saves to SRAM, 256 kbit. It is made for a real N64
+with a flash cart, but has not been tried on one yet. Online play needs
+NetCart Desktop (or a NetCart adapter, once the hardware exists).
+
+------------------------------------------------------------------------
+CONTROLS
+------------------------------------------------------------------------
+N64 button                    Keyboard      Gamepad (Xbox layout)
+Steer (stick)                 A D           Left stick
+Gas (A)                       U             A
+Brake, reverse (B)            O             X
+Handbrake, drag shift (Z)     Space         Left trigger
+Nitrous (R)                   E             Right bumper or trigger
+City map (C left)             J             Right stick left
+Enter, challenge (C right)    L             Right stick right
+Camera (C up)                 I             Y
+Look back (C down)            K             B
+Stereo (D-pad up)             Up arrow      D-pad up
+Start / pause                 Enter         Start
+
+Drift: tap the handbrake while turning, then hold the gas and steer.
+In menus: arrows to move, U (A) to choose, O (B) to go back.
+
+------------------------------------------------------------------------
+LINKS
+------------------------------------------------------------------------
+  This game's source:
+    https://github.com/xenocide21/Street-Racing-64
+  NetCart (spec, emulator, NetCart Desktop):
+    https://github.com/xenocide21/N64-NetCart
+
+------------------------------------------------------------------------
+LINUX NOTES
+------------------------------------------------------------------------
+play.sh starts the app with --no-sandbox, because Ubuntu 24.04 and later
+block Chromium's sandbox for programs not installed by the package
+manager. The app loads only its own files and your ROMs. The Linux version
+has the Mupen64Plus core only and needs a faster PC than the Windows one.
+
+------------------------------------------------------------------------
+CREDITS
+------------------------------------------------------------------------
+Game and NetCart by Xenocide21, built with AI assistance (Claude).
+Made with libdragon and Tiny3D. Emulator cores: ares, and mupen64plus-nx
+from Orion's emulator build, with Angrylion, CXD4 and GLideN64; NetCart
+Desktop runs on Electron. Fonts: Saira Stencil One and Silkscreen, under
+the SIL Open Font License 1.1.
+All vehicle makes, brands and people in the game are invented. Not made,
+licensed or endorsed by Nintendo.

@@ -1,8 +1,19 @@
 # Street Racer 64
 
+![Street Racer 64](itch/images/cover.png)
+
 An open-world night-time street racer for the Nintendo 64, built with libdragon and Tiny3D.
 Drive round a night city, enter races at the holograms, challenge rivals you meet in the traffic, and spend what you win
 at six shops. The Expansion Pak is required. Progress is saved in the cartridge's SRAM (256 kbit).
+
+**[Manual (PDF)](manual/StreetRacer64-Manual.pdf)** · **[ROM](builds/street_racing_64.z64)** · [Version history](CHANGELOG.md)
+
+| | | |
+|---|---|---|
+| ![A street race](itch/images/01-street-race.png) | ![Drifting](itch/images/02-drift.png) | ![The bridge](itch/images/04-bridge.png) |
+| ![The hillside](itch/images/06-hillside.png) | ![The garage](itch/images/07-garage.png) | ![Four players](itch/images/05-four-players.png) |
+
+To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart/releases) or ares with the ROM from `builds/`.
 
 - **City**: 7 by 7 streets over hills up to 46 m high; fast cars leave the ground on the crests. There is a tunnel, an elevated
   freeway and a suspension bridge, and showers pass over now and then.
@@ -103,6 +114,11 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 - `make DEFS="-DCHAPTER_AT=6 -DGOALS_MET=31"` starts in chapter 7 with its goals met and the boss waiting; `-DALWAYS_WIN` wins every race
 - `make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT"` starts at the first place on the map with that much money and
   rep, in vehicle 4, and lets the computer drive it in races. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `-DSTART_AIRPORT`, `-DSTART_HIGHWAY` and `-DSTART_HILLS` start in those areas, and `-DTOUR=60` stops at each of their roads for that many frames. `SRAM=file` makes `run.js` keep the save between runs.
+
+## Release
+
+`manual/build.py` makes the manual, `itch/package.sh` the downloads for Windows and Linux, `itch/cover.py` the cover.
+[itch/PAGE.md](itch/PAGE.md) has the page's text and settings, and the steps for a new version. `tools/trailer` made the trailer.
 
 ## Where things are
 
