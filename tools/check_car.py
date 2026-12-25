@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Looks for holes in the vehicles: places where the nearest surface is seen from behind. The game does not draw
-those, so one looks through the vehicle there. Reads assets/data/cars.bin, needs only numpy.
+those, so one looks through the vehicle there. Reads what tools/gen_car.py wrote, needs only numpy.
   tools/check_car.py [picture folder] [vehicle numbers...]
 Every vehicle is seen from 48 sides, also from below, as sold and with the shops' parts. Prints the share of holes in
 percent, and with a folder writes the worst views: the car grey, holes red."""
@@ -8,8 +8,8 @@ import os, struct, sys
 from multiprocessing import Pool
 import numpy as np
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-D = open(ROOT + "/assets/data/cars.bin", "rb").read()
-H = struct.unpack(">11I", D[:44]); NCH = H[1]; OCH, OMR, OBA, OVE, OIX = H[6:]
+D = open(ROOT + "/assets/data/cars.bin", "rb").read(); BITS = open(ROOT + "/assets/data/carbits.bin", "rb").read()
+H = struct.unpack(">12I", D[:48]); NCH = H[1]; OCH, OMR, OBA, OVE, OIX, PIECE = H[6:]
 NAMES = [l.split("=")[0].strip() for l in open(ROOT + "/tools/gen_car.py") if l.startswith("    ") and "=dict(front=" in l]
 SIZE, SPAN = 200, 6.4
 CONFIGS = {"as sold": (0, ()), "far": (1, ()), "street kit": (0, (2, 4)), "wide body": (0, (3, 5, 6))}
@@ -18,13 +18,14 @@ CONFIGS = {"as sold": (0, ()), "far": (1, ()), "street kit": (0, (2, 4)), "wide 
 def tris(model):
     """triangles in metres, corners anticlockwise from the front"""
     m0, mn = struct.unpack(">HH", D[OCH + model * 60 + 52:OCH + model * 60 + 56]); out = []
+    V, X, G = (OVE, OIX, D) if model % 10 == 1 or model >= NCH - 3 else (model // 10 * PIECE, model // 10 * PIECE, BITS)
     for k in range(m0, m0 + mn):
         mat, _, bn, bh, bl = struct.unpack(">BBHHH", D[OMR + k * 8:OMR + k * 8 + 8])
         for b in range(bh << 16 | bl, (bh << 16 | bl) + bn):
             v, i, n, c = struct.unpack(">IIHH", D[OBA + b * 12:OBA + b * 12 + 12])
-            P = [struct.unpack(">3h", D[OVE + (v + (j >> 1)) * 32 + (j & 1) * 8:][:6]) for j in range(n)]
+            P = [struct.unpack(">3h", G[V + (v + (j >> 1)) * 32 + (j & 1) * 8:][:6]) for j in range(n)]
             strip = []
-            for x in struct.unpack(">%dH" % c, D[OIX + i * 2:OIX + (i + c) * 2]):
+            for x in struct.unpack(">%dH" % c, G[X + i * 2:X + (i + c) * 2]):
                 if x & 0x8000: strip = []
                 strip.append(x & 0x7fff)
                 if len(strip) > 2: t = strip[-3:]; out.append([P[j] for j in (t if len(strip) & 1 else (t[1], t[0], t[2]))])

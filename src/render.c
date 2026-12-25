@@ -1,3 +1,4 @@
+#include <malloc.h>
 #include <math.h>
 #include "city.h"
 #include "render.h"
@@ -118,7 +119,7 @@ static struct { float x0, y0, z0, x1, y1, z1, dx, dy, dz, a; } skid[2][MAX_SKID]
 static int smoke_at, skid_at[2];
 static struct { float x, y, z; bool down; } pen[2];
 
-static void matrices(int which);
+static void matrices(int which); static void cars_load(void);
 
 void render_init(void)
 {
@@ -131,8 +132,7 @@ void render_init(void)
         mat_on[m] = material(m, false);
         if (DEF[m].mirrored) mat_mirror[m] = material(m, true);
     }
-    uint32_t *f = asset_load("rom:/cars.bin", NULL);
-    pack_load(&cars_pack, f, f + 6);
+    cars_load();
     mat_id = malloc_uncached(sizeof(T3DMat4FP)); t3d_mat4fp_identity(mat_id);
     for (int b = 0; b < BUFFERS; b++) {
         mat_c[b] = malloc_uncached(sizeof(T3DMat4FP) * MAX_CARS * 6);
@@ -399,10 +399,54 @@ static color_t shown_paint(const look_t *l, float dx, float dz, float h)
     #undef MIXC
 }
 
+/* The far model of every vehicle is always in memory. The good one and what the shops bolt on, about 20 KB, are fetched when a vehicle is seen up
+   close, into the place of the one that was not seen for longest. When there is no place, or its turn has not come, the far one is drawn. */
+#define CAR_SLOTS 10
+typedef struct { T3DVertPacked *vert; int16_t *idx; } shape_t;
+static shape_t far_shape; static batch_t *car_batch; static int bits_file, piece; static uint32_t frame_no, fetched;
+static struct { shape_t s; int veh; uint32_t seen; } slot[CAR_SLOTS]; static int8_t slot_of[NUM_VEHICLES];
+
+static void shape_ready(int from, int to, bool far, shape_t s)
+{
+    for (int m = from; m < to; m++) if ((m % MODELS == MODEL_FAR || m >= MODEL_RIG) == far) for (int k = cars_pack.chunk[m].mesh; k < cars_pack.chunk[m].mesh + cars_pack.chunk[m].nmesh; k++) {
+        const cmesh_t *q = &cars_pack.mesh[k]; const batch_t *b = &car_batch[q->batch_hi << 16 | q->batch_lo]; for (int i = 0; i < q->nbatch; i++, b++) t3d_indexbuffer_convert(s.idx + b->idx, b->ni);
+    }
+}
+
+static void cars_load(void)
+{
+    uint32_t *f = asset_load("rom:/cars.bin", NULL); char *base = (char *)f;
+    cars_pack = (pack_t){ .nchunk = f[1], .nmesh = f[2], .chunk = (chunk_t *)(base + f[6]), .mesh = (cmesh_t *)(base + f[7]) }; car_batch = (batch_t *)(base + f[8]);
+    far_shape = (shape_t){ (T3DVertPacked *)(base + f[9]), (int16_t *)(base + f[10]) }; piece = f[11];
+    shape_ready(0, cars_pack.nchunk, true, far_shape); data_cache_hit_writeback(far_shape.vert, f[4] * sizeof(T3DVertPacked)); data_cache_hit_writeback(far_shape.idx, f[5] * 2);
+    bits_file = dfs_open("/carbits.bin"); assertf(bits_file >= 0 && dfs_size(bits_file) == piece * NUM_VEHICLES, "carbits.bin does not fit cars.bin");
+    for (int k = 0; k < CAR_SLOTS; k++) { char *m = memalign(64, piece); assertf(m, "no room for the vehicles"); slot[k].s = (shape_t){ (T3DVertPacked *)m, (int16_t *)m }; slot[k].veh = -1; }
+    memset(slot_of, -1, sizeof slot_of); frame_no = BUFFERS + 2;
+}
+
+/* is the good model there? now: fetch it at once, whatever else was fetched for this picture */
+static bool car_bits(int v, bool now)
+{
+    int k = slot_of[v];
+    if (k < 0) {
+        if (!now && fetched == frame_no) return false;
+        k = 0; for (int i = 1; i < CAR_SLOTS; i++) if (slot[i].seen < slot[k].seen) k = i;
+        if (slot[k].seen + BUFFERS + 1 > frame_no) return false;           /* a picture on its way may still need it */
+        if (slot[k].veh >= 0) slot_of[slot[k].veh] = -1;
+        void *m = slot[k].s.vert; dfs_seek(bits_file, v * piece, SEEK_SET); dfs_read(m, 1, piece, bits_file);
+        shape_ready(v * MODELS, (v + 1) * MODELS, false, slot[k].s); data_cache_hit_writeback(m, piece);
+        slot[k].veh = v; slot_of[v] = k; fetched = frame_no;
+    }
+    slot[k].seen = frame_no; return true;
+}
+
 static void model_mesh(int model, int mat)
 {
-    chunk_t *c = &cars_pack.chunk[model];
-    for (int k = c->mesh; k < c->mesh + c->nmesh; k++) if (cars_pack.mesh[k].mat == mat) rspq_block_run(cars_pack.block[k]);
+    const chunk_t *c = &cars_pack.chunk[model]; const shape_t s = model % MODELS == MODEL_FAR || model >= MODEL_RIG ? far_shape : slot[slot_of[model / MODELS]].s;
+    for (int k = c->mesh; k < c->mesh + c->nmesh; k++) if (cars_pack.mesh[k].mat == mat) {
+        const cmesh_t *q = &cars_pack.mesh[k]; const batch_t *b = &car_batch[q->batch_hi << 16 | q->batch_lo];
+        for (int i = 0; i < q->nbatch; i++, b++) { t3d_vert_load(s.vert + b->vert, 0, b->nv); t3d_tri_draw_strip_and_sync(s.idx + b->idx, b->ni); }
+    }
 }
 
 /* the two strongest street lights over the player's car; worked out once a frame */
@@ -442,7 +486,7 @@ static void light_car(bool player)
 static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mirror)
 {
     uint32_t cull = mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
-    bool on[MAX_CARS]; float dist[MAX_CARS]; color_t paint[MAX_CARS]; int nwheel[MAX_CARS];
+    bool on[MAX_CARS], plain[MAX_CARS], fitted[MAX_CARS]; float dist[MAX_CARS]; color_t paint[MAX_CARS]; int nwheel[MAX_CARS];
     for (int k = 0; k < n; k++) {
         const drawcar_t *d = &cars[k];
         float dx = d->x - cx, dz = d->z - cz; dist[k] = sqrtf(dx * dx + dz * dz);
@@ -450,6 +494,9 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         on[k] = dist[k] < (!mirror ? 230 : d->player || d->keep ? 60 : 63 * detail - 25) && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 3.0f * UNITS);
         if (!d->player && !d->keep && !mirror && dist[k] < 2.7f && fabsf(d->y + .8f - eye_y) < 1.7f) on[k] = false;       /* the camera is inside it */
         if (!on[k]) continue;
+        const bool close = d->player || d->keep; const look_t *worn = d->look;
+        plain[k] = d->far || mirror || dist[k] > (close ? 45 : 6 + 18 * detail); fitted[k] = !d->far && dist[k] < (mirror ? 20 : close ? 45 : 25 + 20 * detail) && (worn->kit || worn->wing || worn->scoop || worn->decal);
+        if ((!plain[k] || fitted[k]) && !car_bits(d->veh, close)) { plain[k] = true; fitted[k] = false; }
         paint[k] = shown_paint(d->look, dx, dz, d->h);
         const ground_t *g = mirror ? &under[k] : NULL; frame_t b, q; frame(&b, d->h, d->tpitch, d->troll); frame(&q, d->h, d->pitch + d->tpitch, d->roll + d->troll);
         #define FLIP(px, py, pz) (g ? 2 * (g->y + g->gx * ((px) - d->x) + g->gz * ((pz) - d->z)) - (py) : (py))
@@ -488,7 +535,6 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         for (int k = 0; k < n; k++) {
             if (!on[k] || !body_mat[k]) continue;
             const drawcar_t *d = &cars[k]; const look_t *l = d->look; const int base = d->veh * MODELS;
-            bool far = d->far || mirror || dist[k] > (d->player || d->keep ? 45 : 6 + 18 * detail), bits = !d->far && dist[k] < (mirror ? 20 : d->player || d->keep ? 45 : 25 + 20 * detail);
             float scroll = (d->x + d->z) * 1.1f + d->h * 14.0f + 3200.0f;
             if (first) car_material(m, paint[k], cull);
             first = false;
@@ -497,8 +543,8 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
             if (lit != d->player) { lit = d->player; light_car(lit); }
             if (m == M_PARTS) t3d_state_set_depth_offset(-12);
             t3d_matrix_set(body_mat[k], true);
-            model_mesh(base + (far ? MODEL_FAR : MODEL_NEAR), m);
-            if (bits && m != M_WINDOW) {
+            model_mesh(base + (plain[k] ? MODEL_FAR : MODEL_NEAR), m);
+            if (fitted[k] && m != M_WINDOW) {
                 if (l->kit) model_mesh(base + MODEL_KIT + l->kit - 1, m);
                 if (l->wing) model_mesh(base + MODEL_WING + l->wing - 1, m);
                 if (l->scoop && !mirror) model_mesh(base + MODEL_SCOOP, m);
@@ -676,7 +722,7 @@ void render_cut(void) { last = NULL; memset(skid, 0, sizeof skid); memset(smoke,
 
 void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float time, float blur)
 {
-    fb = (fb + 1) % BUFFERS; ncarmat = nquad = 0; rstats = (rstats_t){ 0 };
+    fb = (fb + 1) % BUFFERS; frame_no++; ncarmat = nquad = 0; rstats = (rstats_t){ 0 };
     if (ncars > MAX_CARS) ncars = MAX_CARS;
     /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out */
     float gpu = render_gpu_ms();

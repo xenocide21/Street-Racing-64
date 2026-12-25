@@ -23,7 +23,7 @@ gfxname = $(firstword $(subst ., ,$(basename $(notdir $(1)))))
 SPRITES := $(foreach f,$(GFX),filesystem/gfx/$(call gfxname,$(f)).sprite)
 SOUNDS := $(patsubst assets/audio/%.wav,filesystem/audio/%.wav64,$(wildcard assets/audio/*.wav))
 FONTS := filesystem/fonts/small.font64 filesystem/fonts/big.font64 filesystem/fonts/head.font64
-ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/track.bin filesystem/hills.bin filesystem/highway.bin filesystem/airport.bin filesystem/hall.bin filesystem/cars.bin filesystem/engines.bin
+ASSETS := $(SPRITES) $(SOUNDS) $(FONTS) filesystem/city.bin filesystem/track.bin filesystem/hills.bin filesystem/highway.bin filesystem/airport.bin filesystem/hall.bin filesystem/cars.bin filesystem/carbits.bin filesystem/engines.bin
 
 all: $(ROMNAME).z64
 	python3 tools/netcart_tag.py $(ROMNAME).z64 "STREET RACER 64"
@@ -57,7 +57,7 @@ filesystem/fonts/big.font64: assets/fonts/SairaStencilOne-Regular.ttf
 filesystem/fonts/head.font64: assets/fonts/SairaStencilOne-Regular.ttf
 	@mkdir -p $(dir $@) $(BUILD_DIR)/h; $(N64_MKFONT) --outline 1 -s 13 -o $(BUILD_DIR)/h $< && mv $(BUILD_DIR)/h/SairaStencilOne-Regular.font64 $@
 # not compressed: the engines are read piece by piece, and the worlds go straight to their place in memory
-PLAIN := $(patsubst %,filesystem/%.bin,engines city track hills highway airport hall)
+PLAIN := $(patsubst %,filesystem/%.bin,engines city track hills highway airport hall carbits)
 $(PLAIN): filesystem/%.bin: assets/data/%.bin
 	@mkdir -p filesystem; echo "    [DATA] $@"; cp $< $@
 filesystem/%.bin: assets/data/%.bin

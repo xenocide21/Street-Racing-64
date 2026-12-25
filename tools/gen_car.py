@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Models the vehicles by lofting body sections. Writes assets/data/cars.bin.
+"""Models the vehicles by lofting body sections. Writes assets/data/cars.bin and carbits.bin.
 Metres here, 1/64 m in the file; +z is forward, y up, wheels stand on y = 0."""
 import os, struct, sys
 import numpy as np
@@ -395,14 +395,22 @@ for n, p in VEHICLES.items():
     models += [car(p, True), car(p, False), *extras(p)]; half = p.get("track", float(np.interp(-p["axles"][0], [-q[0] for q in p["width"]], [q[1] for q in p["width"]])) / 2 - .225)
     about += [(*p["axles"], half, int(p.get("wheel", .31) * 1000), 1 if p.get("trike") else 0, lamps(p))] * 10
 models += [rig(), drum(), wheel()]; about += [(0, 0, 0, 0, 0, (0, 0, 0, 0))] * 3
-pk = Packer(); mr, ch = [], []
-for M in models:
+# the far models and the last three stay in memory, in cars.bin; a vehicle's others are a piece of carbits.bin, fetched when it is seen up close
+packs = [Packer() for _ in range(len(VEHICLES) + 1)]; mr, ch = [], []
+for i, M in enumerate(models):
+    w = 0 if i % 10 == 1 or i >= len(VEHICLES) * 10 else i // 10 + 1; pk = packs[w]
     P = np.array([v[:3] for m in M.values() for p in m.patches for v in p[0]]); m0, t0 = len(mr), pk.nt
     for mat in ("paint", "window", "parts"):
-        if mat in M: b0, bn = pk.mesh(M[mat], (0, 0, 0), SC); mr.append((MAT[mat], 0, b0, bn))
-    ch.append((P.min(0), P.max(0), m0, len(mr) - m0)); 
-    if (len(ch) - 1) % 10 < 4: print("model", len(ch) - 1, pk.nt - t0, "triangles", end="; " if (len(ch) - 1) % 10 < 3 else "\n")
-sec = [b"".join(struct.pack(">3f3f3f4fHHHH", f, r, t, *a, *b, *lit, m0, mn, rad, tri) for (a, b, m0, mn), (f, r, t, rad, tri, lit) in zip(ch, about)), b"".join(struct.pack(">BBHHH", m, d, bn, b0 >> 16, b0 & 65535) for m, d, b0, bn in mr), pk.batch_bytes(), bytes(pk.verts), pk.idx_bytes()]
-head = [0x53523143, len(ch), len(mr), len(pk.batches), len(pk.verts) // 32, len(pk.idx)]; off = (4 * (len(head) + 5) + 15) & ~15; offs = []; body = b""
+        if mat in M: b0, bn = pk.mesh(M[mat], (0, 0, 0), SC); mr.append((MAT[mat], w, b0, bn))
+    ch.append((P.min(0), P.max(0), m0, len(mr) - m0))
+    if i % 10 < 4: print("model", i, pk.nt - t0, "triangles", end="; " if i % 10 < 3 else "\n")
+first, batches, bits = [], [], []
+for w, k in enumerate(packs):               # in a piece the strips follow the corners: both count from its start
+    first.append(len(batches)); batches += [(v, n, x + (len(k.verts) // 2 if w else 0), c) for v, n, x, c in k.batches]
+    if w: bits.append(bytes(k.verts) + k.idx_bytes())
+piece = max(map(len, bits)) + 63 & ~63; open(ROOT + "/assets/data/carbits.bin", "wb").write(b"".join(b + bytes(piece - len(b)) for b in bits))
+sec = [b"".join(struct.pack(">3f3f3f4fHHHH", f, r, t, *a, *b, *lit, m0, mn, rad, tri) for (a, b, m0, mn), (f, r, t, rad, tri, lit) in zip(ch, about)), b"".join(struct.pack(">BBHHH", m, 0, bn, first[w] + b0 >> 16, first[w] + b0 & 65535) for m, w, b0, bn in mr),
+       b"".join(struct.pack(">IIHH", v, x, n, c) for v, n, x, c in batches), bytes(packs[0].verts), packs[0].idx_bytes()]
+head = [0x53523143, len(ch), len(mr), len(batches), len(packs[0].verts) // 32, len(packs[0].idx)]; off = (4 * (len(head) + 6) + 15) & ~15; offs = []; body = b""
 for s in sec: offs.append(off + len(body)); body += s + bytes(-len(s) % 16)
-h = struct.pack(">%dI" % (len(head) + 5), *head, *offs); open(ROOT + "/assets/data/cars.bin", "wb").write(h + bytes(-len(h) % 16) + body); print(len(h + body) // 1024, "KB")
+h = struct.pack(">%dI" % (len(head) + 6), *head, *offs, piece); open(ROOT + "/assets/data/cars.bin", "wb").write(h + bytes(-len(h) % 16) + body); print(len(h + body) // 1024, "KB in memory,", piece, "bytes a piece")
