@@ -69,8 +69,10 @@ LINUX NOTES
 ------------------------------------------------------------------------
 play.sh starts the app with --no-sandbox, because Ubuntu 24.04 and later
 block Chromium's sandbox for programs not installed by the package
-manager. The app loads only its own files and your ROMs. The Linux version
-has the Mupen64Plus core only and needs a faster PC than the Windows one.
+manager. The app loads only its own files and your ROMs. The fast core,
+ares, needs a graphics card with a Vulkan driver and a system from about
+2022 or newer (Ubuntu 22.04, Debian 12, a current SteamOS). Without them
+the app plays on Mupen64Plus, which needs a faster PC.
 
 ------------------------------------------------------------------------
 CREDITS
