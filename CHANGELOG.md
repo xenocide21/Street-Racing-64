@@ -3,6 +3,16 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.19.2 (2026-12-24): solid cars
+
+- All 30 vehicles are closed from below: a black floor from sill to sill, real wheel arches, and axles under the high ones
+- Tires: their tread was inside out and never drawn, so one saw through them. They also have a side towards the car now
+- Body kits, wings and mirrors have an underside, wide-body arches a back, and scoops sit on the body of every vehicle
+- Closed the slits under some cabins and along the front and rear edge of the roofs
+- `tools/check_car.py` looks at every vehicle and kit from 48 sides and finds such holes: about 14 percent of a vehicle before, less
+  than 0.2 now. The models take no more memory than before
+- Plays with 0.19.1 over NetCart
+
 ## 0.19.1 (2026-12-24, 0655660): nobody gets thrown out
 
 - NetCart: when the connection breaks in a race, you finish it, against bots in the cars of the others, and get what you win. Before,

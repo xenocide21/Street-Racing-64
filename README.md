@@ -92,6 +92,8 @@ graphics times are lower than a console's.
 
 `make clean && make BENCH=1` builds a ROM that starts with the benchmark; one is in `builds/`.
 
+What is still planned is in [TODO.md](TODO.md).
+
 ## Building
 
 1. libdragon: github.com/xenocide21/libdragon, branch `preview`, installed at `$N64_INST`

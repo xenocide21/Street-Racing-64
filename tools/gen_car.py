@@ -11,25 +11,29 @@ UV = dict(head=(0, 0, 32, 16), tail=(32, 0, 64, 16), grille=(0, 16, 32, 32), pla
           dark=(34, 34, 46, 46), grey=(50, 34, 62, 46), amber=(34, 50, 46, 62), white=(50, 50, 62, 62),
           head1=(2, 1, 16, 15), headbar=(52, 52, 60, 60), tail1=(33, 1, 47, 15), tailbar=(33, 2, 35, 13))
 
+PLAIN = [UV[k] for k in ("dark", "grey", "amber", "white")]           # one colour: corners can be shared
+
 
 class Body:
     """faces per material; paint and glass get smooth normals over shared corners"""
     def __init__(self): self.f = {"paint": [], "window": [], "parts": []}
 
     def quad(self, mat, a, b, c, d, uv=None, g=0, sym=True):
-        self.f[mat].append(([a, b, c, d], uv, g))
+        self.f[mat].append(([a, b, c, d], uv, g, 0))
         if sym:
             m = lambda p: (-p[0], p[1], p[2]); u = uv and (uv[2], uv[1], uv[0], uv[3])
-            self.f[mat].append(([m(b), m(a), m(d), m(c)], u, g))
+            self.f[mat].append(([m(b), m(a), m(d), m(c)], u, g, 1))
 
-    def box(self, x0, x1, y0, y1, z0, z1, mat="paint", sym=True, uv=None):
+    def box(self, x0, x1, y0, y1, z0, z1, mat="paint", sym=True, uv=None, bottom=True):
         P = lambda x, y, z: (x, y, z)
         for q in ((P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)), (P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0)), (P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1)), (P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0)), (P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0))): self.quad(mat, *q, uv, g=20, sym=sym)
+        if bottom: self.quad(mat, P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1), uv, g=20, sym=sym)
 
     def meshes(self):
         out = {}
         for mat, faces in self.f.items():
             if not faces: continue
+            faces = [f[:3] for f in sorted(faces, key=lambda f: f[3])]         # one side, then the other: neighbours share corners
             acc = {}; key = lambda p, g: (round(p[0], 3), round(p[1], 3), round(p[2], 3), g)
             for q, uv, g in faces:
                 P = np.array(q, float); n = np.cross(P[2] - P[0], P[3] - P[1])
@@ -40,16 +44,17 @@ class Body:
                 if vs: m.add(vs, strips)
                 shared, strips, vs = {}, [], []
             for q, uv, g in faces:
-                if len(vs) + 4 > 44: flush()
+                if len(vs) + 4 > 60 or sum(map(len, strips)) + 4 > 150: flush()
                 idx = []
                 for k, p in enumerate(q):
-                    kk = (key(p, g), uv, k if uv else 0)
+                    flat = uv in PLAIN; kk = (key(p, g), uv, k if uv and not flat else 0)
                     if kk not in shared:
                         n = acc[key(p, g)]; ao = np.interp(p[1], [.1, .45, .8], [.42, .8, 1]) if mat == "paint" else 1
-                        u = (uv[0] if k in (0, 3) else uv[2]) if uv else 0; v = (uv[3] if k in (0, 1) else uv[1]) if uv else 0
+                        u = (uv[0] + 6 if flat else uv[0] if k in (0, 3) else uv[2]) if uv else 0; v = (uv[1] + 6 if flat else uv[3] if k in (0, 1) else uv[1]) if uv else 0
                         shared[kk] = len(vs); vs.append([*p, u, v, (int(255 * ao),) * 3 + (255,), n])
                     idx.append(shared[kk])
-                strips.append([idx[0], idx[1], idx[3], idx[2]])
+                if strips and strips[-1][-2:] == idx[:2]: strips[-1] += [idx[3], idx[2]]
+                else: strips.append([idx[0], idx[1], idx[3], idx[2]])
             flush(); out[mat] = m
         return out
 
@@ -78,22 +83,38 @@ def car(p, hi):
         for k in range(4): b.quad("paint", s[k], t[k], t[k + 1], s[k + 1], g=0 if k < 2 else 1 if k > 2 else 0) if k < 3 else b.quad("paint", s[k], t[k], t[k + 1], s[k + 1], g=0)
     f, e = S[0], S[-1]                      # nose and tail caps
     for k in range(3):
-        b.quad("paint", (0, f[k][1], f[k][2]), f[k], f[k + 1], (0, f[k + 1][1], f[k + 1][2]), g=2); b.quad("paint", e[k], (0, e[k][1], e[k][2]), (0, e[k + 1][1], e[k + 1][2]), e[k + 1], g=3)
+        ft, et = (f[4], e[4]) if k == 2 else ((0, *f[k + 1][1:]), (0, *e[k + 1][1:]))
+        b.quad("paint", (0, f[k][1], f[k][2]), f[k], f[k + 1], ft, g=2); b.quad("paint", e[k], (0, e[k][1], e[k][2]), et, e[k + 1], g=3)
+    # the underside, black: from sill to sill, up into the arches; between the wheels of an axle a block closes what is above
+    for s, t in zip(S, S[1:]): b.quad("parts", (-s[0][0], *s[0][1:]), (-t[0][0], *t[0][1:]), t[0], s[0], UV["dark"], sym=False)
+    if not p.get("trike"):
+        lo = min(p["sill"], wr * .8); X = .50
+        for a in ax:
+            h = (wr + .06) / .37 * (.41 if hi else .40); top = max(section(z)[0][1] for z in zs if abs(z - a) < h) + .005
+            i = h / .41 * (.17 if hi else .27); mid = min(top - .02, wr + .45 * h)
+            b.quad("parts", (X, lo, a + h), (X, lo, a - h), (X, mid, a - h), (X, mid, a + h), UV["dark"]); b.quad("parts", (X, mid, a + h), (X, mid, a - h), (X, top, a - i), (X, top, a + i), UV["dark"])
+            b.quad("parts", (-X, lo, a + h), (-X, lo, a - h), (X, lo, a - h), (X, lo, a + h), UV["dark"], sym=False)
+            if lo < p["sill"]:              # a high one: the axle hangs below the floor
+                y = p["sill"] + .05; b.quad("parts", (-X, lo, a + h), (X, lo, a + h), (X, y, a + h), (-X, y, a + h), UV["dark"], sym=False); b.quad("parts", (X, lo, a - h), (-X, lo, a - h), (-X, y, a - h), (X, y, a - h), UV["dark"], sym=False)
     # cabin: base front, top front, top rear, base rear
     (z0, y0, w0), (z1, y1, w1), (z2, y2, w2), (z3, y3, w3) = p["cabin"]
     A, B, C, D = (w0, y0, z0), (w1, y1, z1), (w2, y2, z2), (w3, y3, z3); m = lambda q: (-q[0], q[1], q[2])
     lerp = lambda a, c, t: tuple(a[k] + (c[k] - a[k]) * t for k in range(3))
-    def pane(q, inset, sym):               # q counter-clockwise; a window inside a painted frame
+    def pane(q, inset, sym, g):               # q counter-clockwise; a window inside a painted frame
         cen = tuple(sum(v[k] for v in q) / 4 for k in range(3))
         if not hi: b.quad("window", *q, sym=sym, g=4); return
         i = [lerp(v, cen, inset) for v in q]; b.quad("window", *i, sym=sym, g=4)
-        for k in range(4): b.quad("paint", q[k], q[(k + 1) % 4], i[(k + 1) % 4], i[k], sym=sym, g=5 + k)
-    pane((m(A), A, B, m(B)), .09, False); pane((D, m(D), m(C), C), .13, False)
-    pane((A, D, C, B), .13, True)
+        for k in range(4): b.quad("paint", q[k], q[(k + 1) % 4], i[(k + 1) % 4], i[k], sym=sym, g=g)
+    pane((m(A), A, B, m(B)), .09, False, 5); pane((D, m(D), m(C), C), .13, False, 7)
+    pane((A, D, C, B), .13, True, 8)
     if hi:                                  # B pillar
         t0, t1 = lerp(A, D, .52), lerp(B, C, .62); o = lambda q, dz: (q[0] + .012, q[1], q[2] + dz); b.quad("parts", o(t0, .04), o(t0, -.04), o(t1, -.04), o(t1, .04), UV["dark"])
     rc = lambda q: (0, q[1] + .025, q[2])
-    b.quad("paint", B, C, rc(C), rc(B), g=6)
+    b.quad("paint", B, C, rc(C), rc(B), g=6); b.quad("paint", m(B), B, rc(B), rc(B), g=6, sym=False); b.quad("paint", C, m(C), rc(C), rc(C), g=6, sym=False)
+    deck = lambda z, x: float(np.interp(x, [0, section(z)[3][0]], [section(z)[4][1], section(z)[3][1]])); dn = lambda q, d: (q[0] + d * .3, q[1] - d, q[2])
+    gap = max(y0 + (y3 - y0) * t - deck(z0 + (z3 - z0) * t, w0 + (w3 - w0) * t) for t in np.linspace(0, 1, 9))     # does the cabin hover?
+    if gap > -.01:
+        A_, D_ = dn(A, gap + .03), dn(D, gap + .03); b.quad("paint", A_, D_, D, A, g=9); b.quad("paint", m(A_), A_, A, m(A), g=9, sym=False); b.quad("paint", D_, m(D_), m(D), D, g=9, sym=False)
     # lamps, grille, plates
     e_ = .014; fw, fy, fz = S[0][2][0], S[0][3][1], F + e_; L = p["lamp"]; hx, tx = p.get("headx", .40), p.get("tailx", .42)
     b.quad("parts", (fw * hx, fy - L[0] - L[1], fz), (fw * 1.0, fy - L[0] - L[1] + .02, fz - .03), (fw * .98, fy - L[0] + .01, fz - .03), (fw * (hx + .02), fy - L[0], fz), UV[p.get("head", "head")])
@@ -103,12 +124,9 @@ def car(p, hi):
     b.quad("parts", (rw * .99, ry - T[1], rz + .02), (rw * tx, ry - T[1], rz), (rw * tx, ry - T[0], rz), (rw * .99, ry - T[0], rz + .02), UV[p.get("tail", "tail")])
     b.quad("parts", (.24, ry - .27, rz), (-.24, ry - .27, rz), (-.24, ry - .15, rz), (.24, ry - .15, rz), UV["plate"], sym=False)
     b.quad("parts", (rw * .9, p["sill"], rz), (-rw * .9, p["sill"], rz), (-rw * .9, p["sill"] + .13, rz), (rw * .9, p["sill"] + .13, rz), UV["dark"], sym=False)
-    if not p.get("trike"):
-        for a in ax: h = wr + .11; b.quad("parts", (.50, .12, a + h), (.50, .12, a - h), (.50, wr * 2 + .10, a - h), (.50, wr * 2 + .10, a + h), UV["dark"])         # wheel wells
-    b.quad("parts", (-rw * .8, p["sill"] + .01, F - .1), (-rw * .8, p["sill"] + .01, Rr + .1), (rw * .8, p["sill"] + .01, Rr + .1), (rw * .8, p["sill"] + .01, F - .1), UV["dark"], sym=False)
     if "bed" in p:                          # a pickup's load bed: a dark floor inside painted walls
-        z0b, z1b, wb, yb = p["bed"]; b.quad("parts", (-wb, yb + .05, z0b), (wb, yb + .05, z0b), (wb, yb + .05, z1b), (-wb, yb + .05, z1b), UV["dark"], sym=False)
-        if hi: b.box(wb, wb + .07, yb - .02, yb + .10, z1b, z0b); b.box(-wb, wb, yb - .02, yb + .10, z1b - .06, z1b, sym=False)
+        z0b, z1b, wb, yb = p["bed"]; bf = .05 if hi else .02; b.quad("parts", (-wb, yb + bf, z0b), (wb, yb + bf, z0b), (wb, yb + bf, z1b), (-wb, yb + bf, z1b), UV["dark"], sym=False)
+        if hi: b.box(wb, wb + .07, yb - .02, yb + .10, z1b, z0b, bottom=False); b.box(-wb, wb, yb - .02, yb + .10, z1b - .06, z1b, sym=False, bottom=False)
     for what, far, sym, *q in p.get("add", ()):        # boxes that make it what it is: racks, bars, wings, stacks
         if hi or far: b.box(*q, "paint" if what == "paint" else "parts", sym, UV.get(what))
     if hi:
@@ -129,11 +147,17 @@ def extras(p):
     k2 = Body(); lower(k2, .11)
     if not trike:
         for a in ax:                        # flared arches with a flat face, for wheels that stand further out
-            t = np.linspace(-.12, np.pi + .12, 8); w = max(at(a)[1][0], at(a - r)[1][0], at(a + r)[1][0]) + .02; ro = r + .10
+            t = np.linspace(-.12, np.pi + .12, 7); w = max(at(a)[1][0], at(a - r)[1][0], at(a + r)[1][0]) + .02; ro = r + .10
             P = lambda q, R, x: (x, wr + np.sin(q) * R, a + np.cos(q) * R)
             for q, n in zip(t, t[1:]):      # q nearer the nose
                 k2.quad("paint", P(q, r, w + .085), P(n, r, w + .085), P(n, ro, w + .085), P(q, ro, w + .085), g=1)
-                k2.quad("paint", P(q, ro, w + .085), P(n, ro, w + .085), P(n, ro + .03, w - .09), P(q, ro + .03, w - .09), g=2)
+                k2.quad("paint", P(q, ro, w + .085), P(n, ro, w + .085), P(n, ro + .03, w - .09), P(q, ro + .03, w - .09), g=1)
+                k2.quad("paint", P(q, r, w - .09), P(n, r, w - .09), P(n, r, w + .085), P(q, r, w + .085), g=1)
+            for q, n in zip(t, t[1:]):      # their backs, where they stand above the body or hang below it
+                z = min(max(a + np.cos((q + n) / 2) * ro, Rr), F); c = at(z); x = w - .09; Y = wr + np.sin((q + n) / 2) * r
+                if Y + .16 > np.interp(x, [0, c[3][0], c[2][0]], [c[4][1], c[3][1], c[2][1]]) or min(P(q, r, 0)[1], P(n, r, 0)[1]) < c[0][1] + .02: k2.quad("paint", P(n, r, x), P(q, r, x), P(q, ro + .03, x), P(n, ro + .03, x), g=1)
+            q, n = t[0], t[-1]              # their lower ends
+            k2.quad("paint", P(q, r, w - .09), P(q, r, w + .085), P(q, ro, w + .085), P(q, ro + .03, w - .09), g=1); k2.quad("paint", P(n, r, w + .085), P(n, r, w - .09), P(n, ro + .03, w - .09), P(n, ro, w + .085), g=1)
     tall = y3 > .97 and z2 < -1.2           # wagons and the like carry their wings on the roof
     g1, g2 = Body(), Body(); ys = at(Rr + .14)[4][1]
     if tall:
@@ -142,8 +166,12 @@ def extras(p):
         g1.box(-rw * .86, rw * .86, ys - .02, ys + .075, Rr + .01, Rr + .15, sym=False); q = rw + .03
         g2.box(-q, q, ys + .27, ys + .31, Rr - .04, Rr + .24, sym=False); g2.box(q - .02, q + .02, ys + .19, ys + .38, Rr - .06, Rr + .26); g2.box(q * .52, q * .52 + .04, ys - .04, ys + .27, Rr + .05, Rr + .18)
     h = Body(); a, c = p["scoop"]; y = max(at(a)[4][1], at(c)[4][1]) if c < F and a > z0 else y1; W = min(.27, w0 * .5)
-    h.quad("paint", (-W, y - .03, a), (W, y - .03, a), (W * .9, y + .085, c), (-W * .9, y + .085, c), g=1, sym=False); h.quad("parts", (-W * .9, y - .03, a + .02), (W * .9, y - .03, a + .02), (W * .82, y + .07, a - .06), (-W * .82, y + .07, a - .06), UV["dark"], sym=False)
-    h.quad("paint", (-W * .9, y + .085, c), (W * .9, y + .085, c), (W * .8, y - .02, c - .16), (-W * .8, y - .02, c - .16), g=2, sym=False); h.quad("paint", (W, y - .03, a), (W, y - .03, c - .12), (W * .9, y + .085, c), (W * .9, y + .085, c), g=3)
+    def base(z):                            # where the scoop meets the body, or the cabin
+        d = at(max(z, Rr)); return min(y, max(d[4][1] + (d[3][1] - d[4][1]) * W / d[3][0], float(np.interp(-z, [-z0, -z1, -z2, -z3], [y0, y1, y2, y3])) if z3 < z < z0 else 0)) - .03
+    ya, yc = base(a), base(c - .16)
+    f = W * .92; t0, t1 = y + .07, y + .085
+    h.quad("parts", (-W, ya, a), (W, ya, a), (f, t0, a - .03), (-f, t0, a - .03), UV["dark"], sym=False); h.quad("paint", (-f, t0, a - .03), (f, t0, a - .03), (f, t1, c), (-f, t1, c), g=1, sym=False)
+    h.quad("paint", (-f, t1, c), (f, t1, c), (W, yc, c - .16), (-W, yc, c - .16), g=2, sym=False); h.quad("paint", (W, ya, a), (W, yc, c - .16), (f, t1, c), (f, t0, a - .03), g=3)
     # decals
     e = .012; d1, d2, d3 = Body(), Body(), Body(); lift = lambda q: (q[0], q[1] + e, q[2])
     def top(z, x): s = at(z); return (x, s[4][1] + (s[3][1] - s[4][1]) * x / s[3][0] + e, z)
@@ -312,13 +340,13 @@ VEHICLES = dict(
 def wheel():
     m = Mesh(); n = 12; r, w = .31, .20; an = np.linspace(0, 2 * np.pi, n + 1); W = (255, 255, 255, 255); D = (150, 150, 150, 255)
     rows = [[[x, r * np.cos(a), r * np.sin(a), 40, 40, D, (0, np.cos(a), np.sin(a))] for a in an] for x in (0, w)]
-    for part in (slice(0, 7), slice(6, 13)): m.grid([rows[1][part], rows[0][part]])
+    for part in (slice(0, 7), slice(6, 13)): m.grid([rows[0][part], rows[1][part]])
     ring = [[w, r * np.cos(a), r * np.sin(a), 16 + 15.4 * np.sin(a), 48 - 15.4 * np.cos(a), W, (1, 0, 0)] for a in an[:-1]]
     order = [0]; lo, hi = 1, n - 1
     while lo <= hi:
         order.append(lo); lo += 1
         if lo <= hi: order.append(hi); hi -= 1
-    m.add(ring, [order]); return {"parts": m}
+    m.add(ring, [order]); m.add([[0, *v[1:3], 40, 40, (110, 110, 110, 255), (-1, 0, 0)] for v in reversed(ring)], [order]); return {"parts": m}      # and the side towards the car
 
 def plate(m, a, b, c, d, col, uv=(40, 40), n=None):
     """a flat piece in one colour, seen from the side it runs anticlockwise on"""
@@ -354,7 +382,7 @@ def drum():
         x0, x1 = sorted((side * .40, side * 1.33))
         for k in range(n):
             c = (240, 190, 60, 255) if k % 6 == 0 else (120, 124, 138, 255)
-            m.grid([[[x, r * np.cos(an[j]), r * np.sin(an[j]), 56, 56, c, (0, np.cos(an[j]), np.sin(an[j]))] for j in (k, k + 1)] for x in (x1, x0)])
+            m.grid([[[x, r * np.cos(an[j]), r * np.sin(an[j]), 56, 56, c, (0, np.cos(an[j]), np.sin(an[j]))] for j in (k, k + 1)] for x in (x0, x1)])
     return {"parts": m}
 
 def lamps(p):

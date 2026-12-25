@@ -4,7 +4,7 @@
 // up 16, down 32, left 64, right 128, C left 1024, C right 2048, Z 4096, R 8192. NETCART_QUALITY=UHD draws at four times the resolution.
 const fs = require("fs"), cp = require("child_process"); const [core, rom, out, pad, shots] = process.argv.slice(2);
 (async () => {
-  const M = await require(require("path").resolve(core))({ file: process.env.ADDON }); M.FS.writeFile("x", fs.readFileSync(rom)); if (!M._or_load()) throw new Error("load");
+  const M = await require(require("path").resolve(core))(process.env.ADDON); M.FS.writeFile("x", fs.readFileSync(rom)); if (!M._or_load()) throw new Error("load");
   const P = JSON.parse(pad), S = JSON.parse(shots);
   for (let f = 0; f <= Math.max(...S); f++) {
     for (const q of P) if (q[0] === f) { M._or_set_joy(0, q[1]); M._or_set_analog(0, 0, 0, q[2] || 0); M._or_set_analog(0, 0, 1, q[3] || 0); }
