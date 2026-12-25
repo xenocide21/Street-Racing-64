@@ -9,6 +9,8 @@
 #include "bench.h"
 #include "tune.h"
 #include "tuner.h"
+#include "awards.h"
+#include "extras.h"
 #include "game.h"
 #include "ui.h"
 #include "home.h"
@@ -104,7 +106,11 @@ static camera_t chase(bool back, float dt)
     static float pull; float ax = car.nitro_on ? 1.1f : 0; pull += (ax - pull) * fminf(1, 3 * dt); if (v != 2) d += pull + sp * 0.012f;
     cam_x = car.x - s * d; cam_z = car.z - c * d;
     static float lift; float nx, nz, dep, squeeze = 0;
-    if (d > 0 && city_collide(cam_x, car.y, cam_z, .7f, &nx, &nz, &dep)) {
+    if (d > 0 && streets.floors) {              /* thin walls, and all of them close: feel the way back from the car */
+        cam_x = car.x; cam_z = car.z; const int n = d / .7f + 1;
+        for (int k = 0; k < n; k++) { cam_x -= s * d / n; cam_z -= c * d / n; if (city_collide(cam_x, car.y, cam_z, .7f, &nx, &nz, &dep)) { cam_x += nx * dep; cam_z += nz * dep; } }
+        squeeze = fmaxf(0, d - hypotf(cam_x - car.x, cam_z - car.z));
+    } else if (d > 0 && city_collide(cam_x, car.y, cam_z, .7f, &nx, &nz, &dep)) {
         cam_x += nx * dep; cam_z += nz * dep;
         squeeze = fmaxf(0, d - hypotf(cam_x - car.x, cam_z - car.z));       /* no room behind the car: look over it instead */
     }
@@ -118,7 +124,7 @@ static camera_t chase(bool back, float dt)
     static float slope, high; float up = -tanf(car.tpitch) * cosf(h - car.h); if (car.air > .12f) up = slope;
     slope += (up - slope) * fminf(1, (v == 2 ? 14 : 5) * dt); if (fabsf(car.y - high) > 6) { high = car.y; slope = up; }
     high += (car.y - high) * fminf(1, (v == 2 ? 40 : 16) * dt);
-    float y = fmaxf(high + V[v].up + (tall ? .5f : 0) + lift - slope * d * .8f, city_surface(cam_x, car.y, cam_z).y + .9f);
+    float y = fmaxf(high + V[v].up + (tall ? .5f : 0) + lift - slope * d * .8f, city_surface(cam_x, car.y, cam_z).y + .9f); y = fminf(y, city_ceiling(cam_x, car.y, cam_z) - .5f);
     return (camera_t){ cam_x + jx, y + jy, cam_z, car.x + s * ahead + jx, high + V[v].look + slope * ahead * .9f + jy * 2, car.z + c * ahead, fov, view == 2 ? 0 : car.roll * -.25f };
 }
 
@@ -136,7 +142,7 @@ static void photo_step(joypad_inputs_t j, joypad_buttons_t p, float dt)
     photo.x += s * go + c * side; photo.z += c * go - s * side; photo.y += 3 * dt * (j.btn.r - j.btn.z);
     for (int k = 0; k < 2; k++) if (city_collide(photo.x, photo.y, photo.z, .5f, &nx, &nz, &d)) { photo.x += nx * d; photo.z += nz * d; }
     const float dx = photo.x - car.x, dz = photo.z - car.z, far = sqrtf(dx * dx + dz * dz); if (far > 22) { photo.x = car.x + dx * 22 / far; photo.z = car.z + dz * 22 / far; }
-    photo.y = CLAMP(photo.y, city_surface(photo.x, photo.y, photo.z).y + .3f, car.y + 8);
+    photo.y = CLAMP(photo.y, city_surface(photo.x, photo.y, photo.z).y + .3f, fminf(car.y + 8, city_ceiling(photo.x, car.y, photo.z) - .4f));
 }
 static camera_t photo_camera(void) { static const float FOV[] = { 1.05f, .7f, .42f }; const float c = cosf(photo.tilt); return (camera_t){ photo.x, photo.y, photo.z, photo.x + sinf(photo.h) * c, photo.y + sinf(photo.tilt), photo.z + cosf(photo.h) * c, FOV[photo.zoom], 0 }; }
 static float crash_slow(void) { return crash_t < 1.3f ? .2f : fminf(1, .2f + (crash_t - 1.3f) * 1.4f); }
@@ -155,7 +161,8 @@ static bool crash_camera(float dt, camera_t *cam)
     at += .30f * dt; float x = car.x + sinf(at) * far, z = car.z + cosf(at) * far, nx, nz, d; if (city_collide(x, car.y, z, .6f, &nx, &nz, &d)) { x += nx * d; z += nz * d; }
     const float q = fminf(1, car.hit * .05f) * .12f, jx = ((rand() & 255) / 128.0f - 1) * q, jy = ((rand() & 255) / 128.0f - 1) * q;
     const float y = fmaxf(car.y + 1.25f + .25f * crash_t, city_surface(x, car.y, z).y + .7f);
-    *cam = (camera_t){ x + jx, y + jy, z, car.x + jx, car.y + .75f + jy, car.z, .92f, .05f * sinf(at) }; return true;
+    const float under = city_ceiling(x, car.y, z) - .5f;
+    *cam = (camera_t){ x + jx, fminf(y, under) + jy, z, car.x + jx, car.y + .75f + jy, car.z, .92f, .05f * sinf(at) }; return true;
 }
 
 /* with others about there can be more cars than the renderer takes: leaves out those too far off to be drawn */
@@ -250,7 +257,7 @@ int main(void)
             if (p.d_down || p.d_up) dy = p.d_down ? 1 : -1; if (p.d_left || p.d_right) dx = p.d_right ? 1 : -1; if (dy) dx = 0;
             pause_does_t what = pause_step(p, dx, dy, racing_now); if (what != PAUSE_STAY && what != PAUSE_PHOTO) hi.paused = false;
             switch (what) {
-            case PAUSE_ROUTE: { float x, z, h; race_point(race.r[0].at, &x, &z, &h); place_car(&car, x, z, h); cam_h = h; break; }
+            case PAUSE_ROUTE: { float x, z, h; race_point(race.r[0].at, &x, &z, &h); place_car_at(&car, x, race_height(race.r[0].at), z, h); cam_h = h; break; }
             case PAUSE_PHOTO: photo = (typeof(photo)){ .on = true, .x = cam_x, .y = car.y + 1.6f, .z = cam_z, .h = atan2f(car.x - cam_x, car.z - cam_z), .tilt = -.12f }; break;
             case PAUSE_LEAVE: game_leave_race(); break;
             case PAUSE_START: if (game.area != WORLD_CITY) { game_arrive(&car); cam_h = car.h; } else start(); break;
@@ -302,6 +309,8 @@ int main(void)
             }
             static float others[MAX_TRAFFIC][2]; int nother = 0;
             if (racing) { traffic_positions(others, &nother); race_step(dt, (const float (*)[2])others, nother); }
+            if (game_drives() && !game.quick && !extras && bench_scene() < 0) { if (!racing) traffic_positions(others, &nother); awards_drive(&car, dt, (const float (*)[2])others, nother); }
+            if (extra_on(EXTRA_NITROUS) && bench_scene() < 0) car.nitro = 1;
             on_the_road(spec, racing, dt);
             smoke_and_marks(&in, dt); fx_step(dt);
         } else if (city) on_the_road(spec, false, dt);
@@ -333,6 +342,7 @@ int main(void)
         static look_t mine, theirs[RACERS]; static int styled = -1; int veh = me.cur; ride_t ride = me.ride[me.cur];
         if (game.mode == G_SHOP) shop_preview(&veh, &ride);
         look_of(&mine, &ride);
+        if (extra_on(EXTRA_RAINBOW)) { const float a = time_now * 1.7f; mine.paint = mine.paint2 = RGBA32(128 + 120 * sinf(a), 128 + 120 * sinf(a + 2.094f), 128 + 120 * sinf(a + 4.189f), 255); mine.neon = mine.paint; }
         cars[n++] = (drawcar_t){ .veh = veh, .look = &mine, .x = car.x, .y = car.y, .z = car.z, .h = car.h, .pitch = car.pitch, .roll = car.roll, .tpitch = car.tpitch, .troll = car.troll, .steer = car.steer, .spin_f = car.spin_f, .spin_r = car.spin_r,
                                  .brake = in.brake || in.handbrake, .nitro = car.nitro_on, .player = true, .beam = .62f };
         car_flipped(&car, &cars[0].x, &cars[0].y, &cars[0].z, &cars[0].troll);
@@ -348,7 +358,7 @@ int main(void)
             }
         }
         if (game.mode == G_HOME) n = home_cars(cars);
-        else { n += netplay_cars(cars + n, cam.x, cam.z); n += traffic_draw(cars + n); if (game_together()) n = in_reach(cars, n, &cam); }
+        else { n += netplay_cars(cars + n, cam.x, cam.z); { const int k = n; n += traffic_draw(cars + n); if (extra_on(EXTRA_FOWL)) for (int i = k; i < n; i++) cars[i].fowl = cars[i].dark = true; } if (game_together()) n = in_reach(cars, n, &cam); }
         {   /* showers: a minute or so of rain, then a few dry ones; the benchmark stays dry so that its numbers compare */
             static float sky; if (!netplay.on || netplay.host) sky = 0; else if (fabsf(time + sky - netplay.sky) > 1.5f) sky = netplay.sky - time;      /* the host's weather */
             static float wet; const bool dry = bench_scene() >= 0 || (world_now != WORLD_CITY && world_now != WORLD_HILLS && world_now != WORLD_HIGHWAY && world_now != WORLD_AIRPORT) || (menu && game.mode != G_RESULTS);
@@ -360,7 +370,7 @@ int main(void)
         if (bench_scene() >= 0) game.fade = 0;
         ui_fade();
         if (game.online) race.r[0].in = in;
-        netplay.where = !game.online || game.mode == G_FRONT || world_now == WORLD_HALL ? AT_NOWHERE : world_now == WORLD_CITY ? AT_CITY : world_now == WORLD_HILLS ? AT_HILLS : world_now == WORLD_HIGHWAY ? AT_HIGHWAY : world_now == WORLD_AIRPORT ? AT_AIR : AT_TRACK;
+        netplay.where = !game.online || game.mode == G_FRONT || world_now == WORLD_HALL ? AT_NOWHERE : world_now == WORLD_CITY ? AT_CITY : world_now == WORLD_HILLS ? AT_HILLS : world_now == WORLD_HIGHWAY ? AT_HIGHWAY : world_now == WORLD_AIRPORT ? AT_AIR : world_now == WORLD_DRIFT ? AT_GROUNDS : AT_TRACK;
         netplay.free = game_together() && game.mode == G_FREE && !hi.paused && game.fade < .1f;
         netplay_send(dt, &car, &in, time);
         render_end();

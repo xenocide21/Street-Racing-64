@@ -18,6 +18,7 @@ typedef struct {
     float fine;                                         /* and how many of those a metre: 1/8, or 1/4 in the hills */
     bool highway;                                       /* its bridges come from highway_deck.h */
     bool airport;
+    bool floors;                                        /* the drift grounds: a garage with storeys, see drift_deck.h */
     int ww, wh; int8_t *wall;                           /* the track has this: metres to the wall, every 4 m, in 1/4 m */
 } streets_t;
 extern streets_t streets;
@@ -30,6 +31,9 @@ extern streets_t streets;
 #define ON_GROUND (-99.0f)
 bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth);
 int  city_ground(float x, float z);                 /* 0 road, 1 pavement, 2 grass */
+float city_ceiling(float x, float y, float z);      /* how high one can be there: under the next floor of the garage, or anywhere */
+float city_floor(float y);                          /* the storey of the garage that is under something at this height */
+ground_t drift_surface(float x, float y, float z);  /* city_surface() of the drift grounds; needs no world in memory */
 float city_height(float x, float z);                /* of the road, without the kerb */
 ground_t city_surface(float x, float y, float z);   /* what a car stands on */
 void place_car(car_t *c, float x, float z, float h);     /* on the ground */

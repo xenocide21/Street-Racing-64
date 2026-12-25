@@ -23,6 +23,7 @@ extern place_t places[NUM_PLACES];
 
 typedef struct {
     gmode_t mode;
+    int heading;                /* the layout of the race that is being loaded, or 0 */
     int area;                   /* where the player drives about: WORLD_CITY, WORLD_HILLS, WORLD_HIGHWAY or WORLD_AIRPORT */
     int places;                 /* how many there are now */
     bool bench;                 /* the title's options ask for the benchmark; main.c starts it */

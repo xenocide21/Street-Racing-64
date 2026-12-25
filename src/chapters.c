@@ -13,7 +13,7 @@ const chapter_t CHAPTER[CHAPTERS] = {
       { "THE SLIPSTREAM CLUB DOES NOT CARE HOW FAST YOU ARE.", "THEY CARE HOW YOU LOOK GETTING THERE.", "SPONSORS ARE WATCHING TOO." }, "SMOKE FIRST, TALK LATER.",
       { "KIRA THROWS YOU A SET OF KEYS.", "\"TIER B. IT WAS TOO EASY FOR ME ANYWAY.", "THE ROYALS WILL WANT TO SEE IT.\"" },
       { { GOAL_WIN, 2, "WIN 2 DRIFT EVENTS", OF(RT_DRIFT) }, { GOAL_LOOKS, 25, "REACH 25 LOOKS" }, { GOAL_DEAL, 1, "SIGN A SPONSOR AND WIN FOR THEM" }, { GOAL_DUEL, 2, "BEAT 2 RIVALS IN THE TRAFFIC" } },
-      0, TIER_C, RT_DRIFT, 8, { { 2, 1 }, { 2, 3 }, { 3, 3 }, { 3, 2 }, { 4, 2 }, { 4, 4 }, { 5, 4 }, { 5, 5 } }, .hard = .7f, .cash = 4000, .rep = 35, .slip = { V_ARASHI, V_YAMA } },
+      0, TIER_C, RT_DRIFT, 8, { { 2, 1 }, { 2, 3 }, { 3, 3 }, { 3, 2 }, { 4, 2 }, { 4, 4 }, { 5, 4 }, { 5, 5 } }, .layout = LAYOUT_NIGHT_SHIFT, .hard = .7f, .cash = 4000, .rep = 35, .slip = { V_ARASHI, V_YAMA } },
     { "QUARTER MILE", "REDLINE ROYALS", "COLT", { "DUKE", "TORCH" },
       { "FOR THE ROYALS A RACE LASTS TWELVE SECONDS", "AND THE REST IS EXCUSES.", "BRING POWER, AND SHIFT LIKE YOU MEAN IT." }, "BLINK AND YOU MISS ME.",
       { "COLT STARES AT THE LIGHTS LONG AFTER THE RACE.", "\"FINE. STRAIGHT LINES ARE YOURS.", "TRY IT WITH THREE TONS UNDER YOU.\"" },
@@ -54,7 +54,7 @@ void race_boss(int chapter, int cls, int tier, bool again)
     for (int k = 0; k < 8; k++) { e->at[k][0] = c->at[k][0]; e->at[k][1] = c->at[k][1]; }
     e->veh[0] = race_vehicle(cls, tier, c->pick);
     if (c->type == RT_DRIFT) {        /* the mates have a go too */
-        float t = DRIFT[tier] * (c->layout ? 2.4f : 1) * (cls == CLASS_HEAVY ? .85f : 1); static const float SHARE[3] = { 1, .7f, .4f };
+        float t = DRIFT[tier] * (c->layout && !LAYOUTS[c->layout].drift ? 2.4f : 1) * (cls == CLASS_HEAVY ? .85f : 1); static const float SHARE[3] = { 1, .7f, .4f };
         for (int k = 0; k < 3; k++) { e->target[k] = (int)(t * SHARE[k] / 50 + .5f) * 50; e->rival[k] = k ? c->mate[k - 1] : c->boss; }
     }
 }
@@ -62,6 +62,6 @@ void race_boss(int chapter, int cls, int tier, bool again)
 void boss_spot(int chapter, float *x, float *z, float *h)
 {
     /* those who race at the raceway wait down the road from its gate */
-    if (CHAPTER[chapter].layout) { *x = 374; *z = 46; *h = 3.14159f; return; }
+    const int l = CHAPTER[chapter].layout; if (l && !LAYOUTS[l].drift) { *x = 374; *z = 46; *h = 3.14159f; return; }
     const event_t was = EVENTS[BOSS]; race_boss(chapter, CLASS_STREET, TIER_C, false); race_start_spot(BOSS, x, z, h); EVENTS[BOSS] = was;
 }

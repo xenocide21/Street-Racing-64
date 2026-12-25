@@ -5,7 +5,7 @@
 #include "car.h"
 #include "render.h"
 
-enum { FRONT_TITLE, FRONT_MENU, FRONT_ERASE, FRONT_OPTIONS, FRONT_LOBBY, FRONT_NET, FRONT_SEATS };      /* game.page while game.mode is G_FRONT */
+enum { FRONT_TITLE, FRONT_MENU, FRONT_ERASE, FRONT_OPTIONS, FRONT_LOBBY, FRONT_NET, FRONT_SEATS, FRONT_AWARDS, FRONT_EXTRAS };      /* game.page while game.mode is G_FRONT */
 typedef enum { FRONT_STAY, FRONT_PLAY, FRONT_NEW, FRONT_RACE, FRONT_LEAVE_LOBBY, FRONT_ENTER_LOBBY, FRONT_BENCH } front_does_t;
 
 void front_place(car_t *car);               /* where the vehicle on show stands */

@@ -11,7 +11,7 @@
 /* The races come in sets: one for each class and tier, street C to S and then heavy C to S. */
 #define SETS        8
 #define SET_RACES   10                  /* in the city */
-#define SET_SPONSORS 4                  /* at the raceway */
+#define SET_SPONSORS 4                  /* at the raceway, and as many on the hillside and at the airport */
 #define CITY_EVENTS (SETS * SET_RACES)
 #define DUEL        CITY_EVENTS         /* the event made up when a rival is challenged in traffic */
 #define TRACK_EVENT (DUEL + 1)          /* the first of the sponsors' races at the raceway */
@@ -23,7 +23,13 @@
 #define SET_HWAY    5
 #define AIR_EVENT   (HWAY_EVENT + SETS * SET_HWAY)      /* and of the airport's */
 #define SET_AIR     5
-#define NUM_EVENTS  (AIR_EVENT + SETS * SET_AIR)
+#define HILL_SPONSOR (AIR_EVENT + SETS * SET_AIR)       /* the first of the sponsors' races on the hillside, */
+#define AIR_SPONSOR (HILL_SPONSOR + SETS * SET_SPONSORS)        /* and of those at the airport */
+#define NUM_EVENTS  (AIR_SPONSOR + SETS * SET_SPONSORS)
+#define CLUB_X (-31.4f)         /* where the sponsors wait on the hillside, */
+#define CLUB_Z 213.7f
+#define LOUNGE_X 3.2f           /* and in front of the terminal */
+#define LOUNGE_Z 607.3f
 #define PATH_MAX_  2760
 #define PATH_STEP  4.0f         /* metres between points of a route */
 
@@ -43,14 +49,13 @@ typedef struct {
 extern event_t EVENTS[NUM_EVENTS];
 extern const uint8_t OLD_EVENT[20];     /* the numbers races had in older saves */
 int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...], EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] EVENTS[HILL_EVENT + set * SET_HILLS ...] and EVENTS[HWAY_EVENT + set * SET_HWAY ...] */
-typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT } venue_t;
+typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT, AT_DRIFT } venue_t;
 bool race_scored(const event_t *e);     /* a drift event or speed traps: points against points, not first over the line */
 venue_t race_venue(int event);
+float race_time(const event_t *e);      /* seconds a drift run may take */
 
 #define CHECKS 20
-#define DRIFT_TIME 80.0f        /* seconds a drift run may take */
-#define DRIFT_TIME_TRACK 150.0f
-typedef struct { float at, x, z, h, half; } gate_t;       /* a line across the road; half its width */
+typedef struct { float at, x, z, h, half, y; } gate_t;       /* a line across the road; half its width */
 
 typedef enum { RACE_OFF, RACE_GRID, RACE_ON, RACE_DONE } race_state_t;
 
@@ -69,6 +74,7 @@ typedef struct {
 /* An online race: who is in it, the same on every console. The players come first, bots fill up the rest. */
 typedef struct { bool on; int players, mine, round; uint8_t veh[RACERS]; char name[RACERS][17]; carspec_t spec[RACERS]; } race_field_t;
 extern race_field_t race_field;
+extern int race_stage;          /* how many chapters are won, 0 to 8: the rivals spend their money, too. Set it before race_begin */
 extern void (*race_remote)(int k, float dt);
 
 /* the board: everybody by place. In a drift event the scores to beat are on it too, with k -1 */
@@ -78,9 +84,9 @@ int race_board(board_t *row);           /* room for RACERS */
 typedef struct {
     race_state_t state; int event, nr;  /* nr: how many race; drift events are driven alone */
     float clock;                /* below zero: the countdown */
-    int n; float x[PATH_MAX_], z[PATH_MAX_], h[PATH_MAX_];      /* the route */
+    int n; float x[PATH_MAX_], z[PATH_MAX_], h[PATH_MAX_], y[PATH_MAX_];      /* the route; y only on the drift grounds, where it can cross itself */
     float line, end;            /* start and finish, in metres along it */
-    int nturn; struct { float at, x, z, in, out, half; } turn[48];     /* sharp corners, for the arrows */
+    int nturn; struct { float at, x, z, in, out, half, y; } turn[48];     /* sharp corners, for the arrows */
     int ncheck, passed; gate_t check[CHECKS];                   /* checkpoints; the last is the finish */
     int nfence; gate_t fence[28];       /* across the sections that are closed */
     racer_t r[RACERS];
@@ -103,6 +109,7 @@ void race_step(float dt, const float (*obstacle)[2], int nobstacle);
 /* what a rival would do in the player's seat: drives on after the finish, and tests */
 void race_autopilot(carinput_t *in);
 void race_point(float at, float *x, float *z, float *h);
+float race_height(float at);            /* what to give city_surface() for a place on the route */
 /* makes up EVENTS[DUEL]: a sprint from the street the car is on, turning corners as it goes, against somebody of this class and tier */
 int race_vehicle(int cls, int tier, int k);      /* one of the vehicles that rivals of this class and tier drive */
 void race_duel(const car_t *c, int cls, int tier, float hard, unsigned seed);

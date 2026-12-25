@@ -95,6 +95,7 @@ void car_knock(car_t *c);   /* the car touched something: a drift's points are l
    comes to rest on its wheels, turned by `turn`. car_step does the rest; collisions call it when they are hard enough. */
 void car_wreck(car_t *c, float dv, float turn);
 void car_wreck_by_car(car_t *c, float dv);
+extern float car_gravity, car_tough;      /* 1; see extras.h */
 #ifndef WRECK_CAR
 #define WRECK_CAR  32.0f    /* what another car has to take off or add: about 185 km/h between two of a weight */
 #endif

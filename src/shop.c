@@ -76,7 +76,7 @@ static const struct { const char *name, *line; int price[MAX_LEVEL]; } PARTS[NUM
     [PART_WEIGHT]  = { "WEIGHT",  "LIGHTER DOES IT ALL BETTER", { 700, 1900, 4400 } },     [PART_NITROUS] = { "NITROUS", "A HARDER KICK",                 { 900, 2400, 5200 } },
     [PART_GEARBOX] = { "GEARBOX", "QUICKER GEAR CHANGES",       { 600, 1700, 3900 } },     [PART_SUSPENSION] = { "SUSPENSION", "FLATTER, WITH MORE GRIP", { 600, 1600, 3800 } },
 };
-static const int PART_REP[MAX_LEVEL] = { 0, 30, 120 };
+static const int PART_REP[MAX_LEVEL] = { 0, 40, 200 };
 
 static int shop, row, option; static bool pulled; static const char *message; static float message_t;
 static ride_t *mine(void) { return &me.ride[me.cur]; }

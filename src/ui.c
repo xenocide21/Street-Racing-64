@@ -23,7 +23,7 @@ static void load_icons(void) { static const char *const N[5] = { "rom:/gfx/icons
 
 static const char *clock_(char *b, float t) { if (t <= 0) return "--:--.-"; int d = t * 100 + .5f; sprintf(b, "%d:%02d.%02d", d / 6000, d / 100 % 60, d % 100); return b; }
 /* rdpq reads $ as an escape, so it is doubled */
-const char *ui_money(char *b, int v) { if (v >= 1000) sprintf(b, "$$%d,%03d", v / 1000, v % 1000); else sprintf(b, "$$%d", v); return b; }
+const char *ui_money(char *b, int v) { if (v >= 1000000) sprintf(b, "$$%d,%03d,%03d", v / 1000000, v / 1000 % 1000, v % 1000); else if (v >= 1000) sprintf(b, "$$%d,%03d", v / 1000, v % 1000); else sprintf(b, "$$%d", v); return b; }
 
 const char *ui_rank(float r) { return r >= 82 ? "S" : r >= 66 ? "A" : r >= 50 ? "B" : r >= 32 ? "C" : "D"; }
 
@@ -136,7 +136,7 @@ static void whole_map(const car_t *c)
     for (int k = 0; k < 5; k++) if (SEEN(AREA[k].y)) {
         hud_text(F_HEAD, (k == 2 && game_closed(WORLD_HILLS)) || (k == 4 && game_closed(WORLD_AIRPORT)) ? S_DIM : AREA[k].style, ALIGN_CENTER, AREA[k].x, AREA[k].y - top, AREA[k].name);
         const int ch = k == 2 ? game_closed(WORLD_HILLS) : k == 4 ? game_closed(WORLD_AIRPORT) : 0;
-        if (ch) sprintf(b, "BEAT %s TO OPEN", CHAPTER[ch - 1].boss); else sprintf(b, "WON %d/%d", game_won(from[k], of[k]), of[k]);
+        if (ch) sprintf(b, "BEAT %s TO OPEN", CHAPTER[ch - 1].boss); else { const int more = k == 2 ? HILL_SPONSOR : k == 4 ? AIR_SPONSOR : 0, n = more ? SET_SPONSORS : 0; sprintf(b, "WON %d/%d", game_won(from[k], of[k]) + game_won(more + game.set * SET_SPONSORS, n), of[k] + n); }
         if (SEEN(AREA[k].y + 10)) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, AREA[k].x, AREA[k].y + 10 - top, b);
     }
     float x, y; hud_flat();
@@ -239,7 +239,7 @@ static void race_info(void)
         if (drift) sprintf(b, "%s  %d", row[q].name, (int)row[q].score); else if (!k || race.state == RACE_GRID) sprintf(b, "%d %s", q + 1, row[q].name); else if (r->finish) sprintf(b, "%d %s  IN", q + 1, row[q].name); else sprintf(b, "%d %s %+.1f", q + 1, row[q].name, shown_gap[k]);
         hud_text(F_SMALL, k ? S_WHITE : S_GOLD, ALIGN_LEFT, 18, 46 + q * 10, b);
     }
-    const bool timed = e->type == RT_DRIFT; float time = timed ? (e->layout ? DRIFT_TIME_TRACK : DRIFT_TIME) - fmaxf(0, race.clock) : fmaxf(0, race.clock);
+    const bool timed = e->type == RT_DRIFT; float time = timed ? race_time(e) - fmaxf(0, race.clock) : fmaxf(0, race.clock);
     int d = fmaxf(0, time) * 10; sprintf(b, "%d:%02d.%d", d / 600, d / 10 % 60, d % 10); hud_text(F_HEAD, timed && time < 10 ? S_RED : S_WHITE, ALIGN_RIGHT, 302, 28, b);
     float best = race.event == DUEL || race.event == BOSS ? 0 : *best_of(race.event); if (best > 0) { if (drift) sprintf(b, "BEST %d", (int)best); else sprintf(b, "BEST %s", clock_(t, best)); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 302, 38, b); }
     int left = race.end - p->at; if (left < 0) left = 0;
@@ -286,6 +286,16 @@ void ui_layout(int layout, float X, float Y, float S)
     if (l->hills) S *= .78f;            /* the hillside is a larger place, and the highway goes round all of it */
     if (l->highway) S *= .44f;
     if (l->airport) S *= .44f;
+    if (l->drift) {                     /* one line, and where it runs: brighter the higher it is */
+        const int s = l->part[0] - 1, n = layout_points(layout, s); float x0 = 1e9f, x1 = -1e9f, z0 = 1e9f, z1 = -1e9f, x, z, y = layout_begins(layout);
+        for (int k = 0; k < n; k++) { layout_point(layout, s, k, &x, &z); x0 = fminf(x0, x); x1 = fmaxf(x1, x); z0 = fminf(z0, z); z1 = fmaxf(z1, z); }
+        const float W = 340 * S * .82f, scale = fminf(W * 2 / (x1 - x0), 560 * S / (z1 - z0));
+        for (int k = 0; k < n; k++) {
+            layout_point(layout, s, k, &x, &z); y = drift_surface(x, y, z).y; const int q = y * 14; const float px = X + (x - (x0 + x1) / 2) * scale, py = Y + (z - (z0 + z1) / 2) * scale;
+            rdpq_set_prim_color(RGBA32(255 - q / 2, 150 + q / 2, 60 + q, 255)); rdpq_fill_rectangle(px - 1, py - 1, px + 2, py + 2);
+        }
+        layout_point(layout, s, 0, &x, &z); const float px = X + (x - (x0 + x1) / 2) * scale, py = Y + (z - (z0 + z1) / 2) * scale; hud_box(px - 2, py - 2, px + 3, py + 3, RGBA32(255, 90, 90, 255)); return;
+    }
     for (int pass = 0; pass < 2; pass++) for (int s = 0; s < layout_sections(layout); s++) if (track_uses(layout, s) == pass) {
         rdpq_set_prim_color(pass ? RGBA32(255, 206, 70, 255) : RGBA32(74, 84, 122, 255)); int n = layout_points(layout, s);
         for (int k = 0; k < n; k += pass ? 2 : 3) { float x, z; layout_point(layout, s, k, &x, &z); x = X + x * S * .82f; z = Y + z * S; rdpq_fill_rectangle(x - 1, z - 1, x + 1 + pass, z + 1 + pass); }
@@ -301,13 +311,13 @@ void ui_layout(int layout, float X, float Y, float S)
 static void raceway_screen(void)
 {
     char b[80], t[24]; hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 228));
-    hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 18, 24, "SR64 RACEWAY"); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 24, ui_money(b, me.cash));
+    hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 18, 24, places[RACEWAY].name); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 24, ui_money(b, me.cash));
     sprintf(b, "RACES FOR %s", race_rule(game_sponsor(0))); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 18, 42, b);
     for (int k = 0; k < SET_SPONSORS; k++) {
         const int id = game_sponsor(k), place = *place_of(id); const event_t *e = &EVENTS[id]; int y = 60 + k * 28; bool on = k == game.pick, open = game_may_enter(id);
         hud_flat(); hud_box(16, y - 10, 158, y + 14, on ? RGBA32(255, 206, 70, 70) : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 10, 18, y + 14, GOLD);
         hud_text(F_SMALL, on ? S_GOLD : open ? S_WHITE : S_DIM, ALIGN_LEFT, 22, y, e->name);
-        if (open) sprintf(b, "%s   %s", e->type == RT_DRIFT ? "DRIFT" : "CIRCUIT", ui_money(t, e->prize)); else sprintf(b, "OPENS AT %d REP", e->need);
+        if (open) sprintf(b, "%s   %s", e->type == RT_DRIFT ? "DRIFT" : e->type == RT_SPRINT ? "SPRINT" : "CIRCUIT", ui_money(t, e->prize)); else sprintf(b, "OPENS AT %d REP", e->need);
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, y + 10, b); if (campaign_deal() == id) { hud_flat(); hud_box(118, y - 9, 157, y + 1, GOLD); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 137, y - 1, "DEAL"); } if (place) hud_text(F_SMALL, place == 1 ? S_GREEN : S_BLUE, ALIGN_RIGHT, 155, y + 10, PLACE[place]);
     }
     /* the layout: closed roads dark, open ones lit, with the way they run */
@@ -316,7 +326,7 @@ static void raceway_screen(void)
     ui_layout(e->layout, X, Y, S);
     hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 235, 46, l->name);
     hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 160, 177, l->about);
-    if (e->type == RT_DRIFT) sprintf(b, "DRIFT, ONE LAP, %d TO WIN   WIN %s", e->target[0], ui_money(t, e->prize)); else sprintf(b, "%d %s   WIN %s", e->laps, e->laps == 1 ? "LAP" : "LAPS", ui_money(t, e->prize));
+    if (e->type == RT_DRIFT) sprintf(b, LAYOUTS[e->layout].open ? "DRIFT, %d TO WIN   WIN %s" : "DRIFT, ONE LAP, %d TO WIN   WIN %s", e->target[0], ui_money(t, e->prize)); else if (e->type == RT_SPRINT) sprintf(b, "FROM ONE END TO THE OTHER   WIN %s", ui_money(t, e->prize)); else sprintf(b, "%d %s   WIN %s", e->laps, e->laps == 1 ? "LAP" : "LAPS", ui_money(t, e->prize));
     hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 189, b);
     if (me.rep < e->need && !campaign_opens(e - EVENTS)) { sprintf(b, "OPENS AT %d REP. YOU HAVE %ld", e->need, (long)me.rep); hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 201, b); }
     else if (*place_of(e - EVENTS) == 1) { float v = *best_of(e - EVENTS); char c[24]; if (e->type == RT_DRIFT) sprintf(c, "%d", (int)v); else clock_(c, v); sprintf(b, "SPONSOR BONUS PAID   BEST %s", c); hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 201, b); }
@@ -382,8 +392,9 @@ bool ui_draw(const car_t *c, bool paused)
 void ui_arrival(int world)
 {
     static const struct { const char *name, *from; color_t c; } A[WORLDS] = { [WORLD_CITY] = { "DOWNTOWN", "BACK IN THE CITY", { 90, 200, 255, 255 } }, [WORLD_TRACK] = { "SR64 RACEWAY", "BACK IN THE CITY", { 90, 200, 255, 255 } },
-        [WORLD_HILLS] = { "THE HILLSIDE", "ACROSS THE BRIDGE", { 120, 220, 150, 255 } }, [WORLD_HIGHWAY] = { "THE HIGHWAY", "ALL AROUND THE CITY", { 255, 190, 70, 255 } }, [WORLD_AIRPORT] = { "THE AIRPORT", "CLEARED FOR TAKEOFF", { 190, 150, 255, 255 } } };
-    rdpq_sync_pipe(); hud_flat(); hud_box(60, 131, 260, 132, A[world].c); hud_text(F_BIG, 0, 1, 160, 124, A[world].name); hud_text(F_SMALL, 2, 1, 160, 146, A[world].from);
+        [WORLD_HILLS] = { "THE HILLSIDE", "ACROSS THE BRIDGE", { 120, 220, 150, 255 } }, [WORLD_HIGHWAY] = { "THE HIGHWAY", "ALL AROUND THE CITY", { 255, 190, 70, 255 } }, [WORLD_AIRPORT] = { "THE AIRPORT", "CLEARED FOR TAKEOFF", { 190, 150, 255, 255 } }, [WORLD_DRIFT] = { "", "", { 255, 70, 180, 255 } } };
+    const bool drift = world == WORLD_DRIFT; const char *name = drift ? drift_place(game.heading) : A[world].name, *from = drift ? LAYOUTS[game.heading].name : A[world].from;
+    rdpq_sync_pipe(); hud_flat(); hud_box(60, 131, 260, 132, A[world].c); hud_text(F_BIG, 0, 1, 160, 124, name); hud_text(F_SMALL, 2, 1, 160, 146, from);
 }
 
 void ui_fade(void)

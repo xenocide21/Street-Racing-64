@@ -1,11 +1,14 @@
 #include <libdragon.h>
 #include <string.h>
 #include "race.h"
+#include "extras.h"
+#include "race.h"
 #include "save.h"
+#include "track.h"
 
 /* Two copies, written in turn: if the power goes during one, the other still loads. */
 #define MAGIC 0x53523634
-#define SAVE_VERSION 5
+#define SAVE_VERSION 6
 #define SLOT(k) (4096 + (k) * 4096)
 #define OLD_SLOT(k) ((k) * 512)         /* where versions 1 and 2 were */
 
@@ -34,6 +37,12 @@ typedef struct {
     uint32_t magic; uint16_t version, size; uint32_t turn; int32_t cash, rep; uint16_t races, wins; uint8_t cur, radio; uint16_t rewards; float rank;
     ride_t ride[MAX_RIDES]; float best[128]; uint8_t place[128], cash_found[8], tips_found[4]; campaign_t story; settings_t set; uint8_t spare[41]; uint32_t sum;
 } old4_t;
+/* version 5: before the sponsors of the hillside and the airport, with room for 240 races */
+typedef struct {
+    uint32_t magic; uint16_t version, size; uint32_t turn; int32_t cash, rep; uint16_t races, wins; uint8_t cur, radio; uint16_t rewards; float rank;
+    ride_t ride[MAX_RIDES]; float best[240]; uint8_t place[240], cash_found[8], tips_found[4]; campaign_t story; settings_t set; uint8_t hill_cash[4], spare[37]; uint32_t sum;
+} old5_t;
+_Static_assert(sizeof(old5_t) == 3220, "and version 5 stays, too");
 _Static_assert(sizeof(old4_t) == 2660 && sizeof(profile_t) <= 4096, "nor does version 4 change, and a save fits its slot");
 _Static_assert(sizeof(old3_t) == 2140 && NUM_EVENTS <= MAX_EVENTS, "nor does version 3 change");
 
@@ -59,6 +68,13 @@ static void results(profile_t *p, const float *best, const uint8_t *place, const
 /* an older save becomes one of today's; a version 1 save's car and parts are the first of the garage */
 static bool convert(profile_t *p)
 {
+    static old5_t w; memcpy(&w, p, sizeof w);
+    if (w.version == 5 && w.size == sizeof w && w.sum == checksum(&w, offsetof(old5_t, sum))) {
+        *p = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof *p, .turn = w.turn, .cash = w.cash, .rep = w.rep, .races = w.races, .wins = w.wins, .cur = w.cur, .radio = w.radio, .rewards = w.rewards, .rank = w.rank, .story = w.story, .set = w.set };
+        memcpy(p->ride, w.ride, sizeof w.ride); memcpy(p->best, w.best, sizeof w.best); memcpy(p->place, w.place, sizeof w.place); memcpy(p->cash_found, w.cash_found, sizeof w.cash_found); memcpy(p->tips_found, w.tips_found, sizeof w.tips_found); memcpy(p->hill_cash, w.hill_cash, sizeof w.hill_cash);
+        for (int e = 0; e < BOSS; e++) if (LAYOUTS[EVENTS[e].layout].drift) p->best[e] = 0;          /* these were run through the streets before, for other scores */
+        p->story.deal_high = 0; return true;
+    }
     static old4_t v; memcpy(&v, p, sizeof v);
     if (v.version == 4 && v.size == sizeof v && v.sum == checksum(&v, offsetof(old4_t, sum))) {
         *p = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof *p, .turn = v.turn, .cash = v.cash, .rep = v.rep, .races = v.races, .wins = v.wins, .cur = v.cur, .radio = v.radio, .rewards = v.rewards, .rank = v.rank, .story = v.story, .set = v.set };
@@ -127,6 +143,7 @@ void save_quick(bool on)
 
 bool save_store(void)
 {
+    if (extras) return false;           /* the save is of the player's own game */
     if (quick) { const settings_t set = me.set; if (!memcmp(&real.set, &set, sizeof set)) return true; profile_t now = me; me = real; me.set = set; quick = false; bool ok = save_store(); real = me; me = now; quick = true; return ok; }      /* only the settings */
     if (!chip) return false;
     me.turn++; me.sum = checksum(&me, offsetof(profile_t, sum)); io = me;

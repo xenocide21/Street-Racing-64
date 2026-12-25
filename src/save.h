@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include "garage.h"
 
-#define MAX_EVENTS 240           /* room for the races of race.h */
+#define MAX_EVENTS 320           /* room for the races of race.h */
 #define MAX_RIDES  40            /* room for a garage that grows */
 
 /* where the player is in the campaign; all zero at the start. See campaign.h */
@@ -13,7 +13,8 @@ typedef struct {
     uint8_t chapter, done;          /* 8: all won; the goals met, one bit each */
     uint8_t duels;                  /* won in this chapter */
     uint8_t deal, paid;             /* the event signed for and one more, 0 for none; it was won */
-    uint8_t unseen, met, spare;     /* the chapter's opening is still to be shown; the first one was */
+    uint8_t unseen, met;            /* the chapter's opening is still to be shown; the first one was */
+    uint8_t deal_high;              /* the rest of the deal's number: there are more than 255 races now */
 } campaign_t;
 
 /* zero is how the game comes: full volume, km/h */
@@ -30,10 +31,12 @@ typedef struct {
     campaign_t story;
     settings_t set;
     uint8_t hill_cash[4];                                       /* the same, on the hillside */
-    uint8_t spare[37];                                          /* for later steps; zero */
+    uint8_t awards[24];                                         /* which steps of the achievements were reached, see awards.h */
+    uint32_t metres, drifted, flat_out, tally[6];               /* what the achievements count that nothing else does */
+    uint8_t spare[64];                                          /* for later steps; zero */
     uint32_t sum;
 } profile_t;
-_Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 3220, "the save's layout changed: raise SAVE_VERSION");
+_Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 3708, "the save's layout changed: raise SAVE_VERSION");
 extern profile_t me;
 static inline float *best_of(int event) { return &me.best[event]; }
 static inline uint8_t *place_of(int event) { return &me.place[event]; }

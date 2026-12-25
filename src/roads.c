@@ -6,13 +6,16 @@
 #include "highway_line.h"
 #include "airport_names.h"
 #include "airport_line.h"
+#include "drift_names.h"
+#include "drift_line.h"
 
 #define PER 0.0625f
 typedef struct { int roads, nodes, way_out; const net_road_t *road; const short *from, (*line)[2]; } net_t;
 static const net_t NETS[] = { [NET_HILLS] = { HILL_SECTIONS, HILL_NODES, HN_BRIDGE, HILL_ROAD, HILL_FROM, HILL_LINE }, [NET_HIGHWAY] = { HIGHWAY_SECTIONS, HIGHWAY_NODES, -1, HIGHWAY_ROAD, HIGHWAY_FROM, HIGHWAY_LINE },
-    [NET_AIRPORT] = { AIRPORT_SECTIONS, AIRPORT_NODES, AIRPORT_GATE_NODE, AIRPORT_ROAD, AIRPORT_FROM, AIRPORT_LINE } };
+    [NET_AIRPORT] = { AIRPORT_SECTIONS, AIRPORT_NODES, AIRPORT_GATE_NODE, AIRPORT_ROAD, AIRPORT_FROM, AIRPORT_LINE },
+    [NET_DRIFT] = { DRIFT_SECTIONS, 2 * DRIFT_SECTIONS, -1, DRIFT_ROAD, DRIFT_FROM, DRIFT_LINE } };
 #define MOST 44
-_Static_assert(HILL_SECTIONS <= MOST && HIGHWAY_SECTIONS <= MOST && AIRPORT_SECTIONS <= MOST, "more roads than there is room for");
+_Static_assert(HILL_SECTIONS <= MOST && HIGHWAY_SECTIONS <= MOST && AIRPORT_SECTIONS <= MOST && DRIFT_SECTIONS <= MOST, "more roads than there is room for");
 static int now; static const net_t *net = NETS;
 int  road_net(int which) { const int was = now; now = which; net = &NETS[which]; return was; }
 int  road_net_now(void) { return now; }
@@ -20,6 +23,7 @@ int  road_count(void) { return net->roads; }
 int  road_nodes(void) { return net->nodes; }
 int  road_way_out(void) { return net->way_out; }
 void road_ends(int r, int *a, int *b) { *a = net->road[r].a; *b = net->road[r].b; }
+float road_begins(int r) { return now == NET_DRIFT ? DRIFT_BEGINS[r] : 0; }
 bool road_oneway(int r) { return net->road[r].kind & ROAD_ONEWAY; }
 bool road_closed(int r) { return net->road[r].kind & ROAD_CLOSED; }
 float road_half(int r) { return net->road[r].half; }

@@ -21,6 +21,12 @@ NAMES = {
     ("HEAVY", "B"): "FREIGHT TRAIN|HILL CLIMBER|OVERTIME|BIG RIG RING|QUARRY LAPS|ROADWORKS|HEAVYWEIGHT QUARTER|BALLAST EIGHTH|MUD AND NEON|SWINGING TAILGATE",
     ("HEAVY", "A"): "STEEL PARADE|MOUNTAIN MOVER|BLACK CONVOY|FOUNDRY LAPS|HAMMER LOOP|IRON CROWN|FULL BOOST QUARTER|RAMPART EIGHTH|BULL IN THE CITY|AVALANCHE",
     ("HEAVY", "S"): "COLOSSUS|SKYFALL FREIGHT|THE LAST HAUL|TITAN CIRCUIT|GOLIATH LAPS|KING OF THE HILL|THUNDER QUARTER|LEVIATHAN EIGHTH|WRECKING BALLET|EARTHQUAKE"}
+# the drift races of the city are run on the drift grounds (tools/drift_plan.py): what each was called before, is called now, and its route. In the city is only the place to enter it
+GROUNDS = {"HARBOUR SLIDE": "HARBOUR SLIDE:HARBOUR", "BACK ALLEY SWING": "GROUND FLOOR SWING:GROUND_FLOOR", "HILLSIDE SLIDE": "TICKET TO SLIDE:TICKET", "NEON SLIDE": "NEON SLIDE:CENTRE_RING", "SUMMIT SWING": "ROOFTOP SWING:ROOFTOP", "SERPENT STREET": "SERPENT STACKS:SERPENT_STACKS",
+           "SILK AND SMOKE": "SILK AND SMOKE:SNAKE_PIT", "SHOWSTOPPER": "SHOWSTOPPER:SHOWSTOPPER", "LOOSE LOAD": "LOOSE LOAD:LOOSE_LOAD", "FORKLIFT TANGO": "FORKLIFT TANGO:FORKLIFT", "MUD AND NEON": "MUD AND NEON:BIG_OVAL", "SWINGING TAILGATE": "SWINGING TAILGATE:EIGHTS",
+           "BULL IN THE CITY": "BULL IN THE RING:RODEO", "AVALANCHE": "AVALANCHE:AVALANCHE", "WRECKING BALLET": "WRECKING BALLET:BALLET", "EARTHQUAKE": "EARTHQUAKE:EARTHQUAKE"}
+_l = open(ROOT + "/src/drift_line.h").read(); _f = [int(v) for v in re.search(r"DRIFT_FROM\[\] = \{ ([^}]*)\}", _l)[1].split(",")]; METRES = {n[3:]: (_f[k + 1] - _f[k] - 1) * 4 for k, n in enumerate(re.findall(r"DL_\w+", open(ROOT + "/src/drift_names.h").read()))}
+PER_METRE = {"C": 1.9, "B": 2.2, "A": 2.6, "S": 3.0}            # what the best rival makes of a metre there
 # junctions: where it starts, turns and ends; a circuit's corners, from the first after the line
 FIXED = {"DOWNTOWN DASH": [(3, 4), (3, 2), (1, 2), (1, 5), (4, 5)], "RING RUNNER": [(0, 5), (0, 0), (6, 0), (6, 4)], "NEON ZIGZAG": [(5, 5), (5, 4), (3, 4), (3, 2), (2, 2), (2, 1), (5, 1)],
          "MARKET LOOP": [(1, 2), (3, 2), (3, 4), (1, 4)], "GRAND LOOP": [(4, 2), (6, 2), (6, 5), (4, 5)], "HEAVY HAUL": [(5, 2), (5, 0), (2, 0), (2, 3)], "BIG RIG RING": [(0, 1), (0, 4), (2, 4), (2, 1)],
@@ -59,6 +65,17 @@ AIR = {("STREET", "C"): "WHEELS UP:STRIP|STUDENT PILOT 500:OVAL|CLEARED FOR TAKE
        ("HEAVY", "A"): "JUMBO:STRIP_BACK|THUNDERBOWL 500:OVAL|WIDE BODY:WEST_SIDE|FENCE TO FENCE:PERIMETER|FOUR ENGINES:RUNWAY_BACK", ("HEAVY", "S"): "TERMINAL VELOCITY:STRIP|THE HEAVY 500:OVAL|TOUCHDOWN:RUNWAY|WORLD TOUR:AIR_TOUR|LAST DEPARTURE:RUNWAY_BACK"}
 AIR_SLOTS = [("DRAG", .1), ("CIRCUIT", .35), ("SPEED", .5), ("CIRCUIT", .7), ("DRAG", .95)]; AIR_LAPS = {"OVAL": {"C": 3, "B": 3, "A": 4, "S": 5}, "TAXI_LOOP": {"C": 2}, "INFIELD": {"B": 2}}
 AIR_TARGET = dict(enumerate((730, 930, 900, 1090, 710, 900, 910, 1000)))
+# the sponsors of the hillside and the airport, four a set as at the raceway: name, type, course, laps
+HILL_SPONSORS = {
+    ("STREET", "C"): "MILLBROOK DAIRY DASH:SPRINT:SHORE_RUN|OLD TOWN BAKERY CUP:CIRCUIT:VILLAGE:2|LEMONCELLO SLIDE:DRIFT:SNAKE|COPPER KETTLE TROPHY:CIRCUIT:SUMMIT:2", ("STREET", "B"): "PINECONE OUTFITTERS RUN:SPRINT:CANYON|LANTERN FESTIVAL CUP:CIRCUIT:LANTERNS:3|VINTNER'S DRIFT:DRIFT:TERRACE|CLOUDBERRY CLASSIC:CIRCUIT:WOODS:2",
+    ("STREET", "A"): "ALPENGLOW SPRINT:SPRINT:BACK_DOWN|STRAUBEN HILL TROPHY:CIRCUIT:SUMMIT:4|SAFFRON SMOKE NIGHT:DRIFT:SNAKE|GOLDEN GOAT CUP:CIRCUIT:WOODS:3", ("STREET", "S"): "OBSERVATORY PRIZE:SPRINT:WHOLE_HILL|GRAND CRU MASTERS:CIRCUIT:VILLAGE:5|VELVET VINE GALA:DRIFT:STACK|GALLUCCI HILL CLASSIC:CIRCUIT:HILL_TOUR:2",
+    ("HEAVY", "C"): "HAYBALE HUSTLE:SPRINT:CLIMB|TRACTOR SUPPLY CUP:CIRCUIT:VILLAGE:2|MUDDY BOOTS SLIDE:DRIFT:STACK|GRANDPA'S CIDER 100:CIRCUIT:SUMMIT:2", ("HEAVY", "B"): "SAWMILL SCRAMBLE:SPRINT:CANYON|QUARRY STONE CUP:CIRCUIT:VILLAGE:3|BOULDER BEER DRIFT:DRIFT:SNAKE|ORYX MOUNTAIN TROPHY:CIRCUIT:LANTERNS:3",
+    ("HEAVY", "A"): "AVALANCHE RESCUE RUN:SPRINT:WHOLE_HILL|BLACKSMITH CUP:CIRCUIT:WOODS:2|BIG BARREL BURNOUT:DRIFT:TERRACE|SUMMIT STEEL TROPHY:CIRCUIT:SUMMIT:4", ("HEAVY", "S"): "MOUNTAIN KING PRIZE:SPRINT:BACK_DOWN|IRON VINEYARD CUP:CIRCUIT:SUMMIT:5|THUNDERHEAD GALA:DRIFT:SNAKE|BRANNOCK HILL GIANT:CIRCUIT:HILL_TOUR:2"}
+AIR_SPONSORS = {
+    ("STREET", "C"): "SKYBITE SNACKS 400:CIRCUIT:OVAL:3|LOST LUGGAGE LAPS:CIRCUIT:INFIELD:2|DUTY FREE DASH:SPRINT:EAST_SIDE|WINDSOCK TROPHY:CIRCUIT:TAXI_LOOP:2", ("STREET", "B"): "JETSTREAM COLA 500:CIRCUIT:OVAL:4|AISLE SEAT CUP:CIRCUIT:TAXI_LOOP:3|WINDOW SEAT SPRINT:SPRINT:WEST_SIDE|KAZE AVIATION TROPHY:CIRCUIT:PERIMETER:1",
+    ("STREET", "A"): "ZENKA SPEED WEEK:CIRCUIT:OVAL:5|SONIC LOUNGE CUP:CIRCUIT:INFIELD:3|RED EYE COFFEE RUN:SPRINT:EAST_SIDE|HALCYON ENDURANCE:CIRCUIT:PERIMETER:2", ("STREET", "S"): "NITRONIX 600:CIRCUIT:OVAL:6|PLATINUM WINGS CUP:CIRCUIT:TAXI_LOOP:4|PRIVATE JET SPRINT:SPRINT:WEST_SIDE|WORLD TERMINAL GRAND PRIX:CIRCUIT:AIR_TOUR:2",
+    ("HEAVY", "C"): "FORKLIFT KINGS 300:CIRCUIT:OVAL:3|CARGO CULT CUP:CIRCUIT:TAXI_LOOP:2|CATERING VAN SPRINT:SPRINT:WEST_SIDE|DE-ICER TROPHY:CIRCUIT:INFIELD:2", ("HEAVY", "B"): "OKTANIA TANKER 400:CIRCUIT:OVAL:4|RUNWAY SWEEPERS CUP:CIRCUIT:INFIELD:2|TOW BAR SPRINT:SPRINT:EAST_SIDE|HOSHU LOGISTICS TROPHY:CIRCUIT:PERIMETER:1",
+    ("HEAVY", "A"): "MAMMOTH AIR 500:CIRCUIT:OVAL:5|HANGAR DOORS CUP:CIRCUIT:TAXI_LOOP:3|FIRE TRUCK SPRINT:SPRINT:WEST_SIDE|NORDEN FREIGHT TROPHY:CIRCUIT:PERIMETER:2", ("HEAVY", "S"): "IRONSIDE 600:CIRCUIT:OVAL:6|HEAVY WEATHER CUP:CIRCUIT:INFIELD:4|MAXIMUM TAKEOFF WEIGHT:SPRINT:EAST_SIDE|AIRPORT COLOSSUS:CIRCUIT:AIR_TOUR:2"}
 SHARD = [.2, .45, .65, 1.0]             # how hard the four are
 PRIZE = {"C": (1400, 3200), "B": (3500, 7500), "A": (8500, 17000), "S": (20000, 48000)}; REP = {"C": (12, 20), "B": (20, 32), "A": (30, 45), "S": (45, 65)}
 NEED = {"C": (0, 160), "B": (120, 400), "A": (400, 900), "S": (900, 1600)}         # rep that opens the easiest and the hardest; one of each kind is always open
@@ -101,7 +118,7 @@ def find(name, kind, s, taken):
 def mix(a, d): return a[0] + (a[1] - a[0]) * d
 def money(v): return int(round(v / 100) * 100) if v < 10000 else int(round(v / 500) * 500)
 
-rows, sponsors, hills, hway, air, ids = [], [], [], [], [], {}
+rows, sponsors, hills, hway, air, more, ids = [], [], [], [], [], ([], []), {}
 for n, s in enumerate(SETS):
     cls, t = s; names = NAMES[s].split("|"); assert len(names) == 10; veh = VEH[s].split(); spots = []; r_ = random.Random(cls + t)
     who = lambda kind: r_.sample(DRIFTERS, 3) if kind == "DRIFT" else r_.sample(BRUTES if cls == "HEAVY" else RIVALS, 3)
@@ -116,6 +133,7 @@ for n, s in enumerate(SETS):
         extra = f", .laps = {laps}" if laps else ""
         if kind == "DRIFT": q = TARGET[t] * (.9 + .25 * d) * (.85 if cls == "HEAVY" else 1); extra += ", .target = { %d, %d, %d }" % tuple(int(round(q * f / 50) * 50) for f in (1, .65, .35))
         if kind == "DRAG" and "EIGHTH" in name: extra += ", .dist = 201"
+        if name in GROUNDS: name, lay = GROUNDS[name].split(":"); q = METRES[lay] * PER_METRE[t] * (.95 + .2 * d) * (.85 if cls == "HEAVY" else 1); extra = ", .layout = LAYOUT_%s, .target = { %d, %d, %d }" % (lay, *(int(round(q * f / 50) * 50) for f in (1, .65, .35)))
         w = who(kind); ids[name] = n * 10 + k
         rows.append('    { "%s", { "%s", "%s", "%s" }, RT_%s, CLASS_%s, TIER_%s, %d, { %s }, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d%s%s },' % (name, *w, kind, cls, t, len(r), ", ".join("{ %d, %d }" % p for p in r), money(pay), d, need, rep, "" if kind == "DRIFT" else ", .veh = { %s }" % drives(k), extra))
     for k, ((name, kind, lay, laps), d) in enumerate(zip(SPONSORS[s], SHARD)):
@@ -140,10 +158,20 @@ for n, s in enumerate(SETS):
         if kind == "DRAG" and d > .5: extra = ", .dist = 804"; d = .5         # the strength of the engines is all there is to it
         w = who(kind); ids[name] = 194 + n * 5 + k
         air.append('    { "%s", { "%s", "%s", "%s" }, RT_%s, CLASS_%s, TIER_%s, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d, .layout = LAYOUT_%s%s%s },' % (name, *w, kind, cls, t, money(pay), d, need, rep, lay, "" if kind == "SPEED" else ", .veh = { %s }" % drives(k), extra))
-assert len(ids) == 232, "two races share a name"
+# made last, with dice of their own, so that the other races stay as they are
+for n, s in enumerate(SETS):
+    cls, t = s; veh = VEH[s].split(); r_ = random.Random("sponsors" + cls + t)
+    for far, (table_, venue) in enumerate(((HILL_SPONSORS, 1.1), (AIR_SPONSORS, 1.2))):
+        for k, (one, d) in enumerate(zip(table_[s].split("|"), SHARD)):
+            name, kind, lay, *laps = one.split(":"); w = ("ENZA", "MARCO", "LUCA") if "GALLUCCI" in name else r_.sample(DRIFTERS if kind == "DRIFT" else BRUTES if cls == "HEAVY" else RIVALS, 3); pay = mix(PRIZE[t], d) * 1.25 * venue; rep = round(mix(REP[t], d) * 1.6); need = int(round(mix(NEED[t], d * .9 + .1) / 5) * 5)
+            extra = ", .laps = " + laps[0] if laps else ""
+            if kind == "DRIFT": q = TARGET[t] * .8 * (.85 if cls == "HEAVY" else 1); extra = ", .target = { %d, %d, %d }" % tuple(int(round(q * f / 50) * 50) for f in (1, .7, .42))
+            ids[name] = 234 + far * 32 + n * 4 + k
+            more[far].append('    { "%s", { "%s", "%s", "%s" }, RT_%s, CLASS_%s, TIER_%s, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d, .layout = LAYOUT_%s, .bonus = %d%s%s },' % (name, *w, kind, cls, t, money(pay), d, need, rep, lay, money(pay * .9), "" if kind == "DRIFT" else ", .veh = { %s }" % ", ".join("V_" + (veh * 3)[(k + far + i) % len(veh)] for i in range(3)), extra))
+assert len(ids) == 296, "two races share a name"
 OLD = ["DOWNTOWN DASH", "RING RUNNER", "NEON ZIGZAG", "MARKET LOOP", "GRAND LOOP", "AVENUE QUARTER", "TOP END", "HARBOUR SLIDE", "NEON SLIDE", "HEAVY HAUL", "BIG RIG RING", "TONNAGE"]
 OLDT = ["BRISKO COLA CUP", "KUROGAI TIRE SLIDE", "OKTANIA TRUCK TROPHY", "ZENKA AUDIO NIGHT", "GRIPWORKS CHALLENGE", "NITRONIX 200", "GALLUCCI TROPHY", "RACEWAY GRAND PRIX"]
 with open(ROOT + "/src/race_table.h", "w") as f:
-    f.write("/* made by tools/gen_races.py */\nevent_t EVENTS[NUM_EVENTS] = {\n    /* street class C, B, A, S, then heavy class; ten each */\n" + "\n".join(rows) + '\n    { "STREET DUEL", { "RIVAL", "", "" }, RT_DUEL, CLASS_ANY },\n    /* the sponsors, four a set */\n' + "\n".join(sponsors) + '\n    { "BOSS", { "", "", "" }, RT_SPRINT },\n    /* the hillside, five a set */\n' + "\n".join(hills) + "\n    /* the highway, five a set */\n" + "\n".join(hway) + "\n    /* and the airport, five a set */\n" + "\n".join(air) + "\n};\n")
+    f.write("/* made by tools/gen_races.py */\nevent_t EVENTS[NUM_EVENTS] = {\n    /* street class C, B, A, S, then heavy class; ten each */\n" + "\n".join(rows) + '\n    { "STREET DUEL", { "RIVAL", "", "" }, RT_DUEL, CLASS_ANY },\n    /* the sponsors, four a set */\n' + "\n".join(sponsors) + '\n    { "BOSS", { "", "", "" }, RT_SPRINT },\n    /* the hillside, five a set */\n' + "\n".join(hills) + "\n    /* the highway, five a set */\n" + "\n".join(hway) + "\n    /* and the airport, five a set */\n" + "\n".join(air) + "\n    /* the sponsors of the hillside, four a set, and of the airport */\n" + "\n".join(more[0] + more[1]) + "\n};\n")
     f.write("/* where the races of saves before version 4 are now: the city's, then the raceway's */\nconst uint8_t OLD_EVENT[20] = { " + ", ".join(str(ids[n]) for n in OLD + OLDT) + " };\n")
 for r in rows: print(r[5:42], r[r.index("CLASS_") + 6:r.index(", .prize")][:110])

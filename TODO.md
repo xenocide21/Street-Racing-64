@@ -11,10 +11,10 @@ Done things move to `CHANGELOG.md`.
 - [x] Level lots for the shops, holes at the bridge and in the corners by the bay, texts that ran together (0.21.0)
 - [ ] Go through every body kit, wing and decal on every vehicle by eye: shape, and how it sits
 
-## Drift maps (next)
+## Drift maps
 
-- [ ] Places built for drifting instead of long city streets: a parking garage with ramps, a drift arena with grandstands, and more
-- [ ] Several routes through each of them, so that no two drift matches play the same
+- [x] Places built for drifting instead of long city streets: a parking garage, a drift stadium, a container yard (0.22.0)
+- [x] Several routes through each of them, so that no two drift matches play the same (0.22.0)
 
 ## Solid as a rock
 
@@ -27,7 +27,8 @@ Done things move to `CHANGELOG.md`.
 ## Balance (needs players)
 
 - [ ] Bosses, above all the two drift bosses, whose targets were only worked out, never played
-- [ ] Prizes, prices and rep: does each tier take the right time?
+- [ ] Prizes, prices and rep: does each tier take the right time? Rep comes slower since 0.22.0
+- [ ] Rivals by chapter and the pay of the achievements (0.22.0)
 - [ ] Are the chapters' stories and names right?
 
 ## Release

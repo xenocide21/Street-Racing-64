@@ -1,7 +1,7 @@
 """Turns a set of chunks into a world file for the game: bakes the street lighting, lifts everything onto the hills,
 works out what can be seen from where, and packs it all. Shared by gen_city.py and gen_track.py.
 Generators build on flat ground; HEIGHT(x, z) then says how high the ground is."""
-import os, struct
+import os, shutil, struct, subprocess, tempfile
 import multiprocessing as mp
 import numpy as np
 from mesh import Packer, MAT
@@ -12,7 +12,7 @@ GROUND = ("road4", "road2", "asph", "xwalk", "bays", "walk", "grass", "track", "
 class World:
     """chunks: objects with name, m {(material, detail): Mesh}, glows. lights: (x, y, z, r, g, b, power, radius)
     HM: how tall what stands on each 2 m square is; OPEN: squares a player can be on; CM: chunk there, or -1"""
-    def __init__(self, **k): self.rects, self.circles, self.wall, self.xs, self.zs, self.always, self.shown, self.lift, self.ambient = [], [], None, [], [], (), (), None, (46, 50, 92.0); self.__dict__.update(k)
+    def __init__(self, **k): self.rects, self.circles, self.wall, self.xs, self.zs, self.always, self.shown, self.lift, self.ambient = [], [], None, [], [], (), (), None, (46, 50, 92.0); self.lit = None; self.__dict__.update(k)
 
 def holes(chunks, inside, x0, z0, x1, z1, skip=()):
     """where one can be and there is no floor, in rectangles (x0, z0, x1, z1) of whole metres, a metre wider all round; for the generators, before write()"""
@@ -50,6 +50,7 @@ def bake(W):
     def one(v):
         if v[7] == 0: return v[5]
         gx, gz = int(v[0] // 30), int(v[2] // 30); ids = [k for a in (-1, 0, 1) for b in (-1, 0, 1) for k in LG.get((gx + a, gz + b), ())]; e = AMB.copy()
+        if ids and W.lit is not None: ids = [k for k in ids if W.lit(v, L[k])]
         if ids:
             l = L[ids]; d2 = ((l[:, :3] - np.array(v[:3])) ** 2 * (1, .35, 1)).sum(1); e += (l[:, 3:6] * (l[:, 6] / (1 + d2 / l[:, 7] ** 2) ** 1.7)[:, None]).sum(0)
         e = 255 * (1 - np.exp(-e / 190))                       # soft shoulder: pools glow without clipping
@@ -126,8 +127,12 @@ def write(W, path):
     bits = np.zeros((CH_, W.CW, NW), np.uint32)
     for k in range(NC): bits[..., k // 32] |= S[..., k].astype(np.uint32) << np.uint32(k % 32)
 
+    pack(W, path, pk, chunk_rec, mesh_rec, glow_rec, bits, raised)
+
+def pack(W, path, pk, chunk_rec, mesh_rec, glow_rec, bits, raised):
+    H = W.height; GH, GW = raised.shape; CH_, CW, NW = bits.shape; NC = len(chunk_rec)
     # ---- colliders, in 32 m squares
-    QW, QH = int(np.ceil(GW * GS / QC)), int(np.ceil(GH * GS / QC)); cells = [[] for _ in range(QW * QH)]; rects, circles = W.rects, W.circles
+    QW, QH = int(np.ceil(GW * GS / QC)) * len(getattr(W, "LEVELS", "1")), int(np.ceil(GH * GS / QC)); cells = [[] for _ in range(QW * QH)]; rects, circles = W.rects, W.circles
     def put(x0, z0, x1, z1, k):
         for a in range(max(0, int((z0 - 3 - W.z0) // QC)), min(QH - 1, int((z1 + 3 - W.z0) // QC)) + 1):
             for b in range(max(0, int((x0 - 3 - W.x0) // QC)), min(QW - 1, int((x1 + 3 - W.x0) // QC)) + 1): cells[a * QW + b].append(k)
@@ -149,9 +154,42 @@ def write(W, path):
     sec.append(bits.astype(">u4").tobytes()); sec.append(b"".join(struct.pack(">4f", *r) for r in rects)); sec.append(b"".join(struct.pack(">3f", *c) for c in circles))
     sec.append(struct.pack(">%dH" % len(start), *start)); sec.append(struct.pack(">%dH" % len(flat), *flat)); sec.append(raised.tobytes() if W.wall is None else np.packbits(raised > 0).tobytes())        # with a wall there is only road and grass: a bit each
     sec.append(struct.pack(">%df" % (len(W.xs) + len(W.zs)), *W.xs, *W.zs)); sec.append(hs.tobytes()); sec.append(wall)
-    head = [0x53523144, NC, len(mesh_rec), len(pk.batches), len(pk.verts) // 32, len(pk.idx), len(glow_rec), W.CW, CH_, NW, len(rects), len(circles), QW, QH, GW, GH, len(W.xs), len(W.zs), HW, HH, WW, WH]
+    head = [0x53523144, NC, len(mesh_rec), len(pk.batches), len(pk.verts) // 32, len(pk.idx), len(glow_rec), CW, CH_, NW, len(rects), len(circles), QW, QH, GW, GH, len(W.xs), len(W.zs), HW, HH, WW, WH]
     off = 4 * (len(head) + 2 + len(sec)); off = (off + 15) & ~15; offs = []; body = b""
     for s in sec: offs.append(off + len(body)); body += s + bytes(-len(s) % 16)
     h = struct.pack(">%dI2f%dI" % (len(head), len(sec)), *head, W.x0, W.z0, *offs); os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, "wb").write(h + bytes(-len(h) % 16) + body)
     print(f"{NC} chunks, {len(mesh_rec)} meshes, {len(pk.batches)} batches, {pk.nv} vertices, {pk.nt} triangles, {len(W.lights)} lights, {len(h + body) // 1024} KB, ground {hs.min() / 128:.0f} to {hs.max() / 128:.0f} m")
+
+
+def write_levels(W, path):
+    """the same for a world on level ground with storeys. Every chunk has its floor (what it mirrors in) at c.floor and nothing is lifted; LEVELS: the height of
+    each storey. The table of what can be seen has all storeys one after another, and so have the colliders, as many times farther east as the world is wide.
+    EYES(level): the places a camera can be, x, y, z"""
+    bake(W); pk = Packer(); chunk_rec, mesh_rec, glow_rec, tris = [], [], [], []; GW, GH = int((W.x1 - W.x0) / GS), int((W.z1 - W.z0) / GS)
+    for c in W.chunks:
+        c.id = len(chunk_rec); P = np.array([v[:3] for m in c.m.values() for p in m.patches for v in p[0]]); lo, hi = P.min(0), P.max(0); org = np.array([*np.round((lo + hi) / 2)]); org[1] = 0; m0 = len(mesh_rec)
+        if len(c.glows): G = np.array([g[:3] for g in c.glows]); lo, hi = np.minimum(lo, G.min(0) - 1), np.maximum(hi, G.max(0) + 1)
+        for (mat, det), m in sorted(c.m.items(), key=lambda t: (MAT[t[0][0]], t[0][1])):
+            b0, bn = pk.mesh(m, org, SC); mesh_rec.append((MAT[mat], int(det), b0, bn))
+            for vl, st in m.patches:
+                for s in st:
+                    for w, k in enumerate(zip(s, s[1:], s[2:])): k = k if not w & 1 else (k[1], k[0], k[2]); tris.append((*vl[k[0]][:3], *vl[k[1]][:3], *vl[k[2]][:3], c.id << 1 | (mat in ("barrier", "flat", "stone", "tiles"))))
+        chunk_rec.append(((org[0], c.floor, org[2]), lo, hi, (0, 0, 2 * c.floor - hi[1], 2 * c.floor - lo[1]), m0, len(mesh_rec) - m0, len(glow_rec), len(c.glows))); glow_rec += c.glows
+
+    # ---- what can be seen from where: rays, see tools/see_through.c
+    NC = len(W.chunks); NW = (NC + 31) // 32; CW, CH_ = int(np.ceil(GW * GS / CELL)), int(np.ceil(GH * GS / CELL)); eyes = []
+    for k in range(len(W.LEVELS)):
+        for x, y, z in W.EYES(k):
+            for a in {int((x - .5 - W.x0) / CELL), int((x + .5 - W.x0) / CELL)}:       # those on the edge of a square count for both
+                for b in {int((z - .5 - W.z0) / CELL), int((z + .5 - W.z0) / CELL)}:
+                    if 0 <= a < CW and 0 <= b < CH_: eyes.append((x, y, z, (k * CH_ + b) * CW + a))
+    d = tempfile.mkdtemp(); tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "see_through.c"); subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math", "-fopenmp", "-o", d + "/see", tool, "-lm"], check=True)
+    t = np.zeros(len(tris), np.dtype([("v", "<f4", 9), ("f", "<i4")])); t["v"] = [q[:9] for q in tris]; t["f"] = [q[9] for q in tris]; t.tofile(d + "/tris"); e = np.zeros(len(eyes), np.dtype([("v", "<f4", 3), ("c", "<i4")])); e["v"] = [q[:3] for q in eyes]; e["c"] = [q[3] for q in eyes]; e.tofile(d + "/eyes")
+    subprocess.run([d + "/see", d + "/tris", d + "/eyes", d + "/out", "700", str(CW * CH_ * len(W.LEVELS)), str(NC)], check=True); S = np.fromfile(d + "/out", np.uint8).reshape(CH_ * len(W.LEVELS), CW, NC) > 0; shutil.rmtree(d)
+    cnt = S.sum(2); print("visible chunks: mean %.0f, max %d of %d" % (cnt[cnt > 0].mean(), cnt.max(), NC))
+    for c in W.chunks:
+        if c.name in W.always: S[..., c.id] = True
+    bits = np.zeros((*S.shape[:2], NW), np.uint32)
+    for k in range(NC): bits[..., k // 32] |= S[..., k].astype(np.uint32) << np.uint32(k % 32)
+    pack(W, path, pk, chunk_rec, mesh_rec, glow_rec, bits, np.zeros((GH, GW), np.uint8))

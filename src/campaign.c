@@ -2,6 +2,7 @@
 #include "campaign.h"
 #include "game.h"
 #include "hud.h"
+#include "track.h"
 #include "ui.h"
 
 static campaign_t *const at = &me.story;
@@ -87,13 +88,14 @@ void campaign_duel(unsigned seed)
 }
 void campaign_duel_won(void) { if (at->duels < 250) at->duels++; }
 
-int campaign_deal(void) { return at->deal && !campaign_deal_done() ? at->deal - 1 : -1; }
+static int signed_for(void) { return at->deal | at->deal_high << 8; }          /* and one more */
+int campaign_deal(void) { return signed_for() && !campaign_deal_done() ? signed_for() - 1 : -1; }
 bool campaign_deal_done(void) { return at->paid; }
-int campaign_deal_pays(int e) { int v = EVENTS[e].prize * DEAL_PAYS[(e - TRACK_EVENT) % SET_SPONSORS] / 10; return v - v % 100; }
+int campaign_deal_pays(int e) { int v = EVENTS[e].prize * DEAL_PAYS[(e - (e >= HILL_SPONSOR ? HILL_SPONSOR : TRACK_EVENT)) % SET_SPONSORS] / 10; return v - v % 100; }
 bool campaign_sign(int e)
 {
     if (at->paid || score_looks(&me.ride[me.cur]) < CHAPTER[campaign_chapter()].looks) return false;
-    at->deal = at->deal == e + 1 ? 0 : e + 1; return true;
+    const int to = signed_for() == e + 1 ? 0 : e + 1; at->deal = to & 255; at->deal_high = to >> 8; return true;
 }
 int campaign_deal_won(int e)
 {
@@ -126,7 +128,7 @@ static void emblem(int which, float x, float y)
 static const char *boss_race(const chapter_t *c)
 {
     static const char *const T[] = { "SPRINT", "CIRCUIT", "DRAG", "DRIFT" }; static char b[64];
-    sprintf(b, "%s: %s%s%s%s", c->boss, T[c->type], c->layout ? " AT THE RACEWAY" : "", c->cls == CLASS_HEAVY ? ", HEAVY" : "", c->tier == TIER_S ? ", TIER S" : c->tier == TIER_A ? ", TIER A OR UP" : c->tier == TIER_B ? ", TIER B OR UP" : ""); return b;
+    sprintf(b, "%s: %s%s%s%s", c->boss, T[c->type], !c->layout ? "" : LAYOUTS[c->layout].drift ? " AT PARK 64" : " AT THE RACEWAY", c->cls == CLASS_HEAVY ? ", HEAVY" : "", c->tier == TIER_S ? ", TIER S" : c->tier == TIER_A ? ", TIER A OR UP" : c->tier == TIER_B ? ", TIER B OR UP" : ""); return b;
 }
 
 void campaign_draw(int page)

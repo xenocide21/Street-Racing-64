@@ -32,14 +32,18 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
 - **Raceway**: one circuit whose sections open and close (roundabout, hairpins, chicane, esses, hill, straights), so the
   sponsor races run on seven layouts of 1.8 to 2.4 km. Closed roads get a red holographic fence. Each sponsor pays a bonus for
   your first win.
+- **Drift grounds**: a parking garage with four levels, ramps and a spiral, a stadium with grandstands, and a container yard. The
+  drift events of the city are held there, on 17 routes.
 - **Races**: what you drive decides which are there. The street class (cars, light trucks and exotics) and the heavy class
   (SUVs and medium trucks) each have a set for tiers C, B, A and S: ten races in the city (three sprints, three circuits, two
   drag races with manual gears, two drift runs against scores), five on the hillside, five on the
-  highway, five at the airport and four sponsor races. That makes 232. At the airport there are speed traps too: alone against
+  highway, five at the airport and four sponsor races each at the raceway, on the hillside and at the airport. That makes 296. At the airport there are speed traps too: alone against
   the clocks, and the speeds are added up. The rivals, also those in the traffic, are of the same class and tier. One of each kind is open from the start, the rest ask for rep.
+  With every chapter you win, the rivals bring more upgrades.
 - **Campaign**: eight chapters. Each has a crew, goals that ask for a bit of everything (races, parts, looks, sound, rank) and a
   boss who turns up in the city once they are met. Sponsors offer one deal a chapter, for two to three times the prize.
   Beating the bosses of chapters 2 and 5 opens the hillside and the airport.
+- **Achievements**: 47 in five groups, most in four steps. Every step pays a little cash and rep.
 - **Vehicles**: thirty from ten makers, all invented, sold at MOTOR ROW: cars, light and medium trucks, SUVs and exotics in tiers
   C, B, A and S. Fully tuned, a vehicle is about level with one a tier up. S is about status: hardly quicker than A, and very expensive.
   Enough parts move a C into tier B and a B into tier A; A and S earn a plus.
@@ -133,7 +137,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 shots with vehicles, cues and camera splines. `game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
 rivals, `chapters.c` the campaign's chapters and bosses, `campaign.c` how far the player is, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
 the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c` is the ground and the walls,
-`track.c` the raceway's sections and layouts, `roads.c` the roads of the hillside, the highway and the airport, `gen_hills.py` the hillside, `gen_highway.py` and `highway_plan.py` the highway, `gen_airport.py` and `airport_plan.py` the airport, `world_map.py` the map of everything, `deck_plan.py` the bridge out of the city, and `tools/world.py` bakes them all. `streets.c`, `track.c`, `car.c`, `garage.c`,
+`track.c` the raceway's sections and layouts, `roads.c` the roads of the hillside, the highway and the airport, `gen_hills.py` the hillside, `gen_highway.py` and `highway_plan.py` the highway, `gen_airport.py` and `airport_plan.py` the airport, `gen_drift.py` and `drift_plan.py` the drift grounds, `awards.c` the achievements, `world_map.py` the map of everything, `deck_plan.py` the bridge out of the city, and `tools/world.py` bakes them all. `streets.c`, `track.c`, `car.c`, `garage.c`,
 `race.c`, `chapters.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
 
 ## Notes for whoever changes the renderer

@@ -5,7 +5,7 @@
    tools/hill_plan.py, tools/highway_plan.py and tools/airport_plan.py. One net is in use at a time. */
 #include <stdbool.h>
 enum { PAD_PEAK, PAD_VISTA, PAD_VINE, PAD_LACQUER, PAD_OWL, PAD_BARN, PAD_HOME, HILL_PADS };     /* the hillside's forecourts */
-enum { NET_HILLS, NET_HIGHWAY, NET_AIRPORT, NETS_ };
+enum { NET_HILLS, NET_HIGHWAY, NET_AIRPORT, NET_DRIFT, NETS_ };
 enum { ROAD_ONEWAY = 1, ROAD_CLOSED = 2 };        /* only from a to b; no traffic: runways, taxiways, the speedway */
 typedef struct { unsigned char a, b, kind; float half; } net_road_t;
 
@@ -15,6 +15,7 @@ int   road_count(void);
 int   road_nodes(void);
 int   road_way_out(void);                                               /* the junction where traffic comes and goes, in the middle of the hillside's bridge or at the airport's gate; or -1 */
 void  road_ends(int road, int *a, int *b);                              /* the junctions it joins */
+float road_begins(int road);                                            /* how high it is where it begins; on the drift grounds, whose roads are the routes of the races */
 bool  road_oneway(int road);                                            /* only from the first to the second */
 bool  road_closed(int road);                                             /* to traffic */
 float road_length(int road);

@@ -6,11 +6,13 @@
 #include "hill_names.h"
 #include "highway_names.h"
 #include "airport_names.h"
+#include "drift_names.h"
 
 #define T(n) (TS_##n + 1)
 #define H(n) (HS_##n + 1)
 #define W(n) (HW_##n + 1)
 #define A(n) (AP_##n + 1)
+#define D(n) (DL_##n + 1)
 layout_t LAYOUTS[NUM_LAYOUTS] = {
     [LAYOUT_CLUB]       = { "CLUB",       "SHORT CUT, ROUNDABOUT, ESSES",     { T(STRAIGHT), T(FAST), T(SWEEPER), T(SHORT), T(INTO), T(ROUND1), T(ROUND2), T(ROUND3), T(SOUTH), T(LAST) } },
     [LAYOUT_CLUB_BACK]  = { "CLUB, REVERSED", "THE CLUB, THE WRONG WAY ROUND", { -T(STRAIGHT), -T(LAST), -T(SOUTH), -T(ROUND3), -T(ROUND2), -T(ROUND1), -T(INTO), -T(SHORT), -T(SWEEPER), -T(FAST) } },
@@ -53,6 +55,23 @@ layout_t LAYOUTS[NUM_LAYOUTS] = {
     [LAYOUT_RUNWAY_BACK] = { "RUNWAY 27", "AS FAST AS IT GOES", { -A(RUNWAY_4), -A(RUNWAY_3), -A(RUNWAY_2), -A(RUNWAY_1), -A(RUNWAY_0) }, .airport = true, .open = true, .line = 48 },
     [LAYOUT_WEST_SIDE] = { "WEST FENCE", "ROUND THE SPEEDWAY'S BACK", { A(RING_W_0), A(RING_W_1), A(RING_W_2) }, .airport = true, .open = true, .line = 60 },
     [LAYOUT_EAST_SIDE] = { "EAST FENCE", "PAST BOTH ENDS OF THE RUNWAYS", { A(RING_E_0), A(RING_E_1), A(RING_E_2), A(RING_E_3), -A(KERBSIDE) }, .airport = true, .open = true, .line = 60 },
+    [LAYOUT_GROUND_FLOOR] = { "FIRST FLOOR", "FIGURES OF EIGHT ROUND THE PARKED CARS", { D(GROUND_FLOOR) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_TICKET] = { "TICKET PLEASE", "UP THE RAMPS TO THE ROOF", { D(TICKET) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_ROOFTOP] = { "ROOFTOP", "UP THE SPIRAL, ALL THE WAY", { D(ROOFTOP) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_SHOWSTOPPER] = { "LAST CALL", "THREE TURNS DOWN THE SPIRAL", { D(SHOWSTOPPER) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_AVALANCHE] = { "AVALANCHE", "ROOF TO STREET, RAMP BY RAMP", { D(AVALANCHE) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_NIGHT_SHIFT] = { "NIGHT SHIFT", "ONE UP, ONE DOWN, AND ROUND AGAIN", { D(NIGHT_SHIFT) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_CENTRE_RING] = { "CENTRE RING", "ROUND AND ROUND THE GOLDEN ROOSTER", { D(CENTRE_RING) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_EIGHTS] = { "EIGHTS", "FROM TIRES TO TIRES, THREE TIMES", { D(EIGHTS) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_BIG_OVAL] = { "BIG OVAL", "ALONG THE STANDS, SIDEWAYS", { D(BIG_OVAL) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_SNAKE_PIT] = { "SNAKE PIT", "SWING LEFT, SWING RIGHT, NEVER STOP", { D(SNAKE_PIT) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_RODEO] = { "RODEO", "TIGHT RINGS, THEN THE WALL", { D(RODEO) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_EARTHQUAKE] = { "EARTHQUAKE", "LARGE EIGHTS IN FRONT OF EVERYBODY", { D(EARTHQUAKE) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_HARBOUR] = { "HARBOUR", "THE QUAY AND THE LANES BEHIND IT", { D(HARBOUR) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_SERPENT_STACKS] = { "SERPENT STACKS", "IN AND OUT BETWEEN THE STACKS", { D(SERPENT_STACKS) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_LOOSE_LOAD] = { "LOOSE LOAD", "WIDE RINGS UNDER THE CRANES", { D(LOOSE_LOAD) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_FORKLIFT] = { "FORKLIFT", "ROUND THE MAST AND ALONG THE QUAY", { D(FORKLIFT) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_BALLET] = { "BALLET", "EVERY CORNER OF THE YARD", { D(BALLET) }, .drift = true, .open = true, .line = 28 },
 };
 
 /* where a road goes at one of its ends, going away from there */
@@ -80,9 +99,11 @@ int  track_sections(void) { return TRACK_SECTIONS; }
 int  track_points(int s) { return TRACK_FROM[s + 1] - TRACK_FROM[s]; }
 void track_point(int s, int k, float *x, float *z) { const short *p = TRACK_LINE[TRACK_FROM[s] + k]; *x = p[0] * 0.0625f; *z = p[1] * 0.0625f; }
 bool track_uses(int l, int s) { for (int k = 0; k < 14; k++) { int p = LAYOUTS[l].part[k]; if (p == s + 1 || -p == s + 1) return true; } return false; }
-int  layout_net(int l) { return LAYOUTS[l].hills ? NET_HILLS : LAYOUTS[l].highway ? NET_HIGHWAY : LAYOUTS[l].airport ? NET_AIRPORT : -1; }
+int  layout_net(int l) { return LAYOUTS[l].hills ? NET_HILLS : LAYOUTS[l].highway ? NET_HIGHWAY : LAYOUTS[l].airport ? NET_AIRPORT : LAYOUTS[l].drift ? NET_DRIFT : -1; }
+const char *drift_place(int l) { const int s = LAYOUTS[l].part[0] - 1; return s <= DL_NIGHT_SHIFT ? "PARK 64" : s <= DL_EARTHQUAKE ? "SIDEWAYS DOME" : "PIER 9"; }
 /* a layout can be asked about from any area */
 #define THERE(l, road, track) do { const int net = layout_net(l); if (net < 0) { track; } else { const int was = road_net(net); road; road_net(was); } } while (0)
+float layout_begins(int l) { float y; THERE(l, y = road_begins(LAYOUTS[l].part[0] - 1), y = 0); return y; }
 int  layout_points(int l, int s) { int n; THERE(l, n = road_points(s), n = track_points(s)); return n; }
 void layout_point(int l, int s, int k, float *x, float *z) { THERE(l, road_point(s, k, x, z), track_point(s, k, x, z)); }
 float layout_half(int l, int s) { float h; THERE(l, h = road_half(s), h = 7); return h; }

@@ -1,7 +1,9 @@
 #include <math.h>
 #include <string.h>
 #include "front.h"
+#include "awards.h"
 #include "city.h"
+#include "extras.h"
 #include "game.h"
 #include "hud.h"
 #include "netplay.h"
@@ -34,8 +36,12 @@ void front_camera(const car_t *car, float time, camera_t *cam)
 /* ---------------------------------------------------------------- the lobby's lists */
 static int lot(int *list) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) if (vehicle_class(v) == pick.cls && VEHICLES[v].tier == pick.tier) list[n++] = v; return n; }
 int front_vehicle(void) { int l[NUM_VEHICLES], n = lot(l); return l[pick.veh % n]; }
-int front_race(void) { const int set = race_set(pick.cls, pick.tier); const int far = pick.race - SET_RACES - SET_SPONSORS - SET_HILLS; if (far >= SET_HWAY) return AIR_EVENT + set * SET_AIR + far - SET_HWAY; if (far >= 0) return HWAY_EVENT + set * SET_HWAY + far;
-    return pick.race >= SET_RACES + SET_SPONSORS ? HILL_EVENT + set * SET_HILLS + pick.race - SET_RACES - SET_SPONSORS : pick.race < SET_RACES ? set * SET_RACES + pick.race : TRACK_EVENT + set * SET_SPONSORS + pick.race - SET_RACES; }
+int front_race(void)
+{
+    static const struct { int first, each; } OF[] = { { 0, SET_RACES }, { TRACK_EVENT, SET_SPONSORS }, { HILL_EVENT, SET_HILLS }, { HWAY_EVENT, SET_HWAY }, { AIR_EVENT, SET_AIR }, { HILL_SPONSOR, SET_SPONSORS }, { AIR_SPONSOR, SET_SPONSORS } };
+    int k = 0, r = pick.race; while (r >= OF[k].each) r -= OF[k++].each;
+    return OF[k].first + race_set(pick.cls, pick.tier) * OF[k].each + r;
+}
 static int turn(int v, int d, int n) { return (v + d + n) % n; }
 
 void front_lobby(void) { if (game.online) row = netplay.host ? (row == 4 ? 4 : 0) : row == 4 ? 4 : 3; }
@@ -43,8 +49,9 @@ void front_lobby(void) { if (game.online) row = netplay.host ? (row == 4 ? 4 : 0
 /* ---------------------------------------------------------------- menus */
 #define SCAN_MS 1500
 static int lobbies(void) { const int n = net_lobby_count(); return n > 4 ? 4 : n; }
-enum { M_CONTINUE, M_NEW, M_QUICK, M_NET, M_OPTIONS };
-static int menu_items(int *item) { int n = 0; if (front_has_game()) item[n++] = M_CONTINUE; item[n++] = M_NEW; item[n++] = M_QUICK; if (net_present()) item[n++] = M_NET; item[n++] = M_OPTIONS; return n; }
+enum { M_CONTINUE, M_NEW, M_QUICK, M_NET, M_AWARDS, M_OPTIONS, M_ITEMS };
+static int menu_items(int *item) { int n = 0; if (front_has_game()) item[n++] = M_CONTINUE; item[n++] = M_NEW; item[n++] = M_QUICK; if (net_present()) item[n++] = M_NET; if (front_has_game()) item[n++] = M_AWARDS; item[n++] = M_OPTIONS; return n; }
+static int row_of(int what) { int item[M_ITEMS], n = menu_items(item); for (int k = 0; k < n; k++) if (item[k] == what) return k; return 0; }
 static void go(int page, int at) { game.page = page; row = at; idle = 0; sound_play(SND_CHECK); }
 
 static bool step_options(int dx, int dy, int n)         /* also used by the pause menu; the fourth is the benchmark, which a race leaves out */
@@ -60,15 +67,28 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
 {
     static bool changed; age += dt; shown_t += dt; idle = p.raw || dx || dy ? 0 : idle + dt;
     switch (game.page) {
-    case FRONT_TITLE: if (p.start || p.a) skipped = true, go(FRONT_MENU, 0); break;
+    case FRONT_TITLE: {
+        /* for those who press buttons to see what happens */
+        static int far; const joypad_buttons_t was = p; const bool next[] = { was.d_up, was.d_up, was.d_down, was.d_down, was.d_left, was.d_right, was.d_left, was.d_right, was.b, was.a };
+        if (p.raw) { far = next[far] ? far + 1 : p.d_up ? 1 + (far == 2) : 0; if (far == COUNT(next)) { far = 0; skipped = true; go(FRONT_EXTRAS, 0); sound_play(SND_WIN); break; } }
+        if (p.start || p.a) skipped = true, far = 0, go(FRONT_MENU, 0);
+        break; }
+    case FRONT_EXTRAS:
+        if (dy) { row = turn(row, dy, NUM_EXTRAS); sound_play(SND_MOVE); }
+        if (p.a) { extras_switch(row); sound_play(extra_on(row) ? SND_GO : SND_CHECK); } else if (p.b || p.start) go(FRONT_TITLE, 0);
+        break;
+    case FRONT_AWARDS:
+        awards_move(dx, dy); if (p.b || p.a || p.start) go(FRONT_MENU, row_of(M_AWARDS));
+        break;
     case FRONT_MENU: {
-        int item[5], n = menu_items(item); if (dy) { row = turn(row, dy, n); sound_play(SND_MOVE); }
+        int item[M_ITEMS], n = menu_items(item); if (dy) { row = turn(row, dy, n); sound_play(SND_MOVE); }
         if (p.b) { go(FRONT_TITLE, 0); break; }
         if (!p.a && !p.start) break;
         if (item[row] == M_CONTINUE) { sound_play(SND_GO); return FRONT_PLAY; }
         if (item[row] == M_NEW) { if (front_has_game()) go(FRONT_ERASE, 0); else { sound_play(SND_GO); return FRONT_NEW; } }
         else if (item[row] == M_QUICK) { sound_play(SND_CHECK); row = 0; return FRONT_ENTER_LOBBY; }
-        else if (item[row] == M_NET) { go(FRONT_NET, 0); netplay_do(NC_SCAN, SCAN_MS); }
+        else if (item[row] == M_AWARDS) { awards_open(); go(FRONT_AWARDS, 0); }
+        else if (item[row] == M_NET) { extras_off(); go(FRONT_NET, 0); netplay_do(NC_SCAN, SCAN_MS); }
         else { changed = false; go(FRONT_OPTIONS, 0); }
         break; }
     case FRONT_ERASE:
@@ -76,7 +96,7 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
         if (p.b || (p.a && !row)) go(FRONT_MENU, 0); else if (p.a) { sound_play(SND_GO); return FRONT_NEW; }
         break;
     case FRONT_OPTIONS:
-        changed |= step_options(dx, dy, 4); if (p.b || p.a || p.start) { if (changed) save_store(); if (row == 3 && !p.b) { sound_play(SND_GO); return FRONT_BENCH; } int item[5]; go(FRONT_MENU, menu_items(item) - 1); }
+        changed |= step_options(dx, dy, 4); if (p.b || p.a || p.start) { if (changed) save_store(); if (row == 3 && !p.b) { sound_play(SND_GO); return FRONT_BENCH; } go(FRONT_MENU, row_of(M_OPTIONS)); }
         break;
     case FRONT_NET: {
         const int found = lobbies(), state = net_state(); if (row >= 2 + found) row = 1;
@@ -85,7 +105,7 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
         static float again; again = row == 1 && !netplay_doing() ? again + dt : 0;         /* looks again while FIND A GAME is picked */
         if (netplay_doing()) break;
         if (again > 2) netplay_do(NC_SCAN, SCAN_MS);
-        if (p.b) { int item[5]; go(FRONT_MENU, menu_items(item) - 2); break; }
+        if (p.b) { go(FRONT_MENU, row_of(M_NET)); break; }
         if (!p.a && !p.start) break;
         sound_play(SND_CHECK); if (row == 0) netplay_do(NC_HOST, NET_MAX_NODES); else if (row == 1) netplay_do(NC_SCAN, SCAN_MS); else netplay_do(NC_JOIN, row - 2);
         break; }
@@ -118,7 +138,7 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
         if (dx && row < 4) {
             sound_play(SND_MOVE);
             if (row == 0) { pick.cls = pick.cls == CLASS_HEAVY ? CLASS_STREET : CLASS_HEAVY; pick.veh = 0; } else if (row == 1) { pick.tier = TIER_C + turn(pick.tier - TIER_C, dx, 4); pick.veh = 0; }
-            else if (row == 2) pick.race = turn(pick.race, dx, SET_RACES + SET_SPONSORS + SET_HILLS + SET_HWAY + SET_AIR); else pick.veh = turn(pick.veh, dx, lot(l));
+            else if (row == 2) pick.race = turn(pick.race, dx, SET_RACES + SET_SPONSORS + SET_HILLS + SET_HWAY + SET_AIR + 2 * SET_SPONSORS); else pick.veh = turn(pick.veh, dx, lot(l));
         }
         if (game.online) {
             netplay.pick = (netpick_t){ pick.cls, pick.tier, pick.race };
@@ -130,7 +150,7 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
             break;
         }
         if (p.start || (p.a && row == 4)) { sound_play(SND_GO); return FRONT_RACE; }
-        if (p.a) { row++; sound_play(SND_MOVE); } else if (p.b) { sound_play(SND_CHECK); int item[5]; row = menu_items(item) - (net_present() ? 3 : 2); return FRONT_LEAVE_LOBBY; }
+        if (p.a) { row++; sound_play(SND_MOVE); } else if (p.b) { sound_play(SND_CHECK); row = row_of(M_QUICK); return FRONT_LEAVE_LOBBY; }
         break; }
     }
     return FRONT_STAY;
@@ -235,7 +255,7 @@ static void lobby(void)
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 24, y, N[k]); hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, 24, y + 11, now[k]); if (on) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 152, y, "<  >"); else if (game.online && !netplay.host && k < 3) hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 152, y, "HOST");
     }
     if (e->type == RT_DRIFT) sprintf(b, "DRIFT, %d TO WIN", e->target[0]); else if (e->type == RT_CIRCUIT) sprintf(b, "CIRCUIT, %d %s", e->laps, e->laps == 1 ? "LAP" : "LAPS"); else if (e->type == RT_DRAG) sprintf(b, "DRAG, %s MILE", e->dist > 402 ? "HALF" : e->dist ? "EIGHTH" : "QUARTER"); else if (e->type == RT_SPEED) sprintf(b, "SPEED TRAPS, %d TO WIN", e->target[0]); else sprintf(b, "%s", TYPE[e->type]);
-    hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 180, b); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 190, (const char *[]){ [IN_CITY] = "IN THE CITY", [AT_RACEWAY] = "AT THE RACEWAY", [ON_HILLS] = "ON THE HILLSIDE", [ON_HIGHWAY] = "ON THE HIGHWAY", [AT_AIRPORT] = "AT THE AIRPORT" }[race_venue(front_race())]);
+    hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 180, b); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 190, (const char *[]){ [IN_CITY] = "IN THE CITY", [AT_RACEWAY] = "AT THE RACEWAY", [ON_HILLS] = "ON THE HILLSIDE", [ON_HIGHWAY] = "ON THE HIGHWAY", [AT_AIRPORT] = "AT THE AIRPORT", [AT_DRIFT] = EVENTS[front_race()].layout ? drift_place(EVENTS[front_race()].layout) : "" }[race_venue(front_race())]);
     route(e, 267, 54, 36);
     if (game.online) {
         const bool all = netplay_all_ready(); line(28, 212, !netplay.host ? netplay.ready ? "READY!" : "READY?" : all ? "START RACE" : "WAITING", row == 4); players(186, 142, 308);
@@ -249,6 +269,7 @@ static void lobby(void)
 void front_draw(void)
 {
     if (game.page == FRONT_LOBBY) { lobby(); return; }
+    if (game.page == FRONT_AWARDS) { awards_draw(); return; }
     if (game.page == FRONT_TITLE) {
         /* after the film: the logo comes down out of a flash onto black, then the city comes up behind it */
         const float t = shown_t, slam = CLAMP(t / .16f, 0, 1), ring = t > .16f && t < .8f ? (.8f - t) * 7 : 0, black = CLAMP((3.0f - t) / 1.5f, 0, 1);
@@ -262,33 +283,39 @@ void front_draw(void)
     }
     hud_flat(); hud_box(12, 12, 160, 228, DARK); hud_box(12, 12, 160, 14, GOLD); logo(86, 20, .5f);
     if (game.page == FRONT_MENU) {
-        static const char *const N[] = { "CONTINUE", "NEW GAME", "QUICKPLAY", "NETCART", "OPTIONS" }; int item[5], n = menu_items(item); char b[64];
-        for (int k = 0; k < n; k++) line(28, (n > 4 ? 92 : 96) + k * (n > 4 ? 22 : 24), N[item[k]], k == row);
-        const char *say = "PICK A RACE AND GO"; if (item[row] == M_NET) say = "RACE WITH UP TO 3 OTHERS"; else if (item[row] == M_CONTINUE) { sprintf(b, "CHAPTER %d   REP %ld", me.story.chapter < 8 ? me.story.chapter + 1 : 8, (long)me.rep); say = b; } else if (item[row] == M_NEW) say = "START FROM NOTHING"; else if (item[row] == M_OPTIONS) say = "SOUND AND SPEED";
+        static const char *const N[] = { "CONTINUE", "NEW GAME", "QUICKPLAY", "NETCART", "ACHIEVEMENTS", "OPTIONS" }; int item[M_ITEMS], n = menu_items(item); char b[64];
+        for (int k = 0; k < n; k++) line(28, (n > 4 ? 92 : 96) + k * (n > 5 ? 19 : n > 4 ? 22 : 24), N[item[k]], k == row);
+        const char *say = "PICK A RACE AND GO"; if (item[row] == M_NET) say = "RACE WITH UP TO 3 OTHERS"; else if (item[row] == M_AWARDS) say = "WHAT YOU HAVE DONE"; else if (item[row] == M_CONTINUE) { sprintf(b, "CHAPTER %d   REP %ld", me.story.chapter < 8 ? me.story.chapter + 1 : 8, (long)me.rep); say = b; } else if (item[row] == M_NEW) say = "START FROM NOTHING"; else if (item[row] == M_OPTIONS) say = "SOUND AND SPEED";
         hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 202, say); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "A: CHOOSE    B: BACK");
     } else if (game.page == FRONT_NET || game.page == FRONT_SEATS) net_page();
-    else if (game.page == FRONT_ERASE) {
+    else if (game.page == FRONT_EXTRAS) {
+        hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 90, "YOU FOUND IT!");
+        for (int k = 0; k < NUM_EXTRAS; k++) { const float y = 104 + k * 13; if (k == row) { hud_flat(); hud_box(16, y - 8, 156, y + 4, LIT); } hud_text(F_SMALL, k == row ? S_GOLD : S_WHITE, ALIGN_LEFT, 22, y, EXTRA_NAME[k][0]); hud_text(F_SMALL, extra_on(k) ? S_GREEN : S_DIM, ALIGN_RIGHT, 152, y, extra_on(k) ? "ON" : "OFF"); }
+        hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 200, EXTRA_NAME[row][1]); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 211, "NOTHING IS SAVED NOW"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 222, "A: SWITCH    B: BACK");
+    } else if (game.page == FRONT_ERASE) {
         hud_text(F_HEAD, S_RED, ALIGN_LEFT, 22, 96, "NEW GAME?"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 112, "IT REPLACES YOUR SAVE:"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 123, "VEHICLES, MONEY, REP"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 134, "AND CAMPAIGN ARE GONE.");
         line(28, 164, "KEEP MY SAVE", row == 0); line(28, 188, "START AGAIN", row == 1);
     } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 116, 4); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
 }
 
 /* ---------------------------------------------------------------- pause */
-static enum { P_MENU, P_CONTROLS, P_OPTIONS } leaf; static bool set_changed; static int stored;       /* 1: saved by hand just now, 2: no chip to save to */
-static const char *const PAUSED[2][7] = { { "RESUME", "SAVE GAME", "PHOTO MODE", "CONTROLS", "OPTIONS", "BACK TO THE START", "TITLE SCREEN" }, { "RESUME", "BACK ON THE ROUTE", "PHOTO MODE", "CONTROLS", "OPTIONS", "LEAVE THE RACE" } };
-static const uint8_t DOES[2][7] = { { PAUSE_RESUME, 102, PAUSE_PHOTO, 100, 101, PAUSE_START, PAUSE_TITLE }, { PAUSE_RESUME, PAUSE_ROUTE, PAUSE_PHOTO, 100, 101, PAUSE_LEAVE } };
+static enum { P_MENU, P_CONTROLS, P_OPTIONS, P_AWARDS } leaf; static bool set_changed; static int stored;       /* 1: saved by hand just now, 2: no chip to save to */
+static const char *const PAUSED[2][8] = { { "RESUME", "SAVE GAME", "PHOTO MODE", "ACHIEVEMENTS", "CONTROLS", "OPTIONS", "BACK TO THE START", "TITLE SCREEN" }, { "RESUME", "BACK ON THE ROUTE", "PHOTO MODE", "CONTROLS", "OPTIONS", "LEAVE THE RACE" } };
+static const uint8_t DOES[2][8] = { { PAUSE_RESUME, 102, PAUSE_PHOTO, 103, 100, 101, PAUSE_START, PAUSE_TITLE }, { PAUSE_RESUME, PAUSE_ROUTE, PAUSE_PHOTO, 100, 101, PAUSE_LEAVE } };
 
 void pause_open(void) { leaf = P_MENU; row = 0; set_changed = false; stored = 0; }
 
 pause_does_t pause_step(joypad_buttons_t p, int dx, int dy, bool racing)
 {
     if (p.start) { if (set_changed) save_store(); return PAUSE_RESUME; }
+    if (leaf == P_AWARDS) { awards_move(dx, dy); if (p.a || p.b) { leaf = P_MENU; row = 3; sound_play(SND_CHECK); } return PAUSE_STAY; }
     if (leaf == P_CONTROLS) { if (p.a || p.b) { leaf = P_MENU; sound_play(SND_MOVE); } return PAUSE_STAY; }
     if (leaf == P_OPTIONS) { set_changed |= step_options(dx, dy, racing ? 3 : 4); if (p.a && row == 3) { if (set_changed) game.saved = save_store(); sound_play(SND_CHECK); return PAUSE_BENCH; } if (p.a || p.b) { leaf = P_MENU; row = 0; sound_play(SND_MOVE); } return PAUSE_STAY; }
-    if (dy) { row = turn(row, dy, racing ? 6 : 7); stored = 0; sound_play(SND_MOVE); }
+    if (dy) { row = turn(row, dy, racing ? 6 : 8); stored = 0; sound_play(SND_MOVE); }
     if (!p.a && !p.b) return PAUSE_STAY;
     int d = p.b ? PAUSE_RESUME : DOES[racing][row]; if (d != 102) sound_play(SND_CHECK);
-    if (d == 102) { game.saved = save_store(); stored = game.saved ? 1 : 2; set_changed = false; sound_play(game.saved ? SND_WIN : SND_NO); return PAUSE_STAY; }
+    if (d == 102) { game.saved = save_store(); stored = extras ? 3 : game.saved ? 1 : 2; set_changed = false; sound_play(game.saved ? SND_WIN : SND_NO); return PAUSE_STAY; }
+    if (d == 103) { leaf = P_AWARDS; awards_open(); return PAUSE_STAY; }
     if (d >= 100) { leaf = d == 100 ? P_CONTROLS : P_OPTIONS; row = 0; return PAUSE_STAY; }
     if (set_changed || d == PAUSE_TITLE) game.saved = save_store();
     return d;
@@ -296,6 +323,7 @@ pause_does_t pause_step(joypad_buttons_t p, int dx, int dy, bool racing)
 
 void pause_draw(bool racing)
 {
+    if (leaf == P_AWARDS) { awards_draw(); return; }
     hud_flat(); hud_box(38, 40, 306, 200, RGBA32(6, 8, 20, 215)); hud_box(38, 40, 306, 42, RGBA32(90, 200, 255, 255));
     hud_text(F_HEAD, S_BLUE, ALIGN_LEFT, 48, 62, leaf == P_CONTROLS ? "CONTROLS" : leaf == P_OPTIONS ? "OPTIONS" : "PAUSED"); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 300, 54, "V" VERSION);
     if (leaf == P_CONTROLS) {
@@ -305,6 +333,6 @@ void pause_draw(bool racing)
         return;
     }
     if (leaf == P_OPTIONS) { options(60, 284, 92, racing ? 3 : 4); return; }
-    for (int k = 0; k < (racing ? 6 : 7); k++) line(64, racing ? 86 + k * 19 : 84 + k * 17, PAUSED[racing][k], k == row);
-    if (stored) hud_text(F_SMALL, stored == 1 ? S_GOLD : S_RED, ALIGN_RIGHT, 298, 100, stored == 1 ? "GAME SAVED" : "NO SAVE CHIP");
+    for (int k = 0; k < (racing ? 6 : 8); k++) line(64, racing ? 86 + k * 19 : 83 + k * 15.6f, PAUSED[racing][k], k == row);
+    if (stored) hud_text(F_SMALL, stored == 1 ? S_GOLD : S_RED, ALIGN_RIGHT, 298, 100, stored == 1 ? "GAME SAVED" : stored == 3 ? "NOT WITH THESE ON" : "NO SAVE CHIP");
 }

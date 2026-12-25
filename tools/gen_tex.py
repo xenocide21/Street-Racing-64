@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-OUT = os.path.join(ROOT, "assets", "gfx")
+OUT = os.environ.get("GFX_OUT") or os.path.join(ROOT, "assets", "gfx")
 FONT = os.path.join(ROOT, "assets", "fonts", "SairaStencilOne-Regular.ttf")
 rng = np.random.default_rng(64)
 for f in glob.glob(OUT + "/*.png"): os.remove(f)
@@ -519,3 +519,19 @@ im = Image.new("RGB", (64 * K, 64 * K)); d = ImageDraw.Draw(im)
 for n, (s, bg, ink) in enumerate((("TERMINAL", (250, 200, 40), (20, 20, 26)), ("SPEEDWAY", (190, 30, 44), (255, 255, 255)), ("DRAG STRIP", (24, 26, 34), (255, 206, 60)), ("HIGHWAY", (8, 96, 62), (250, 252, 250)))): y = 16 * n * K; d.rectangle([0, y, 64 * K, y + 16 * K - 1], fill=bg); d.rounded_rectangle([K, y + K, 63 * K, y + 15 * K], 2 * K, outline=ink, width=K // 2); text(d, (4 * K, y + 3 * K, 60 * K, y + 13 * K), s, ink, 100)
 save("airsigns.ci4", quant(im.resize((64, 64), Image.LANCZOS), 16))
 g = np.zeros((32, 64, 3)); g[:] = (238, 240, 246); g[9:13, 2::5] = (255, 226, 150); g[9:13, 3::5] = (255, 226, 150); g[8:9] = (206, 210, 222); g[17:21] = (150, 154, 166); g[21:] = (188, 192, 204); save("plane.ci4", quant(Image.fromarray(g.astype(np.uint8)), 16))
+
+# ---------------------------------------------------------------- the drift grounds: the garage's signs, 32 x 16 each, and the side, doors and plain steel of a container, to be tinted
+im = Image.new("RGB", (64 * K, 64 * K)); d = ImageDraw.Draw(im); BLUE, GREEN, RED, AMBER = (24, 70, 190), (10, 120, 70), (190, 34, 44), (250, 196, 40)
+def arrow(x, y, up, c): d.polygon([((x + q) * K, (y + (r if up else 10 - r)) * K) for q, r in ((4, 0), (8.5, 4.5), (5.6, 4.5), (5.6, 10), (2.4, 10), (2.4, 4.5), (-.5, 4.5))], fill=c)
+for n, (s, bg, ink) in enumerate((("P1", BLUE, (255, 255, 255)), ("P2", BLUE, (255, 255, 255)), ("P3", BLUE, (255, 255, 255)), ("ROOF", BLUE, (255, 255, 255)), ("UP", GREEN, (255, 255, 255)), ("DOWN", RED, (255, 255, 255)), ("EXIT", GREEN, (255, 255, 255)), ("3.2 M", AMBER, (20, 20, 26)))):
+    x, y = n % 2 * 32, n // 2 * 16; d.rectangle([x * K, y * K, (x + 32) * K, (y + 16) * K], fill=bg); d.rounded_rectangle([(x + 1) * K, (y + 1) * K, (x + 31) * K, (y + 15) * K], 2 * K, outline=ink, width=K // 2)
+    way = s in ("UP", "DOWN"); text(d, ((x + 3) * K, (y + 3) * K, (x + (20 if way else 29)) * K, (y + 13) * K), s, ink, 110)
+    if way: arrow(x + 21, y + 3, s == "UP", ink)
+save("park.ci4", quant(im.resize((64, 64), Image.LANCZOS), 16))
+im = Image.new("RGB", (64 * K, 64 * K), (206, 206, 206)); d = ImageDraw.Draw(im)
+for x in range(0, 64, 2): d.rectangle([x * K, 0, (x + .9) * K, 64 * K], fill=(158, 158, 158))
+for a, b, c, e in ((0, 0, 64, 32), (0, 32, 32, 64), (32, 32, 64, 64)): d.rectangle([a * K, b * K, c * K, e * K], outline=(112, 112, 112), width=int(1.5 * K))
+d.rectangle([12 * K, 9 * K, 52 * K, 22 * K], fill=(182, 182, 182)); text(d, (14 * K, 10 * K, 50 * K, 21 * K), "KAZURA", (255, 255, 255), 120)
+d.rectangle([1.5 * K, 33.5 * K, 30.5 * K, 62.5 * K], fill=(190, 190, 190)); d.rectangle([15.5 * K, 33 * K, 16.5 * K, 63 * K], fill=(96, 96, 96))
+for x in (6, 11, 20.5, 25.5): d.rectangle([x * K, 34 * K, (x + .9) * K, 62 * K], fill=(240, 240, 240))
+save("crate.ci4", quant(im.resize((64, 64), Image.BOX), 16))

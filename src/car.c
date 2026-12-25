@@ -2,6 +2,7 @@
 #include "car.h"
 
 #define G 9.81f
+float car_gravity = 1, car_tough = 1;
 #define LF 1.22f            /* centre of mass to each axle */
 #define LR 1.32f
 #define WHEEL_R 0.31f
@@ -120,7 +121,7 @@ static void collide(car_t *c, const carspec_t *s, car_collide_fn hit)
         c->r *= 0.80f;
         if (-vn > 0.6f) car_knock(c);
         if (-vn > c->hit) { c->hit = -vn; c->hx = px - nx * w; c->hz = pz - nz * w; }
-        if (-vn > WRECK_WALL && -vn > WRECK_ANGLE * fast) wreck_by_wall(c, -1.22f * vn, nx, nz, along);
+        if (-vn > WRECK_WALL * car_tough && -vn > WRECK_ANGLE * fast) wreck_by_wall(c, -1.22f * vn, nx, nz, along);
     }
 }
 
@@ -274,7 +275,7 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, co
 
     /* ---- up and down: springs hold the wheels to the ground, but nothing pulls down harder than gravity, so it leaps off a crest */
     float up = c->vx * ground->gx + c->vz * ground->gz, gap = c->y - ground->y;
-    c->vy += fmaxf(-G * 1.25f, -420 * gap - 26 * (c->vy - up)) * dt; c->y += c->vy * dt;
+    c->vy += fmaxf(-G * 1.25f * car_gravity, -420 * gap - 26 * (c->vy - up)) * dt; c->y += c->vy * dt;
     if (c->y < ground->y - 0.09f) { c->y = ground->y - 0.09f; c->vy = fmaxf(c->vy, up); }
     if (gap < 0.05f) { if (c->air > 0.18f) c->land = fmaxf(c->land, up - c->vy); c->air = 0; } else c->air += dt;
     c->load += (clampf(1 - (gap - 0.13f) * 6, 0, 1) + clampf(-gap * 3, 0, 0.25f) - c->load) * fminf(1, 18 * dt);
@@ -342,6 +343,6 @@ float car_bump(car_t *a, const carspec_t *sa, car_t *b, const carspec_t *sb)
     if (-vn > 0.6f) { car_knock(a); car_knock(b); }
     if (-vn > a->hit) { a->hit = -vn; a->hx = px; a->hz = pz; }
     if (-vn > b->hit) { b->hit = -vn; b->hx = px; b->hz = pz; }
-    if (-vn > WRECK_ANGLE * fast) { if (j / sa->mass > WRECK_CAR) car_wreck_by_car(a, j / sa->mass); if (j / sb->mass > WRECK_CAR) car_wreck_by_car(b, j / sb->mass); }
+    if (-vn > WRECK_ANGLE * fast) { if (j / sa->mass > WRECK_CAR * car_tough) car_wreck_by_car(a, j / sa->mass); if (j / sb->mass > WRECK_CAR * car_tough) car_wreck_by_car(b, j / sb->mass); }
     return -vn;
 }

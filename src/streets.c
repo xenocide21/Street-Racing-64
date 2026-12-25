@@ -2,6 +2,7 @@
 #include "streets.h"
 #include "deck_line.h"
 #include "highway_deck.h"
+#include "drift_deck.h"
 
 streets_t streets;
 
@@ -42,8 +43,28 @@ static void deck_piece(const float (*s)[4], int n, int k, float x, float z, deck
     if (w - d->in <= 0 || d2 >= (w - d->in) * (w - d->in)) return;
     const float r = sqrtf(d2) + 1e-4f, up = (b[2] - a[2]) / l; *d = (deck_t){ w - r, a[2] + (b[2] - a[2]) * t, -dx / r, -dz / r, up * vx, up * vz };
 }
+/* the ramps of the garage. There are storeys above each other: only the one within reach of height y counts */
+static bool on_ramp(float x, float y, float z, deck_t *d)
+{
+    if (x > DRIFT_EAST || y < -50) return false;
+    for (int k = 0; k < DRIFT_LEVELS - 1; k++) {
+        const float f = DRIFT_RAMP[k][0], h = DRIFT_RAMP[k][1], up = DRIFT_STOREY / (h - f), at = k * DRIFT_STOREY + (x - f) * up; if (x < f || x > h || fabsf(z) >= DRIFT_RAMP_W || fabsf(at - y) > 1.8f) continue;
+        *d = (deck_t){ DRIFT_RAMP_W - fabsf(z), at, 0, z > 0 ? -1 : 1, up, 0 }; return true;
+    }
+    const float vx = DRIFT_COIL_X - x, r = sqrtf(vx * vx + z * z), in = DRIFT_COIL_W - fabsf(r - DRIFT_COIL_R); if (in <= 0) return false;
+    float a = atan2f(-z, vx); if (a < 0) a += 6.2831853f;           /* from the west by the north */
+    const float all = 6.2831853f - 2 * DRIFT_COIL_OPEN, t = (a - DRIFT_COIL_OPEN) / all; if (t < 0 || t > 1) return false;
+    int k = floorf(y / DRIFT_STOREY - t + .5f); k = k < 0 ? 0 : k > DRIFT_LEVELS - 2 ? DRIFT_LEVELS - 2 : k; const float at = (k + t) * DRIFT_STOREY; if (fabsf(at - y) > 1.8f) return false;
+    const float side = r > DRIFT_COIL_R ? 1 : -1, up = DRIFT_STOREY / (all * r * r); *d = (deck_t){ in, at, vx / r * side, -z / r * side, -z * up, -vx * up }; return true;
+}
+static int storey(float x, float y) { const int k = (y + 1.5f) / DRIFT_STOREY; return x > DRIFT_EAST || y < 0 ? 0 : k > DRIFT_LEVELS - 1 ? DRIFT_LEVELS - 1 : k; }
+ground_t drift_surface(float x, float y, float z) { deck_t on; if (on_ramp(x, y, z, &on)) return (ground_t){ on.y, on.gx, on.gz, 0 }; return (ground_t){ storey(x, y) * DRIFT_STOREY, 0, 0, 0 }; }
+float city_floor(float y) { return !streets.floors || y < 0 ? 0 : fminf(floorf(y / DRIFT_STOREY), DRIFT_LEVELS - 1) * DRIFT_STOREY; }
+float city_ceiling(float x, float y, float z) { return !streets.floors || x > DRIFT_EAST || y > (DRIFT_LEVELS - 1) * DRIFT_STOREY - .4f ? 1e6f : drift_surface(x, y, z).y + DRIFT_ROOM; }
+
 static bool on_deck(float x, float y, float z, deck_t *d)
 {
+    if (streets.floors) return on_ramp(x, y, z, d);
     #define COUNT(s) (int)(sizeof(s) / sizeof(s)[0])
     if (streets.highway) {              /* three short straight ones */
         d->in = 0; for (int k = 0; k < COUNT(HIGHWAY_DECK); k++) deck_piece(HIGHWAY_DECK[k], 2, 0, x, z, d);
@@ -59,6 +80,7 @@ static bool on_deck(float x, float y, float z, deck_t *d)
 
 ground_t city_surface(float x, float y, float z)
 {
+    if (streets.floors) return drift_surface(x, y, z);
     deck_t on; if (on_deck(x, y, z, &on)) return (ground_t){ on.y, on.gx, on.gz, 0 };
     float u, v; const int16_t *h = square(x, z, &u, &v); const int w = streets.hw;
     float a = (1 - u) * (1 - v), b = u * (1 - v), c = (1 - u) * v, d = u * v;
@@ -90,13 +112,15 @@ bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, fl
         *nx = gx / l; *nz = gz / l; *depth = rad - d; return true;
     }
     if (on_deck(x, y, z, &on)) { *nx = on.nx; *nz = on.nz; *depth = rad > on.in ? rad - on.in : 0; return rad > on.in; }
-    float best = 0;
-    /* the barrier round the ring road's corners */
+    float best = 0; if (streets.floors) { x += storey(x, y) * DRIFT_STRIDE; goto lists; }         /* what is solid on the upper floors is farther east in the lists */
+    {   /* the barrier round the ring road's corners */
     float cx0 = streets.xs[0] + CITY_R, cx1 = streets.xs[streets.nx - 1] - CITY_R, cz0 = streets.zs[0] + CITY_R, cz1 = streets.zs[streets.nz - 1] - CITY_R;
     if ((x < cx0 || x > cx1) && (z < cz0 || z > cz1)) {
         float dx = x - (x < cx0 ? cx0 : cx1), dz = z - (z < cz0 ? cz0 : cz1), r = sqrtf(dx * dx + dz * dz), lim = CITY_R + 14.0f - rad;
         if (r > lim) { best = r - lim; *nx = -dx / r; *nz = -dz / r; }
     }
+    }
+lists:;
     int a = (int)((x - streets.x0) / 32.0f), b = (int)((z - streets.z0) / 32.0f);
     if (a >= 0 && b >= 0 && a < streets.qw && b < streets.qh) {
         int q = b * streets.qw + a;

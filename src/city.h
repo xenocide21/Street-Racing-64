@@ -10,7 +10,7 @@ enum { M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_WATER, M_OF
        M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_TRACK, M_KERB, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER,
        M_PAINT, M_WINDOW, M_PARTS, M_HOME, M_BANNER,
        M_COTTAGE, M_TILES, M_STONE, M_PINE, M_PEAK, M_VISTA, M_VINE, M_LACQUER, M_OWL, M_BARN, M_HWAY, M_SIGNS, M_WAYS,
-       M_APRON, M_TERMINAL, M_HANGAR, M_AIRSIGNS, M_PLANE, NUM_MATS };
+       M_APRON, M_TERMINAL, M_HANGAR, M_AIRSIGNS, M_PLANE, M_PARK, M_CRATE, NUM_MATS };
 
 enum { ALWAYS, ONLY_NEAR, ONLY_FAR, ONLY_MID };          /* from how far a mesh is drawn; the last two take turns */
 /* org[1] and flip[0], flip[1] are a plane close to the ground, height at org and slopes: reflections turn over about it. flip[2..3]: the height of the turned-over chunk */
@@ -34,8 +34,8 @@ extern city_t city;             /* the world in use */
 #define UNITS 16.0f             /* world units per metre */
 
 void city_load(void);           /* the first area; the city is in use after it */
-enum { WORLD_CITY, WORLD_TRACK, WORLD_HALL, WORLD_HILLS, WORLD_HIGHWAY, WORLD_AIRPORT, WORLDS };       /* the hall: the inside of the player's garage */
-enum { AREA_CITY, AREA_HILLS, AREA_HIGHWAY, AREA_AIRPORT, AREAS };      /* what is in memory together: the city and the raceway, or one of the others */
+enum { WORLD_CITY, WORLD_TRACK, WORLD_HALL, WORLD_HILLS, WORLD_HIGHWAY, WORLD_AIRPORT, WORLD_DRIFT, WORLDS };       /* the hall: the inside of the player's garage */
+enum { AREA_CITY, AREA_HILLS, AREA_HIGHWAY, AREA_AIRPORT, AREA_DRIFT, AREAS };      /* what is in memory together: the city and the raceway, or one of the others */
 extern int world_now; extern sprite_t *world_map;
 bool city_here(int which);      /* is it in memory? */
 void city_fetch(int which);     /* brings it in, in place of the other area */

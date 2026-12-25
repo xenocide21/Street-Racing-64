@@ -10,7 +10,7 @@
 #include "tune.h"
 
 #define GAME_ID  0x53523634u    /* "SR64" */
-#define GAME_VER 9              /* raise it with any change to the packets, the races or how vehicles drive */
+#define GAME_VER 10             /* raise it with any change to the packets, the races or how vehicles drive */
 #define RATE     (1 / 15.0f)
 #define SILENCE  2.0f           /* seconds without a word in a race until others drive that player's car on. It is given back when they are heard again */
 #define PATIENCE 12.0f          /* seconds the start waits for a console that does not answer */
@@ -22,8 +22,8 @@ netplay_t netplay;
 enum { PK_SEAT = 'S', PK_ROOM = 'O', PK_RACE = 'R', PK_CARS = 'C', PK_ASK = 'A', PK_TRAFFIC = 'T', PK_HIT = 'H' };
 typedef struct { uint8_t kind, lead, round, racing, ready, veh, where, free, to_lead, to_ask, yes, pad; ride_t ride; } pk_seat_t;             /* everyone to everyone */
 typedef struct { uint8_t kind, mode, chapters, pad; netpick_t pick; uint8_t pad2; float weather; } pk_room_t;               /* the host to everyone */
-typedef struct { uint8_t kind, round, run, event, n, paid, seat[RACERS], veh[RACERS], pad[2]; float clock; } pk_race_t;     /* a leader to everyone: the start of a race */
-typedef struct { uint8_t kind, id, event, with, paid; } pk_ask_t;                                                    /* a leader to everyone: who comes along? */
+typedef struct { uint8_t kind, round, run, n, paid, seat[RACERS], veh[RACERS], stage; uint16_t event; float clock; } pk_race_t;     /* a leader to everyone: the start of a race */
+typedef struct { uint8_t kind, id, with, paid; uint16_t event; } pk_ask_t;                                                    /* a leader to everyone: who comes along? */
 typedef struct { uint8_t id, flags, gear, veh; int8_t steer, pitch, roll, slip; uint16_t rpm, seed; float x, y, z, h, vx, vy, vz, r, at, finish, score; } pk_car_t;
 typedef struct { uint8_t kind, lead, round, n, where, pad; uint16_t seq; float clock; pk_car_t car[RACERS]; } pk_cars_t;      /* round 0: in no race with others. The player's own car comes first */
 typedef struct { uint8_t kind, n, pad[2]; float signals; pk_traffic_t car[MAX_TRAFFIC]; } pk_flow_t;                         /* from the console that runs the traffic */
@@ -139,11 +139,11 @@ static void packet(int src, const uint8_t *b, int n)
         if (netplay.asking.on && p.to_lead == netplay.seat && p.to_ask == ask_id && (netplay.asking.with >> src & 1)) { if (p.yes) netplay.asking.yes |= 1 << src; else netplay.asking.no |= 1 << src; }
     } else if (b[0] == PK_ROOM && n >= (int)sizeof(pk_room_t) && !netplay.host && src == net_host()) {
         pk_room_t p; memcpy(&p, b, sizeof p); netplay.mode = p.mode == NM_CITY ? NM_CITY : NM_RACES; netplay.chapters = p.chapters; if (isfinite(p.weather)) netplay.sky = p.weather;
-        if (p.pick.race < SET_RACES + SET_SPONSORS + SET_HILLS + SET_HWAY + SET_AIR && p.pick.tier >= TIER_C && p.pick.tier <= TIER_S && (p.pick.cls == CLASS_STREET || p.pick.cls == CLASS_HEAVY)) netplay.pick = p.pick;
+        if (p.pick.race < SET_RACES + SET_SPONSORS + SET_HILLS + SET_HWAY + SET_AIR + 2 * SET_SPONSORS && p.pick.tier >= TIER_C && p.pick.tier <= TIER_S && (p.pick.cls == CLASS_STREET || p.pick.cls == CLASS_HEAVY)) netplay.pick = p.pick;
     } else if (b[0] == PK_RACE && n >= (int)sizeof(pk_race_t)) {
         pk_race_t p; memcpy(&p, b, sizeof p); if (p.event >= NUM_EVENTS || p.n > RACERS) return;
         bool listed = false; for (int k = 0; k < p.n; k++) listed |= p.seat[k] == netplay.seat;
-        if (listed && !in_race && !starts && p.round != begun[src] && !p.run) { lead = src; begun[src] = round_ = p.round; event = p.event; netplay.paid = p.paid; begin(p.seat, p.veh, p.n); }
+        if (listed && !in_race && !starts && p.round != begun[src] && !p.run) { lead = src; begun[src] = round_ = p.round; event = p.event; netplay.paid = p.paid; netplay.stage = p.stage; begin(p.seat, p.veh, p.n); }
         if (p.run && in_race && race.hold && p.round == round_ && (src == lead || src == chief())) { race.hold = false; race.clock = p.clock + trip; has_clock = true; }
     } else if (b[0] == PK_CARS && n >= (int)offsetof(pk_cars_t, car)) {
         static pk_cars_t p; memcpy(&p, b, n < (int)sizeof p ? n : (int)sizeof p);
@@ -245,11 +245,11 @@ void netplay_send(float dt, const car_t *car, const carinput_t *in, float weathe
         slow = .2f; pk_seat_t p = { PK_SEAT, lead, round_, in_race, netplay.ready, netplay.veh, netplay.where, netplay.free, to_lead, to_ask, to_yes, .ride = mine->ride }; net_send(NET_BROADCAST, &p, sizeof p);
         if (netplay.host) { pk_room_t r = { PK_ROOM, netplay.mode, .chapters = me.story.chapter, .pick = netplay.pick, .weather = weather }; net_send(NET_BROADCAST, &r, sizeof r); }
         if ((starts && lead == netplay.seat) || (leads && race.clock < 4 && (lead == netplay.seat || !race.hold))) {
-            pk_race_t r = { PK_RACE, round_, in_race && !race.hold, event, race_field.players, netplay.paid, .clock = race.clock };
+            pk_race_t r = { PK_RACE, round_, in_race && !race.hold, race_field.players, netplay.paid, .stage = netplay.stage, .event = event, .clock = race.clock };
             for (int k = 0; k < r.n; k++) { r.seat[k] = list[k]; r.veh[k] = race_field.veh[k]; }
             net_send(NET_BROADCAST, &r, sizeof r);
         }
-        if (netplay.asking.on) { pk_ask_t a = { PK_ASK, ask_id, netplay.asking.event, netplay.asking.with, netplay.asking.paid }; net_send(NET_BROADCAST, &a, sizeof a); }
+        if (netplay.asking.on) { pk_ask_t a = { PK_ASK, ask_id, netplay.asking.with, netplay.asking.paid, netplay.asking.event }; net_send(NET_BROADCAST, &a, sizeof a); }
     }
     if (since > 0) return;
     since = fmaxf(since + RATE, 0);
@@ -295,7 +295,7 @@ void netplay_start(int e, unsigned seats)
 {
     uint8_t seat[RACERS], veh[RACERS]; int n = 0; count = count % 250 + 1; round_ = begun[netplay.seat] = count; lead = netplay.seat; event = e; seats |= 1 << netplay.seat;
     for (int s = 0; s < NET_MAX_NODES; s++) if (netplay.player[s].here && (seats >> s & 1)) { seat[n] = s; veh[n++] = s == netplay.seat ? netplay.veh : netplay.player[s].veh; }
-    netplay.paid = paid_for(e, seats); begin(seat, veh, n);
+    netplay.paid = paid_for(e, seats); netplay.stage = netplay.mode == NM_CITY ? me.story.chapter : 0; begin(seat, veh, n);
 }
 
 bool netplay_begins(int *e) { if (starts != 1) return false; starts = 2; *e = event; return true; }

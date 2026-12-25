@@ -6,9 +6,12 @@
 enum { LAYOUT_CITY, LAYOUT_CLUB, LAYOUT_CLUB_BACK, LAYOUT_HILL, LAYOUT_HILL_BACK, LAYOUT_SWITCHBACK, LAYOUT_TOUR, LAYOUT_GRAND_PRIX,
        LAYOUT_CLIMB, LAYOUT_SHORE_RUN, LAYOUT_CANYON, LAYOUT_WHOLE_HILL, LAYOUT_BACK_DOWN, LAYOUT_VILLAGE, LAYOUT_LANTERNS, LAYOUT_HILL_TOUR, LAYOUT_WOODS, LAYOUT_WELLS, LAYOUT_SUMMIT, LAYOUT_SNAKE, LAYOUT_STACK, LAYOUT_TERRACE, LAYOUT_WOODS_BACK,
        LAYOUT_INNER_LOOP, LAYOUT_OUTER_LOOP, LAYOUT_BAY_RUN, LAYOUT_TUNNEL_RUN, LAYOUT_EXPRESS, LAYOUT_NORTHERN, LAYOUT_LONG_HAUL, LAYOUT_RUSH_HOUR,
-       LAYOUT_OVAL, LAYOUT_INFIELD, LAYOUT_PERIMETER, LAYOUT_TAXI_LOOP, LAYOUT_AIR_TOUR, LAYOUT_STRIP, LAYOUT_STRIP_BACK, LAYOUT_RUNWAY, LAYOUT_RUNWAY_BACK, LAYOUT_WEST_SIDE, LAYOUT_EAST_SIDE, LAYOUT_WANDER, NUM_LAYOUTS };
-typedef struct { const char *name, *about; signed char part[14]; bool hills, highway, airport, open; short line; } layout_t;     /* sections (TS_..., HS_..., HW_... or AP_..., + 1); negative when driven the other way. open: from one place to another. line: metres into the first section */
+       LAYOUT_OVAL, LAYOUT_INFIELD, LAYOUT_PERIMETER, LAYOUT_TAXI_LOOP, LAYOUT_AIR_TOUR, LAYOUT_STRIP, LAYOUT_STRIP_BACK, LAYOUT_RUNWAY, LAYOUT_RUNWAY_BACK, LAYOUT_WEST_SIDE, LAYOUT_EAST_SIDE,
+       LAYOUT_GROUND_FLOOR, LAYOUT_TICKET, LAYOUT_ROOFTOP, LAYOUT_SHOWSTOPPER, LAYOUT_AVALANCHE, LAYOUT_NIGHT_SHIFT, LAYOUT_CENTRE_RING, LAYOUT_EIGHTS, LAYOUT_BIG_OVAL, LAYOUT_SNAKE_PIT, LAYOUT_RODEO, LAYOUT_EARTHQUAKE, LAYOUT_HARBOUR, LAYOUT_SERPENT_STACKS, LAYOUT_LOOSE_LOAD, LAYOUT_FORKLIFT, LAYOUT_BALLET, LAYOUT_WANDER, NUM_LAYOUTS };
+typedef struct { const char *name, *about; signed char part[14]; bool hills, highway, airport, drift, open; short line; } layout_t;     /* sections (TS_..., HS_..., HW_..., AP_... or DL_..., + 1); negative when driven the other way. open: from one place to another. line: metres into the first section */
 extern layout_t LAYOUTS[NUM_LAYOUTS];
+const char *drift_place(int layout);                                    /* what the garage, the stadium or the yard is called */
+float layout_begins(int layout);                                        /* how high the start of a drift layout is */
 int  layout_net(int layout);                                            /* the net its sections are roads of, see roads.h; -1 at the raceway */
 void layout_wander(float x, float z, float h, unsigned seed);            /* makes up LAYOUT_WANDER: down the road at this place, on the hillside or the highway, and on from there wherever it leads */
 #define TRACK_LINE_X -196.0f            /* the start line, on the main straight */

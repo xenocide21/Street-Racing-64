@@ -3,6 +3,20 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.22.0 (2026-12-25): built for drifting
+
+- Three new places made for drifting: a parking garage with four levels, ramps and a spiral, a drift stadium with grandstands and
+  screens, and a container yard. Every drift event of the city is on them now, each with a route of its own, and so is the first
+  drift boss. The events have new names and targets, so their best scores start again; your wins stay
+- Achievements: 47 of them in five groups, most in four steps, 183 steps in all, from the title and the pause menu. Every step
+  pays a little cash and rep. What your save already holds counts at once, the rest starts from zero
+- 64 new sponsor races: Summit Clubhouse on the hillside and VIP Lounge at the airport have four for every class and tier, with
+  bonuses and deals like the raceway
+- Rivals spend their money, too: with every chapter you win they bring more upgrades, up to the limit of the race's tier
+- Rep comes slower: a race you have won before pays a quarter of its rep, a rival in the traffic half. Vehicles of tier A
+  open at 600 to 880 rep, tier S at 1,400 to 2,000, the best parts at 200. You keep the rep you have and all that you own
+- Saves of older versions go on as they are. NetCart: 0.22.0 only meets 0.22.0
+
 ## 0.21.0 (2026-12-25, bdee266): heavy crashes
 
 - Heavy crashes: ram somebody at a crazy speed, or slam straight into a wall at more than about 115 km/h, and the car is thrown about,
