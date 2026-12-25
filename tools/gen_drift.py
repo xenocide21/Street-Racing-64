@@ -339,6 +339,24 @@ def lift(f, y):
                 for v in vl: v[1] += y
 yard()
 
+# ---------------------------------------------------------------- the barriers of every course in the stadium: chunks of their own, of which the game shows one course at a time
+courses, COURSE_AT, COURSE_RUNS = [], [0], []
+def barriers(run, mine):
+    n = len(run) - 1; t = np.gradient(run, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; side = np.stack([-t[:, 1], t[:, 0]], 1); loop = np.linalg.norm(run[0] - run[-1]) < .1
+    if loop: side[0] = side[-1] = (side[0] + side[-1]) / np.linalg.norm(side[0] + side[-1])
+    for i in range(0, n, 6):
+        j = min(n, i + 6); mid = run[(i + j) // 2]; host = at(*mid); c = mine.setdefault(host.name, Chunk(host.name + "c")); c.host = host; K = range(i, j + 1); m = c.mesh("barrier")
+        for s, order in ((1, K), (-1, K[::-1])): m.grid([[V(*np.insert(run[k] + side[k] * s * w, 1, y), abs(k - i) * 32, v, (232, 232, 238), .85) for k in order] for w, y, v in ((.32, 0, 31), (.13, .95, 2))])
+        c.mesh("flat").grid(face_up([[V(*np.insert(run[k] + side[k] * w, 1, .95), 0, 0, (190, 190, 200), .85) for k in K] for w in (-.13, .13)]))
+        for k in range(i, j, 4): p = (run[k] + run[k + 1]) / 2; c.glows.append((p[0], 1.12, p[1], AMBER, .8, 1))
+    if not loop:
+        for k, d in ((0, -1), (n, 1)): p, q = run[k] + side[k] * .3 * d, run[k] - side[k] * .3 * d; c = mine[at(*run[max(0, min(n, (k // 6 * 6 + min(n, k // 6 * 6 + 6)) // 2)) if k < n else ((n - 1) // 6 * 6 + n) // 2]).name]; c.mesh("flat").grid([[V(*np.insert(e, 1, y), 0, 0, (200, 60, 50), .85) for e in (p, q)] for y in (0, .95)])
+ROUTES = routes() if __name__ == "__main__" else {}
+for name in B if ROUTES else ():
+    mine = {}; runs = course(ROUTES[name][0]); COURSE_RUNS.append(runs)
+    for run in runs: barriers(run, mine)
+    courses += mine.values(); COURSE_AT.append(len(courses))
+
 # ================================================================ pack it
 def EYES(k):
     y = STOREY * k; out = []
@@ -350,7 +368,7 @@ def EYES(k):
             for h in (.5, 1.6, 2.9, 3.8) + ((5.5, 8.0) if k == 3 or x > -10 else ()): out.append((x, y + h, z))
     return out
 if __name__ == "__main__":
-    chunks = [c for c in [squares[k] for k in sorted(squares)] + coils if c.m]
+    chunks = [c for c in [squares[k] for k in sorted(squares)] + coils if c.m]; before = len(chunks); chunks += courses
     lit = lambda v, l: v[0] > -62 or l[1] > STOREY * 3 + 4.5 and v[1] > 11.9 or l[1] > STOREY * 3 + 4.5 and v[0] < X0 or (l[1] - 3.75 < v[1] < l[1] + .25) or (l[1] == 6 and (abs(v[2]) > HZ or v[0] < GX - HX))
     W = world.World(chunks=chunks, lights=lights, lit=lit, x0=X0, z0=Z0, x1=X1, z1=Z1, LEVELS=[STOREY * k for k in range(LEVELS)], EYES=EYES, height=lambda x, z: np.zeros_like(np.asarray(x, float)), rects=[(a + k * STRIDE, b, c + k * STRIDE, d) for k in range(LEVELS) for a, b, c, d in rects[k]], circles=[(x + k * STRIDE, z, r) for k in range(LEVELS) for x, z, r in circles[k]], ambient=(52, 54, 88.0))
     world.write_levels(W, ROOT + "/assets/data/drift.bin")
@@ -368,7 +386,12 @@ if __name__ == "__main__":
         f.write("/* made by tools/gen_drift.py: the parking garage in numbers, see tools/drift_plan.py. A ramp a level, by its foot and head; and the coil that goes all the way up */\n")
         f.write("enum { DRIFT_LEVELS = %d };\n" % LEVELS + "".join("#define DRIFT_%s %.4ff\n" % q for q in (("STOREY", STOREY), ("STRIDE", STRIDE), ("EAST", CX + 20), ("RAMP_W", RAMP_W), ("COIL_X", CX), ("COIL_R", CR), ("COIL_W", CW), ("COIL_OPEN", OPEN), ("ROOM", TOP))))
         f.write("static const float DRIFT_RAMP[][2] = { " + ", ".join("{ %.1ff, %.1ff }" % ramp(k) for k in range(3)) + " };\n")
-    ROUTES = routes()
+    with open(ROOT + "/src/drift_course.h", "w") as f:
+        E = [(a, b) for runs in COURSE_RUNS for run in runs for a, b in zip(run, run[1:])]; first = np.cumsum([0] + [sum(len(r) - 1 for r in runs) for runs in COURSE_RUNS])
+        f.write("/* made by tools/gen_drift.py: the barriers in the stadium, a course for every race there. In which chunks of drift.bin they are, and each piece from end to end, in 1/16 m */\n")
+        f.write("static const short COURSE_CHUNK[] = { " + ", ".join(str(before + k) for k in COURSE_AT) + " };\nstatic const short COURSE_FROM[] = { " + ", ".join(map(str, first)) + " };\nstatic const short COURSE_PIECE[][4] = {\n")
+        for k in range(0, len(E), 8): f.write("    " + " ".join("{ %d, %d, %d, %d }," % tuple(int(round(v * 16)) for v in (*a, *b)) for a, b in E[k:k + 8]) + "\n")
+        f.write("};\n"); print("courses", first)
     with open(ROOT + "/src/drift_line.h", "w") as f:
         w = lambda s: f.write(s + "\n"); w("/* made by tools/gen_drift.py: the routes of the races on the drift grounds, a point every 4 m or so, in 1/16 m */")
         start, pts = [0], []

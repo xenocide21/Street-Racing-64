@@ -206,8 +206,8 @@ float race_height(float at) { const int l = EVENTS[race.event].layout; return l 
 /* follows a racer along the route; it cannot be skipped, because only the stretch near the last position is searched */
 static void locate(racer_t *r)
 {
-    int at = r->at / PATH_STEP, lo = at - 6 < 0 ? 0 : at - 6, hi = at + 14 > race.n - 2 ? race.n - 2 : at + 14, best = lo; float bd = 1e9f;
-    for (int k = lo; k <= hi; k++) { float dx = r->c->x - race.x[k], dz = r->c->z - race.z[k], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = k; } }
+    int at = r->at / PATH_STEP, lo = at - 6 < 0 ? 0 : at - 6, hi = at + 14 > race.n - 2 ? race.n - 2 : at + 14, best = lo; float bd = 1e9f; const float ahead = race_venue(race.event) == AT_DRIFT ? .5f : 0;         /* tight rings cross themselves: nobody skips one there */
+    for (int k = lo; k <= hi; k++) { float dx = r->c->x - race.x[k], dz = r->c->z - race.z[k], d = dx * dx + dz * dz + ahead * (k - at) * (k - at); if (d < bd) { bd = d; best = k; } }
     if (bd > 34 * 34) return;
     float s = sinf(race.h[best]), c = cosf(race.h[best]), dx = r->c->x - race.x[best], dz = r->c->z - race.z[best];
     r->at = best * PATH_STEP + clampf(dx * s + dz * c, -PATH_STEP, PATH_STEP); r->off = dx * c - dz * s;
@@ -327,7 +327,7 @@ void race_prepare(int event) { if (EVENTS[event].layout) build_track(&EVENTS[eve
 void race_size(int k, int kit, int wide) { if (k) spec_size(&rival_spec[k - 1], race.r[k].veh, kit, wide); }
 void race_begin(int event, car_t *player, const carspec_t *spec)
 {
-    const event_t *e = &EVENTS[event]; race.event = event; race.nfence = 0; if (e->layout) build_track(e); else build(e);
+    const event_t *e = &EVENTS[event]; race.event = event; race.nfence = 0; course_use(layout_course(e->layout)); if (e->layout) build_track(e); else build(e);
     const race_field_t *f = &race_field; const int players = f->on ? f->players : 1;
     race.nr = race_scored(e) ? players : !e->rival[1][0] ? 2 : RACERS;
     race.lap = 1; race.score = race.banked = race.chain = race.trap = 0; race.lost = false;
@@ -420,7 +420,7 @@ void race_step(float dt, const float (*ob)[2], int nob)
         drive(k, dt, ob, nob);
         if (race.state == RACE_GRID) continue;
         int n = dt * 60 + 0.5f;        /* half as often as the player's car: nobody can tell */ if (n < 1) n = 1;
-        for (int s = 0; s < n; s++) { ground_t g = city_surface(r->c->x, r->c->y, r->c->z); car_step(r->c, r->spec, &r->in, g.kind == 2 ? .74f : 1, &g, city_collide, dt / n); }
+        for (int s = 0; s < n; s++) { ground_t g = city_surface(r->c->x, r->c->y, r->c->z); car_step(r->c, r->spec, &r->in, g.kind == 2 ? .74f : 1, &g, solid_collide, dt / n); }
         /* badly lost, and out of the player's sight: put it back on the route */
         if (r->stuck > 0 || fabsf(r->off) > 16) {
             float dx = r->c->x - p->c->x, dz = r->c->z - p->c->z;

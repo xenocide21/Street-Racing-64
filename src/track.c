@@ -100,6 +100,7 @@ int  track_points(int s) { return TRACK_FROM[s + 1] - TRACK_FROM[s]; }
 void track_point(int s, int k, float *x, float *z) { const short *p = TRACK_LINE[TRACK_FROM[s] + k]; *x = p[0] * 0.0625f; *z = p[1] * 0.0625f; }
 bool track_uses(int l, int s) { for (int k = 0; k < 14; k++) { int p = LAYOUTS[l].part[k]; if (p == s + 1 || -p == s + 1) return true; } return false; }
 int  layout_net(int l) { return LAYOUTS[l].hills ? NET_HILLS : LAYOUTS[l].highway ? NET_HIGHWAY : LAYOUTS[l].airport ? NET_AIRPORT : LAYOUTS[l].drift ? NET_DRIFT : -1; }
+int  layout_course(int l) { const int s = LAYOUTS[l].drift ? LAYOUTS[l].part[0] - 1 : -1; return s >= DL_CENTRE_RING && s <= DL_EARTHQUAKE ? s - DL_CENTRE_RING : -1; }
 const char *drift_place(int l) { const int s = LAYOUTS[l].part[0] - 1; return s <= DL_NIGHT_SHIFT ? "PARK 64" : s <= DL_EARTHQUAKE ? "SIDEWAYS DOME" : "PIER 9"; }
 /* a layout can be asked about from any area */
 #define THERE(l, road, track) do { const int net = layout_net(l); if (net < 0) { track; } else { const int was = road_net(net); road; road_net(was); } } while (0)

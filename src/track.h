@@ -11,6 +11,7 @@ enum { LAYOUT_CITY, LAYOUT_CLUB, LAYOUT_CLUB_BACK, LAYOUT_HILL, LAYOUT_HILL_BACK
 typedef struct { const char *name, *about; signed char part[14]; bool hills, highway, airport, drift, open; short line; } layout_t;     /* sections (TS_..., HS_..., HW_..., AP_... or DL_..., + 1); negative when driven the other way. open: from one place to another. line: metres into the first section */
 extern layout_t LAYOUTS[NUM_LAYOUTS];
 const char *drift_place(int layout);                                    /* what the garage, the stadium or the yard is called */
+int  layout_course(int layout);                                         /* which set of barriers it needs in the stadium, or -1 */
 float layout_begins(int layout);                                        /* how high the start of a drift layout is */
 int  layout_net(int layout);                                            /* the net its sections are roads of, see roads.h; -1 at the raceway */
 void layout_wander(float x, float z, float h, unsigned seed);            /* makes up LAYOUT_WANDER: down the road at this place, on the hillside or the highway, and on from there wherever it leads */

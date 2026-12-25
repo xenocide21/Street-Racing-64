@@ -137,7 +137,7 @@ def pack(W, path, pk, chunk_rec, mesh_rec, glow_rec, bits, raised):
         for a in range(max(0, int((z0 - 3 - W.z0) // QC)), min(QH - 1, int((z1 + 3 - W.z0) // QC)) + 1):
             for b in range(max(0, int((x0 - 3 - W.x0) // QC)), min(QW - 1, int((x1 + 3 - W.x0) // QC)) + 1): cells[a * QW + b].append(k)
     for k, r in enumerate(rects): put(*r, k)
-    for k, (x, z, r) in enumerate(circles): put(x, z, x, z, len(rects) + k)
+    for k, (x, z, r) in enumerate(circles): r = max(0, r - 1); put(x - r, z - r, x + r, z + r, len(rects) + k)          # large ones reach into more squares
     start = np.cumsum([0] + [len(c) for c in cells]); flat = [k for c in cells for k in c]
 
     # ---- the hills, every 8 m, in 1/128 m; and for a track how far it is to the wall, every 4 m, in 1/4 m
@@ -173,7 +173,7 @@ def write_levels(W, path):
         for (mat, det), m in sorted(c.m.items(), key=lambda t: (MAT[t[0][0]], t[0][1])):
             b0, bn = pk.mesh(m, org, SC); mesh_rec.append((MAT[mat], int(det), b0, bn))
             for vl, st in m.patches:
-                for s in st:
+                for s in st if not hasattr(c, "host") else ():
                     for w, k in enumerate(zip(s, s[1:], s[2:])): k = k if not w & 1 else (k[1], k[0], k[2]); tris.append((*vl[k[0]][:3], *vl[k[1]][:3], *vl[k[2]][:3], c.id << 1 | (mat in ("barrier", "flat", "stone", "tiles"))))
         chunk_rec.append(((org[0], c.floor, org[2]), lo, hi, (0, 0, 2 * c.floor - hi[1], 2 * c.floor - lo[1]), m0, len(mesh_rec) - m0, len(glow_rec), len(c.glows))); glow_rec += c.glows
 
@@ -190,6 +190,7 @@ def write_levels(W, path):
     cnt = S.sum(2); print("visible chunks: mean %.0f, max %d of %d" % (cnt[cnt > 0].mean(), cnt.max(), NC))
     for c in W.chunks:
         if c.name in W.always: S[..., c.id] = True
+        if hasattr(c, "host"): S[..., c.id] = S[..., c.host.id]           # what is not always there hides nothing, and is seen with the square it stands in
     bits = np.zeros((*S.shape[:2], NW), np.uint32)
     for k in range(NC): bits[..., k // 32] |= S[..., k].astype(np.uint32) << np.uint32(k % 32)
     pack(W, path, pk, chunk_rec, mesh_rec, glow_rec, bits, np.zeros((GH, GW), np.uint8))

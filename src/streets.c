@@ -1,8 +1,10 @@
 #include <math.h>
+#include <string.h>
 #include "streets.h"
 #include "deck_line.h"
 #include "highway_deck.h"
 #include "drift_deck.h"
+#include "drift_course.h"
 
 streets_t streets;
 
@@ -148,6 +150,36 @@ lists:;
     }
     *depth = best;
     return best > 0;
+}
+
+/* the barriers of the stadium. Which pieces come near each 16 m square of it is worked out when a course is set up */
+enum { COURSE_W = 9, COURSE_H = 7, COURSE_MOST = 28 };
+#define COURSE_X0 -2.0f
+#define COURSE_Z0 -56.0f
+#define COURSE_THICK .28f
+static int course_now = -1; static uint8_t course_n[COURSE_H][COURSE_W]; static uint16_t course_list[COURSE_H][COURSE_W][COURSE_MOST];
+void course_use(int k)
+{
+    if (k == course_now) return;
+    course_now = k; memset(course_n, 0, sizeof course_n); if (k < 0) return;
+    for (int p = COURSE_FROM[k]; p < COURSE_FROM[k + 1]; p++) {
+        const short *t = COURSE_PIECE[p]; const float x0 = fminf(t[0], t[2]) / 16 - 2 - COURSE_X0, x1 = fmaxf(t[0], t[2]) / 16 + 2 - COURSE_X0, z0 = fminf(t[1], t[3]) / 16 - 2 - COURSE_Z0, z1 = fmaxf(t[1], t[3]) / 16 + 2 - COURSE_Z0;
+        for (int b = fmaxf(0, z0) / 16; b <= z1 / 16 && b < COURSE_H; b++) for (int a = fmaxf(0, x0) / 16; a <= x1 / 16 && a < COURSE_W; a++) if (course_n[b][a] < COURSE_MOST) course_list[b][a][course_n[b][a]++] = p;
+    }
+}
+bool course_away(int chunk) { return streets.floors && chunk >= COURSE_CHUNK[0] && (course_now < 0 || chunk < COURSE_CHUNK[course_now] || chunk >= COURSE_CHUNK[course_now + 1]); }
+
+bool solid_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth)
+{
+    bool hit = city_collide(x, y, z, rad, nx, nz, depth); if (!streets.floors || course_now < 0) return hit;
+    const int a = floorf((x - COURSE_X0) / 16), b = floorf((z - COURSE_Z0) / 16); if (a < 0 || b < 0 || a >= COURSE_W || b >= COURSE_H || y > 1) return hit;
+    float best = hit ? *depth : 0;
+    for (int k = 0; k < course_n[b][a]; k++) {
+        const short *t = COURSE_PIECE[course_list[b][a][k]]; const float px = t[0] * .0625f, pz = t[1] * .0625f, ex = t[2] * .0625f - px, ez = t[3] * .0625f - pz; float at = ((x - px) * ex + (z - pz) * ez) / (ex * ex + ez * ez); at = at < 0 ? 0 : at > 1 ? 1 : at;
+        const float dx = x - px - ex * at, dz = z - pz - ez * at, d2 = dx * dx + dz * dz, r = rad + COURSE_THICK; if (d2 >= r * r) continue;
+        const float d = sqrtf(d2) + 1e-5f; if (r - d > best) { best = r - d; *nx = dx / d; *nz = dz / d; }
+    }
+    *depth = best; return best > 0;
 }
 
 float signal_time;

@@ -141,7 +141,7 @@ B = {       # in the stadium, from its middle
     "EIGHTS": rep([(-8, 24), (10, 14), (18, -2), (30, -15), (49, 0), (33, 17), (17, 4), (4, -15), (-12, -10), (-19, 2), (-33, 16), (-49, 0), (-33, -17), (-17, -4), (-15, 14)], 3, [(-8, 26), (10, 31), (30, 31)]),        # eights round the tires
     "BIG_OVAL": rep([(-14, 33), (6, 34), (28, 32), (49, 14), (49, -14), (28, -32), (0, -34), (-28, -32), (-46, -22), (-33, -11), (-19, 0), (-27, 13), (-26, 26)], 2, [(-14, 33), (6, 34), (28, 32), (49, 14), (49, -14), (28, -32), (0, -34), (-20, -33)]),
     "SNAKE_PIT": rep([(-30, -31), (-6, -30), (4, -16), (18, -8), (26, 10), (38, 14), (50, 0), (44, -20), (24, -32), (8, -26), (-12, -12), (-20, 4), (-32, 16), (-50, 2), (-46, -20)], 2, [(-30, -31), (-6, -32), (24, -32)]),
-    "RODEO": rep([(20, 33), (-10, 30), (-22, 12), (-33, -11), (-46, 2), (-33, 14), (-17, 0), (-4, -17), (17, -8), (22, 10), (33, 13), (46, 2), (38, -10), (20, -16), (14, -28), (30, -35), (50, -20), (54, 4), (42, 28)], 2, [(20, 33), (-10, 33), (-30, 30)]),
+    "RODEO": rep([(20, 33), (-6, 31), (-15, 13), (-22, -14), (-36, -20), (-53, -2), (-36, 19), (-15, 4), (-2, -19), (16, -14), (21, 3), (33, 14), (47, 2), (38, -10), (26, -21), (30, -35), (47, -33), (57, -14), (56, 8), (44, 28)], 2, [(20, 33), (-10, 33), (-30, 30)]),
     "EARTHQUAKE": rep([(-30, 30), (0, 32), (18, 14), (14, -10), (-6, -17), (-18, 0), (-4, 17), (18, 12), (33, 13), (46, 0), (33, -14), (10, -24), (-24, -26), (-46, -18), (-52, 6)], 3, [(-30, 30), (0, 34), (30, 31)]),
 }
 D = {       # in the yard, from its middle: lanes x -74, -38, 0, 38, 74; z -23.5 and 3.5, and the quay from 24 to 64
@@ -183,6 +183,57 @@ def route(name):
 def routes():
     """name: the line, the level it begins on, how much room there is on either side"""
     with mp.Pool(4) as pool: return dict(zip(NAMES, pool.map(route, NAMES, chunksize=1)))
+
+# ---------------------------------------------------------------- barriers in the stadium, set up anew for every race there
+LANE = 6.4                                                      # from the middle of the way to the barriers
+def islands(L, want=LANE, s=.5):
+    """closed lines round all the floor that a route does not need, as far from it as that"""
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    X, Z = np.arange(SX - AX - 4, SX + AX + 4, s), np.arange(-AZ - 4, AZ + 4, s); on = np.ones((len(Z), len(X)), bool)
+    fine = np.concatenate([np.linspace(p, q, 4)[:-1] for p, q in zip(L, L[1:])]); on[np.round((fine[:, 1] - Z[0]) / s).astype(int), np.round((fine[:, 0] - X[0]) / s).astype(int)] = False
+    F = gaussian_filter(distance_transform_edt(on) * s, 1.5) - want; pts = {}; segs = []
+    for j in range(len(Z) - 1):
+        for i in range(len(X) - 1):
+            c = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]; v = [F[b, a] for a, b in c]
+            if min(v) >= 0 or max(v) < 0: continue
+            e = []
+            for k in range(4):
+                a, b = v[k], v[(k + 1) % 4]
+                if (a >= 0) != (b >= 0): t = a / (a - b); P, Q = c[k], c[(k + 1) % 4]; e.append((tuple(sorted((P, Q))), (X[0] + s * (P[0] + (Q[0] - P[0]) * t), Z[0] + s * (P[1] + (Q[1] - P[1]) * t))))
+            for m in range(0, len(e) - 1, 2): segs.append((e[m][0], e[m + 1][0])); pts.update(e[m:m + 2])
+    near = {}
+    for a, b in segs: near.setdefault(a, []).append(b); near.setdefault(b, []).append(a)
+    out, seen = [], set()
+    for a in near:
+        if a in seen: continue
+        line = [a]; seen.add(a)
+        while (n := next((q for q in near[line[-1]] if q not in seen), None)) is not None: line.append(n); seen.add(n)
+        out.append(np.array([pts[q] for q in line]))
+    return out
+PIECE = 3.0
+def course(L):
+    """the barriers for a route: runs of points a piece apart"""
+    runs = []; edge = np.array(arena(0, 1.0)); by_wall = lambda q: np.linalg.norm(edge - q, axis=1).min() < 6.0
+    def add(run, a, b):
+        if len(run) < 3 or (len(run) < 10 and a is not None and b is not None and by_wall(a) and by_wall(b)): return
+        for end, on in ((0, a), (-1, b)):                       # where the stands take over, the barriers run up to them
+            if on is None or not by_wall(on): continue
+            q = run[end]; e = edge[np.linalg.norm(edge - q, axis=1).argmin()]; m = max(1, int(round(np.linalg.norm(e - q) / PIECE))); more = [q + (e - q) * i / m for i in range(1, m + 1)]
+            run[:] = more[::-1] + run if end == 0 else run + more
+        runs.append(np.array(run))
+    for P in islands(L):
+        P = np.vstack([P, P[:1]]); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); n = int(round(d[-1] / PIECE))
+        if n < 8: continue
+        u = np.linspace(0, d[-1], n + 1); Q = np.stack([np.interp(u, d, P[:, 0]), np.interp(u, d, P[:, 1])], 1)
+        inside = lambda x, z: math.hypot(max(abs(x - SX) - (AX - AR), 0), max(abs(z) - (AZ - AR), 0)) < AR
+        ok = [inside(*q) and not by_wall(q) and all(math.hypot(q[0] - x, q[1] - z) > r + 1.2 for x, z, r in (STATUE, *KERBS)) for q in Q]
+        if not all(ok): i = ok.index(False); Q, ok = np.vstack([Q[i:-1], Q[:i + 1]]), ok[i:-1] + ok[:i + 1]          # a loop begins where it is broken
+        run, was = [], None
+        for q, o in zip(Q, ok):
+            if o: run.append(q)
+            else: add(run, was, q); run, was = [], q
+        add(run, was, None)
+    return runs
 
 if __name__ == "__main__":
     from PIL import Image, ImageDraw

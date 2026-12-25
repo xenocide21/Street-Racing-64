@@ -31,6 +31,9 @@ extern streets_t streets;
 #define ON_GROUND (-99.0f)
 bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth);
 int  city_ground(float x, float z);                 /* 0 road, 1 pavement, 2 grass */
+bool solid_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth);         /* the same, and the barriers of a course; for cars. A camera looks over them */
+void course_use(int k);                             /* sets the stadium's barriers up for its race k, or puts them away: -1 */
+bool course_away(int chunk);                        /* this piece of the drift grounds is of another course */
 float city_ceiling(float x, float y, float z);      /* how high one can be there: under the next floor of the garage, or anywhere */
 float city_floor(float y);                          /* the storey of the garage that is under something at this height */
 ground_t drift_surface(float x, float y, float z);  /* city_surface() of the drift grounds; needs no world in memory */

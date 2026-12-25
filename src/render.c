@@ -26,7 +26,7 @@
 #define HILLS_M   320.0f
 #define MID_M     112.0f        /* and beyond this the ground is the simpler one, where a world has that */
 #define MIRROR_M  115.0f
-#define MAX_VIS   140
+#define MAX_VIS   160
 #define MAX_CARS  32
 #define MAX_QUADS 400
 
@@ -785,7 +785,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     if (nsight) { memset(all, 0, sizeof all); for (int k = 0; k < nsight; k++) { const uint32_t *from = seen_from(sight[k][0], 0, sight[k][1]); for (int w = 0; w < city.nw; w++) all[w] |= from[w]; } see = all; }
     for (int w = 0; w < city.nw; w++)
         for (uint32_t b = see[w]; b; b &= b - 1) {
-            int c = w * 32 + __builtin_ctz(b); if (c == backdrop || c == airliner) continue;
+            int c = w * 32 + __builtin_ctz(b); if (c == backdrop || c == airliner || course_away(c)) continue;
             const chunk_t *k = &city.p.chunk[c];
             float dx = fmaxf(0, fmaxf(k->lo[0] - cam->x, cam->x - k->hi[0])), dz = fmaxf(0, fmaxf(k->lo[2] - cam->z, cam->z - k->hi[2])), d = dx * dx + dz * dz;
             if (d > far_m * far_m || nvis >= MAX_VIS) continue;

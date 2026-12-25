@@ -10,7 +10,7 @@
 #include "tune.h"
 
 #define GAME_ID  0x53523634u    /* "SR64" */
-#define GAME_VER 10             /* raise it with any change to the packets, the races or how vehicles drive */
+#define GAME_VER 11             /* raise it with any change to the packets, the races or how vehicles drive */
 #define RATE     (1 / 15.0f)
 #define SILENCE  2.0f           /* seconds without a word in a race until others drive that player's car on. It is given back when they are heard again */
 #define PATIENCE 12.0f          /* seconds the start waits for a console that does not answer */

@@ -32,7 +32,7 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
 - **Raceway**: one circuit whose sections open and close (roundabout, hairpins, chicane, esses, hill, straights), so the
   sponsor races run on seven layouts of 1.8 to 2.4 km. Closed roads get a red holographic fence. Each sponsor pays a bonus for
   your first win.
-- **Drift grounds**: a parking garage with four levels, ramps and a spiral, a stadium with grandstands, and a container yard. The
+- **Drift grounds**: a parking garage with four levels, ramps and a spiral, a stadium with grandstands and barriers that stand differently for every race, and a container yard. The
   drift events of the city are held there, on 17 routes.
 - **Races**: what you drive decides which are there. The street class (cars, light trucks and exotics) and the heavy class
   (SUVs and medium trucks) each have a set for tiers C, B, A and S: ten races in the city (three sprints, three circuits, two

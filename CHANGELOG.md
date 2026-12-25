@@ -3,6 +3,15 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.22.1 (2026-12-25): barriers in the stadium
+
+- The stadium has barriers now, set up differently for each of its six races: tight lanes, rings and hairpins instead of one open floor.
+  They are solid, and hitting one costs you the slide you are in
+- Bull in the Ring has a new, longer route, so its targets are higher
+- You can no longer drive through the stands on the south side of the stadium
+- Tight rings on the drift grounds: the race no longer skips ahead where a route crosses itself
+- NetCart: 0.22.1 only meets 0.22.1
+
 ## 0.22.0 (2026-12-25, 2570f99): built for drifting
 
 - Three new places made for drifting: a parking garage with four levels, ramps and a spiral, a drift stadium with grandstands and

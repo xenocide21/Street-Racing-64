@@ -303,7 +303,7 @@ int main(void)
                 }
                 if (!grid) for (acc += dt; acc >= STEP; acc -= STEP) {
                     ground_t g = city_surface(car.x, car.y, car.z);
-                    car_step(&car, spec, &in, g.kind == 2 ? .74f : 1, &g, city_collide, STEP);
+                    car_step(&car, spec, &in, g.kind == 2 ? .74f : 1, &g, solid_collide, STEP);
                     in.up = false;
                 }
             }
