@@ -1,0 +1,52 @@
+name: Build close-up vehicle ROM
+
+on:
+  push:
+    branches:
+      - codex/vehicle-closeup-details
+
+permissions:
+  contents: read
+
+jobs:
+  build-rom:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out game
+        uses: actions/checkout@v4
+
+      - name: Get libdragon preview and Tiny3D
+        shell: bash
+        run: |
+          git clone --depth 1 --branch preview https://github.com/xenocide21/libdragon.git "$RUNNER_TEMP/libdragon"
+          git clone https://github.com/HailToDodongo/tiny3d.git "$RUNNER_TEMP/tiny3d"
+          git -C "$RUNNER_TEMP/tiny3d" checkout f81bd5b
+
+      - name: Build the N64 toolchain, game and ROM
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build -t street-racer-libdragon "$RUNNER_TEMP/libdragon"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -v "$RUNNER_TEMP/libdragon:/libdragon" \
+            -v "$RUNNER_TEMP/tiny3d:/tiny3d" \
+            -w /libdragon \
+            street-racer-libdragon \
+            bash -euo pipefail -c '
+              ./build.sh --no-examples
+              cd /tiny3d
+              make install
+              apt-get update
+              apt-get install -y --no-install-recommends python3-numpy
+              cd /work
+              python3 tools/gen_car.py
+              make
+            '
+
+      - name: Upload ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: street-racing-64-closeup-rom
+          path: street_racing_64.z64
+          if-no-files-found: error
