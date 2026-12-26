@@ -72,5 +72,14 @@ def render(voice, name):
         f.writeframes((mix * 32767).astype("<i2").tobytes())
     print(path)
 
-render("boxer", "boxer-dyno")
-render("rotary", "rotary-dyno")
+for voice, name in (
+    ("four", "inline-four"),
+    ("twin", "v-twin"),
+    ("boxer", "boxer-four"),
+    ("rotary", "rotary"),
+    ("six", "v6"),
+    ("v8", "v8"),
+    ("ten", "v10"),
+    ("twelve", "v12"),
+):
+    render(voice, name)
