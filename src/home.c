@@ -1,5 +1,6 @@
 #include <math.h>
 #include <stdio.h>
+#include "pads.h"
 #include "home.h"
 #include "city.h"
 #include "game.h"
@@ -83,7 +84,7 @@ void home_draw(void)
     static const uint8_t TINT_[] = { S_WHITE, S_WHITE, S_GREEN, S_BLUE, S_GOLD };
     char b[80], m[24]; int v = own[at]; const vehicle_t *c = &VEHICLES[v]; const color_t gold = RGBA32(255, 206, 110, 255);
     hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 18, 28, "YOUR GARAGE"); sprintf(b, "%d OF %d VEHICLES", count, NUM_VEHICLES); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 18, 39, b);
-    hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 28, ui_money(m, me.cash)); sprintf(b, "REP %ld", (long)me.rep); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 39, b); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 302, 50, "HOLD R: HEAR IT");
+    hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 28, ui_money(m, me.cash)); sprintf(b, "REP %ld", (long)me.rep); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 39, b); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 302, 50, pads_text("HOLD R: HEAR IT", false));
     hud_flat(); hud_box(14, 164, 306, 228, RGBA32(6, 8, 20, 205)); hud_box(14, 164, 306, 166, gold);
     ui_badge(c->make, 20, 171);
     hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 58, 183, c->model); hud_text(F_HEAD, TINT_[ride_tier(v, &me.ride[v])], ALIGN_RIGHT, 178, 183, ride_tier_name(v, &me.ride[v]));

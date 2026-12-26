@@ -1,5 +1,6 @@
 #include <libdragon.h>
 #include <math.h>
+#include "pads.h"
 #include "city.h"
 #include "hud.h"
 #include "render.h"
@@ -136,8 +137,8 @@ void hud_photo(float t)
 {
     if (t > 5) return;
     rdpq_sync_pipe(); rdpq_set_scissor(0, 0, 320, 240); hud_flat(); hud_box(30, 176, 290, 222, RGBA32(6, 8, 20, 190)); hud_box(30, 176, 290, 178, RGBA32(90, 200, 255, 255));
-    hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 190, "STICK: LOOK    C BUTTONS: MOVE");
-    hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 202, "R / Z: UP AND DOWN    A: ZOOM");
+    hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 190, pads_text("STICK: LOOK    C BUTTONS: MOVE", false));
+    hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 202, pads_text("R / Z: UP AND DOWN    A: ZOOM", false));
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 214, "B: BACK. THIS TEXT GOES AWAY");
 }
 

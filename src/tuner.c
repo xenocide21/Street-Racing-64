@@ -1,5 +1,6 @@
 #include <math.h>
 #include <string.h>
+#include "pads.h"
 #include "game.h"
 #include "hud.h"
 #include "sound.h"
@@ -142,7 +143,7 @@ static void live_screen(void)
     sprintf(b, "%d RPM", (int)rpm / 10 * 10); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 20, 82, b);
     if (mine()->part[PART_TURBO]) { sprintf(b, "BOOST %.1f PSI", run.psi); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 188, 82, b); }
     graph(20, 90, 168, 106);
-    hud_text(F_SMALL, gas_t > 0 ? S_BLUE : S_DIM, ALIGN_LEFT, 20, 222, state == PULL ? "HOLD R: NITROUS" : ""); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 188, 222, "B: STOP");
+    hud_text(F_SMALL, gas_t > 0 ? S_BLUE : S_DIM, ALIGN_LEFT, 20, 222, pads_text(state == PULL ? "HOLD R: NITROUS" : "", false)); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 188, 222, "B: STOP");
 }
 
 static void fact(int n, const char *name, const char *value, int style)

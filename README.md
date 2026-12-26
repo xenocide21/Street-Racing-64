@@ -82,8 +82,19 @@ to run it and what to send us.
 | Start | Pause: save game, photo mode, controls, options (with the benchmark), back to the start, title screen; in a race, back on the route or leave it |
 
 With an [OPX](https://github.com/xenocide21/Orion-Peripheral-Expansion) (so far only the virtual one in a test version of NetCart Desktop) a
-modern controller has analog pedals: right trigger or A for gas, left trigger or X for brake (A and X by pressure if the controller measures
-it), LB handbrake or shift up, RB nitrous. Everything else is as on the N64 controller it also plays. The code is in `src/pads.c`.
+modern controller has a layout of its own. Without an OPX it is always the one above. The code is in `src/pads.c`.
+
+| | |
+|---|---|
+| Right / left trigger | Gas / brake, then reverse, by how far they are pulled |
+| Left stick | Steer |
+| LB / RB | Handbrake, in a drag race shift up / nitrous |
+| A | Enter the race or shop you are standing at, or challenge a rival |
+| X or Back | City map |
+| Y / B | Change camera / look back |
+
+If the controller measures how hard A and X are pressed (an original Xbox one does), they are gas and brake too; then the right stick
+pushed right enters, and Back opens the map.
 
 YOUR GARAGE, beside the start, holds every vehicle you own: pick the one to drive there.
 

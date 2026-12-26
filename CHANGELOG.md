@@ -3,14 +3,18 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.24.0-opx.1 (2026-12-26, branch claude/opx, a test): analog pedals through an OPX
+## 0.24.0-opx.2 (2026-12-26, branch claude/opx, a test): analog pedals through an OPX
 
-- With an Orion Peripheral Expansion (OPX, github.com/xenocide21/Orion-Peripheral-Expansion) in the EXT port, the first controller on it
-  drives with real pedals: gas on the right trigger, brake on the left one, as far as they are pulled. On controllers whose buttons
-  measure pressure, A and X work by how hard they are pressed. On all others those two stay on or off
-- Steering reads the stick's full resolution. LB is the handbrake, and the shift in drag races; RB is nitrous
+- With an Orion Peripheral Expansion (OPX, github.com/xenocide21/Orion-Peripheral-Expansion) in the EXT port, the game changes to a
+  layout of its own for the first controller on it: gas on the right trigger, brake on the left one, as far as they are pulled. LB is the
+  handbrake, and the shift in drag races; RB is nitrous, A goes into places and challenges rivals, X or Back opens the map, Y is the
+  camera, B looks back. In menus A and B are A and B. The hints on the screen name these buttons
+- On controllers whose buttons measure pressure, A and X are pedals as well, by how hard they are pressed. There the right stick goes into
+  places and Back opens the map. Pressure is never made up for the others
+- Steering reads the stick's full resolution
 - Rumble: crashes, landings, slides and nitrous
 - The pause menu's CONTROLS page shows this layout, the controller's name, and how far gas and brake are down
+- The tip about getting back on the route named a button that does not do it
 - Without an OPX, and with a normal controller next to one, nothing changes. Same driving, same saves, and NetCart meets 0.22.1 to 0.23.1
 - As fast as 0.23.1: 30 pictures a second in the benchmark, 29.6 in the hairpins, with and without an OPX, in both emulators.
   Reading it takes at most 0.2 of the 33 ms a picture has

@@ -313,7 +313,7 @@ void front_draw(void)
     } else if (game.page == FRONT_ERASE) {
         hud_text(F_HEAD, S_RED, ALIGN_LEFT, 22, 96, "NEW GAME?"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 112, "IT REPLACES YOUR SAVE:"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 123, "VEHICLES, MONEY, REP"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 134, "AND CAMPAIGN ARE GONE.");
         line(28, 164, "KEEP MY SAVE", row == 0); line(28, 188, "START AGAIN", row == 1);
-    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 110, 18); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 205, option_on() != O_PAD ? "" : me.set.dpad ? "D-PAD STEERS, L DRIFTS" : "THE STICK STEERS"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
+    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 110, 18); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 205, option_on() != O_PAD ? "" : me.set.dpad ? pads_on() ? "THE D-PAD STEERS TOO" : "D-PAD STEERS, L DRIFTS" : "THE STICK STEERS"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
 }
 
 /* ---------------------------------------------------------------- pause */
@@ -344,8 +344,8 @@ pause_does_t pause_step(joypad_buttons_t p, int dx, int dy, bool racing)
 static void controls_opx(void)
 {
     const bool soft = pads_pressure();
-    const char *const L[][2] = { { me.set.dpad ? "L STICK, D-PAD" : "L STICK", "STEER" }, { "RT OR A", soft ? "GAS, BOTH BY PRESSURE" : "GAS, RT BY PRESSURE" }, { "LT OR X", "BRAKE / REVERSE, LIKEWISE" }, { "LB", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "RB", "NITROUS" },
-        { "Y / B", "CAMERA / LOOK BACK" }, { "R STICK LEFT", "CITY MAP. THERE, RB: CAMPAIGN" }, { "R STICK RIGHT", "ENTER A PLACE, CHALLENGE A RIVAL" }, { "OPTIONS", "STEREO, FRAME COUNTER" } };
+    const char *const L[][2] = { { me.set.dpad ? "L STICK, D-PAD" : "L STICK", "STEER" }, { soft ? "RT OR A" : "RT", "GAS, BY PRESSURE" }, { soft ? "LT OR X" : "LT", "BRAKE / REVERSE, BY PRESSURE" }, { "LB", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "RB", "NITROUS" },
+        { "Y / B", "CAMERA / LOOK BACK" }, { soft ? "BACK" : "X OR BACK", "CITY MAP. THERE, RB: CAMPAIGN" }, { soft ? "R STICK RIGHT" : "A", "ENTER A PLACE, CHALLENGE A RIVAL" }, { "OPTIONS", "STEREO, FRAME COUNTER" } };
     char name[29]; snprintf(name, sizeof name, "%s", pads_name()); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 76, name);
     for (int k = 0; k < COUNT(L); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 90 + k * 11, L[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 134, 90 + k * 11, L[k][1]); }
     carinput_t in = { 0 }; pads_drive(&in); hud_flat();

@@ -1,6 +1,7 @@
 #include <string.h>
 #include <math.h>
 #include <stddef.h>
+#include "pads.h"
 #include "city.h"
 #include "game.h"
 #include "hud.h"
@@ -217,7 +218,7 @@ void shop_draw(void)
         }
         ui_badge(v->make, 20, 128); hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 58, 139, MAKE_NAME[v->make]); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 58, 149, v->body);
         bool heavy = vehicle_class(row) == CLASS_HEAVY; hud_text(F_SMALL, heavy ? S_RED : S_BLUE, ALIGN_LEFT, 58, 158, heavy ? "HEAVY CLASS" : "STREET CLASS"); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 161, 158, VOICE_NAME[VOICE[row]]);
-        hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 302, 51, "HOLD R: HEAR IT");
+        hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 302, 51, pads_text("HOLD R: HEAR IT", false));
         stats(168, &next, &next); if (me.ride[row].own) act = row == me.cur ? "B: LEAVE" : "A: DRIVE IT    B: LEAVE"; else act = "A: BUY  < >: CLASS  B: LEAVE";
     } else {
         int n; const row_t *w = rows(&n);

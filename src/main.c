@@ -231,6 +231,7 @@ int main(void)
         uint32_t now = get_ticks_us(); float dt = fminf((now - prev) * 1e-6f, 0.1f); prev = now;
         joypad_poll(); pads_poll(dt);
         joypad_inputs_t j = joypad_get_inputs(JOYPAD_PORT_1); joypad_buttons_t p = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        { joypad_buttons_t held = j.btn; pads_buttons(&held, &p, (game.mode == G_FREE || game.mode == G_RACE) && !hi.paused && !cine_on() && bench_scene() < 0 && !bench_done()); j.btn = held; }
         netplay_receive(dt);
 #ifdef TOUR
         tour();
@@ -281,7 +282,7 @@ int main(void)
         /* the D-pad layout: it steers, and L is a second Z. What those did otherwise is in the options */
         const bool pad = me.set.dpad; static float pad_steer; const int dir = pad ? j.btn.d_left - j.btn.d_right : 0; pad_steer = still || menu ? 0 : dpad_steer(pad_steer, dir, dt);
         const bool pedals = bench_scene() < 0 && pads_drive(&own);
-        if (p.l && !photo.on && !pad && !pedals) front_perf = !front_perf;
+        if (p.l && !photo.on && !pad) front_perf = !front_perf;
         hi.perf = front_perf;
         if (!menu && p.c_up) view = (view + 1) % 3;
         if (!menu && !hi.paused && p.d_up && !pad && me.ride[me.cur].stereo) { me.radio ^= 1; hi.note = me.radio ? "STEREO ON" : "STEREO OFF"; hi.note_t = 1.4f; }
