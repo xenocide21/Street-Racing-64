@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.23.1 (2026-12-26): the opening film on a real console, second attempt
+## 0.23.1 (2026-12-26, dd044e4): the opening film on a real console, second attempt
 
 - A player ran hardware test 2 on a PAL N64, thank you! The film stopped in every part but two: without sound, and with each picture
   finished before the next one begins. So the scene is not to blame: with sound on, the console's graphics chip could be given
