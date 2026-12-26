@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.22.3 (2026-12-25): playable on consoles that stop in the opening film
+## 0.22.3 (2026-12-25, 20c1e4a): playable on consoles that stop in the opening film
 
 - The change in 0.22.2 did not cure the freeze: a player's PAL N64 now starts the opening film but still stops somewhere in it.
   The cause is not known yet
