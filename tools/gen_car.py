@@ -151,28 +151,33 @@ def car(p, hi):
                 s = section(z); t = np.clip((y - s[0][1]) / max(.01, s[1][1] - s[0][1]), 0, 1)
                 return (side * (s[0][0] + (s[1][0] - s[0][0]) * t + .006), y, z)
 
+            def panel_quad(points, side, uv):
+                # Reverse the winding on the far side so both faces point outwards.
+                if side > 0: points = tuple(reversed(points))
+                b.quad("parts", *points, uv, sym=False)
+
             belt_z = np.linspace(z0 + .08, z3 - .08, 5)
             for side in (-1, 1):
                 # The seam below the side glass follows the changing belt height.
                 for za, zb in zip(belt_z, belt_z[1:]):
                     ya = y0 + (y3 - y0) * (za - z0) / (z3 - z0) - .035
                     yb = y0 + (y3 - y0) * (zb - z0) / (z3 - z0) - .035
-                    b.quad("parts", side_point(za, ya, side), side_point(zb, yb, side),
-                           side_point(zb, yb - .009, side), side_point(za, ya - .009, side), UV["dark"], sym=False)
+                    panel_quad((side_point(za, ya, side), side_point(zb, yb, side),
+                                side_point(zb, yb - .009, side), side_point(za, ya - .009, side)), side, UV["dark"])
 
                 # Front and rear door shut lines stop just short of the sill and glass.
                 for zedge, yedge in ((z0 + .035, y0), (z3 - .035, y3)):
                     low = max(p["sill"] + .04, section(zedge)[0][1] + .025)
                     high = min(yedge - .035, section(zedge)[1][1] - .04)
                     if high > low + .04:
-                        b.quad("parts", side_point(zedge - .006, low, side), side_point(zedge + .006, low, side),
-                               side_point(zedge + .006, high, side), side_point(zedge - .006, high, side), UV["dark"], sym=False)
+                        panel_quad((side_point(zedge - .006, low, side), side_point(zedge + .006, low, side),
+                                    side_point(zedge + .006, high, side), side_point(zedge - .006, high, side)), side, UV["dark"])
 
                 # A slim dark handle sits just above the centre of the door.
                 zh = z0 + (z3 - z0) * .48
                 yh = p["sill"] + (y0 + (y3 - y0) * .48 - p["sill"]) * .70
-                b.quad("parts", side_point(zh - .055, yh, side), side_point(zh + .055, yh, side),
-                       side_point(zh + .055, yh + .018, side), side_point(zh - .055, yh + .018, side), UV["grey"], sym=False)
+                panel_quad((side_point(zh - .055, yh, side), side_point(zh + .055, yh, side),
+                            side_point(zh + .055, yh + .018, side), side_point(zh - .055, yh + .018, side)), side, UV["grey"])
     return b.meshes()
 
 
