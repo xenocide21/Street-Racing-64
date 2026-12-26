@@ -1,5 +1,7 @@
 # 0.23.0: drive with the D-pad, and new engine sounds
 
+**There is a new trailer:** https://www.youtube.com/watch?v=owLewSaHIzU
+
 **The D-pad steers.** One of you asked for it on YouTube, and here it is: under Options, set Controls to D-PAD. The D-pad steers, and L does what Z does, so you can drift without letting go of it. Tap for a small correction, hold for full lock.
 
 **Every engine sounds new**, from the V-twin to the V12, and so does the turbo. The bigger the turbo you fit, the more it has to say: a soft pssh, then a blow-off valve, then a flutter.
