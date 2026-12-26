@@ -2,6 +2,7 @@
 #include <string.h>
 #include "race.h"
 #include "extras.h"
+#include "hang.h"
 #include "race.h"
 #include "save.h"
 #include "track.h"
@@ -107,6 +108,7 @@ static bool convert(profile_t *p)
 void save_detect(void)
 {
     sram_init(); chip = sram_detect() >= SLOT(2);
+    hang_load(chip);
     while (*(volatile uint32_t *)0xA4600010 & 3) { }
 }
 

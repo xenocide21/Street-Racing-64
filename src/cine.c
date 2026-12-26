@@ -2,6 +2,7 @@
 #include <math.h>
 #include <string.h>
 #include "cine.h"
+#include "hang.h"
 #include "city.h"
 #include "game.h"
 #include "hud.h"
@@ -159,6 +160,7 @@ static struct { car_t c; carspec_t spec; carinput_t in; int wp; float puff, smok
 
 bool cine_on(void) { return on; }
 bool cine_demo(void) { return on && reel == DEMO; }
+void cine_where(char *to, int size) { snprintf(to, size, "%c%d-%d", reel == DEMO ? 'D' : 'F', shot, (int)(now * 10)); }
 void cine_stop(void) { on = false; race_quit(); render_sight(NULL, 0); render_rain(0); sound_away(1, 1); sound_hush(); }
 
 void cine_start(int which)
@@ -325,7 +327,7 @@ bool cine_frame(float dt)
 #endif
     step = fmaxf(0, step); now += step; dt = fminf(step, .1f); int k = fmaxf(0, shot);
     while (reel[k + 1].from && now >= reel[k + 1].from) k++;
-    if (!reel[k + 1].from) { if (reel == DEMO) { cine_stop(); cine_start(CINE_FILM); k = 0; now = 0; } else { on = false; race_quit(); render_sight(NULL, 0); render_rain(0); sound_away(1, 1); return false; } }
+    if (!reel[k + 1].from) { if (reel == DEMO && !(hang_seen & HANG_FILM)) { cine_stop(); cine_start(CINE_FILM); k = 0; now = 0; } else { on = false; race_quit(); render_sight(NULL, 0); render_rain(0); sound_away(1, 1); return false; } }
     const shot_t *s = &reel[k]; const bool cut = k != shot; if (cut) { shot = k; open_shot(s); dt = fminf(.2f, now - s->from); }
     const float t = now - s->from; clock_ += dt;
 

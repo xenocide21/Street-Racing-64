@@ -16,6 +16,7 @@
 #include "home.h"
 #include "front.h"
 #include "cine.h"
+#include "hang.h"
 
 #ifndef TRAFFIC
 #define TRAFFIC 14
@@ -220,7 +221,7 @@ int main(void)
 #endif
     bool lined_up = false;
 #if !defined(START_AT) && !defined(START_RACE) && !defined(AUTOBENCH) && !defined(SPOT) && !defined(NO_FILM)
-    cine_start(CINE_FILM);
+    if (hang_seen & HANG_FILM) { front_place(&car); traffic_init(TRAFFIC, 40); front_reveal(false); } else cine_start(CINE_FILM);
 #endif
     float acc = 0, time = 0, blur = 0; uint32_t prev = get_ticks_us();
     for (;;) {
@@ -241,7 +242,7 @@ int main(void)
         }
         if (game.mode == G_FRONT) {
             if (front_skipped() || sound_music_over()) sound_music(MUSIC_TITLE);         /* the film's own music rings out first */
-            if (game.page == FRONT_TITLE && front_idle() > 30 && game.fade <= 0) { cine_start(CINE_DEMO); continue; }
+            if (game.page == FRONT_TITLE && front_idle() > 30 && game.fade <= 0 && !(hang_seen & HANG_DEMO)) { cine_start(CINE_DEMO); continue; }
         } else sound_music(MUSIC_NONE);
         static bool from_title; if (game.bench) { game.bench = false; from_title = true; view = 0; game.mode = G_FREE; game_go(WORLD_CITY); bench_start(); }
         if (bench_done() || bench_scene() >= 0) { if (p.start || p.b) { bench_stop(); race_quit(); game.mode = G_FREE; if (from_title) game_title(); else start(); } p = (joypad_buttons_t){ 0 }; j = (joypad_inputs_t){ 0 }; }
