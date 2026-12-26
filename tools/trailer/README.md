@@ -15,6 +15,7 @@ again); the first one's cut and score are in the history, at 8b51b5a.
 5. `score.py folder/score.wav` and `logo.py folder/logo.png`.
 6. `edit.py folder out.mp4` cuts it: the list `CUT` says which take is on in which bar, `SAY` what is written over it.
    `--sheet` makes a contact sheet, `--still` one picture, `--only A B` renders only those seconds again.
+7. `cover.py folder cover.jpg` makes the picture for YouTube.
 
 `core.js` is one line around `native.js` of the ares core in the N64-NetCart repository, which NetCart Desktop also carries:
 `module.exports = async () => require("…/native.js")("…/netcart-ares.node");`
