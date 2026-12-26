@@ -122,9 +122,10 @@ void sound_rival(const car_t *r, int vehicle, float dist, float side)
 void sound_turbo(float boost, float psi, float flow)
 {
     static bool ready; const float much = psi / 20;
-    loop(CH_WHISTLE, boost > .25f ? (boost - .25f) * .09f * much : 0, 13000 + 11000 * boost);
+    /* Keep the air layer clear but under the engine; both release variants now end in a soft whiffle. */
+    loop(CH_WHISTLE, boost > .25f ? (boost - .25f) * .18f * CLAMP(much, 0, 1) : 0, 13000 + 11000 * boost);
     if (flow > .3f && boost > .4f) ready = true;
-    if (ready && flow <= 0) { ready = false; float v = fminf(.55f, .15f + .4f * boost * much); wav64_play(psi > 17 ? flutter : wav[CH_BLOW], CH_BLOW); vol(CH_BLOW, v, v); }
+    if (ready && flow <= 0) { ready = false; float v = fminf(.28f, .08f + .20f * boost * CLAMP(much, 0, 1.25f)); wav64_play(psi > 17 ? flutter : wav[CH_BLOW], CH_BLOW); vol(CH_BLOW, v, v); }
 }
 
 void sound_radio(float v) { loop(CH_RADIO, v, 0); }
