@@ -3,7 +3,7 @@ name: Build engine audio audition
 on:
   push:
     branches:
-      - codex/engine-audio-audition
+      - codex/engine-audio-final-audition
 
 permissions:
   contents: read
