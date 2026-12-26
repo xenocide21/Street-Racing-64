@@ -10,7 +10,7 @@ typedef struct { uint32_t magic; char version[8]; uint8_t seen, spare[3]; } note
 #define NOTE_MAGIC 0x53524847
 /* The version that last changed the film to cure the freeze. A note from it counts until then: raise this to VERSION with the next
    attempt, so that every console tries the film again. */
-#define FILM_TRY "0.22.3"
+#define FILM_TRY "0.23.1"
 _Static_assert(sizeof(note_t) == 16 && sizeof FILM_TRY <= 8, "one DMA");
 
 uint8_t hang_seen;

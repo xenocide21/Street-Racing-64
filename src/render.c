@@ -43,7 +43,7 @@ static int fb, ncarmat, nquad;
 static float detail = 1;         /* 1 is everything; eases down when the graphics chips fall behind */
 static float sx, sz, eye_y;            /* the frame's origin, near the camera: keeps the RSP's fixed point exact */
 static surface_t *cur, *last;
-static struct { surface_t *to; uint32_t began; } job[BUFFERS];
+static struct { surface_t *to; uint32_t began; volatile bool busy; } job[BUFFERS];
 static volatile uint32_t done_at, gpu_us;
 
 static const color_t FOG = { 34, 26, 58, 255 };
@@ -977,7 +977,7 @@ static void frame_done(void *arg)
     int k = (int)arg; uint32_t now = get_ticks_us(), from = job[k].began;
     if ((int32_t)(done_at - from) > 0) from = done_at;          /* it had to wait for the frame before */
     gpu_us = now - from; done_at = now;
-    display_show(job[k].to);
+    display_show(job[k].to); job[k].busy = false;
 }
 
 float render_gpu_ms(void) { return gpu_us * 1e-3f; }
@@ -988,4 +988,15 @@ bool render_spot(float x, float y, float z, float *px, float *py, float *far)
     t3d_viewport_calc_viewspace_pos(&vp, &o, &p); *px = o.v[0]; *py = o.v[1]; return true;
 }
 
-void render_end(void) { list_send(); rdpq_detach_cb(frame_done, (void *)fb); last = cur; }
+/* One picture at a time, for the film: the next one waits until the RDP is through with this one, and so does the sound. A PAL console
+   stopped in the film without this, and never with it (hardware test 2). In a race it would cost too much of the frame rate. */
+static bool alone;
+void render_alone(bool on) { alone = on; }
+void render_end(void)
+{
+    job[fb].busy = true; list_send(); rdpq_detach_cb(frame_done, (void *)fb); last = cur;
+    if (!alone) return;
+    rspq_flush();
+    /* no waiting for the DP interrupt: from an RDP that stopped it never comes, nor would the page of hang.c */
+    RSP_WAIT_LOOP(200) { if (!job[fb].busy) break; }
+}
