@@ -62,7 +62,7 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
 
 A ready-to-run ROM is in `builds/`; [CHANGELOG.md](CHANGELOG.md) says what each version changed. The pause screen shows the version.
 
-**Real consoles:** on some the game stops in its opening film; the cause is not known yet. Hold START from switching on until the title
+**Real consoles:** on some the game stopped in its opening film. 0.23.1 should cure that, which no console has confirmed yet. If it still stops, hold START from switching on until the title
 shows to skip the film. `builds/street_racer_64_hardware_test_2.z64` is a test for the cause; [itch/README.txt](itch/README.txt) says how
 to run it and what to send us.
 
@@ -80,6 +80,10 @@ to run it and what to send us.
 | C left | City map: pick a race or a shop and an arrow shows the way. R there opens the campaign |
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
 | Start | Pause: save game, photo mode, controls, options (with the benchmark), back to the start, title screen; in a race, back on the route or leave it |
+
+With an [OPX](https://github.com/xenocide21/Orion-Peripheral-Expansion) (so far only the virtual one in a test version of NetCart Desktop) a
+modern controller has analog pedals: right trigger or A for gas, left trigger or X for brake (A and X by pressure if the controller measures
+it), LB handbrake or shift up, RB nitrous. Everything else is as on the N64 controller it also plays. The code is in `src/pads.c`.
 
 YOUR GARAGE, beside the start, holds every vehicle you own: pick the one to drive there.
 
@@ -105,8 +109,10 @@ What is still planned is in [TODO.md](TODO.md).
 
 ## Building
 
-1. libdragon: github.com/xenocide21/libdragon, branch `preview`, installed at `$N64_INST`
-2. Tiny3D: github.com/HailToDodongo/tiny3d (tested with commit `f81bd5b`), `make install` with the same `$N64_INST`
+1. libdragon: github.com/xenocide21/libdragon, branch `preview`, installed at `$N64_INST`, with one change:
+   `git apply <this repo>/tools/libdragon-syncfull.patch` before `make install`. It makes the RSP wait until the CPU has handled the end of a
+   picture before it gives the RDP the next one. Without it a PAL console stopped in the opening film; no emulator does
+2. Tiny3D: github.com/HailToDodongo/tiny3d (tested with commit `f81bd5b`), `make clean && make && make install` with the same `$N64_INST`, after libdragon: it has that code built in
 3. `make`
 
 `make TRAFFIC=20` changes the number of cars about. `make assets` rebuilds the city, the hillside, the highway, the airport, the raceway, cars, textures, music and sounds from

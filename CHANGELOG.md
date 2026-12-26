@@ -3,6 +3,30 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.24.0-opx.1 (2026-12-26, branch claude/opx, a test): analog pedals through an OPX
+
+- With an Orion Peripheral Expansion (OPX, github.com/xenocide21/Orion-Peripheral-Expansion) in the EXT port, the first controller on it
+  drives with real pedals: gas on the right trigger, brake on the left one, as far as they are pulled. On controllers whose buttons
+  measure pressure, A and X work by how hard they are pressed. On all others those two stay on or off
+- Steering reads the stick's full resolution. LB is the handbrake, and the shift in drag races; RB is nitrous
+- Rumble: crashes, landings, slides and nitrous
+- The pause menu's CONTROLS page shows this layout, the controller's name, and how far gas and brake are down
+- Without an OPX, and with a normal controller next to one, nothing changes. Same driving, same saves, and NetCart meets 0.22.1 to 0.23.1
+- As fast as 0.23.1: 30 pictures a second in the benchmark, 29.6 in the hairpins, with and without an OPX, in both emulators.
+  Reading it takes at most 0.2 of the 33 ms a picture has
+- Tested with pretend controllers in emulators only: no real controller and no console yet. Steering wheels are not supported yet
+
+## 0.23.1 (2026-12-26, dd044e4): the opening film on a real console, second attempt
+
+- A player ran hardware test 2 on a PAL N64, thank you! The film stopped in every part but two: without sound, and with each picture
+  finished before the next one begins. So the scene is not to blame: with sound on, the console's graphics chip could be given
+  the next picture before it was through with the last one, and then it stops for good
+- The library that hands over the pictures now waits until the last one is certainly finished, in races as well
+  (tools/libdragon-syncfull.patch), and the film draws one picture at a time
+- Tested in emulators only, which never had the fault. Not confirmed on a console yet
+- A console that skips the film since it stopped there tries it once more with this version
+- NetCart: 0.23.1 also meets 0.22.1 to 0.23.0
+
 ## 0.23.0 (2026-12-26, 6e58d2d): drive with the D-pad, new engine sounds
 
 - **Two controller layouts**, in the options at the title and in the pause menu, and on the pause menu's CONTROLS page. STANDARD is as

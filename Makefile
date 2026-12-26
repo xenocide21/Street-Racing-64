@@ -5,6 +5,10 @@ LIBDRAGON_PREVIEW = 2
 ifeq ($(N64_INST),)
   $(error N64_INST is not set: point it at your libdragon install)
 endif
+# without it a real console can stop for good, see README.md; no emulator shows that
+ifeq ($(shell grep -c SYNC_FULL_GUARD $(N64_INST)/mips64-elf/include/rsp_queue.inc),0)
+  $(error this libdragon lacks tools/libdragon-syncfull.patch: apply it, install libdragon again, then clean, build and install Tiny3D again)
+endif
 include $(N64_INST)/include/n64.mk
 include $(N64_INST)/include/t3d.mk
 
