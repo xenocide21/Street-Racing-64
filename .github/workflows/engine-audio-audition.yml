@@ -1,0 +1,31 @@
+name: Build engine audio audition
+
+on:
+  push:
+    branches:
+      - codex/engine-audio-audition
+
+permissions:
+  contents: read
+
+jobs:
+  audition:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out audio changes
+        uses: actions/checkout@v4
+
+      - name: Install Python NumPy
+        run: sudo apt-get update && sudo apt-get install -y python3-numpy
+
+      - name: Render game-mix auditions
+        run: |
+          python3 tools/gen_audio.py
+          python3 tools/engine_audition.py
+
+      - name: Upload audition clips
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-audio-audition
+          path: build/audio-preview/*.wav
+          if-no-files-found: error
