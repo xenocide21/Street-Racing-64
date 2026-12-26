@@ -22,7 +22,7 @@ VOICES = {                              # the order of VOICE_ in src/garage.h
     # a boxer four with unequal headers: one bank arrives late and weaker, so the pulses come in pairs: the rumble
     "boxer": dict(pulses=[(0, 1, False), (.25, .92, True), (.5, .62, False), (.75, .55, True)], late=.0034, decay=.8, pipes=((95, 1.6, 1.1, 0), (165, 1.8, 1, 0), (340, 2.4, .6, .2), (760, 2.5, .22, .22), (1700, 2.5, .04, .10)), body=.7, noise=.05, cut=4200),
     # a rotary: short hard pulses, two a turn, nothing below them and a buzz above; it stumbles at idle
-    "rotary": dict(pulses=even(4, (1, .97, 1, .96)), decay=2.6, pipes=((520, 2.0, .7, .2), (1150, 2.6, .8, .4), (2100, 3, .55, .45), (3600, 3, .25, .40)), body=.55, noise=.03, cut=7800, brap=.62, drive=1.6),
+    "rotary": dict(pulses=[(0, 1, False), (.25, .68, False), (.5, .92, False), (.75, .58, False)], decay=2.6, pipes=((165, 1.7, .55, 0), (520, 2.0, .75, .18), (1150, 2.6, .82, .38), (2100, 3, .52, .42), (3600, 3, .22, .38)), body=.68, noise=.035, cut=7800, brap=.68, drive=1.55),
     # a cross-plane V8: even at the crank, but each side's pipe gets its four pulses unevenly (L R R L R L L R)
     "v8": dict(pulses=[(k / 8, 1 if side == "L" else .36, side == "R") for k, side in enumerate("LRRLRLLR")], late=.0013, decay=.55, pipes=((72, 1.5, 1.5, 0), (128, 1.7, 1.2, 0), (255, 2.2, .7, .15), (560, 2.5, .28, .25), (1350, 2.5, .05, .14)), body=.35, noise=.06, cut=3900, drive=1.25),
     # six in a row, or a flat six: smooth, with a rasp when it revs
@@ -41,9 +41,9 @@ def engine(voice, rpm):
     v = VOICES[voice]; r = np.random.default_rng(64 + rpm); bright = {1600: .1, 3400: .5, 6200: 1}[rpm]; rough = {1600: 1, 3400: .6, 6200: .4}[rpm]
     cycles = max(2, int(round(.8 * rpm / 120))); n = int(round(cycles * 120 / rpm * SR)); n -= n % 16; x = np.zeros(n); nz = np.zeros(n); per = n / cycles; t = np.arange(n); hiss = r.standard_normal(n)
     for c in range(cycles):
-        for at, a, late in v["pulses"]:
+        for p, (at, a, late) in enumerate(v["pulses"]):
             d = ((t - (c + at) * per) / SR - (min(v.get("late", 0), 12 / rpm) if late else 0)) % (n / SR); a *= 1 + rough * r.uniform(-.12, .12)
-            if rpm == 1600 and "brap" in v and r.random() < .4: a *= 1 - v["brap"]
+            if rpm == 1600 and "brap" in v and (c * len(v["pulses"]) + p) % 4 == 3: a *= 1 - v["brap"] * .72
             x += a * np.exp(-d * (420 + rpm * .10) * v["decay"]) * np.minimum(d * 6000, 1); nz += a * hiss * np.exp(-d * 260)
     x -= x.mean(); f = rpm / 120 * len(v["pulses"])
     deep = {1600: .22, 3400: .5, 6200: .8}[rpm]          # little of the lowest note at low revs: small speakers cannot play it, and it would drown the rest
@@ -69,11 +69,16 @@ n = int(SR * .55); t = np.arange(n) / SR
 save("crash", spec(rng.standard_normal(n), lp(3800)) * np.exp(-t * 13) + .9 * np.sin(2 * np.pi * (95 * t - 40 * t * t)) * np.exp(-t * 11) + .35 * sum(np.sin(2 * np.pi * f * t) * np.exp(-t * d) for f, d in ((633, 18), (1270, 24), (2110, 30))))
 save("nitro", spec(rng.standard_normal(SR), lambda f: hp(900)(f) * lp(6500)(f)) + .5 * spec(rng.standard_normal(SR), res(240, 1.5)), .7)
 # the turbo: its whistle, and what blows off when the throttle shuts; the big one flutters as well
-n = SR // 2; t = np.arange(n) / SR; save("whistle", np.sin(2 * np.pi * 3000 * t + .6 * np.sin(2 * np.pi * 14 * t)) + .35 * np.sin(2 * np.pi * 4500 * t) + .5 * spec(rng.standard_normal(n), res(3000, 9)), .6)
+n = SR // 2; t = np.arange(n) / SR; air = spec(rng.standard_normal(n), lambda f: hp(900)(f) * lp(7800)(f)); save("whistle", np.sin(2 * np.pi * 3000 * t + .6 * np.sin(2 * np.pi * 14 * t)) + .35 * np.sin(2 * np.pi * 4500 * t) + .38 * spec(rng.standard_normal(n), res(3000, 9)) + .12 * air, .6)
 def blowoff(d, k, flutter):
     t = np.arange(int(SR * d)) / SR; air = rng.standard_normal(len(t)); w = np.exp(-t * 9)
     y = spec(air, lambda f: hp(1500)(f) * lp(8500)(f)) * w + 1.3 * spec(air, res(1300, 1.4)) * (1 - w) * np.exp(-t * 3)
-    y *= np.minimum(t / .006, 1) * np.exp(-t * k); return y * (1 - flutter * (.5 - .5 * np.cos(2 * np.pi * (30 * t - 14 * t * t))) * np.minimum(t / .05, 1)) * np.minimum((d - t) / .03, 1)
+    y *= np.minimum(t / .006, 1) * np.exp(-t * k)
+    # A small, falling series of air chirps after the main release: a soft whiffle, not another blast.
+    for at, f, amp in ((.11, 2100, .12), (.16, 1770, .095), (.21, 1480, .07), (.26, 1230, .045)):
+        q = np.maximum(t - at, 0); env = (t >= at) * np.minimum(q / .003, 1) * np.exp(-q * 32)
+        y += amp * np.sin(2 * np.pi * (f * q - 130 * q * q)) * env
+    return y * (1 - flutter * (.5 - .5 * np.cos(2 * np.pi * (30 * t - 14 * t * t))) * np.minimum(t / .05, 1)) * np.minimum((d - t) / .03, 1)
 save("blowoff", blowoff(.42, 8, 0), .8); save("flutter", blowoff(.62, 5, .92), .8)
 n = int(SR * .16); t = np.arange(n) / SR; save("shift", spec(rng.standard_normal(n), lambda f: lp(2600)(f)) * np.exp(-t * 38) + .6 * np.sin(2 * np.pi * 120 * t) * np.exp(-t * 30), .6)
 # ---- race and menu sounds
