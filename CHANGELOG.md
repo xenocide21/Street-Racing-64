@@ -3,6 +3,14 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## Next version: new engine and turbo sounds
+
+- All nine engines sound new. They are worked out from each cylinder's exhaust pulse on its way through its own pipes, with intake and
+  gas noise, and measured against recordings of real cars. Each has four loops now, at revs of its own, instead of three
+- The turbo: a whistle that rises and gets deeper with a bigger turbo, a soft pssh at level 1, a blow-off valve at level 2 and a flutter
+  that slows down at level 3
+- Uses 55 KB less memory than before; the benchmark is as fast as it was
+
 ## 0.22.3 (2026-12-25, 20c1e4a): playable on consoles that stop in the opening film
 
 - The change in 0.22.2 did not cure the freeze: a player's PAL N64 now starts the opening film but still stops somewhere in it.

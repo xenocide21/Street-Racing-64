@@ -2,6 +2,7 @@
 """Synthesises every sound (numpy only). Writes assets/audio/*.wav. Loops are seamless."""
 import os, wave
 import numpy as np
+import gen_engines
 SR = 22050; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "audio"); rng = np.random.default_rng(64)
 
 def save(name, x, peak=.85, sr=SR):
@@ -11,55 +12,7 @@ def lp(fc, n=2): return lambda f: 1 / np.sqrt(1 + (f / fc) ** (2 * n))
 def hp(fc, n=2): return lambda f: 1 / np.sqrt(1 + (fc / np.maximum(f, 1e-3)) ** (2 * n))
 def res(fc, q, g=1): return lambda f: g / np.sqrt(1 + (q * (f / fc - fc / np.maximum(f, 1e-3))) ** 2)
 
-# ---- engines. A voice is how the exhaust pulses of one four-stroke cycle (720 degrees) follow each other, and the pipes they go through.
-# pulses: when each comes, 0 to 1, and how strong; late: seconds the marked ones come later, through longer pipes;
-# decay: how soon a pulse dies; pipes: resonances (Hz, sharpness, gain, more gain at high revs); cut: low-pass
-ENGINE_RPM = (1600, 3400, 6200)
-def even(n, amps): return [(k / n, amps[k % len(amps)], False) for k in range(n)]
-VOICES = {                              # the order of VOICE_ in src/garage.h
-    # a four in a row
-    "four": dict(pulses=even(4, (1, .84, .95, .78)), decay=1, pipes=((190, 1.6, .9, 0), (430, 2.2, .55, .3), (980, 2.5, .22, .35), (2300, 2.5, .05, .16)), body=1.1, noise=.05, cut=5200),
-    # a boxer four with unequal headers: one bank arrives late and weaker, so the pulses come in pairs: the rumble
-    "boxer": dict(pulses=[(0, 1, False), (.25, .92, True), (.5, .62, False), (.75, .55, True)], late=.0034, decay=.8, pipes=((95, 1.6, 1.1, 0), (165, 1.8, 1, 0), (340, 2.4, .6, .2), (760, 2.5, .22, .22), (1700, 2.5, .04, .10)), body=.7, noise=.05, cut=4200),
-    # a rotary: short hard pulses, two a turn, nothing below them and a buzz above; it stumbles at idle
-    "rotary": dict(pulses=even(4, (1, .97, 1, .96)), decay=2.6, pipes=((520, 2.0, .7, .2), (1150, 2.6, .8, .4), (2100, 3, .55, .45), (3600, 3, .25, .40)), body=.55, noise=.03, cut=7800, brap=.62, drive=1.6),
-    # a cross-plane V8: even at the crank, but each side's pipe gets its four pulses unevenly (L R R L R L L R)
-    "v8": dict(pulses=[(k / 8, 1 if side == "L" else .36, side == "R") for k, side in enumerate("LRRLRLLR")], late=.0013, decay=.55, pipes=((72, 1.5, 1.5, 0), (128, 1.7, 1.2, 0), (255, 2.2, .7, .15), (560, 2.5, .28, .25), (1350, 2.5, .05, .14)), body=.35, noise=.06, cut=3900, drive=1.25),
-    # six in a row, or a flat six: smooth, with a rasp when it revs
-    "six": dict(pulses=even(6, (1, .94, .98, .9, .97, .93)), decay=1.1, pipes=((240, 1.8, .8, 0), (610, 2.4, .6, .35), (1400, 2.6, .25, .45), (2900, 2.6, .05, .20)), body=1.2, noise=.05, cut=6000),
-    # an Italian twelve: a scream
-    "twelve": dict(pulses=even(12, (1, .95, .98, .93, .99, .96)), decay=1.8, pipes=((360, 1.8, .6, 0), (820, 2.2, .8, .4), (1750, 2.4, .5, .6), (3400, 2.6, .15, .40)), body=1.5, noise=.04, cut=7600),
-    # a big diesel: slow heavy pulses and a clatter
-    "diesel": dict(pulses=even(6, (1, .8, .93, .76, .97, .83)), decay=.6, pipes=((68, 1.5, 1.5, 0), (120, 1.7, 1, 0), (300, 2.2, .45, .1), (900, 2.4, .2, .1)), body=.7, noise=.30, cut=4600, drive=1.3),
-    # a V10: ten pulses that come in five close pairs, so there is a growl under the howl
-    "ten": dict(pulses=[(k / 5 + (.075 if two else 0), (1, .95, .98, .92, .97)[k] * (.8 if two else 1), False) for k in range(5) for two in (0, 1)], decay=1.4, pipes=((210, 1.8, .8, 0), (540, 2.2, .85, .4), (1250, 2.4, .5, .6), (2700, 2.6, .12, .35)), body=1.0, noise=.05, cut=7000, drive=1.2),
-    # a motorbike's V-twin: two hard bangs, then a gap
-    "twin": dict(pulses=[(0, 1, False), (.375, .86, False)], decay=.9, pipes=((105, 1.8, 1.1, 0), (230, 2, 1, .1), (520, 2.4, .55, .35), (1300, 2.6, .25, .35), (2600, 2.6, .06, .2)), body=.5, noise=.06, cut=5600, drive=1.4)}
-
-def engine(voice, rpm):
-    """one seamless loop of a whole number of cycles"""
-    v = VOICES[voice]; r = np.random.default_rng(64 + rpm); bright = {1600: .1, 3400: .5, 6200: 1}[rpm]; rough = {1600: 1, 3400: .6, 6200: .4}[rpm]
-    cycles = max(2, int(round(.8 * rpm / 120))); n = int(round(cycles * 120 / rpm * SR)); n -= n % 16; x = np.zeros(n); nz = np.zeros(n); per = n / cycles; t = np.arange(n); hiss = r.standard_normal(n)
-    for c in range(cycles):
-        for at, a, late in v["pulses"]:
-            d = ((t - (c + at) * per) / SR - (min(v.get("late", 0), 12 / rpm) if late else 0)) % (n / SR); a *= 1 + rough * r.uniform(-.12, .12)
-            if rpm == 1600 and "brap" in v and r.random() < .4: a *= 1 - v["brap"]
-            x += a * np.exp(-d * (420 + rpm * .10) * v["decay"]) * np.minimum(d * 6000, 1); nz += a * hiss * np.exp(-d * 260)
-    x -= x.mean(); f = rpm / 120 * len(v["pulses"])
-    deep = {1600: .22, 3400: .5, 6200: .8}[rpm]          # little of the lowest note at low revs: small speakers cannot play it, and it would drown the rest
-    y = spec(x, lambda q: res(f, 1.2, v["body"] * deep)(q) + sum(res(p, s, g + bright * more)(q) for p, s, g, more in v["pipes"]))
-    y = np.tanh(y / np.abs(y).max() * (1.7 + bright) * v.get("drive", 1)); y /= np.abs(y).max()
-    nz = spec(nz, res(1900 if voice == "diesel" else 1500, 1)); return spec(y + v["noise"] * (1 + bright) * nz, lambda q: lp(v["cut"])(q) * hp(55 if rpm < 6000 else 70)(q))
-
-def engines():
-    """assets/data/engines.bin: for each voice and speed its offset and length in samples, then the samples, all as loud as each other to the ear"""
-    ear = lambda f: 1 / (1 + (220 / np.maximum(f, 1)) ** 2); head, body, at = [], [], 0
-    for voice in VOICES:
-        for rpm in ENGINE_RPM:
-            y = engine(voice, rpm); y *= .145 / np.sqrt(np.mean(spec(y, ear) ** 2)); y = np.tanh(y / .9) * .9; s = (y * 32767).astype(">i2")
-            head += [at, len(s)]; body.append(s.tobytes()); at += len(s)
-    open(os.path.join(OUT, "..", "data", "engines.bin"), "wb").write(np.array(head, ">u4").tobytes() + b"".join(body)); return at * 2
-if __name__ == "__main__": print("engines:", engines() // 1024, "KB")
+if __name__ == "__main__": print("engines:", gen_engines.write(os.path.join(OUT, "..", "data", "engines.bin")) // 1024, "KB")
 
 n = SR; t = np.arange(n) / SR; wob = np.cumsum(spec(rng.standard_normal(n), lp(9)) * 1.0); wob -= np.linspace(0, wob[-1], n); wob /= np.abs(wob).max()
 sq = sum(a * np.sin(2 * np.pi * round(f) * t + 5 * wob * f / 900) for f, a in ((870, 1), (1130, .6), (1745, .35), (2320, .14)))
@@ -68,13 +21,46 @@ save("wind", spec(rng.standard_normal(SR * 2), lambda f: lp(520, 1)(f) * hp(70)(
 n = int(SR * .55); t = np.arange(n) / SR
 save("crash", spec(rng.standard_normal(n), lp(3800)) * np.exp(-t * 13) + .9 * np.sin(2 * np.pi * (95 * t - 40 * t * t)) * np.exp(-t * 11) + .35 * sum(np.sin(2 * np.pi * f * t) * np.exp(-t * d) for f, d in ((633, 18), (1270, 24), (2110, 30))))
 save("nitro", spec(rng.standard_normal(SR), lambda f: hp(900)(f) * lp(6500)(f)) + .5 * spec(rng.standard_normal(SR), res(240, 1.5)), .7)
-# the turbo: its whistle, and what blows off when the throttle shuts; the big one flutters as well
-n = SR // 2; t = np.arange(n) / SR; save("whistle", np.sin(2 * np.pi * 3000 * t + .6 * np.sin(2 * np.pi * 14 * t)) + .35 * np.sin(2 * np.pi * 4500 * t) + .5 * spec(rng.standard_normal(n), res(3000, 9)), .6)
-def blowoff(d, k, flutter):
-    t = np.arange(int(SR * d)) / SR; air = rng.standard_normal(len(t)); w = np.exp(-t * 9)
-    y = spec(air, lambda f: hp(1500)(f) * lp(8500)(f)) * w + 1.3 * spec(air, res(1300, 1.4)) * (1 - w) * np.exp(-t * 3)
-    y *= np.minimum(t / .006, 1) * np.exp(-t * k); return y * (1 - flutter * (.5 - .5 * np.cos(2 * np.pi * (30 * t - 14 * t * t))) * np.minimum(t / .05, 1)) * np.minimum((d - t) / .03, 1)
-save("blowoff", blowoff(.42, 8, 0), .8); save("flutter", blowoff(.62, 5, .92), .8)
+# ---- the turbo: its whistle, and what it lets go when the throttle shuts, which depends on its size
+TAU = 2 * np.pi
+one=lambda x: x/np.abs(x).max()
+def moving(x,fc,q):
+    """a band-pass whose pitch moves: a state-variable filter"""
+    lo=bd=0.; y=np.empty(len(x)); g=2*np.sin(np.pi*np.minimum(fc,SR/6.5)/SR)
+    for i in range(len(x)): lo+=g[i]*bd; bd+=g[i]*(x[i]-lo-bd/q); y[i]=bd
+    return y
+def fade(y,d): t=np.arange(len(y))/SR; return y*np.minimum((d-t)/.04,1)
+def spool(seed=1):
+    """the compressor: the shaft's whine, never quite steady, in a rush of air. One second, no seam"""
+    r=np.random.default_rng(seed); n=SR; t=np.arange(n)/SR; w=spec(r.standard_normal(n),lp(7,2)); w=w/np.abs(w).max()
+    ph=TAU*2400*t+1.6*w+.5*np.sin(TAU*11*t); am=1+.25*one(spec(r.standard_normal(n),lp(18)))
+    tone=np.sin(ph)+.22*np.sin(2*ph+.4)+.10*np.sin(3*ph)
+    side=.16*np.sin(ph*1.0+TAU*83*t)+.16*np.sin(ph-TAU*83*t)
+    air=one(spec(r.standard_normal(n),lambda f:res(2600,1.1)(f)+.6*hp(4200)(f)*lp(9000)(f)))
+    return one(am*(tone+side)*.55+1.25*air)
+def small(seed=2):
+    """a small turbo hands its air back to the intake: a short, soft pssh"""
+    r=np.random.default_rng(seed); d=.34; t=np.arange(int(SR*d))/SR
+    y=moving(r.standard_normal(len(t)),900+2600*np.exp(-t*11),.9)+.35*spec(r.standard_normal(len(t)),hp(3500))*np.exp(-t*24)
+    return one(fade(y*np.minimum(t/.012,1)*np.exp(-t*11),d))
+def medium(seed=3):
+    """a blow-off valve into the open: it cracks open, rushes, and whistles down as the pressure goes"""
+    r=np.random.default_rng(seed); d=.70; t=np.arange(int(SR*d))/SR; x=r.standard_normal(len(t)); p=np.exp(-t*5.2)
+    y=one(moving(x,1300+3100*p,1.1))*1.0+.55*one(spec(x,lambda f:hp(3800)(f)*lp(9500)(f))*p)+.5*one(moving(r.standard_normal(len(t)),1050+1500*p,14))
+    f=1050+1500*p; y+=.10*np.sin(TAU*np.cumsum(f)/SR+.6*np.cumsum(r.standard_normal(len(t)))/12)*p
+    pop=np.exp(-t*160)*np.sin(TAU*210*t)*.7
+    return one(fade((y*np.minimum(t/.004,1)*np.exp(-t*6.2)+pop*.5),d))
+def surge(seed=4):
+    """a big turbo: some air leaves with a hiss, the rest beats back through the wheel: stu-tu-tu-tu, slower and duller each time"""
+    r=np.random.default_rng(seed); d=1.0; n=int(SR*d); t=np.arange(n)/SR; y=np.zeros(n)
+    hiss=one(moving(r.standard_normal(n),1500+3000*np.exp(-t*7),1.0))*np.exp(-t*9)*.42*np.minimum(t/.004,1); at=.022; k=0
+    while at<.86:
+        gap=1/(25-13.5*min(1,at/.75)); i=int(at*SR); m=min(n-i,int(SR*gap*1.15)); q=np.arange(m)/SR; a=np.exp(-at*2.9)*r.uniform(.86,1.08); hi=np.exp(-at*1.3)
+        f=(650+1500*hi*np.exp(-q*42))*r.uniform(.96,1.04)
+        chirp=one(moving(r.standard_normal(m),f,3.2))+.42*np.sin(TAU*np.cumsum(f)/SR)*np.exp(-q*30)+.35*hi*one(spec(r.standard_normal(m),hp(3200)))*np.exp(-q*70)
+        y[i:i+m]+=a*chirp*np.minimum(q/.0022,1)*np.exp(-q*(38+10*hi)); at+=gap*r.uniform(.97,1.03); k+=1
+    return one(fade(y+hiss,d))
+save("whistle", spool(), .98); save("pssh", small(), .98); save("blowoff", medium(), .98); save("flutter", surge(), .98)
 n = int(SR * .16); t = np.arange(n) / SR; save("shift", spec(rng.standard_normal(n), lambda f: lp(2600)(f)) * np.exp(-t * 38) + .6 * np.sin(2 * np.pi * 120 * t) * np.exp(-t * 30), .6)
 # ---- race and menu sounds
 def note(f, d, a=.004, k=5, h=(1, .4, .18)):
