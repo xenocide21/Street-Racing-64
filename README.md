@@ -6,7 +6,7 @@ An open-world night-time street racer for the Nintendo 64, built with libdragon 
 Drive round a night city, enter races at the holograms, challenge rivals you meet in the traffic, and spend what you win
 at six shops. The Expansion Pak is required. Progress is saved in the cartridge's SRAM (256 kbit).
 
-**[Trailer](https://www.youtube.com/watch?v=owLewSaHIzU)** · **[Manual (PDF)](manual/StreetRacer64-Manual.pdf)** · **[ROM](builds/street_racing_64.z64)** · [Version history](CHANGELOG.md)
+**[Trailer](https://www.youtube.com/watch?v=owLewSaHIzU)** ([the first one](https://www.youtube.com/watch?v=tFgTnHNGQLE)) · **[Manual (PDF)](manual/StreetRacer64-Manual.pdf)** · **[ROM](builds/street_racing_64.z64)** · [Version history](CHANGELOG.md)
 
 | | | |
 |---|---|---|
