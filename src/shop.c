@@ -68,7 +68,7 @@ static const row_t BODY[] = {
 }, AUDIO[] = {
     { "WINDOW TINT", "", F(tint), { 0 }, TINT, COUNT(TINT), { 0, 350 }, { 0, 0 } },
     { "NEON", "LIGHTS THE ROAD UNDER YOU", F(neon), { 0 }, NEON, COUNT(NEON), { 0, 1500 }, { 0, 25 } },
-    { "STEREO", "D-PAD UP: MUSIC ON OR OFF", F(stereo), { "NONE", "SPEAKERS", "SUBWOOFER", "SHOW SYSTEM" }, NULL, 4, { 0, 600, 1700, 4500 }, { 0, 0, 20, 90 } },
+    { "STEREO", "D-PAD UP OR OPTIONS: ON OR OFF", F(stereo), { "NONE", "SPEAKERS", "SUBWOOFER", "SHOW SYSTEM" }, NULL, 4, { 0, 600, 1700, 4500 }, { 0, 0, 20, 90 } },
 };
 static const struct { const char *name, *line; int price[MAX_LEVEL]; } PARTS[NUM_PARTS] = {
     [PART_ENGINE]  = { "ENGINE",  "MORE POWER AND MORE REVS",      { 1000, 2600, 6000 } }, [PART_TURBO]   = { "TURBO",   "POWER AND TOP SPEED",  { 1200, 3000, 7000 } },

@@ -34,7 +34,8 @@ Done things move to `CHANGELOG.md`.
 ## Release
 
 - [ ] Bug reports from the itch.io page
+- [x] Controller layouts: steer with the D-pad, L as a second Z (0.23.0)
 - [x] The itch.io downloads with the newest NetCart Desktop, also for Windows (0.20.0 with NetCart Desktop 0.3.1)
-- [ ] Crash at startup on a real Nintendo 64 (a player's report from itch, PAL console with a SummerCart): find it, fix it, and have it tried
+- [ ] Crash at startup on a real Nintendo 64 (a player's report from itch, PAL console with a SummerCart): found by players to be the opening film, just after the cut to the garage. Waiting for results of hardware test 2; the game goes around it meanwhile (`src/hang.c`)
 - [ ] 1.0
 - [ ] Last of all: new footage for the trailer

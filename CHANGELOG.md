@@ -3,12 +3,21 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## Next version: new engine and turbo sounds
+## 0.23.0 (2026-12-26, THIS_COMMIT): drive with the D-pad, new engine sounds
 
+- **Two controller layouts**, in the options at the title and in the pause menu, and on the pause menu's CONTROLS page. STANDARD is as
+  before. D-PAD steers with the D-pad and makes L a second Z: handbrake, and shift up in drag races. A tap is a small correction,
+  holding it gives full lock. The stick still steers too. A player asked for this on YouTube, thank you
+- The stereo and the frame counter can also be switched in the pause menu's options, as the D-pad layout uses their buttons
 - All nine engines sound new. They are worked out from each cylinder's exhaust pulse on its way through its own pipes, with intake and
   gas noise, and measured against recordings of real cars. Each has four loops now, at revs of its own, instead of three
 - The turbo: a whistle that rises and gets deeper with a bigger turbo, a soft pssh at level 1, a blow-off valve at level 2 and a flutter
   that slows down at level 3
+- **Real consoles, still open:** players reported that the opening film freezes a real N64, and found that START gets past it.
+  Thank you for that! A first test ROM showed that it stops just after the film cuts to the garage. The cause is not known yet.
+  A second one, `builds/street_racer_64_hardware_test_2.z64`, takes that scene apart; the itch.io page says how to run it
+- Until it is cured: a console that stopped in the film once goes straight to the title from then on, also after an update
+- Saves carry on. NetCart: 0.23.0 also meets 0.22.1 to 0.22.3
 - Uses 55 KB less memory than before; the benchmark is as fast as it was
 
 ## 0.22.3 (2026-12-25, 20c1e4a): playable on consoles that stop in the opening film

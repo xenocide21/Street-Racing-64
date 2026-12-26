@@ -8,7 +8,10 @@
 #define NOTE_AT 2048            /* between the old saves and today's, see save.c */
 typedef struct { uint32_t magic; char version[8]; uint8_t seen, spare[3]; } note_t;
 #define NOTE_MAGIC 0x53524847
-_Static_assert(sizeof(note_t) == 16 && sizeof VERSION <= 8, "one DMA");
+/* The version that last changed the film to cure the freeze. A note from it counts until then: raise this to VERSION with the next
+   attempt, so that every console tries the film again. */
+#define FILM_TRY "0.22.3"
+_Static_assert(sizeof(note_t) == 16 && sizeof FILM_TRY <= 8, "one DMA");
 
 uint8_t hang_seen;
 static note_t note __attribute__((aligned(16)));
@@ -18,14 +21,13 @@ void hang_load(bool chip)
 {
     can_note = chip; if (!chip) return;
     sram_read(&note, NOTE_AT, sizeof note);
-    /* another version may well be cured: it gets a new chance */
-    if (note.magic == NOTE_MAGIC && !strncmp(note.version, VERSION, sizeof note.version)) hang_seen = note.seen;
+    if (note.magic == NOTE_MAGIC && !strncmp(note.version, FILM_TRY, sizeof note.version)) hang_seen = note.seen;
 }
 
 /* with interrupts off and the kernel out of reach, so straight to the registers. The chip's timings are set since save_detect */
 static void hang_store(uint8_t seen)
 {
-    note = (note_t){ .magic = NOTE_MAGIC, .version = VERSION, .seen = seen }; data_cache_hit_writeback(&note, sizeof note);
+    note = (note_t){ .magic = NOTE_MAGIC, .version = FILM_TRY, .seen = seen }; data_cache_hit_writeback(&note, sizeof note);
     volatile uint32_t *PI = (volatile uint32_t *)0xA4600000;
     while (PI[4] & 3) { }
     PI[0] = PhysicalAddr(&note); PI[1] = 0x08000000 + NOTE_AT; PI[2] = sizeof note - 1;

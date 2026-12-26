@@ -24,16 +24,18 @@ Everything for the game's itch.io page. The description is an HTML block: open t
 
 ## Uploads
 
-Made by `package.sh` (its first lines say how). Version 0.22.1 has NetCart Desktop 0.3.1 for both.
+Made by `package.sh` (its first lines say how). Version 0.23.0 has NetCart Desktop 0.3.1 for both.
 
 | File | Tick | Display name |
 | --- | --- | --- |
-| `StreetRacer64-0.22.1-windows.zip` | Windows | Street Racer 64 for Windows (with NetCart Desktop) |
-| `StreetRacer64-0.22.1-linux.tar.gz` | Linux | Street Racer 64 for Linux (with NetCart Desktop) |
+| `StreetRacer64-0.23.0-windows.zip` | Windows | Street Racer 64 for Windows (with NetCart Desktop) |
+| `StreetRacer64-0.23.0-linux.tar.gz` | Linux | Street Racer 64 for Linux (with NetCart Desktop) |
 | `street_racing_64.z64` | nothing | N64 ROM only |
+| `street_racer_64_hardware_test_2.z64` | nothing | Hardware test 2: for real N64 consoles only, not the game |
 | `StreetRacer64-Manual.pdf` | nothing; type: book or document | Manual |
 
-Keep the ROM's name in every version: NetCart Desktop names the save after it.
+Keep the ROM's name in every version: NetCart Desktop names the save after it. If it is ever renamed, players have to rename their save (`.srm`) to match.
+The hardware test keeps its own name, so that it has a save of its own. It goes when the freeze in the opening film is cured.
 
 ## Pictures
 

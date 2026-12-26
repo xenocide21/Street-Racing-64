@@ -2,7 +2,7 @@
 #define SR_HUD_H
 #include <libdragon.h>
 #include "car.h"
-#define VERSION "0.22.3"          /* the newest entry in CHANGELOG.md */
+#define VERSION "0.23.0"          /* the newest entry in CHANGELOG.md */
 void hud_init(void);
 void hud_frame(void);          /* once a frame, before any text */
 void hud_photo(float t);        /* photo mode: nothing but how to use it, for the first seconds */

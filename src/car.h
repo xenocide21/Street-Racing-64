@@ -86,6 +86,8 @@ typedef bool (*car_collide_fn)(float x, float y, float z, float rad, float *nx, 
 
 void car_reset(car_t *c, float x, float z, float h);         /* on flat ground at height 0; the game uses place_car, in streets.h */
 void car_tilt(const ground_t *g, float h, float *pitch, float *roll);     /* how a car facing h leans on that ground */
+/* the steering of a D-pad, which only knows left, straight and right: `now` eases towards dir (-1, 0, 1), so a tap is a small correction */
+float dpad_steer(float now, int dir, float dt);
 void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, const ground_t *ground, car_collide_fn hit, float dt);
 void car_impulse(car_t *c, const carspec_t *s, float px, float pz, float jx, float jz);    /* a shove at a world point */
 

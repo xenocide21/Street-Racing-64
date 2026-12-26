@@ -137,6 +137,7 @@ static float crash_t;
 static struct { bool on; float t, x, y, z, h, tilt; int zoom; } photo;
 static void photo_step(joypad_inputs_t j, joypad_buttons_t p, float dt)
 {
+    if (me.set.dpad) { if (j.btn.d_left || j.btn.d_right) j.stick_x = j.btn.d_right ? 60 : -60; if (j.btn.d_up || j.btn.d_down) j.stick_y = j.btn.d_up ? 60 : -60; }
     photo.t += dt; if (p.a) { photo.zoom = (photo.zoom + 1) % 3; sound_play(SND_MOVE); }
     photo.h -= stick(j.stick_x) * 1.6f * dt; photo.tilt = CLAMP(photo.tilt + stick(j.stick_y) * 1.2f * dt, -1.1f, .8f);
     const float s = sinf(photo.h), c = cosf(photo.h), go = 5 * dt * (j.btn.c_up - j.btn.c_down), side = 5 * dt * (j.btn.c_left - j.btn.c_right); float nx, nz, d;
@@ -273,11 +274,14 @@ int main(void)
             if (was != game.mode && (game.mode == G_RACE || game.mode == G_SHOP || was == G_SHOP || was == G_HOME)) cam_h = car.h;
             if ((was == G_RESULTS && game.mode == G_RACE) || there != world_now) cam_h = car.h;
         }
-        if (p.l && !photo.on) hi.perf = !hi.perf;
+        /* the D-pad layout: it steers, and L is a second Z. What those did otherwise is in the options */
+        const bool pad = me.set.dpad; static float pad_steer; const int dir = pad ? j.btn.d_left - j.btn.d_right : 0; pad_steer = still || menu ? 0 : dpad_steer(pad_steer, dir, dt);
+        if (p.l && !photo.on && !pad) front_perf = !front_perf;
+        hi.perf = front_perf;
         if (!menu && p.c_up) view = (view + 1) % 3;
-        if (!menu && !hi.paused && p.d_up && me.ride[me.cur].stereo) { me.radio ^= 1; hi.note = me.radio ? "STEREO ON" : "STEREO OFF"; hi.note_t = 1.4f; }
+        if (!menu && !hi.paused && p.d_up && !pad && me.ride[me.cur].stereo) { me.radio ^= 1; hi.note = me.radio ? "STEREO ON" : "STEREO OFF"; hi.note_t = 1.4f; }
         const carspec_t *spec = bench_scene() >= 0 ? &CAR_TUNES[TUNE_STOCK] : &game.spec;
-        carinput_t in = { .steer = -stick(j.stick_x), .throttle = j.btn.a, .brake = j.btn.b, .handbrake = j.btn.z, .nitro = j.btn.r };
+        carinput_t in = { .steer = pad && fabsf(pad_steer) > fabsf(stick(j.stick_x)) ? pad_steer : -stick(j.stick_x), .throttle = j.btn.a, .brake = j.btn.b, .handbrake = j.btn.z || (pad && j.btn.l), .nitro = j.btn.r };
         if (menu || hi.paused) in = (carinput_t){ 0 };
         /* a city with others in it never stands still: reading the map or a menu, the player pulls up */
         const bool city = game_together() && netplay.on && world_now == game.area;
@@ -285,7 +289,7 @@ int main(void)
             const float v = car.vx * sinf(car.h) + car.vz * cosf(car.h); still = false; in.brake = v > 1 ? 1 : 0; in.throttle = v < -1 ? .4f : 0; in.handbrake = fabsf(v) <= 1;
         }
         const bool racing = race.state != RACE_OFF, grid = race.state == RACE_GRID, drag = racing && EVENTS[race.event].type == RT_DRAG;
-        if (drag) { in.manual = true; in.handbrake = false; in.up = p.z; }
+        if (drag) { in.manual = true; in.handbrake = false; in.up = p.z || (pad && p.l); }
 
         const float real = dt; static bool wrecked; if (car.wreck > 0) { crash_t = wrecked ? crash_t + real : 0; if (!still && !game.online && bench_scene() < 0) dt *= crash_slow(); } wrecked = car.wreck > 0;
         if (!still) {

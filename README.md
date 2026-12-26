@@ -62,17 +62,21 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
 
 A ready-to-run ROM is in `builds/`; [CHANGELOG.md](CHANGELOG.md) says what each version changed. The pause screen shows the version.
 
+**Real consoles:** on some the game stops in its opening film; the cause is not known yet. Hold START from switching on until the title
+shows to skip the film. `builds/street_racer_64_hardware_test_2.z64` is a test for the cause; [itch/README.txt](itch/README.txt) says how
+to run it and what to send us.
+
 ## Controls
 
 | | |
 |---|---|
-| Stick | Steer |
+| Stick | Steer. With the D-PAD layout (START, OPTIONS, CONTROLS) the D-pad steers too |
 | A / B | Gas / brake, then reverse |
-| Z | Handbrake: tap it while turning to start a drift, then hold the gas and steer to shape it. Turning alone never starts one. In a drag race: shift up |
+| Z (D-PAD layout: also L) | Handbrake: tap it while turning to start a drift, then hold the gas and steer to shape it. Turning alone never starts one. In a drag race: shift up |
 | R | Nitrous |
 | C up / C down | Change camera / look back |
-| D-pad up | Stereo on or off, once you have bought one |
-| L | Frame counter |
+| D-pad up | Stereo on or off, once you have bought one. With the D-PAD layout: in the pause menu's options |
+| L | Frame counter. With the D-PAD layout: in the pause menu's options |
 | C left | City map: pick a race or a shop and an arrow shows the way. R there opens the campaign |
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
 | Start | Pause: save game, photo mode, controls, options (with the benchmark), back to the start, title screen; in a race, back on the route or leave it |

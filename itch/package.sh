@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the itch.io downloads: the game with NetCart Desktop, for Windows (zip) and Linux (tar.gz), and the ROM and manual alone.
 #   itch/package.sh <NetCart Desktop for Windows, unzipped> <the Linux one, unpacked> <new folder for the results>
-# Both come from a release of N64-NetCart: NetCart-Desktop-<version>-win.zip and -linux-x64.tar.gz. Used for 0.22.1: 0.3.1 (both).
+# Both come from a release of N64-NetCart: NetCart-Desktop-<version>-win.zip and -linux-x64.tar.gz. Used for 0.23.0: 0.3.1 (both).
 set -eu
 WIN="$1"; LIN="$2"; mkdir "$3"; OUT="$(cd "$3" && pwd)"
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(dirname "$here")"
@@ -19,5 +19,5 @@ cp "$here/play.sh" "$l/play.sh"; chmod +x "$l/play.sh" "$l/netcart-desktop/netca
 (cd "$OUT/stage" && zip -qr "../$NAME-windows.zip" "$NAME-windows") &
 (cd "$OUT/stage" && tar -czf "../$NAME-linux.tar.gz" "$NAME-linux") &
 wait
-cp "$root/builds/street_racing_64.z64" "$root/manual/StreetRacer64-Manual.pdf" "$OUT/"
+cp "$root/builds/street_racing_64.z64" "$root/builds/street_racer_64_hardware_test_2.z64" "$root/manual/StreetRacer64-Manual.pdf" "$OUT/"
 ls -la "$OUT"        # stage/ holds the same, unpacked, to try out; it can be deleted

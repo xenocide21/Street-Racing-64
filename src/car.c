@@ -32,6 +32,13 @@ void car_tilt(const ground_t *g, float h, float *pitch, float *roll)
     *pitch = -atanf(f); *roll = atanf(l / sqrtf(1 + f * f));
 }
 
+float dpad_steer(float now, int dir, float dt)
+{
+    if (!dir) return now > 0 ? fmaxf(0, now - 7 * dt) : fminf(0, now + 7 * dt);
+    if (now * dir < 0) now = 0;            /* the other way: at once */
+    const float to = fminf(1, fabsf(now) + (fabsf(now) < .5f ? 5.0f : 2.2f) * dt); return dir * to;
+}
+
 void car_call(car_t *c, int call) { c->call = call; c->call_t = 0; if (call == CALL_PERFECT) c->boost = 0.55f; }
 
 /* torque against rpm, 0..1: strong from 3500, fading at the red line */

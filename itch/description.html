@@ -1,6 +1,6 @@
 <p><strong>It is past midnight. The shops are lit, the streets are wet, and all you have is a tired Tenshi and no name.</strong></p>
 
-<p>Street Racer 64 is an open-world street racer for the Nintendo 64. Drive anywhere in a night city and the roads around it, enter races where the holograms glow, smoke the rivals you meet in the traffic, and spend what you win on parts, paint and thirty vehicles. It is an N64 ROM made with libdragon, it needs the Expansion Pak, and for now it plays in an emulator: the PC downloads bring one along.</p>
+<p>Street Racer 64 is an open-world street racer for the Nintendo 64. Drive anywhere in a night city and the roads around it, enter races where the holograms glow, smoke the rivals you meet in the traffic, and spend what you win on parts, paint and thirty vehicles. It is an N64 ROM made with libdragon, it needs the Expansion Pak, and for now it plays in an emulator: the PC downloads bring one along. <strong>On a real N64 it is not confirmed yet, and you can help:</strong> see below.</p>
 
 <h2>What's in it</h2>
 <ul>
@@ -19,16 +19,35 @@
 <h2>Downloads</h2>
 <ul>
   <li><strong>Windows</strong> and <strong>Linux</strong> (x86-64): the game with NetCart Desktop, an N64 emulator that is set up to start it. Unzip, then run <em>Play Street Racer 64.bat</em> (Windows) or <em>play.sh</em> (Linux). Its fast core, ares, uses your graphics card through Vulkan; without Vulkan it plays on a slower one.</li>
-  <li><strong>ROM only</strong> (.z64): for the ares emulator. Expansion Pak, save type SRAM 256 kbit. <strong>Not for a real N64 yet:</strong> a player reported that it crashes at startup on a real console with a flash cart. We are working on it.</li>
+  <li><strong>ROM only</strong> (.z64): for the ares emulator, or to try on a real N64 with a flash cart (see below). Expansion Pak, save type SRAM 256 kbit. Your save carries on as long as you keep the file's name.</li>
+  <li><strong>Hardware test 2</strong> (.z64): not the game. A test for people with a real N64 and a flash cart, explained below.</li>
   <li><strong>Manual</strong> (PDF): 19 pages with every control, shop and vehicle. It is in the Windows and Linux downloads too.</li>
 </ul>
 
 <p><strong>Windows will ask whether you trust it.</strong> NetCart Desktop is not code-signed, so the first time SmartScreen says "Windows protected your PC": click <strong>More info</strong>, then <strong>Run anyway</strong>. Allow it through the firewall when asked, for online play. Its full source is on GitHub.</p>
 
+<h2>On a real N64: we need your help</h2>
+<p><strong>Where it stands:</strong> playing on real consoles is pending. We have no console of our own to test on and are waiting for results from players.</p>
+<p><strong>How we found the bug:</strong> players with real consoles reported that the game freezes in its opening film. They also found the way around it: press START to skip the film, and the game runs. <strong>Thank you for those reports!</strong> No emulator we tried shows the freeze. A first test ROM, run by one of you, narrowed it down to the moment the film cuts to the garage. What exactly goes wrong there is not known yet.</p>
+<p><strong>To play now</strong>, with a flash cart, the Expansion Pak and the save type set to SRAM 256 kbit:</p>
+<ul>
+  <li>Hold <strong>START</strong> from the moment you switch the console on until the title shows. That skips the film.</li>
+  <li>If the film does freeze your console, the game says so and notes it on the save chip. Switch the console off and on, and from then on it goes straight to the title by itself. Your saved game is not touched. We could only test this in emulators, so tell us if it does something else.</li>
+</ul>
+<p><strong>To help us fix it</strong>, run <em>Hardware test 2</em> from the downloads. It takes about 6 minutes:</p>
+<ol>
+  <li>Put <em>street_racer_64_hardware_test_2.z64</em> on your flash cart, with the save type SRAM 256 kbit and the Expansion Pak in. It has its own name, so it leaves your game's save alone.</li>
+  <li>Start it and let it run. It plays the scene that freezes in nine parts, each time with one thing left out.</li>
+  <li>If it stops, switch the console off and on. It carries on with the next part.</li>
+  <li>At the end it shows a line that begins with <strong>RESULT</strong>. Type that line into a comment here, with your console's region (PAL or NTSC) and your flash cart. No photo needed.</li>
+</ol>
+<p>Hold Z while switching on to start the test over. A result with nothing but OK helps us too.</p>
+
 <h2>Controls</h2>
 <ul>
   <li><strong>Gamepad:</strong> left stick steers, A gas, X brake, left trigger handbrake, right trigger nitrous, right stick left for the map, right stick right to enter a race or shop.</li>
   <li><strong>Keyboard:</strong> A and D steer, U gas, O brake, Space handbrake, E nitrous, J map, L enter.</li>
+  <li><strong>Rather use the D-pad?</strong> New in 0.23.0: under Options, set Controls to D-PAD. The D-pad steers and L is a second handbrake. On a keyboard that is the arrow keys and Q, on a gamepad the D-pad and the left bumper.</li>
   <li><strong>To drift:</strong> tap the handbrake while turning, then hold the gas and steer.</li>
 </ul>
 
@@ -37,7 +56,7 @@
 <p>Make your own NetCart game: <a href="https://github.com/xenocide21/N64-NetCart">github.com/xenocide21/N64-NetCart</a>. This game's source: <a href="https://github.com/xenocide21/Street-Racing-64">github.com/xenocide21/Street-Racing-64</a>.</p>
 
 <h2>In development</h2>
-<p>This is version 0.22.1, and the whole campaign is in it. Found a bug, or a wall that is not there? Leave a comment.</p>
+<p>This is version 0.23.0, and the whole campaign is in it. Found a bug, or a wall that is not there? Leave a comment.</p>
 
 <h2>Credits</h2>
 <p>By Xenocide21, built with AI assistance (Claude): code, art, vehicles, music and sounds. Made with libdragon and Tiny3D. NetCart Desktop runs the ares core, and mupen64plus-nx from Orion's emulator build, in Electron. Fonts: Saira Stencil One and Silkscreen (SIL Open Font License).</p>

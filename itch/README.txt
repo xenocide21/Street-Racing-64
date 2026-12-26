@@ -33,9 +33,39 @@ Esc opens the emulator's pause menu. F11 is fullscreen. The game saves by
 itself; START > SAVE GAME saves at once.
 
 The ROM (street_racing_64.z64) also runs in the ares emulator. It needs the
-Expansion Pak (8 MB) and saves to SRAM, 256 kbit. On a real N64
-with a flash cart it crashes at startup for now; a fix is in the works. Online play needs
+Expansion Pak (8 MB) and saves to SRAM, 256 kbit. Online play needs
 NetCart Desktop (or a NetCart adapter, once the hardware exists).
+
+Updating? Your save carries on, as long as the ROM keeps its name.
+
+------------------------------------------------------------------------
+ON A REAL N64: NOT CONFIRMED YET, AND YOU CAN HELP
+------------------------------------------------------------------------
+Players with real consoles told us that the game freezes in its opening
+film. They also found the way around it: skip the film with START, and the
+game plays. Thank you! We don't know the cause yet.
+
+To play now, with a flash cart, the Expansion Pak and the save type set to
+SRAM 256 kbit:
+  - Hold START from the moment you switch the console on until the title
+    shows. The film is skipped.
+  - If the film does stop your console, the game says so and notes it on
+    the save chip. Switch the console off and on: from then on it goes
+    straight to the title. Your saved game is not touched.
+This has been tested in emulators only.
+
+To help us find the cause, run the hardware test, a separate download on
+the itch.io page (street_racer_64_hardware_test_2.z64):
+  1. Put it on your flash cart, save type SRAM 256 kbit, Expansion Pak in.
+     It has its own name, so it leaves your game's save alone.
+  2. Start it and let it run, about 6 minutes. It shows the scene that
+     freezes in nine parts, each part without one thing.
+  3. If it stops, switch the console off and on. It goes on with the next
+     part. If that keeps happening, that is just what we want to know.
+  4. At the end it shows a line that begins with RESULT. Type it into a
+     comment on the itch.io page, with your console's region (PAL or NTSC)
+     and your flash cart. No photo needed.
+Hold Z while switching on to start the test over. "All OK" helps us too.
 
 ------------------------------------------------------------------------
 CONTROLS
@@ -51,7 +81,12 @@ Enter, challenge (C right)    L             Right stick right
 Camera (C up)                 I             Y
 Look back (C down)            K             B
 Stereo (D-pad up)             Up arrow      D-pad up
+Frame counter (L)             Q             Left bumper
 Start / pause                 Enter         Start
+
+Rather steer with the D-pad? START > OPTIONS > CONTROLS: D-PAD. Then the
+D-pad steers (arrow keys on a keyboard) and L is a second handbrake (Q, or
+the left bumper). Stereo and frame counter are in the pause menu's options.
 
 Drift: tap the handbrake while turning, then hold the gas and steer.
 In menus: arrows to move, U (A) to choose, O (B) to go back.

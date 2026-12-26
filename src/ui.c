@@ -183,7 +183,7 @@ static void rev_bar(const car_t *c)
     const float X = 90, W = 140, Y = 196; bool grid = race.state == RACE_GRID; float t = CLAMP(c->rpm / game.spec.redline, 0, 1.05f) / 1.05f, a = (grid ? LAUNCH_LO : .86f) / 1.05f, b = (grid ? LAUNCH_HI : .975f) / 1.05f; bool in = t >= a && t <= b;
     hud_flat(); hud_box(X - 2, Y - 2, X + W + 2, Y + 12, RGBA32(6, 8, 20, 215)); hud_box(X + W * a, Y, X + W * b, Y + 10, RGBA32(40, 150, 70, 255));
     hud_box(X, Y + 3, X + W * t, Y + 7, in ? RGBA32(110, 255, 140, 255) : t > b ? RGBA32(255, 80, 80, 255) : RGBA32(90, 200, 255, 255));
-    hud_text(F_SMALL, in ? S_GREEN : S_WHITE, ALIGN_CENTER, 160, Y + 22, grid ? "HOLD THE REVS IN THE GREEN" : in ? "Z: SHIFT NOW" : "Z: SHIFT UP");
+    hud_text(F_SMALL, in ? S_GREEN : S_WHITE, ALIGN_CENTER, 160, Y + 22, grid ? "HOLD THE REVS IN THE GREEN" : in ? me.set.dpad ? "L OR Z: SHIFT NOW" : "Z: SHIFT NOW" : me.set.dpad ? "L OR Z: SHIFT UP" : "Z: SHIFT UP");
     static const char *const CALL[] = { "", "PERFECT", "EARLY", "LATE" };
     if (c->call && c->call_t < .9f) hud_text(F_HEAD, c->call == CALL_PERFECT ? S_GREEN : S_RED, ALIGN_CENTER, 160, 126, CALL[c->call]);
 }

@@ -17,8 +17,8 @@ typedef struct {
     uint8_t deal_high;              /* the rest of the deal's number: there are more than 255 races now */
 } campaign_t;
 
-/* zero is how the game comes: full volume, km/h */
-typedef struct { uint8_t quiet_music, quiet_fx, mph; } settings_t;      /* the first two: steps of ten turned down */
+/* zero is how the game comes: full volume, km/h, the stick. The bits are placed so that mph is where it was as a whole byte */
+typedef struct { uint8_t quiet_music, quiet_fx, : 6, dpad : 1, mph : 1; } settings_t;      /* the first two: steps of ten turned down */
 
 typedef struct {
     uint32_t magic; uint16_t version, size; uint32_t turn;      /* the copy with the higher turn is the newer */
