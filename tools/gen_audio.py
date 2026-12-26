@@ -18,7 +18,7 @@ ENGINE_RPM = (1600, 3400, 6200)
 def even(n, amps): return [(k / n, amps[k % len(amps)], False) for k in range(n)]
 VOICES = {                              # the order of VOICE_ in src/garage.h
     # a four in a row
-    "four": dict(pulses=even(4, (1, .84, .95, .78)), decay=1, pipes=((190, 1.6, .9, 0), (430, 2.2, .55, .3), (980, 2.5, .22, .35), (2300, 2.5, .05, .16)), body=1.1, noise=.05, cut=5200),
+    "four": dict(pulses=even(4, (1, .93, .98, .90)), decay=1.0, pipes=((145, 1.6, .7, 0), (390, 2.0, .72, .22), (920, 2.4, .32, .34), (2050, 2.6, .09, .22)), body=1.0, noise=.035, cut=5600),
     # a boxer four with unequal headers: one bank arrives late and weaker, so the pulses come in pairs: the rumble
     "boxer": dict(pulses=[(0, 1, False), (.25, .92, True), (.5, .62, False), (.75, .55, True)], late=.0034, decay=.8, pipes=((95, 1.6, 1.1, 0), (165, 1.8, 1, 0), (340, 2.4, .6, .2), (760, 2.5, .22, .22), (1700, 2.5, .04, .10)), body=.7, noise=.05, cut=4200),
     # a rotary: short hard pulses, two a turn, nothing below them and a buzz above; it stumbles at idle
@@ -26,15 +26,15 @@ VOICES = {                              # the order of VOICE_ in src/garage.h
     # a cross-plane V8: even at the crank, but each side's pipe gets its four pulses unevenly (L R R L R L L R)
     "v8": dict(pulses=[(k / 8, 1 if side == "L" else .36, side == "R") for k, side in enumerate("LRRLRLLR")], late=.0013, decay=.55, pipes=((72, 1.5, 1.5, 0), (128, 1.7, 1.2, 0), (255, 2.2, .7, .15), (560, 2.5, .28, .25), (1350, 2.5, .05, .14)), body=.35, noise=.06, cut=3900, drive=1.25),
     # six in a row, or a flat six: smooth, with a rasp when it revs
-    "six": dict(pulses=even(6, (1, .94, .98, .9, .97, .93)), decay=1.1, pipes=((240, 1.8, .8, 0), (610, 2.4, .6, .35), (1400, 2.6, .25, .45), (2900, 2.6, .05, .20)), body=1.2, noise=.05, cut=6000),
+    "six": dict(pulses=even(6, (1, .96, .98, .94, .98, .95)), decay=1.15, pipes=((120, 1.6, .72, 0), (245, 1.9, .78, .12), (560, 2.3, .62, .32), (1320, 2.6, .30, .42), (2780, 2.7, .08, .24)), body=1.0, noise=.035, cut=6500),
     # an Italian twelve: a scream
-    "twelve": dict(pulses=even(12, (1, .95, .98, .93, .99, .96)), decay=1.8, pipes=((360, 1.8, .6, 0), (820, 2.2, .8, .4), (1750, 2.4, .5, .6), (3400, 2.6, .15, .40)), body=1.5, noise=.04, cut=7600),
+    "twelve": dict(pulses=even(12, (1, .97, .98, .95, .99, .96)), decay=1.35, pipes=((300, 1.7, .42, 0), (650, 2.0, .58, .24), (1320, 2.3, .62, .46), (2680, 2.5, .34, .52), (4150, 2.7, .12, .26)), body=1.05, noise=.03, cut=8400),
     # a big diesel: slow heavy pulses and a clatter
     "diesel": dict(pulses=even(6, (1, .8, .93, .76, .97, .83)), decay=.6, pipes=((68, 1.5, 1.5, 0), (120, 1.7, 1, 0), (300, 2.2, .45, .1), (900, 2.4, .2, .1)), body=.7, noise=.30, cut=4600, drive=1.3),
     # a V10: ten pulses that come in five close pairs, so there is a growl under the howl
-    "ten": dict(pulses=[(k / 5 + (.075 if two else 0), (1, .95, .98, .92, .97)[k] * (.8 if two else 1), False) for k in range(5) for two in (0, 1)], decay=1.4, pipes=((210, 1.8, .8, 0), (540, 2.2, .85, .4), (1250, 2.4, .5, .6), (2700, 2.6, .12, .35)), body=1.0, noise=.05, cut=7000, drive=1.2),
+    "ten": dict(pulses=even(10, (1, .96, .98, .94, .99, .95)), decay=1.2, pipes=((180, 1.7, .58, 0), (420, 2.0, .72, .30), (980, 2.3, .66, .5), (2260, 2.5, .28, .5), (3700, 2.7, .10, .28)), body=.95, noise=.035, cut=7600, drive=1.15),
     # a motorbike's V-twin: two hard bangs, then a gap
-    "twin": dict(pulses=[(0, 1, False), (.375, .86, False)], decay=.9, pipes=((105, 1.8, 1.1, 0), (230, 2, 1, .1), (520, 2.4, .55, .35), (1300, 2.6, .25, .35), (2600, 2.6, .06, .2)), body=.5, noise=.06, cut=5600, drive=1.4)}
+    "twin": dict(pulses=[(0, 1, False), (.375, .86, False)], decay=.9, pipes=((78, 1.6, 1.0, 0), (160, 1.8, 1.15, .05), (330, 2.1, .85, .16), (720, 2.4, .42, .30), (1560, 2.6, .18, .32), (2850, 2.7, .05, .18)), body=.62, noise=.035, cut=5200, drive=1.35)}
 
 def engine(voice, rpm):
     """one seamless loop of a whole number of cycles"""
