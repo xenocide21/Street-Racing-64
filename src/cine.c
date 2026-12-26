@@ -55,6 +55,7 @@ typedef struct {
     int corner; float run;                      /* begins this many metres before that corner, counted from 1, and not at skip */
     float lead;                                 /* the first racer is this far before the others */
     float plane;                                /* at the airport: how far along the runway its airliner is from the first racer */
+    bool pad;                                   /* steered with the D-pad */
     float ahead;                                /* the camera stands by the road, this far down the route: its keys are metres left, up and on from there */
 #endif
 } shot_t;
@@ -191,6 +192,9 @@ static float base_at;
 #endif
 static void open_shot(const shot_t *s)
 {
+#ifdef TRAILER
+    if (s->world == WORLD_DRIFT) game.heading = EVENTS[s->event].layout;          /* which of the drift grounds: its name is shown on the way there */
+#endif
     if (world_now != s->world) render_world(s->world);
     for (int k = 0; k < ACTORS; k++) {
         const actor_t *a = &s->act[k]; if (!a->does) continue;
@@ -323,7 +327,13 @@ bool cine_frame(float dt)
     const float heard = reel == FILM ? sound_film_time() : -1; if (heard >= 0) { const float off = heard + CINE_AT - now - step; step = fabsf(off) > .4f ? step + off : step + off * .08f; }
 #ifdef TRAILER
     step = 1 / 30.0f;                           /* a picture is a thirtieth of a second, however long it took */
-    static bool asked; if (!asked) { asked = true; const joypad_buttons_t h = joypad_get_buttons_held(JOYPAD_PORT_1); now = TAKES[h.d_up | h.d_left << 1 | h.c_left << 2 | h.c_right << 3 | h.z << 4 | h.a << 5].from; }      /* the take to begin with, on the pad */
+    static bool asked; if (!asked) { asked = true; const joypad_buttons_t h = joypad_get_buttons_held(JOYPAD_PORT_1); now = TAKES[h.d_up | h.d_left << 1 | h.c_left << 2 | h.c_right << 3 | h.z << 4 | h.a << 5 | h.b << 6].from; }      /* the take to begin with, on the pad */
+#endif
+#ifdef TRAILER
+    {   /* a crash is seen in slow motion, as in the game */
+        static float since; const shot_t *w = shot >= 0 ? &reel[shot] : NULL; float worst = 0; if (w) for (int q = 0; q < ACTORS; q++) if (w->act[q].does) worst = fmaxf(worst, act[q].c.wreck);
+        since = worst > 0 ? since + 1 / 30.0f : 0; if (worst > 0) step *= since < 2.2f ? .30f : fminf(1, .30f + (since - 2.2f) * 1.2f);
+    }
 #endif
     step = fmaxf(0, step); now += step; dt = fminf(step, .1f); int k = fmaxf(0, shot);
     while (reel[k + 1].from && now >= reel[k + 1].from) k++;
@@ -348,6 +358,7 @@ bool cine_frame(float dt)
             }
             tap -= dt;
         }
+        if (s->pad) { static float eased; static int dir; if (cut) eased = dir = 0; const float w = act[0].in.steer; dir = w > (dir > 0 ? .22f : .32f) ? 1 : w < (dir < 0 ? -.22f : -.32f) ? -1 : 0; act[0].in.steer = eased = dpad_steer(eased, dir, dt); }
 #endif
         for (acc += dt; acc >= 1 / 120.0f; acc -= 1 / 120.0f) { ground_t g = city_surface(act[0].c.x, act[0].c.y, act[0].c.z); car_step(&act[0].c, &act[0].spec, &act[0].in, 1, &g, city_collide, 1 / 120.0f); }
         traffic_positions(others, &nother); race_step(dt, (const float (*)[2])others, nother);
@@ -435,7 +446,7 @@ bool cine_frame(float dt)
     if (cine_demo()) { if (fmodf(now, 1.1f) < .7f) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 222, "PRESS START"); if (t < .3f) level(RGBA32(0, 0, 0, 0), 1 - t / .3f); if (left < .3f) level(RGBA32(0, 0, 0, 0), 1 - left / .3f); }
 #ifdef TRAILER
     {   /* what the recorder has to know, in the top lines of the picture: the take, the frame, and what the driver's hands do */
-        const carinput_t *in = &act[0].in; const int f = clock_ * 30 + .5f, st = CLAMP((int)(in->steer * 7.4f), -7, 7) + 8;
+        const carinput_t *in = &act[0].in; static int f; f = cut ? 1 : f + 1; const int st = CLAMP((int)(in->steer * 7.4f), -7, 7) + 8;
         const uint32_t code = 1u << 31 | (uint32_t)k << 23 | (uint32_t)f << 13 | st << 9 | (in->throttle > 0) << 8 | (in->brake > 0) << 7 | in->handbrake << 6 | in->nitro << 5 | in->up << 4 | 5;
         hud_flat(); hud_box(0, 0, 320, 4, RGBA32(0, 0, 0, 255)); for (int b = 0; b < 32; b++) if (code >> (31 - b) & 1) hud_box(32 + b * 8, 0, 40 + b * 8, 4, RGBA32(255, 255, 255, 255));
     }

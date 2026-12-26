@@ -1,13 +1,18 @@
 "use strict";
 // node rec_net.js <NetCart checkout> <rom> <out> : four consoles with NetCarts, each its own process, over UDP on this machine. They meet in
 // the lobby, drive in one city and race. Writes out-0 to out-3 .mkv (30 pictures a second), .wav, .json (when each picture was, by the clock).
+// LOCKSTEP=1, for a machine too slow for four at once: they wait for each other after every field, and the clock is the fields'.
 // The ROM: make DEFS="-DTRAILER_NET -DNETCHECK -DAUTOPILOT -DCITY_AT=0"
 const fs = require("fs"), cp = require("child_process"), path = require("path");
 const [D, rom, out, me, port] = process.argv.slice(2);
 if (me === undefined) {
   const p = 20000 + Math.floor(Math.random() * 20000); let left = 4;
-  for (let i = 0; i < 4; i++) cp.spawn("node", [__filename, D, rom, out, i, p], { stdio: "inherit" }).on("exit", () => { if (!--left) process.exit(); });
+  let here = 0; const all = []; for (let i = 0; i < 4; i++) { const c = cp.fork(__filename, [D, rom, out, i, p]); all.push(c);
+    c.on("exit", () => { left--; all[i] = null; if (!left) process.exit(); if (here >= left) { here = 0; for (const x of all) if (x) x.send(0); } });
+    c.on("message", () => { if (++here >= left) { here = 0; for (const x of all) if (x) x.send(0); } }); }
 } else (async () => {
+  const step = !!process.env.LOCKSTEP; let vt = 0, go = null;
+  if (step) { Object.defineProperty(globalThis, "performance", { value: { now: () => vt, timeOrigin: 0 } }); Date.now = () => 1e12 + vt; process.on("message", () => { if (go) { const g = go; go = null; g(); } }); }
   const i = +me, host = !i, { NetCartESP32, S } = require(path.join(D, "emu/netcart-esp32")), { Hub } = require(path.join(D, "desktop/net/hub")), { UdpMedium } = require(path.join(D, "desktop/net/udp-medium"));
   const log = (m) => console.log(`[${(performance.now() / 1000).toFixed(1)}] ${i}: ${m}`);
   if (host) { const hub = new Hub({ port: +port, host: "127.0.0.1", log: () => {} }); await hub.start(); } else await new Promise((r) => setTimeout(r, 1500));
@@ -32,7 +37,8 @@ if (me === undefined) {
       if (!ff) { W = M._or_fb_w(); H = M._or_fb_h(); ff = cp.spawn("ffmpeg", ["-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${W}x${H}`, "-r", "30", "-i", "-", "-threads", "1", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-pix_fmt", "yuv444p", `${out}-${i}.mkv`], { stdio: ["pipe", "inherit", "inherit"] }); }
       const at = M._or_fb(); if (M._or_fb_w() === W && M._or_fb_h() === H) { if (!ff.stdin.write(Buffer.from(M.HEAPU8.subarray(at, at + W * H * 4)))) await new Promise((r) => ff.stdin.once("drain", r)); rows.push([performance.timeOrigin + performance.now(), n]); }
     }
-    n += k; next += 16.67; const d = next - performance.now(); if (d < -200) next = performance.now(); await new Promise((r) => setTimeout(r, Math.max(0, d)));
+    n += k; if (step) { vt += 1000 / 60; await new Promise((r) => setTimeout(r, 1)); await new Promise((r) => { go = r; process.send(1); }); continue; }
+    next += 16.67; const d = next - performance.now(); if (d < -200) next = performance.now(); await new Promise((r) => setTimeout(r, Math.max(0, d)));
   }
   if (ff) { ff.stdin.end(); await new Promise((r) => ff.on("close", r)); }
   const pcm = Buffer.concat(audio), h = Buffer.alloc(44); h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(44100, 24); h.writeUInt32LE(176400, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);

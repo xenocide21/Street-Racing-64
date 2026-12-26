@@ -4,7 +4,7 @@
 // the driver's hands and where its sound begins. All of that stands in the picture's top lines, see cine_frame in src/cine.c.
 const fs = require("fs"), cp = require("child_process");
 const [core, rom, out, from, to] = process.argv.slice(2);
-const PAD = [16, 64, 1024, 2048, 4096, 1];
+const PAD = [16, 64, 1024, 2048, 4096, 1, 2];
 (async () => {
   const M = await require(core)({ file: process.env.ADDON }); M.FS.writeFile("x", fs.readFileSync(rom)); if (!M._or_load()) throw new Error("load");
   let ff = null, W = 0, H = 0, last = -1, idle = 0, samples = 0; const rows = [], audio = [];
