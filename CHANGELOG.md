@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.23.0 (2026-12-26, THIS_COMMIT): drive with the D-pad, new engine sounds
+## 0.23.0 (2026-12-26, 6e58d2d): drive with the D-pad, new engine sounds
 
 - **Two controller layouts**, in the options at the title and in the pause menu, and on the pause menu's CONTROLS page. STANDARD is as
   before. D-PAD steers with the D-pad and makes L a second Z: handbrake, and shift up in drag races. A tap is a small correction,
