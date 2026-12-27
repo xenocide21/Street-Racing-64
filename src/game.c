@@ -310,13 +310,15 @@ static void finish_race(void)
     rewards(); if (id != BOSS) gather_boss(); game.saved = special_keep(); sound_play(p->place == 1 ? SND_WIN : SND_LOSE);
 }
 
+int game_skill(void) { return game.online && netplay.on && netplay.mode == NM_RACES && !netplay.host ? netplay.room_skill : set_skill(&me.set); }
+
 static void act(car_t *car)
 {
     switch (wait_for) {
     case DO_RACE: {
         special_begin(race_event);
         const int world = (const uint8_t[]){ [IN_CITY] = WORLD_CITY, [AT_RACEWAY] = WORLD_TRACK, [ON_HILLS] = WORLD_HILLS, [ON_HIGHWAY] = WORLD_HIGHWAY, [AT_AIRPORT] = WORLD_AIRPORT, [AT_DRIFT] = WORLD_DRIFT, [AT_DERBY] = WORLD_DERBY }[race_venue(race_event)]; game.heading = EVENTS[race_event].layout; if (world != world_now) render_world(world);
-        set_up(EVENTS[race_event].type); if (!game.joined) netplay_in_race(false); race_stage = game.joined ? netplay.stage : game.quick ? 0 : me.story.chapter; race.r[0].veh = me.cur; race_begin(race_event, car, &game.spec); if (derby.on) derby_dress_up(); if (game.joined) netplay_in_race(true);
+        set_up(EVENTS[race_event].type); if (!game.joined) netplay_in_race(false); race_skill = game.joined ? netplay.skill : game_skill(); race_stage = game.joined ? netplay.stage : game.quick ? 0 : me.story.chapter; race.r[0].veh = me.cur; race_begin(race_event, car, &game.spec); if (derby.on) derby_dress_up(); if (game.joined) netplay_in_race(true);
 #ifdef SKIP
         race_skip(SKIP);
 #endif
@@ -404,8 +406,12 @@ static int map_move(int from, int dx, int dy)
 /* gates, closed roads and the arrows at the next turns */
 int game_race_holos(holo_t *h)
 {
-    int n = 0;
-    for (int k = race.passed; k < race.ncheck && k < race.passed + 2; k++) { const gate_t *g = &race.check[k]; bool end = k == race.ncheck - 1; h[n++] = (holo_t){ HOLO_GATE, end ? ICON_CHEQUERS : ICON_CHEVRON, g->x, g->z, g->h, g->half, .y = g->y, .low = streets.floors && city_ceiling(g->x, g->y + 1, g->z) < 100, .r = end ? 255 : 60, .g = 225, .b = end ? 120 : 255 }; }
+    int n = 0; const bool cones = EVENTS[race.event].type == RT_CONES;
+    if (cones) for (int k = contest.next; k < contest.ngate && k < contest.next + 2; k++) {        /* the two next gates among the cones */
+        float x, z, a; race_point(contest.gate[k].at, &x, &z, &a); const float o = contest.gate[k].off; const bool now = k == contest.next;
+        h[n++] = (holo_t){ HOLO_GATE, ICON_CHEVRON, x + cosf(a) * o, z - sinf(a) * o, a, GATE_HALF, .y = race_height(contest.gate[k].at), .low = true, .r = now ? 120 : 60, .g = now ? 255 : 150, .b = now ? 140 : 255 };
+    }
+    for (int k = cones && race.passed < race.ncheck ? race.ncheck - 1 : race.passed; k < race.ncheck && k < race.passed + 2; k++) { const gate_t *g = &race.check[k]; bool end = k == race.ncheck - 1; h[n++] = (holo_t){ HOLO_GATE, end ? ICON_CHEQUERS : ICON_CHEVRON, g->x, g->z, g->h, g->half, .y = g->y, .low = streets.floors && city_ceiling(g->x, g->y + 1, g->z) < 100, .r = end ? 255 : 60, .g = 225, .b = end ? 120 : 255 }; }
     for (int k = 0; k < race.nfence; k++) { const gate_t *g = &race.fence[k]; h[n++] = (holo_t){ HOLO_FENCE, 0, g->x, g->z, g->h, g->half, .r = 255, .g = 50, .b = 60 }; }
     for (int k = 0, m = 0; k < race.nturn && m < 2; k++) if (race.turn[k].at > race.r[0].at - 25) {
         float in = race.turn[k].in, o = race.turn[k].half + 2; m++;

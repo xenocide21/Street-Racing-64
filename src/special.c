@@ -194,7 +194,7 @@ void special_finish(int place)
         const float v[5] = { contest.foul ? 0 : contest.react, contest.t60, contest.t100, contest.t8, contest.t4 }; better = 0;
         for (int k = 0; k < 5; k++) { records[k] = v[k]; const int c = v[k] * 100 + .5f; if (c > 0 && (!me.strip[k] || c < me.strip[k])) { if (me.strip[k]) better |= 1 << k; me.strip[k] = c; } }
     }
-    pay(place); game.prize = paid; game.rep = paid_rep; game.place = place;
+    pay(special.kind == SP_OUTRUN && place > 1 ? 4 : place); game.prize = paid; game.rep = paid_rep; game.place = place;
     if (special.kind == SP_SHOWDOWN) { if (place == 1) { special.won = race.r[won].veh; take(special.won, race_rival_level(won)); if (me.pinks_won < 250) me.pinks_won++; } else lose(); }
     if (special.kind == SP_DERBY) game.bonus += BASE[special.tier] * derby.car[0].kills / 20;        /* the crowd pays for every wreck */
     if (special.kind == SP_STRIP) for (int k = 0; k < 5; k++) if (better >> k & 1) game.bonus += BASE[special.tier] / 10;           /* a record of one's own pays a little, too */

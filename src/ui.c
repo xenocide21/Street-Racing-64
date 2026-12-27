@@ -337,7 +337,7 @@ static void raceway_screen(void)
     ui_layout(e->layout, X, Y, S);
     hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 235, 46, l->name);
     hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 160, 177, l->about);
-    if (e->type == RT_DRIFT) sprintf(b, LAYOUTS[e->layout].open ? "DRIFT, %d TO WIN   WIN %s" : "DRIFT, ONE LAP, %d TO WIN   WIN %s", e->target[0], ui_money(t, e->prize)); else if (e->type == RT_SPRINT) sprintf(b, "FROM ONE END TO THE OTHER   WIN %s", ui_money(t, e->prize)); else sprintf(b, "%d %s   WIN %s", e->laps, e->laps == 1 ? "LAP" : "LAPS", ui_money(t, e->prize));
+    if (e->type == RT_DRIFT) sprintf(b, LAYOUTS[e->layout].open ? "DRIFT, %d TO WIN   WIN %s" : "DRIFT, ONE LAP, %d TO WIN   WIN %s", race_target(e, 0, game_skill()), ui_money(t, e->prize)); else if (e->type == RT_SPRINT) sprintf(b, "FROM ONE END TO THE OTHER   WIN %s", ui_money(t, e->prize)); else sprintf(b, "%d %s   WIN %s", e->laps, e->laps == 1 ? "LAP" : "LAPS", ui_money(t, e->prize));
     hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 189, b);
     if (me.rep < e->need && !campaign_opens(e - EVENTS)) { sprintf(b, "OPENS AT %d REP. YOU HAVE %ld", e->need, (long)me.rep); hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 201, b); }
     else if (*place_of(e - EVENTS) == 1) { float v = *best_of(e - EVENTS); char c[24]; if (e->type == RT_DRIFT) sprintf(c, "%d", (int)v); else clock_(c, v); sprintf(b, "SPONSOR BONUS PAID   BEST %s", c); hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 201, b); }

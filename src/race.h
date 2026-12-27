@@ -69,7 +69,8 @@ typedef struct {
     float off;                  /* metres beside it, left is positive */
     float finish;               /* time over the line; 0 until then */
     bool parked;                /* after the race */
-    float lane, dodge, stuck, back, wedged;
+    float lane, stuck, back, wedged;
+    float goal, line, cap;      /* how far beside the route it means to drive, and does by now, see plan() in race.c; and the most it may do behind something */
     int place;                  /* 1..4 */
     const char *name; float score;      /* what the board calls it; drift points */
     int id; bool human, remote; /* online: its number in race_field; somebody drives it, but not here: race_remote moves it */
@@ -79,6 +80,10 @@ typedef struct {
 typedef struct { bool on; int players, mine, round; uint8_t veh[RACERS]; char name[RACERS][17]; carspec_t spec[RACERS]; } race_field_t;
 extern race_field_t race_field;
 extern int race_stage;          /* how many chapters are won, 0 to 8: the rivals spend their money, too. Set it before race_begin */
+typedef enum { SKILL_EASY, SKILL_NORMAL, SKILL_HARD, SKILL_EXTREME, NUM_SKILLS } skill_t;
+extern int race_skill;          /* the difficulty: how fast, close and rough the rivals drive, never what they drive. Set it before race_begin, too */
+extern const char *const SKILL_NAME[NUM_SKILLS];
+int race_target(const event_t *e, int k, int skill);         /* the k-th score to beat in a drift event or past speed traps, on that level */
 extern void (*race_remote)(int k, float dt);
 
 /* the board: everybody by place. In a drift event the scores to beat are on it too, with k -1 */
@@ -112,8 +117,10 @@ void race_quit(void);
 float race_par(const carspec_t *spec, float *traps);        /* a good time over the route that is laid out, for a car like this; and what its speeds at the checkpoints add up to in km/h, or NULL */
 float race_rival_level(int k);          /* 0 to 1: how much was done to the vehicle of rival 1 to 3 */
 bool race_drag(const event_t *e);       /* the player changes gear, and the revs count at the start */
-/* one frame: works out places and drives the rivals (the caller moves the player's car). Obstacles are other traffic. */
-void race_step(float dt, const float (*obstacle)[2], int nobstacle);
+/* what else is on the road: where, how fast, which way it points, and half its width and length */
+typedef struct { float x, z, vx, vz, h, half, len; } obstacle_t;
+/* one frame: works out places and drives the rivals (the caller moves the player's car). The obstacles have to stay put until the next one. */
+void race_step(float dt, const obstacle_t *obstacle, int nobstacle);
 /* what a rival would do in the player's seat: drives on after the finish, and tests */
 void race_autopilot(carinput_t *in);
 void race_point(float at, float *x, float *z, float *h);

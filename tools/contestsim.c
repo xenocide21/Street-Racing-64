@@ -1,5 +1,5 @@
 /* Runs the special events on a PC with the computer at the wheel, and prints how they go. As tools/racesim.c, with
- *   cc -O2 -Isrc tools/contestsim.c src/contest.c src/race.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/contestsim && /tmp/contestsim assets/data/{city,track,hills,highway,airport,drift,derby}.bin [kind] [seeds] */
+ *   cc -O2 -Itools/pc -Isrc -Wl,--wrap=car_bump tools/contestsim.c src/contest.c src/derby.c src/race.c src/traffic.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/contestsim && /tmp/contestsim assets/data/{city,track,hills,highway,airport,drift,derby}.bin [kind] [seeds] */
 #define main racesim
 #include "racesim.c"
 #undef main

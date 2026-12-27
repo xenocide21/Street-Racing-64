@@ -17,8 +17,10 @@ typedef struct {
     uint8_t deal_high;              /* the rest of the deal's number: there are more than 255 races now */
 } campaign_t;
 
-/* zero is how the game comes: full volume, km/h, the stick, rivals race for money; skill is how hard they are. The bits are placed so that mph is where it was as a whole byte */
+/* zero is how the game comes: full volume, km/h, the stick, normal difficulty, rivals race for money (skill counts from there: normal, hard, extreme, easy; see set_skill). The bits are placed so that mph is where it was as a whole byte */
 typedef struct { uint8_t quiet_music, quiet_fx, : 3, pinks : 1, skill : 2, dpad : 1, mph : 1; } settings_t;      /* the first two: steps of ten turned down */
+
+static inline int set_skill(const settings_t *s) { return (s->skill + 1) & 3; }      /* the difficulty as race.h counts it, easy first */
 
 typedef struct {
     uint32_t magic; uint16_t version, size; uint32_t turn;      /* the copy with the higher turn is the newer */

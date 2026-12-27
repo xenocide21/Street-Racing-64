@@ -37,7 +37,7 @@ bool bench_step(car_t *c, carinput_t *in, float dt)
     if (bench_race()) {
         if (jumped) { 
             const int e = s == BENCH_ROWS - 1 ? HAIRPINS : 0; render_world(e ? WORLD_TRACK : WORLD_CITY);
-            race_begin(e, c, &CAR_TUNES[TUNE_STOCK]); race.clock = -0.05f; traffic_init(e ? 0 : 6, 70); if (e) race_skip(1330);
+            race_skill = SKILL_NORMAL; race_begin(e, c, &CAR_TUNES[TUNE_STOCK]); race.clock = -0.05f; traffic_init(e ? 0 : 6, 70); if (e) race_skip(1330);
         }
     } else {
     float d = SCENE[s].v * t, o = SCENE[s].dir * d;
