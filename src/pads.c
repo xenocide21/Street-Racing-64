@@ -1,5 +1,6 @@
 #include <ctype.h>
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include "opx.h"
 #include "pads.h"
@@ -8,6 +9,7 @@
 #define HOLD .25f               /* s: port 1 can be a frame behind, and there the triggers are Z and R */
 
 static int slot = -1; static carinput_t now; static float touched; static uint32_t down, fresh;     /* buttons, and those just pressed */
+static bool plain;              /* A, B and START are called just that */
 
 /* triggers and the right stick as buttons, beside OPX's own bits */
 #define B_LT (1u << 24)
@@ -36,6 +38,11 @@ static float button(uint32_t which, int index)
 void pads_init(void) { opx_init(); }
 void pads_poll_ahead(void) { opx_poll_ahead(); }
 bool pads_on(void) { return slot >= 0; }
+const char *pads_key(uint32_t button) { return opx_button_name(slot, button); }
+bool pads_analog(void) { return pads_on() && (opx_get_device_info(slot)->axes & OPX_AXIS_RT); }
+/* A chooses and B goes back, wherever this controller has them: on Nintendo's they are the other way round */
+static uint32_t choose(void) { return opx_get_family(slot) == OPX_FAMILY_NINTENDO ? OPX_BTN_EAST : OPX_BTN_SOUTH; }
+static uint32_t back(void) { return OPX_BTN_SOUTH + OPX_BTN_EAST - choose(); }
 const char *pads_name(void) { return pads_on() ? opx_get_device_info(slot)->name : ""; }
 bool pads_pressure(void) { return pads_on() && opx_get_pressure(slot, OPX_PRESSURE_SOUTH) != OPX_NOT_SUPPORTED; }
 
@@ -45,6 +52,7 @@ void pads_poll(float dt)
     opx_poll(); slot = -1; touched -= dt; now = (carinput_t){ 0 };
     for (int s = 0; s < OPX_SLOTS && slot < 0; s++) if (opx_get_n64_port(s) == 1 && opx_get_device_info(s)->type == OPX_TYPE_GAMEPAD) slot = s;
     if (slot < 0) { touched = 0; down = 0; return; }
+    plain = !strcmp(pads_key(choose()), "A") && !strcmp(pads_key(back()), "B") && !strcmp(pads_key(OPX_BTN_START), "START");
 
     const float x = opx_get_axis(slot, OPX_AXIS_LX) / 32767.0f, a = past(fabsf(x), .15f), turn = .45f * a + .55f * a * a;      /* the N64 stick's curve */
     const float gas = trigger(OPX_AXIS_RT, OPX_BTN_R2), brake = trigger(OPX_AXIS_LT, OPX_BTN_L2);
@@ -69,7 +77,7 @@ static joypad_buttons_t as_n64(uint32_t b, bool driving)
     n.c_up = !!(b & (OPX_BTN_NORTH | B_RUP)); n.c_down = !!(b & B_RDOWN); n.c_left = !!(b & (OPX_BTN_SELECT | B_RLEFT)); n.c_right = !!(b & B_RRIGHT);
     if (free && (b & OPX_BTN_WEST)) n.c_left = 1;               /* also in menus: it closes the map that it opened */
     if (driving) { n.c_down |= !!(b & OPX_BTN_EAST); if (free && (b & OPX_BTN_SOUTH)) n.c_right = 1; }
-    else { n.a = !!(b & OPX_BTN_SOUTH); n.b = !!(b & OPX_BTN_EAST); }
+    else { n.a = !!(b & choose()); n.b = !!(b & back()); }
     return n;
 }
 
@@ -83,7 +91,8 @@ const char *pads_text(const char *s, bool driving)
 {
     if (!pads_on()) return s;
     const bool free = !pads_pressure();
-    const char *const NAME[][2] = { { "C LEFT", free ? "X" : "BACK" }, { "C RIGHT", free ? "A" : "R STICK RIGHT" }, { "C UP", "Y" }, { "C DOWN", "B" }, { "C BUTTONS", "R STICK" }, { "L OR Z", "LB" }, { "Z", driving ? "LB" : "LT" }, { "R", "RB" } };
+    const char *const NAME[][2] = { { "C LEFT", pads_key(free ? OPX_BTN_WEST : OPX_BTN_SELECT) }, { "C RIGHT", free ? pads_key(OPX_BTN_SOUTH) : "R STICK RIGHT" }, { "C UP", pads_key(OPX_BTN_NORTH) }, { "C DOWN", pads_key(OPX_BTN_EAST) },
+        { "C BUTTONS", "R STICK" }, { "L OR Z", pads_key(OPX_BTN_L1) }, { "Z", pads_key(driving ? OPX_BTN_L1 : OPX_BTN_L2) }, { "R", pads_key(OPX_BTN_R1) } };
     static char out[96]; int n = 0;
     for (const char *at = s; *at && n < (int)sizeof out - 16;) {
         const char *to = NULL; int len = 0;
@@ -91,6 +100,24 @@ const char *pads_text(const char *s, bool driving)
         if (to) { strcpy(out + n, to); n += strlen(to); at += len; } else out[n++] = *at++;
     }
     out[n] = 0; return out;
+}
+
+const char *pads_hint(const char *s)
+{
+    if (!pads_on() || plain) return s;
+    const char *const NAME[][2] = { { "A:", pads_key(choose()) }, { "B:", pads_key(back()) }, { "START:", pads_key(OPX_BTN_START) }, { "PRESS START", pads_key(OPX_BTN_START) }, { "PRESS A", pads_key(choose()) } };
+    static char out[96]; int n = 0; bool any = false;
+    for (const char *at = s; *at;) {
+        int k = 5, len = 0;
+        if (strchr("ABPS", *at) && (at == s || !isalnum((int)at[-1]))) for (k = 0; k < 5; k++) { len = strlen(NAME[k][0]); if (!strncmp(at, NAME[k][0], len) && !isalnum((int)at[len])) break; }
+        if (n > (int)sizeof out - 24) return s;
+        if (k < 5) { n += sprintf(out + n, k > 2 ? "PRESS %s" : "%s:", NAME[k][1]); at += len; any = true; } else out[n++] = *at++;
+    }
+    if (!any) return s;
+    out[n] = 0;
+    /* longer names: the gaps between the hints give way */
+    for (char *gap; (gap = strstr(out, "   ")); ) memmove(gap, gap + 1, strlen(gap));
+    return out;
 }
 
 bool pads_drive(carinput_t *in)

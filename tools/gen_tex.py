@@ -171,6 +171,11 @@ def t_tuner(d, B, car):
 shopfront("tuner", "DIALED IN", (214, 120, 12), (30, 18, 6), (255, 220, 140), (190, 196, 206), t_tuner)
 def t_home(d, B, car): car(5, 20, (220, 60, 40)); car(36, 20, (60, 170, 110)); d.rectangle(B(29, 17, 34, 30), fill=(190, 36, 32)); [d.line(B(29, y, 34, y), fill=(80, 14, 12), width=6) for y in (20, 23, 26)]
 shopfront("home", "GARAGE", (34, 36, 46), (255, 226, 150), (255, 206, 90), (226, 214, 190), t_home)
+def t_bowl(d, B, car):
+    d.rectangle(B(4, 13, 60, 31), fill=(40, 26, 26)); d.pieslice(B(10, 12, 54, 52), 180, 360, fill=(255, 150, 60)); d.pieslice(B(14, 16, 50, 48), 180, 360, fill=(255, 214, 130)); d.rectangle(B(4, 28, 60, 31), fill=(96, 62, 44))        # the lit ring behind the gate,
+    car(9, 20, (60, 40, 50)); car(33, 20, (70, 34, 30)); d.polygon([(q * 12, r * 12) for q, r in ((28, 25), (30, 19), (32, 23), (35, 17), (35, 23), (38, 22), (34, 27))], fill=(255, 250, 210))       # and two cars that have just met
+    for x in (4, 58): [d.rectangle(B(x, y, x + 2, y + 3), fill=(250, 190, 30) if y % 2 else (24, 22, 26)) for y in range(13, 31, 3)]
+shopfront("rustbowl", "RUST BOWL", (112, 36, 14), (255, 226, 150), (255, 140, 40), (40, 26, 26), t_bowl)
 shopfront("bassline", "BASSLINE", (60, 20, 140), (150, 255, 250), (170, 110, 255), (120, 104, 168), t_audio)
 
 # ---------------------------------------------------------------- neon signs: 4 rows of 64x16
@@ -349,6 +354,13 @@ def i_done(d, P): d.line(P([(4, 17), (12, 26), (28, 6)]), fill=255, width=int(5 
 def i_deal(d, P): d.rounded_rectangle([c for p in P([(5, 2), (25, 30)]) for c in p], 2 * K, fill=255); [d.rectangle([c for p in P([(9, y), (21, y + 1.8)]) for c in p], fill=70) for y in (7, 11.5, 16)]; d.line(P([(12, 26), (17, 23), (29, 11)]), fill=40, width=int(4.4 * K)); d.line(P([(17, 23), (29, 11)]), fill=190, width=int(2.4 * K))
 def i_trophy(d, P): d.arc([c for p in P([(2, 4), (30, 18)]) for c in p], 0, 360, fill=170, width=int(2.4 * K)); d.pieslice([c for p in P([(8, -12), (24, 21)]) for c in p], 0, 180, fill=255); d.rectangle([c for p in P([(14, 20), (18, 26)]) for c in p], fill=255); d.rectangle([c for p in P([(9, 26), (23, 30)]) for c in p], fill=200)
 sheet("icons5", (i_crown, i_done, i_deal, i_trophy))
+def i_cone(d, P): d.polygon(P([(13.5, 1), (18.5, 1), (26, 27), (6, 27)]), fill=255); d.rounded_rectangle([c for p in P([(2, 26), (30, 31)]) for c in p], K, fill=230)
+def i_band(d, P): d.polygon(P([(12, 10), (20, 10), (22.2, 17), (9.8, 17)]), fill=255)
+def i_star(d, P): d.polygon(P([(16 + r * np.sin(a), 17 - r * np.cos(a)) for k in range(10) for a, r in [(k * np.pi / 5, 15 if k % 2 == 0 else 6)]]), fill=255)
+def i_crash(d, P):          # two noses, and what flies between them
+    for s in (1, -1): X = lambda x, y: (16 - s * (16 - x), y); d.polygon(P([X(0, 13), X(4, 13), X(8, 19), X(13, 21), X(14.5, 24), X(13, 28), X(0, 28)]), fill=255 if s > 0 else 180); d.ellipse([c for p in P([(X(6, 0)[0] - 3.4, 24.6), (X(6, 0)[0] + 3.4, 31.4)]) for c in p], fill=30, outline=255, width=int(1.6 * K))
+    d.polygon(P([(16, 19), (11, 13), (13.5, 11.5), (10, 4), (15, 8), (17, 1), (18.5, 8), (23, 5), (19.5, 11.5), (22, 13)]), fill=255)
+sheet("icons6", (i_cone, i_band, i_star, i_crash))
 
 # the makers' badges, 32x32 each, five to a row, in the order of src/garage.h
 K = 16; im = Image.new("RGBA", (160 * K, 64 * K), (0, 0, 0, 0)); D = ImageDraw.Draw(im)

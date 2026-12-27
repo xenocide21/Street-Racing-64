@@ -64,6 +64,7 @@ void hud_text(int font, int style, int align, float x, float y, const char *s)
     static struct { rdpq_paragraph_t *p; rspq_block_t *b; uint32_t used; float x, y; uint8_t font, style, align; char s[61]; } kept[48];
     static uint32_t now; now++; int k = 0, old = 0;
     if (!*s) return;
+    s = pads_hint(s);
     for (; k < 48; k++) {
         if (kept[k].p && kept[k].font == font && kept[k].style == style && kept[k].align == align && !strcmp(kept[k].s, s)) break;
         if (!kept[k].p || (kept[old].p && kept[k].used < kept[old].used)) old = k;
@@ -148,7 +149,7 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     rdpq_sync_pipe();
     rdpq_set_scissor(0, 0, 320, 240);
     hud_map = world_map;
-    if (ui_draw(c, i->paused)) return;
+    if (ui_draw(c, i->paused, i->note_t > 0 ? i->note : NULL)) return;
     minimap(c);
 
     const float cx = 264, cy = 184;
@@ -170,14 +171,14 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, cx, cy + 34, me.set.mph ? "MPH" : "KM/H");
     sprintf(b, "%s", c->gear == 0 ? "R" : (char[]){ '0' + c->gear, 0 }); hud_text(F_HEAD, c->rpm > s->redline * .92f ? S_RED : S_BLUE, ALIGN_CENTER, cx, cy + 5, b);
 
+    const int drift_y = game.mode == G_RACE ? 94 : 76;          /* at the side, not over the car */
     static float gone; if (c->lost) gone = 1.1f; else if (gone > 0) gone -= 1 / 30.0f;
     if (c->wreck > 0) hud_text(F_BIG, S_RED, ALIGN_CENTER, 160, 214, "WRECKED");
-    else if (gone > 0) hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 92, "DRIFT LOST");
+    else if (gone > 0) hud_text(F_SMALL, S_RED, ALIGN_RIGHT, 302, drift_y, "DRIFT LOST");
     else if (c->drift_score > 20 && c->drift_end < 2.2f) {
-        hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 92, c->drift_end > 0 ? "NICE DRIFT" : "DRIFT");
-        sprintf(b, "%d", (int)c->drift_score); hud_text(F_BIG, S_WHITE, ALIGN_CENTER, 160, 116, b);
+        hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 302, drift_y, c->drift_end > 0 ? "NICE DRIFT" : "DRIFT");
+        sprintf(b, "%d", (int)c->drift_score); hud_text(F_HEAD, S_WHITE, ALIGN_RIGHT, 302, drift_y + 13, b);
     }
-    if (i->note && i->note_t > 0 && game.note_t <= 0 && game.tip_t <= 0 && !game.duel && bench_scene() < 0 && !bench_done() && game.near < 0 && game.mode == G_FREE) hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 74, i->note);
     if (i->perf) {
         sprintf(b, "%.1f FPS  CPU %.1f  GRAPHICS %.1f MS", i->fps, i->cpu_ms, i->gpu_ms); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 18, 132, b);
         sprintf(b, "CHUNKS %d+%d  MESHES %d  SPRITES %d  DETAIL %d%%", rstats.chunks, rstats.reflected, rstats.meshes, rstats.sprites, (int)(rstats.detail * 100)); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 18, 142, b);

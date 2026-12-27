@@ -30,15 +30,17 @@ typedef struct {
     float bias;             /* braking moved to the front (+) or the back (-), as a share */
     float abs, tc;          /* anti-lock brakes and traction control: 0 off, 1 on */
     float bottle, heat;     /* nitrous: how much faster it empties, and refills */
+    float pull;             /* the share of the power that goes to the front wheels: 0 rear-wheel drive, 1 front, AWD_PULL all four */
     float half, nose, tail; /* its size: half the width, and how far it reaches forward and back from the middle; 0 is an ordinary car's */
 } carspec_t;
 
+#define AWD_PULL .42f
 enum { TUNE_STOCK, TUNE_STREET, TUNE_MAX, NUM_TUNES };
 extern const carspec_t CAR_TUNES[NUM_TUNES];
 
 typedef struct { float steer, throttle, brake; bool handbrake, nitro, manual, up; } carinput_t;     /* steer: +1 is left; manual: up changes gear, once a press */
 
-typedef struct { float y, gx, gz; int kind; bool banked; } ground_t; /* the ground at a point: its height, how much it rises per metre toward +x and +z, and 0 road, 1 pavement, 2 grass; and whether it is a banked speedway */
+typedef struct { float y, gx, gz; int kind; bool banked; } ground_t; /* the ground at a point: its height, how much it rises per metre toward +x and +z, and 0 road, 1 pavement, 2 grass, 3 dirt; and whether it is a banked speedway */
 
 typedef struct {
     float x, z, h;          /* position, heading */

@@ -40,13 +40,21 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
   highway, five at the airport and four sponsor races each at the raceway, on the hillside and at the airport. That makes 296. At the airport there are speed traps too: alone against
   the clocks, and the speeds are added up. The rivals, also those in the traffic, are of the same class and tier. One of each kind is open from the start, the rest ask for rep.
   With every chapter you win, the rivals bring more upgrades.
+- **Difficulty**: EASY, NORMAL, HARD or EXTREME, in the options. It sets how rivals drive (how close they pass, whether they block or
+  shove, how they use nitrous), not what they drive or what a race pays. Rivals look for a way past each other, you and the traffic.
 - **Campaign**: eight chapters. Each has a crew, goals that ask for a bit of everything (races, parts, looks, sound, rank) and a
   boss who turns up in the city once they are met. Sponsors offer one deal a chapter, for two to three times the prize.
   Beating the bosses of chapters 2 and 5 opens the hillside and the airport.
-- **Achievements**: 47 in five groups, most in four steps. Every step pays a little cash and rep.
+- **Special events**: every few minutes one of fourteen kinds opens somewhere for a few minutes: the Midnight Highway Showdown for pink slips, cups,
+  autocross, outruns, a downhill where one can fall off the road, dirt rallies, quarter mile tests, car shows, a barn find, a demolition derby and more.
+- **The Rust Bowl**: demolition derbies at any time, behind a gate in the city between REDLINE and YOUR GARAGE. Eight cars, one keeps rolling;
+  four derbies for every class and tier, each harder than the one before.
+- **Pink slips**: at the Showdown, and in races against rivals in the traffic if you turn that on in the options. Lose and the car is gone; your
+  first car is never at stake.
+- **Achievements**: 67 in six groups, most in four steps. Every step pays a little cash and rep.
 - **Vehicles**: thirty from ten makers, all invented, sold at MOTOR ROW: cars, light and medium trucks, SUVs and exotics in tiers
-  C, B, A and S. Fully tuned, a vehicle is about level with one a tier up. S is about status: hardly quicker than A, and very expensive.
-  Enough parts move a C into tier B and a B into tier A; A and S earn a plus.
+  C, B, A and S, with front, rear or all-wheel drive. Fully tuned, a vehicle is about level with one a tier up. S is about status: hardly quicker than A, and very expensive.
+  Parts take a C to C+ and B (the first car on to B+), a B to B+, A and A+, an A to A+ and an S to S+.
 - **Sound**: nine kinds of engine, from a V-twin to a V12. A turbo brings a whistle, a blow-off valve and a boost gauge.
 - **Shops**: REDLINE (eight performance parts), WIDEBODY (kits, wings, scoops, tyres), CHROMA (paint, effects, decals,
   rims), BASSLINE (tint, neon and a stereo that plays music as you drive), MOTOR ROW and DIALED IN.
@@ -78,7 +86,7 @@ to SRAM 256 kbit. Up to 0.23.0 the opening film froze it; 0.23.1 fixed that. Rep
 | L | Frame counter. With the D-PAD layout: in the pause menu's options |
 | C left | City map: pick a race or a shop and an arrow shows the way. R there opens the campaign |
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
-| Start | Pause: save game, photo mode, controls, options (with the benchmark), back to the start, title screen; in a race, back on the route or leave it |
+| Start | Pause: save game, photo mode, controls, options (with the difficulty and the benchmark), back to the start, title screen; in a race, back on the route or leave it |
 
 With an [OPX](https://github.com/xenocide21/Orion-Peripheral-Expansion) (so far the virtual one in NetCart Desktop 0.4.0 and later) a
 modern controller has a layout of its own. Without an OPX it is always the one above. The code is in `src/pads.c`.
@@ -119,9 +127,10 @@ What is still planned is in [TODO.md](TODO.md).
 
 ## Building
 
-1. libdragon: github.com/xenocide21/libdragon, branch `preview`, installed at `$N64_INST`, with one change:
-   `git apply <this repo>/tools/libdragon-syncfull.patch` before `make install`. It makes the RSP wait until the CPU has handled the end of a
-   picture before it gives the RDP the next one. Without it a PAL console stopped in the opening film; no emulator does
+1. libdragon: github.com/xenocide21/libdragon, branch `preview` at commit `73df9c6` or later, installed at `$N64_INST`. Since that commit the RSP
+   waits until the CPU has handled the end of a picture before it gives the RDP the next one. Without that a PAL console stopped in the opening
+   film; no emulator does. The Makefile refuses a libdragon that lacks it. An older checkout or another fork needs
+   `git apply <this repo>/tools/libdragon-syncfull.patch` before `make install`; the fork as it is now has it already
 2. Tiny3D: github.com/HailToDodongo/tiny3d (tested with commit `f81bd5b`), `make clean && make && make install` with the same `$N64_INST`, after libdragon: it has that code built in
 3. `make`
 
@@ -135,8 +144,11 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 - `tools/handling.c` measures the driving model on a PC:
   `cc -O2 -Isrc tools/handling.c src/car.c -lm -o handling && ./handling`
 
+- `make DEFS="-DSPECIAL_AT=SP_CUP"` puts that special event (`SP_...` in `src/contest.h`) right at the car, `99` all of them one after the other: leave
+  a card with B for the next. `tools/contestsim.c` runs the events on a PC and prints how they end
+- `tools/derbysim.c` runs whole demolition derbies on a PC and prints how long they last, who wins and why
 - `tools/racesim.c` runs every race on a PC with every vehicle and level of parts its tier allows and prints times, places
-  and crashes; the command is at the top of the file. `tools/gen_races.py` makes the races.
+  and knocks into walls, racers and traffic, on any difficulty: run it before and after a change to how rivals drive; the command is at the top of the file. `tools/gen_races.py` makes the races.
 - `python3 tools/check_car.py` and `python3 tools/check_world.py` look for see-through places in the vehicles and in the areas; run
   them after a change to a `tools/gen_*.py`
 - `make DEFS="-DCINE_AT=29.5"` begins the opening film there; `-DNO_FILM` goes straight to the title
@@ -153,7 +165,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 
 ## Where things are
 
-`front.c` is the title, its menus, the Quickplay lobby and the pause menu, `cine.c` the opening film and the demo races: a table of
+`front.c` is the title, its menus, the Quickplay lobby and the pause menu, `special.c` the special events (when, where, their cards, what is won and lost) and `contest.c` the rules of their races, `derby.c` the demolition derby and its drivers, `derby_show.c` what is seen and heard of it, `bowl.c` the derbies on offer at its gate in the city, `cine.c` the opening film and the demo races: a table of
 shots with vehicles, cues and camera splines. `game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
 rivals, `chapters.c` the campaign's chapters and bosses, `campaign.c` how far the player is, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
 the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c` is the ground and the walls,

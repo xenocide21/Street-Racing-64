@@ -29,10 +29,14 @@ Done things move to `CHANGELOG.md`.
 - [ ] Bosses, above all the two drift bosses, whose targets were only worked out, never played
 - [ ] Prizes, prices and rep: does each tier take the right time? Rep comes slower since 0.22.0
 - [ ] Rivals by chapter and the pay of the achievements (0.22.0)
+- [ ] Special events (0.24.0): how often they come, what they pay, and the drift scores to beat in Drift or Die, which nobody has played yet
+- [ ] The Rust Bowl's four derbies (0.24.0): is each a real step, and does the pay fit the two to three minutes they take?
+- [ ] The four difficulty levels: is each a real step, and is EXTREME fair?
 - [ ] Are the chapters' stories and names right?
 
 ## Release
 
+- [ ] The manual and the itch.io page for 0.24.0: special events, pink slips, difficulty, the derby
 - [ ] Bug reports from the itch.io page
 - [x] Controller layouts: steer with the D-pad, L as a second Z (0.23.0)
 - [x] The itch.io downloads with the newest NetCart Desktop, also for Windows (0.20.0 with NetCart Desktop 0.3.1)

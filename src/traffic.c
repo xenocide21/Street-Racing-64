@@ -136,6 +136,7 @@ static void onward(tcar_t *c)
 }
 
 /* somewhere round the player at `at`, and not in sight of another */
+static float reach = 290;        /* how far away from the player they come up; a little farther, and they go */
 static void spawn(tcar_t *c, const meet_t *who, int nwho, int at, float lo)
 {
     const float px = who[at].c->x, pz = who[at].c->z;
@@ -146,9 +147,9 @@ static void spawn(tcar_t *c, const meet_t *who, int nwho, int at, float lo)
         *c = (tcar_t){ .lane = rnd() < .4f, .rival = c == cars && rival_veh >= 0 };
         if (HIGHWAY) { int r = rnd() * road_count(); while (!MAIN(r)) r = (r + 1) % road_count(); c->lane = rnd() * 3; hill_street(c, r, 1); } else if (HILLY) { int r = rnd() * road_count(); while (road_closed(r)) r = (r + 1) % road_count(); hill_street(c, r, d & 1 ? 1 : -1); } else street(c, i, j, D[d][0], D[d][1]);
         c->t = rnd(); place(c);
-        float dx = c->x - px, dz = c->z - pz, r = sqrtf(dx * dx + dz * dz); bool clear = r > lo && r < (c->rival ? 180 : 290);
+        float dx = c->x - px, dz = c->z - pz, r = sqrtf(dx * dx + dz * dz); bool clear = r > lo && r < (c->rival ? 180 : reach);
         for (int k = 0; k < num && clear; k++) if (cars[k].on && &cars[k] != c && fabsf(cars[k].x - c->x) + fabsf(cars[k].z - c->z) < 14) clear = false;
-        for (int k = 0; k < nwho && clear; k++) if (k != at && who[k].player && fabsf(who[k].c->x - c->x) + fabsf(who[k].c->z - c->z) < fminf(lo, 110)) clear = false;
+        for (int k = 0; k < nwho && clear; k++) if (k != at && fabsf(who[k].c->x - c->x) + fabsf(who[k].c->z - c->z) < fminf(lo, who[k].player ? 110 : 90)) clear = false;      /* nor right in front of a rival */
         if (!clear) continue;
         c->on = true; c->cruise = 10.5f + rnd() * 4.5f; c->v = c->cruise; static const uint8_t KIND[] = { V_NORDEN, V_NORDEN, V_NORDEN, V_ESTATE, V_ESTATE, V_TENSHI, V_TENSHI, V_RANCHER, V_RANCHER, V_TERRANE, V_TERRANE, V_PARCEL, V_PARCEL, V_HAULMASTER, V_OUTLAW, V_GRILLO, V_GRILLO, V_TANUKI, V_TANUKI, V_YAMA, V_YAMA, V_N60, V_RIDGEBACK, V_SIDEWINDER, V_KURIER, V_GIPFEL };
         c->veh = KIND[(int)(rnd() * sizeof KIND)]; c->look = rnd() * LOOKS; if (c->veh == V_HAULMASTER) c->cruise = 10;
@@ -162,7 +163,8 @@ static void spawn(tcar_t *c, const meet_t *who, int nwho, int at, float lo)
 void traffic_rival(int veh, const look_t *look) { rival_veh = veh; if (look) rival_look = *look; cars[0].on = false; }
 bool traffic_find_rival(float *x, float *z) { *x = cars[0].x; *z = cars[0].z; return num && cars[0].on && cars[0].rival && !cars[0].loose; }
 
-void traffic_init(int n, float clear) { for (int k = 0; k < LOOKS; k++) look_random(&looks[k], k * 77 + 5, 0); room = clear; seed = 12345; num = n > MAX_TRAFFIC ? MAX_TRAFFIC : n; memset(cars, 0, sizeof cars); hidden = false; }
+/* more than the streets usually have are packed closer together: that is what heavy traffic is */
+void traffic_init(int n, float clear) { reach = n > 14 ? 215 : 290; for (int k = 0; k < LOOKS; k++) look_random(&looks[k], k * 77 + 5, 0); room = clear; seed = 12345; num = n > MAX_TRAFFIC ? MAX_TRAFFIC : n; memset(cars, 0, sizeof cars); hidden = false; }
 
 /* is something in the car's way? returns how far ahead */
 static float ahead(const tcar_t *c, float x, float z)
@@ -181,7 +183,7 @@ void traffic_step(const meet_t *who, int nwho, bool racing, float dt)
         tcar_t *c = &cars[k];
         const bool run = runs || !k; float dx, dz, d2 = 1e9f; int players = 0;
         for (int o = 0; o < nwho; o++) if (who[o].player && (k || !o)) { players++; dx = c->x - who[o].c->x; dz = c->z - who[o].c->z; d2 = fminf(d2, dx * dx + dz * dz); }
-        if (run && (!c->on || d2 > 320 * 320 || (c->loose && c->still > 3 && d2 > 70 * 70))) {
+        if (run && (!c->on || d2 > (reach + 30) * (reach + 30) || (c->loose && c->still > 3 && d2 > 70 * 70))) {
             int nth = players > 1 ? k % players : 0, at = 0; while (!who[at].player || nth--) at++;
             spawn(c, who, nwho, at, c->on || me->speed > 0.1f || players > 1 ? 150 : room); continue;
         }
@@ -252,6 +254,14 @@ int traffic_draw(drawcar_t *o)
 }
 
 void traffic_positions(float (*xz)[2], int *n) { *n = 0; for (int k = 0; k < num; k++) if (cars[k].on && (!hidden || !k)) { xz[*n][0] = cars[k].x; xz[(*n)++][1] = cars[k].z; } }
+
+void traffic_obstacles(obstacle_t *o, int *n)
+{
+    *n = 0; for (int k = 0; k < num; k++) if (cars[k].on && (!hidden || !k)) {
+        const tcar_t *c = &cars[k]; carspec_t s; spec_size(&s, c->veh, 0, 0);
+        o[(*n)++] = (obstacle_t){ c->x, c->z, c->vx, c->vz, c->h, s.half, (s.nose + s.tail) * .5f };
+    }
+}
 
 /* ---------------------------------------------------------------- shared over NetCart */
 enum { B_ON = 1, B_LOOSE = 2, B_BRAKE = 4, B_INSIDE = 8, B_LANE = 16 /* two bits */, B_NEXT = 64 };

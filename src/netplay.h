@@ -38,6 +38,7 @@ typedef struct {
     float sky;                  /* how far the host's weather is ahead of this console's */
     struct { bool on, paid, yes; int event, lead; } asked;                          /* somebody at a race marker wants this player along */
     struct { bool on, paid; int event; uint8_t with, yes, no; float left; } asking; /* this player asked these seats */
+    int skill, room_skill;      /* the difficulty of a race with others, which its leader decides; and what the host of a lobby has set */
     int stage;                  /* and how far its leader is in the campaign, see race_stage */
     bool paid;                  /* the race under way with others is for money and rep: all vehicles are of its class and tier */
     char say[40]; float say_t;  /* news, and how long it stays */

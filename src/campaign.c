@@ -1,5 +1,6 @@
 #include <string.h>
 #include "campaign.h"
+#include "contest.h"
 #include "game.h"
 #include "hud.h"
 #include "track.h"
@@ -29,8 +30,16 @@ static int have(const goal_t *g)
     case GOAL_STEREO: return r->stereo;
     case GOAL_OWN_HEAVY: for (int v = 0; v < NUM_VEHICLES; v++) if (me.ride[v].own && vehicle_class(v) == CLASS_HEAVY) n = 1; return n;
     case GOAL_PLUS: { carspec_t s = ride_spec(me.cur, r); bool plus; return tier_of(me.cur, &s, &plus) >= TIER_A && plus; }
+    case GOAL_SPECIAL: if (g->types) return me.special[g->types - 1]; for (int k = 0; k < SP_KINDS; k++) n += me.special[k]; return n;
     default: return 0;
     }
+}
+
+unsigned campaign_wants(void)
+{
+    unsigned want = 0; if (campaign_won() || at->unseen) return 0;
+    for (int k = 0; k < GOALS; k++) { const goal_t *g = &CHAPTER[at->chapter].goal[k]; if (g->kind == GOAL_SPECIAL && !(at->done >> k & 1) && g->types) want |= 1u << (g->types - 1); }
+    return want;
 }
 
 bool campaign_goal(int k, int *now)
@@ -47,7 +56,7 @@ bool campaign_open(venue_t v) { return at->chapter >= campaign_needs(v); }
  * the next ones open early, those that need the least rep first. They stay open until they are won. Races in areas that are still closed do not count. */
 bool campaign_opens(int e)
 {
-    if (campaign_won() || e == BOSS || e == DUEL || *place_of(e) == 1 || !campaign_open(race_venue(e))) return false;
+    if (campaign_won() || e == SPECIAL || e == BOSS || e == DUEL || *place_of(e) == 1 || !campaign_open(race_venue(e))) return false;
     for (int k = 0; k < GOALS; k++) {
         const goal_t *g = &CHAPTER[at->chapter].goal[k]; if (g->kind != GOAL_WIN || at->done >> k & 1 || !counts(g, e)) continue;
         int before = 0;         /* races left to win that open sooner than this one */
@@ -149,7 +158,7 @@ void campaign_draw(int page)
         for (venue_t a = IN_CITY; a <= AT_AIRPORT; a++) if (campaign_needs(a) == at->chapter) { hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 217, a == ON_HILLS ? "THE HILLSIDE IS OPEN: OVER THE BRIDGE" : "THE AIRPORT IS OPEN: OFF THE HIGHWAY"); }
         hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 230, "A: CONTINUE"); return;
     }
-    for (int k = 0, y = 142; k < GOALS && c->goal[k].kind; k++, y += 12) {
+    for (int k = 0, y = 141; k < GOALS && c->goal[k].kind; k++, y += c->goal[5].kind ? 10 : 12) {
         const goal_t *g = &c->goal[k]; int now; bool done = campaign_goal(k, &now);
         hud_flat(); hud_box(24, y - 7, 32, y + 1, done ? RGBA32(90, 230, 120, 255) : RGBA32(74, 84, 122, 255)); if (!done) hud_box(25, y - 6, 31, y, RGBA32(6, 8, 20, 255));
         hud_text(F_SMALL, done ? S_GREEN : S_WHITE, ALIGN_LEFT, 38, y, g->text);

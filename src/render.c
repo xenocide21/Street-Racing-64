@@ -32,7 +32,7 @@
 
 rstats_t rstats;
 static pack_t cars_pack;
-static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons[5];
+static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons[6];
 static rspq_block_t *mat_on[NUM_MATS], *mat_mirror[NUM_MATS];
 static T3DViewport vp;
 #define MAX_CHUNKS 320
@@ -61,12 +61,12 @@ static const matdef_t DEF[NUM_MATS] = {
     [M_COTTAGE] = { "cottage", K_SOLID, 1 }, [M_TILES] = { "tiles", K_SHEET, 1 }, [M_STONE] = { "stone", K_SHEET, 1 }, [M_PINE] = { "pine", K_CUT }, [M_PEAK] = { "peak", K_SOLID, 1 }, [M_VISTA] = { "vista", K_SOLID, 1 }, [M_VINE] = { "vine", K_SOLID, 1 },
     [M_LACQUER] = { "lacquer", K_SOLID, 1 }, [M_OWL] = { "owl", K_SOLID, 1 }, [M_BARN] = { "barn", K_SOLID, 1 }, [M_HWAY] = { "hway", K_ROAD }, [M_SIGNS] = { "signs", K_SOLID, 1 }, [M_WAYS] = { "ways", K_SOLID, 1 },
     [M_APRON] = { "apron", K_ROAD }, [M_TERMINAL] = { "terminal", K_SOLID, 1 }, [M_HANGAR] = { "hangar", K_SOLID, 1 }, [M_AIRSIGNS] = { "airsigns", K_SOLID, 1 }, [M_PLANE] = { "plane", K_SOLID, 1 },
-    [M_PARK] = { "park", K_SOLID, 1 }, [M_CRATE] = { "crate", K_SOLID, 1 },
+    [M_PARK] = { "park", K_SOLID, 1 }, [M_CRATE] = { "crate", K_SOLID, 1 }, [M_DIRT] = { "dirt", K_SOLID }, [M_RUSTBOWL] = { "rustbowl", K_SOLID, 1 },
     [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
 };
 /* reflective ground first (over the mirrored city), then near-to-far solids */
-static const uint8_t ORDER[] = { M_TRACK, M_KERB, M_WATER, M_HWAY, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_APRON, M_WALK, M_GRASS, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
-                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_BANNER, M_STONE, M_COTTAGE, M_TILES,
+static const uint8_t ORDER[] = { M_TRACK, M_KERB, M_WATER, M_HWAY, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_APRON, M_WALK, M_GRASS, M_DIRT, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
+                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_RUSTBOWL, M_BANNER, M_STONE, M_COTTAGE, M_TILES,
                                  M_PEAK, M_VISTA, M_VINE, M_LACQUER, M_OWL, M_BARN, M_SIGNS, M_WAYS, M_TERMINAL, M_HANGAR, M_AIRSIGNS, M_PLANE, M_CRATE, M_PARK, M_TREE, M_PINE };
 
 static sprite_t *tex(const char *name) { char b[48]; sprintf(b, "rom:/gfx/%s.sprite", name); return sprite_load(b); }
@@ -115,7 +115,7 @@ static rspq_block_t *material(int m, bool mirror)
     return rspq_block_end();
 }
 
-#define MAX_SMOKE 56
+#define MAX_SMOKE 80
 #define MAX_SKID  56
 static struct { float x, y, z, vx, vy, vz, size, life, max; color_t c; } smoke[MAX_SMOKE];
 static struct { float x0, y0, z0, x1, y1, z1, dx, dy, dz, a; } skid[2][MAX_SKID];
@@ -129,7 +129,7 @@ void render_init(void)
     vp = t3d_viewport_create_buffered(BUFFERS);
     vp.guardBandScale = 2;
     for (int m = 0; m < NUM_MATS; m++) if (DEF[m].file) spr[m] = tex(DEF[m].file);
-    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons[0] = tex("icons"); spr_icons[1] = tex("icons2"); spr_icons[2] = tex("icons3"); spr_icons[3] = tex("icons4"); spr_icons[4] = tex("icons5");
+    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons[0] = tex("icons"); spr_icons[1] = tex("icons2"); spr_icons[2] = tex("icons3"); spr_icons[3] = tex("icons4"); spr_icons[4] = tex("icons5"); spr_icons[5] = tex("icons6");
     for (int m = 0; m < NUM_MATS; m++) {
         if (DEF[m].kind == K_CAR) continue;
         mat_on[m] = material(m, false);
@@ -317,12 +317,24 @@ static void draw_holos(const camera_t *cam, float time)
         rdpq_sprite_upload(TILE0, spr_holo, &(rdpq_texparms_t){ .s = { .repeats = REPEAT_INFINITE }, .t = { .repeats = REPEAT_INFINITE } });
         t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | T3D_FLAG_TEXTURED); quads_flush(q0); quads_done();
     }
-    for (int sheet = 0; sheet < 4; sheet++) {
+    for (int sheet = 0; sheet < 6; sheet++) {
     q0 = nquad;
     for (int k = 0; k < nholo; k++) {
         const holo_t *h = &holos[k]; float d2 = DIST2(h), u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1 & 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h), g = h->y ? h->y : city_height(h->x, h->z), tall = h->low ? .42f : 1;
         if (d2 > 260 * 260 || h->icon >> 2 != sheet) continue;
         if (h->kind == HOLO_TAG) { float w = .75f, y = g + 2.5f + .10f * sinf(time * 5); panel(h->x - crx * w, h->z - crz * w, h->x + crx * w, h->z + crz * w, y, y + 1.5f, u, u + 31, v, v + 31, COL(1), rgba(255, 255, 255, 1)); continue; }
+        if (h->kind == HOLO_CONE) {         /* always turned to the camera; h: how far it has tumbled. First the cone, then its white band */
+            const float si = sinf(h->h), co = cosf(h->h), y = g + .02f + .22f * fabsf(si), rise = .74f * co, lean = .74f * si, w = .27f;
+            for (int p = 0; p < 2 && nquad < MAX_QUADS; p++) {
+                T3DVertPacked *q = &quads[fb][nquad++ * 2]; const uint32_t c = p ? rgba(255, 250, 240, 1) : COL(1); const float o = p * .03f;
+                for (int e = 0; e < 2; e++) {
+                    const float my = y + (e ? rise : 0), ux = w * co, uy = -w * si;
+                    qv(q[e].posA, h->x + crx * ((e ? lean : 0) - ux) + crz * o, my - uy, h->z + crz * ((e ? lean : 0) - ux) - crx * o); qv(q[e].posB, h->x + crx * ((e ? lean : 0) + ux) + crz * o, my + uy, h->z + crz * ((e ? lean : 0) + ux) - crx * o);
+                    q[e].normA = q[e].normB = 0; q[e].rgbaA = q[e].rgbaB = c; const float s0 = (p ? 32 : 0) + .5f; q[e].stA[0] = s0 * 32; q[e].stB[0] = (s0 + 31) * 32; q[e].stA[1] = q[e].stB[1] = (e ? .5f : 31.5f) * 32;
+                }
+            }
+            continue;
+        }
         if (h->kind == HOLO_FIND) {
             float a = time * 2.6f + h->x + h->half * 9, w = 1.0f * (1 - .6f * h->half), y = g + 1.0f + .12f * sinf(time * 3 + h->z) + 4 * h->half, c = 1 - h->half;
             panel(h->x - sinf(a) * w, h->z - cosf(a) * w, h->x + sinf(a) * w, h->z + cosf(a) * w, y, y + w * 2, u, u + 31, v, v + 31, COL(c), rgba((h->r + 255) / 2, (h->g + 255) / 2, (h->b + 255) / 2, c)); continue;
@@ -503,9 +515,10 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         paint[k] = shown_paint(d->look, dx, dz, d->h);
         const ground_t *g = mirror ? &under[k] : NULL; frame_t b, q; frame(&b, d->h, d->tpitch, d->troll); frame(&q, d->h, d->pitch + d->tpitch, d->roll + d->troll);
         #define FLIP(px, py, pz) (g ? 2 * (g->y + g->gx * ((px) - d->x) + g->gz * ((pz) - d->z)) - (py) : (py))
-        body_mat[k] = car_matrix(d->x, FLIP(d->x, d->y + d->lift, d->z), d->z, &q, 1, 1, g);
         /* the axles, half the track, the wheel's size and whether there is only one behind come with the model */
-        const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; const look_t *l = d->look;
+        const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; float at0[3] = { d->x, d->y + d->lift, d->z };
+        if (d->crush_front + d->crush_rear > 0) { const float n = m->hi[2], t = -m->lo[2], shorter = 1 - (n * d->crush_front + t * d->crush_rear) / (n + t), go = n * (1 - d->crush_front - shorter); for (int i = 0; i < 3; i++) { at0[i] += q.f[i] * go; q.f[i] *= shorter; } }
+        body_mat[k] = car_matrix(at0[0], FLIP(at0[0], at0[1], at0[2]), at0[2], &q, 1, 1, g); const look_t *l = d->look;
         float rad = m->glow * .001f, wide = 1 + .28f * l->wide + (rad > .37f ? .25f : 0), track = m->org[2] + (l->kit == 2 ? .075f : 0);
         nwheel[k] = m->nglow ? 3 : 4;
         for (int w = 0; w < 4; w++) {

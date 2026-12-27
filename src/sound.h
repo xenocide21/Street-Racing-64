@@ -13,6 +13,7 @@ float sound_film_time(void);           /* seconds into the film's music, as hear
 void sound_hush(void);                   /* every engine and effect stops */
 void sound_away(float volume, float pitch);      /* how sound_car comes across: 1, 1 at the wheel */
 void sound_levels(float music, float effects);      /* the player's settings, 0 to 1 */
+void sound_crash(float v, float far);    /* two others meet at v m/s, so far away */
 void sound_land(float v);                /* coming down after a leap, at v m/s */
 void sound_turbo(float boost, float psi, float flow);    /* boost 0..1 of psi; flow 0: the throttle is shut and it blows off */
 void sound_radio(float volume);         /* the car stereo; 0 is off */

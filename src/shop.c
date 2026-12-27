@@ -202,9 +202,9 @@ void shop_draw(void)
         }
         line = PARTS[row].line; stats(162, &now, &next);
         /* a part can carry the vehicle into the next tier, and there is no way back */
-        int v; ride_t r; shop_preview(&v, &r); bool moves = ride_tier(v, &r) != ride_tier(me.cur, mine());
-        sprintf(b, "TIER %s", ride_tier_name(me.cur, mine())); if (moves) { strcat(b, " > "); strcat(b, ride_tier_name(v, &r)); }
-        hud_text(F_SMALL, moves ? S_RED : S_WHITE, ALIGN_RIGHT, 161, 28, b);
+        int v; ride_t r; shop_preview(&v, &r); bool moves = ride_tier(v, &r) != ride_tier(me.cur, mine()), steps = ride_grade(v, &r) != ride_grade(me.cur, mine());
+        sprintf(b, "TIER %s", ride_tier_name(me.cur, mine())); if (steps) { strcat(b, " > "); strcat(b, ride_tier_name(v, &r)); }
+        hud_text(F_SMALL, moves ? S_RED : steps ? S_GREEN : S_WHITE, ALIGN_RIGHT, 161, 28, b);
     } else if (shop == SHOP_DEALER) {
         static const uint8_t TINT_[] = { S_WHITE, S_WHITE, S_GREEN, S_BLUE, S_GOLD };
         const vehicle_t *v = &VEHICLES[row]; int list[NUM_VEHICLES], at, n = lot(v->kind, list, &at), top = CLAMP(at - 3, 0, n > 7 ? n - 7 : 0);
@@ -217,7 +217,7 @@ void shop_draw(void)
             hud_text(F_SMALL, me.ride[k].own ? S_BLUE : me.rep >= w->rep && me.cash >= w->price ? S_GREEN : S_RED, ALIGN_RIGHT, 161, y + 8, b);
         }
         ui_badge(v->make, 20, 128); hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 58, 139, MAKE_NAME[v->make]); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 58, 149, v->body);
-        bool heavy = vehicle_class(row) == CLASS_HEAVY; hud_text(F_SMALL, heavy ? S_RED : S_BLUE, ALIGN_LEFT, 58, 158, heavy ? "HEAVY CLASS" : "STREET CLASS"); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 161, 158, VOICE_NAME[VOICE[row]]);
+        bool heavy = vehicle_class(row) == CLASS_HEAVY; hud_text(F_SMALL, heavy ? S_RED : S_BLUE, ALIGN_LEFT, 58, 158, heavy ? "HEAVY" : "STREET"); hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 96, 158, drive_name(vehicle_drive(row))); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 161, 158, VOICE_NAME[VOICE[row]]);
         hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 302, 51, pads_text("HOLD R: HEAR IT", false));
         stats(168, &next, &next); if (me.ride[row].own) act = row == me.cur ? "B: LEAVE" : "A: DRIVE IT    B: LEAVE"; else act = "A: BUY  < >: CLASS  B: LEAVE";
     } else {

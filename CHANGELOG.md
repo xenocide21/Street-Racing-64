@@ -3,6 +3,79 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.24.0 (2026-12-26, bf3212d): special events, pink slips, a demolition derby and smarter rivals
+
+- **Special events.** Every few minutes something is going on somewhere: a marker, an icon on the map, and a few minutes to get there. The first comes
+  after about a minute of driving. Fourteen kinds:
+  - **Midnight Highway Showdown**: four rear-wheel drive cars of B+ or better on the SR64 Express Way in heavy traffic, for pink slips. Win and one
+    of the other three cars is yours, at random; now and then one of them is from tier S. Anything but first and your car is gone, and you go
+    home in your first car, which can't enter. The game warns you twice before it starts, and this one is rare
+  - **Street Cup**: three races against the same three rivals, 10, 6, 3 and 1 points, some for one kind of drivetrain only
+  - **Drift or Die**: down the hillside for drift points, with rails that don't hold. Hit one hard where the ground falls away and you go over the
+    edge: last place at once, and back to the top
+  - **Quarter Mile Test**: reaction, 0-60, 0-100, eighth and quarter mile, with a light to wait for. Your records are kept
+  - **Autocross**: cones through the parking garage, the container yard and other tight places. A cone costs a second, a missed gate two
+  - **Outrun**: no route and no finish. Get in front and then far enough away; how far depends on the area
+  - **Highway Speed Run**, **Dirt Rally** (all-wheel drive and heavy vehicles) and the **Demolition Derby** below
+  - **Car Show** (three judges, a theme each night), **Dyno Contest**, **Courier Run**, **Near Miss Hunt**, and the **Barn Find**: a forgotten car
+    somewhere near, and only "warmer" and "colder" to go by. Find it and it is yours
+- **RIVAL PINK SLIPS in the options**, off by default: rivals in the traffic then race you for your car instead of money. Never in your first car.
+  A card shows what is at stake before the race, and leaving the race is losing it
+- **FWD, RWD and AWD.** Every vehicle has its drivetrain and drives like it; MOTOR ROW shows which
+- **New steps for upgrades.** Your first car goes from C to C+, B and B+, the other Cs stop at B; a B goes to B+, A and A+, an A to A+, and an S to S+, where parts help
+  less and less. An A at A+ still beats a B that got there, and the top exotic fully tuned stays the fastest of all
+- 20 new achievements for the events, 67 in all, and one more goal in every chapter
+- **A clear view over the car.** Tips, prompts and messages stand small in the top left corner, drift scores at the right, and the arrow is
+  smaller and higher. In a race the countdown and calls moved up
+- Traffic further off thins out a little sooner where there is a lot of it
+- Saves carry over. A vehicle's tier can change with the new steps
+
+### Rivals and difficulty
+
+- **Rivals plan ahead.** Ten times a second each one weighs up eleven ways past everything on the road: the other racers, you, the traffic
+  and the walls, by where all that will be when it gets there. If nothing is free it slows down behind the car instead of running into
+  it. Knocked off the road it looks for a way round what stands between
+- **DIFFICULTY in the options**, on the title screen and in the pause menu: EASY, NORMAL, HARD and EXTREME. It is about how rivals drive:
+  how close they pass, how much room they leave you, whether they move over to keep you behind them, when they use nitrous, how good
+  their start is in a drag race, how long they wait for you and how hard they come back. On EXTREME they lean on you
+  - What they drive, the prizes and the rep are the same on every level. The scores to beat in drift and speed trap events do change
+  - It counts from the next race. In a race over NetCart the console that leads the race decides, in a lobby the host
+- Measured in thousands of races on a PC, NORMAL against 0.23.2: about half as many knocks between racers in the city, a third fewer at the
+  raceway, half as many knocks into other cars on a full highway and fewer walls. NORMAL is about as hard to beat as before
+- New traffic no longer appears right in front of a rival who is out of your sight
+- Saves carry over and start on NORMAL. NetCart: this version does not meet earlier ones, as the rivals drive differently
+- As fast as 0.23.2: 30 pictures a second in the benchmark, 29.7 in the hairpins
+
+### Demolition derby
+
+- **The Rust Bowl**, a dirt arena with stands, floodlights and a scrapyard. Eight vehicles of one class and tier in a ring of concrete
+  barriers, until only one still runs
+- Every vehicle has health and armor. Health comes from its weight and tier; armor from what kind of vehicle it is, body kits, wide wheels
+  and suspension parts. Weight reduction makes a vehicle easier to break
+- What a hit costs depends on how fast the two meet, how heavy the other one is, and where it lands: doors are weak, the tail takes the
+  most, and whoever does the ramming loses less than whoever is rammed
+- Damage shows and counts: ends are crushed, paint is scorched, at half health the engine smokes and loses power, near the end it burns
+- Hiding does not work: 20 seconds without a hit bring a warning, 30 put you out
+- The other seven pick targets, cut off their way, ram in reverse and back out for another run. How many go for you at once depends on the difficulty
+- **The Rust Bowl has its own gate in the city**, in the block between REDLINE and YOUR GARAGE, with an icon on the map. It is always open:
+  drive up and pick a derby, as at the raceway. There are four for every class and tier, each harder than the one before, 32 in all: OPENING NIGHT,
+  SCRAPYARD SHUFFLE, METAL MAYHEM and KING OF THE BOWL. Finish in the top three to open the next. The first win of each pays a bonus, and
+  the crowd pays for every car you wreck
+- It still turns up as a special event now and then, and a win at the Rust Bowl counts where a chapter or an achievement asks for a derby
+- In Quickplay it is the last entry under RACE, for one player
+- Tyres hold less well on dirt, and throw up dust
+
+### Controllers
+
+- With an OPX (protocol 0.2, NetCart Desktop 0.5.0), the game knows which controller is in use and names its buttons as they are printed
+  on it, in every hint and on the CONTROLS page: CROSS, R2 and OPTIONS on a PlayStation 5 controller, ZR and PLUS on a Switch one, WHITE and
+  BLACK on an original Xbox one, MENU on an Xbox One. Controllers that OPX does not know are named like an Xbox 360's, as before
+- On Nintendo's controllers A chooses and B goes back in menus, where those letters are on them
+- The CONTROLS page no longer says "by pressure" for triggers that are only on or off
+- Without an OPX the hints are as they were
+- NetCart: a Quickplay sprint, a drift race and a race in a shared city, each with two linked consoles in the emulator, ended with the same
+  places and times on both
+
 ## 0.23.2 (2026-12-26, 13c8fdb): analog pedals and rumble through an OPX
 
 - With an Orion Peripheral Expansion (OPX, github.com/xenocide21/Orion-Peripheral-Expansion) in the EXT port, the game changes to a

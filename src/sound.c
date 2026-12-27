@@ -127,6 +127,8 @@ void sound_car(const car_t *c, int vehicle, float throttle, bool paused)
 
 void sound_land(float v) { v = fminf(.5f, v * .06f); wav64_play(wav[CH_HIT], CH_HIT); mixer_ch_set_freq(CH_HIT, 13000); vol(CH_HIT, v, v); }
 
+void sound_crash(float v, float far) { v = fminf(.55f, v * .05f) / (1 + far * .08f); if (v < .05f || mixer_ch_playing(CH_HIT)) return; wav64_play(wav[CH_HIT], CH_HIT); mixer_ch_set_freq(CH_HIT, 19000 + (int)(v * 9000)); vol(CH_HIT, v, v); }
+
 void sound_play(int which) { wav64_play(ui[which], CH_UI); vol(CH_UI, .36f, .36f); }
 
 void sound_rival(const car_t *r, int vehicle, float dist, float side)
