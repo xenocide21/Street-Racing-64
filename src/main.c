@@ -48,6 +48,9 @@ static void start(void)
     game_go(WORLD_HILLS);
 #endif
     place_car(&car, 3.2f, 196, 3.14159f);
+#ifdef START_ARENA      /* the dirt arena without a race; 2: with the ring and the scrap of the derby. Give it a SPOT, too */
+    render_world(WORLD_DERBY); ring_use(START_ARENA == 2);
+#endif
 #ifdef SPOT
     { static const float at[4] = { SPOT }; place_car_at(&car, at[0], at[3] ? at[3] : ON_GROUND, at[1], at[2]); }
 #ifdef SPEED             /* and at so many m/s */
@@ -315,7 +318,7 @@ int main(void)
                 }
                 if (!grid) for (acc += dt; acc >= STEP; acc -= STEP) {
                     ground_t g = city_surface(car.x, car.y, car.z);
-                    car_step(&car, spec, &in, g.kind == 2 ? .74f : 1, &g, solid_collide, STEP);
+                    car_step(&car, spec, &in, ground_grip(g.kind), &g, solid_collide, STEP);
                     in.up = false;
                 }
             }

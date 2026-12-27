@@ -19,10 +19,11 @@ typedef struct {
     bool highway;                                       /* its bridges come from highway_deck.h */
     bool airport;
     bool floors;                                        /* the drift grounds: a garage with storeys, see drift_deck.h */
+    bool dirt;                                          /* the arena: ground of kind 3, and the ring of the derby, see derby_ring.h */
     int ww, wh; int8_t *wall;                           /* the track has this: metres to the wall, every 4 m, in 1/4 m */
 } streets_t;
 extern streets_t streets;
-#define MAP_M (streets.highway || streets.airport ? 6 : 3)        /* metres to a pixel of the world's map */
+#define MAP_M (streets.highway || streets.airport ? 6 : streets.dirt ? 2 : 3)        /* metres to a pixel of the world's map */
 #define STREETS_FINE(head) ((head)[18] * 3 > (head)[14] ? 0.25f : 0.125f)      /* from a world file: the height grid's width beside that of the ground */
 
 #define CITY_R 62.0f            /* ring road corner radius */
@@ -30,10 +31,12 @@ extern streets_t streets;
 /* roads can lie above each other: y is how high whoever asks is, or ON_GROUND */
 #define ON_GROUND (-99.0f)
 bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth);
-int  city_ground(float x, float z);                 /* 0 road, 1 pavement, 2 grass */
+int  city_ground(float x, float z);                 /* 0 road, 1 pavement, 2 grass, 3 dirt */
+float ground_grip(int kind);                        /* how well tyres hold on it */
 bool solid_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth);         /* the same, and the barriers of a course; for cars. A camera looks over them */
 void course_use(int k);                             /* sets the stadium's barriers up for its race k, or puts them away: -1 */
-bool course_away(int chunk);                        /* this piece of the drift grounds is of another course */
+void ring_use(bool on);                             /* the same for the ring of the derby and the scrap round it */
+bool course_away(int chunk);                        /* this piece of the drift grounds is of another course, or of the derby */
 float city_ceiling(float x, float y, float z);      /* how high one can be there: under the next floor of the garage, or anywhere */
 float city_floor(float y);                          /* the storey of the garage that is under something at this height */
 ground_t drift_surface(float x, float y, float z);  /* city_surface() of the drift grounds; needs no world in memory */

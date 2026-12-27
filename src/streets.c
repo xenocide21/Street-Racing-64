@@ -5,6 +5,7 @@
 #include "highway_deck.h"
 #include "drift_deck.h"
 #include "drift_course.h"
+#include "derby_ring.h"
 
 streets_t streets;
 
@@ -12,8 +13,10 @@ float city_half_x(int i) { return i == 0 || i == streets.nx - 1 || i == 3 ? 11.0
 float city_half_z(int j) { return j == 0 || j == streets.nz - 1 || j == 3 ? 11.0f : 7.5f; }
 bool city_corner(int i, int j) { return (i == 0 || i == streets.nx - 1) && (j == 0 || j == streets.nz - 1); }
 
+float ground_grip(int kind) { return kind == 2 ? .74f : kind == 3 ? .80f : 1; }
 int city_ground(float x, float z)
 {
+    if (streets.dirt) return 3;
     int a = (int)((x - streets.x0) * 0.5f), b = (int)((z - streets.z0) * 0.5f);
     if (a < 0 || b < 0 || a >= streets.gw || b >= streets.gh) return 0;
     const int k = b * streets.gw + a; if (streets.wall) return streets.raised[k >> 3] >> (7 - (k & 7)) & 1 ? 2 : 0;
@@ -167,10 +170,19 @@ void course_use(int k)
         for (int b = fmaxf(0, z0) / 16; b <= z1 / 16 && b < COURSE_H; b++) for (int a = fmaxf(0, x0) / 16; a <= x1 / 16 && a < COURSE_W; a++) if (course_n[b][a] < COURSE_MOST) course_list[b][a][course_n[b][a]++] = p;
     }
 }
-bool course_away(int chunk) { return streets.floors && chunk >= COURSE_CHUNK[0] && (course_now < 0 || chunk < COURSE_CHUNK[course_now] || chunk >= COURSE_CHUNK[course_now + 1]); }
+static bool ring_on; void ring_use(bool on) { ring_on = on; }
+/* how far a point inside the ring is from its barriers, and the way back in */
+static float ring_room(float x, float z, float *nx, float *nz)
+{
+    const float a = fabsf(x) - (RING_HALF_X - RING_ROUND), b = fabsf(z - RING_Z) - (RING_HALF_Z - RING_ROUND), sx = x > 0 ? -1 : 1, sz = z > RING_Z ? -1 : 1;
+    if (a > 0 && b > 0) { const float r = sqrtf(a * a + b * b) + 1e-5f; *nx = sx * a / r; *nz = sz * b / r; return RING_ROUND - r; }
+    *nx = a > b ? sx : 0; *nz = a > b ? 0 : sz; return RING_ROUND - (a > b ? a : b);
+}
+bool course_away(int chunk) { if (streets.dirt) return chunk >= DERBY_CHUNK && !ring_on; return streets.floors && chunk >= COURSE_CHUNK[0] && (course_now < 0 || chunk < COURSE_CHUNK[course_now] || chunk >= COURSE_CHUNK[course_now + 1]); }
 
 bool solid_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth)
 {
+    if (streets.dirt && ring_on) { const float in = ring_room(x, z, nx, nz); *depth = rad > in ? rad - in : 0; return rad > in; }
     bool hit = city_collide(x, y, z, rad, nx, nz, depth); if (!streets.floors || course_now < 0) return hit;
     const int a = floorf((x - COURSE_X0) / 16), b = floorf((z - COURSE_Z0) / 16); if (a < 0 || b < 0 || a >= COURSE_W || b >= COURSE_H || y > 1) return hit;
     float best = hit ? *depth : 0;
