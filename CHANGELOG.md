@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.23.2 (2026-12-26): analog pedals and rumble through an OPX
+## 0.23.2 (2026-12-26, 13c8fdb): analog pedals and rumble through an OPX
 
 - With an Orion Peripheral Expansion (OPX, github.com/xenocide21/Orion-Peripheral-Expansion) in the EXT port, the game changes to a
   layout of its own for the first controller on it: gas on the right trigger, brake on the left one, as far as they are pulled. LB is the
