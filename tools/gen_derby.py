@@ -100,6 +100,7 @@ def stands():
             sheet("flat", i, j, (8, 19.2), (21, 20.2), 0, (0, 0), (62, 54, 60), .35); sheet("flat", i, j, (8, 18.8), (8, 19.5), 0, (0, 0), (255, 226, 150))
             p = D((i + j) // 2, 8); glow(p[0], 18.9, p[1], WHITE, 2.2)
         else: wall("conc", D(j, 10.6), D(i, 10.6), 0, 8.2, (0, 96, 0, 34), (190, 184, 194), .3)
+        if not tall: wall("conc", D(i, 10.5), D(j, 10.5), 5, 8.2, (0, 96, 0, 13), (120, 114, 124), .3)          # and from inside, over the last row
     for s in (1, -1):                                        # the signs over the ways in
         x = s * (AX + 6); l, r = ((x, -13), (x, 13)) if s > 0 else ((x, 13), (x, -13)); wall("banner" if s > 0 else "boardb", l, r, 6.5, 17.5, (.5, 63.5, .5, 31.5)); wall("flat", (x + s * .9, r[1] * 1.05), (x + s * .9, l[1] * 1.05), 6.0, 18, (0, 0, 0, 0), (36, 34, 44), .3)
         for z in (-13.4, 13.4): post(x + s * .4, z, 18, w=.5, detail=ALWAYS)
