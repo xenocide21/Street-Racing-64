@@ -16,7 +16,7 @@
 - A clear view over the car: tips, scores and the arrow are smaller and out of the way
 - With OPX switched on in NetCart Desktop, hints name the buttons printed on your controller, whether it says CROSS, ZR or MENU
 
-**New in NetCart Desktop 0.5.1,** which comes with the Windows and Linux downloads: it recognizes your controller by its model, and PCs where the fast core cannot run get about 18% faster drawing in our test. There is a first version for Intel Macs, too: get it from [its releases page](https://github.com/xenocide21/N64-NetCart/releases) and open the N64 ROM with it. We have not tried its fast core on a real Mac yet, so tell us how it runs.
+**New in NetCart Desktop 0.5.1,** which comes with the Windows and Linux downloads: it recognizes your controller by its model, and PCs where the fast core cannot run need about 18% less time per frame in our test. There is a first version for Intel Macs, too: get it from [its releases page](https://github.com/xenocide21/N64-NetCart/releases) and open the N64 ROM with it. macOS blocks the first start until you allow the app; the game's page says how. We have not tried its fast core on a real Mac yet, so tell us how it runs.
 
 **Your save carries on.** A vehicle's tier can change with the new upgrade steps. Online, everybody needs 0.24.0: it does not meet earlier versions. Special events and derbies are for one player.
 
