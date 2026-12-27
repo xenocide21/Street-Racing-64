@@ -9,7 +9,7 @@ Everything for the game's itch.io page. The description is an HTML block: open t
 | --- | --- |
 | Title | Street Racer 64 |
 | Project URL | street-racer-64 |
-| Short description | An open-world street racer for the Nintendo 64, with 30 vehicles, 296 races and online play |
+| Short description | An open-world street racer for the Nintendo 64, with 30 vehicles, special events, demolition derbies and online play |
 | Classification | Games |
 | Kind of project | Downloadable |
 | Release status | In development |
@@ -24,12 +24,12 @@ Everything for the game's itch.io page. The description is an HTML block: open t
 
 ## Uploads
 
-Made by `package.sh` (its first lines say how). Version 0.23.2 has NetCart Desktop 0.4.0 for both.
+Made by `package.sh` (its first lines say how). Version 0.24.0 has NetCart Desktop 0.5.1 for both.
 
 | File | Tick | Display name |
 | --- | --- | --- |
-| `StreetRacer64-0.23.2-windows.zip` | Windows | Street Racer 64 for Windows (with NetCart Desktop) |
-| `StreetRacer64-0.23.2-linux.tar.gz` | Linux | Street Racer 64 for Linux (with NetCart Desktop) |
+| `StreetRacer64-0.24.0-windows.zip` | Windows | Street Racer 64 for Windows (with NetCart Desktop) |
+| `StreetRacer64-0.24.0-linux.tar.gz` | Linux | Street Racer 64 for Linux (with NetCart Desktop) |
 | `street_racing_64.z64` | nothing | N64 ROM only |
 | `StreetRacer64-Manual.pdf` | nothing; type: book or document | Manual |
 
@@ -38,8 +38,9 @@ Keep the ROM's name in every version: NetCart Desktop names the save after it. I
 ## Pictures
 
 - **Cover:** `images/cover-630x500.png`, or `cover.png` (1260x1000) for sharp screens. Made by `cover.py`.
-- **Screenshots:** `images/01-…` to `18-…` (1280x960), in that order. All are pictures the game drew at the N64's resolution, 640x240,
-  scaled up to 4:3. The menus and maps come from the game played with `tools/snap.js`; the races from the trailer's takes
+- **Screenshots:** `images/01-…` to `22-…` (1280x960). New for 0.24.0: 19 (the Rust Bowl), 20 (derby), 21 (Midnight Highway Showdown) and 22 (autocross); put
+  these right after 01. 01 to 03, 11 and 15 to 18 were taken again, as the race screen has changed. All are pictures the game drew at the N64's resolution, 640x240,
+  scaled up to 4:3. The menus and maps come from the game played with `tools/snap.js`; most of the races from the trailer's takes
   (`tools/trailer`), some with its camera; number 5 is four consoles over NetCart, side by side.
 
 ## For the next version

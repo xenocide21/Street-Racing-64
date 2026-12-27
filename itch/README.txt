@@ -9,6 +9,8 @@ with NetCart online play, set up to start the game.
 
   Windows:  double-click "Play Street Racer 64.bat"
   Linux:    run ./play.sh   (x86-64)
+  Mac:      NetCart Desktop for Intel Macs is on its releases page (see
+            LINKS); open street_racing_64.z64 with it
 
 Manual.pdf explains everything: races, shops, tuning, the campaign.
 
@@ -36,12 +38,13 @@ The ROM (street_racing_64.z64) also runs in the ares emulator. It needs the
 Expansion Pak (8 MB) and saves to SRAM, 256 kbit. Online play needs
 NetCart Desktop (or a NetCart adapter, once the hardware exists).
 
-Updating? Your save carries on, as long as the ROM keeps its name.
+Updating? Your save carries on, as long as the ROM keeps its name. For online
+play everyone needs the same version.
 
 ------------------------------------------------------------------------
 ON A REAL N64
 ------------------------------------------------------------------------
-It runs on a real Nintendo 64. A player confirmed it on a European (PAL)
+It runs on a real Nintendo 64. A player confirmed version 0.23.1 on a European (PAL)
 console with a SummerCart64. You need:
   - a flash cart, with the save type set to SRAM 256 kbit
   - the Expansion Pak
@@ -73,7 +76,8 @@ Start / pause                 Enter         Start
 
 ANALOG PEDALS AND RUMBLE, with a gamepad: in NetCart Desktop, before you
 press Start, set "OPX in the expansion port" to "With your gamepads". The
-game then changes to a layout of its own (names as on an Xbox gamepad):
+game then changes to a layout of its own, and names the buttons as they are
+printed on your controller. On an Xbox gamepad:
   Right / left trigger   Gas / brake, by how far you pull it
   Left stick             Steer
   LB                     Handbrake; in drag races: shift up

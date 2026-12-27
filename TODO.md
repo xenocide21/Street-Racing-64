@@ -36,7 +36,7 @@ Done things move to `CHANGELOG.md`.
 
 ## Release
 
-- [ ] The manual and the itch.io page for 0.24.0: special events, pink slips, difficulty, the derby
+- [x] The manual and the itch.io page for 0.24.0: special events, pink slips, difficulty, the derby
 - [ ] Bug reports from the itch.io page
 - [x] Controller layouts: steer with the D-pad, L as a second Z (0.23.0)
 - [x] The itch.io downloads with the newest NetCart Desktop, also for Windows (0.20.0 with NetCart Desktop 0.3.1)

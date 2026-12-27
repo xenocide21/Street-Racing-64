@@ -1,15 +1,23 @@
-# 0.23.2: real triggers, rumble, and it runs on a real N64
+# 0.24.0: pink slips, demolition derbies, and rivals that think
 
-**Your triggers are pedals now.** With a modern gamepad and NetCart Desktop 0.4.0, the right trigger is gas and the left one is brake, by how far you pull them. Feather the gas out of a corner, or brush the brakes. The pad rumbles in crashes, landings, slides and nitrous.
+**Something is going on out there.** Special events now turn up around the world while you drive, each with its own marker and a clock. Fourteen kinds: a cup over three races, autocross between cones, a dirt rally, quarter mile tests, speed runs through highway traffic, outrun duels with no route at all, a downhill drift where the rails don't hold, car shows, dyno contests, courier runs, and now and then a car forgotten in a barn.
 
-- **To switch it on:** in NetCart Desktop, set *OPX in the expansion port* to *With your gamepads*, then press Start. The game changes to a layout made for the pad, and its hints name your buttons. The pause menu's CONTROLS page shows all of it.
-- **What OPX is:** the Orion Peripheral Expansion, an open design for an adapter in the port under the N64, for modern controllers. For now it is a virtual one in NetCart Desktop; there is no hardware yet.
-- **Without it** nothing changes: the normal N64 controls, the same driving.
+**The Midnight Highway Showdown is for pinks.** Four rear-wheel drive cars, heavy traffic, everybody's keys on the line. Win and you take one of the other three cars, sometimes a tier S. Lose and yours is gone. The game warns you twice, and your first car is never at stake. If you want more of that, turn on RIVAL PINK SLIPS in the options. It is off until you do.
 
-**Street Racer 64 runs on a real Nintendo 64.** A player confirmed it with version 0.23.1, on a European (PAL) N64 with a SummerCart64: the opening film that used to freeze plays to its end. With sound playing, the console's graphics chip could be handed the next picture before it had quite finished the last one. No emulator we tried ever showed it.
+**The Rust Bowl is open.** Demolition derbies behind their own gate in the city, between REDLINE and your garage. Eight vehicles go in, one keeps rolling. Health comes from weight and tier, armor from the vehicle and its parts. Four derbies for every class and tier, 32 in all, and there is one in Quickplay too.
 
-**Thank you.** You reported the freeze, you found out that START gets past it, and one of you ran three test ROMs on their own console so we could find it. If you play on an NTSC console (America, Japan) or another flash cart, tell us how it goes: we have no reports from those yet.
+**Rivals plan ahead.** They look for a way around traffic, walls, each other and you, instead of driving into it. The new DIFFICULTY option goes from EASY to EXTREME. It changes how they drive, not what they drive or what you win.
 
-**New in NetCart Desktop 0.4.0, too:** a Controls menu where you press the button you want, and a page that tests your controller.
+**Also new:**
 
-**Your save carries on.** Online, 0.23.2 plays with 0.22.1 to 0.23.1.
+- Every vehicle has front, rear or all-wheel drive, and some events ask for one of them
+- Longer upgrade paths: C to C+ and B, B to B+, A and A+, A to A+, S to S+. The Tenshi still makes it to B+
+- 20 more achievements, 67 in all, and one more goal in every campaign chapter
+- A clear view over the car: tips, scores and the arrow are smaller and out of the way
+- With OPX switched on in NetCart Desktop, hints name the buttons printed on your controller, whether it says CROSS, ZR or MENU
+
+**New in NetCart Desktop 0.5.1,** which comes with the Windows and Linux downloads: it recognizes your controller by its model, and PCs where the fast core cannot run get about 18% faster drawing in our test. There is a first version for Intel Macs, too: get it from [its releases page](https://github.com/xenocide21/N64-NetCart/releases) and open the N64 ROM with it. We have not tried its fast core on a real Mac yet, so tell us how it runs.
+
+**Your save carries on.** A vehicle's tier can change with the new upgrade steps. Online, everybody needs 0.24.0: it does not meet earlier versions. Special events and derbies are for one player.
+
+**On a real N64:** 0.23.1 was confirmed on a console by a player. This version has only run in emulators so far, so if you try it on yours, tell us how it goes.
