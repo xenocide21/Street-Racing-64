@@ -5,12 +5,12 @@
 #include "race.h"
 
 #define CHAPTERS 8
-#define GOALS    5
+#define GOALS    6
 
-typedef enum { GOAL_NONE, GOAL_WIN, GOAL_DUEL, GOAL_DEAL, GOAL_LEVELS, GOAL_ALL, GOAL_LOOKS, GOAL_PERF, GOAL_RANK, GOAL_STEREO, GOAL_OWN_HEAVY, GOAL_PLUS } goal_kind_t;
+typedef enum { GOAL_NONE, GOAL_WIN, GOAL_DUEL, GOAL_DEAL, GOAL_LEVELS, GOAL_ALL, GOAL_LOOKS, GOAL_PERF, GOAL_RANK, GOAL_STEREO, GOAL_OWN_HEAVY, GOAL_PLUS, GOAL_SPECIAL } goal_kind_t;
 #define OF(type) (1 << (type))
 #define OF_ANY   (OF(RT_SPRINT) | OF(RT_CIRCUIT) | OF(RT_DRAG) | OF(RT_DRIFT))
-typedef struct { goal_kind_t kind; short n; const char *text; uint8_t types, cls, tier; } goal_t;     /* a win counts once for each race, of these types, this class (0: any) and at least this tier */
+typedef struct { goal_kind_t kind; short n; const char *text; uint8_t types, cls, tier; } goal_t;     /* a win counts once for each race, of these types, this class (0: any) and at least this tier. GOAL_SPECIAL: types is the kind of special event and one more, 0 for any */
 
 typedef struct {
     const char *title, *crew, *boss, *mate[2];      /* the mates turn up in the traffic */

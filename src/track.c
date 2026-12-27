@@ -72,6 +72,9 @@ layout_t LAYOUTS[NUM_LAYOUTS] = {
     [LAYOUT_LOOSE_LOAD] = { "LOOSE LOAD", "WIDE RINGS UNDER THE CRANES", { D(LOOSE_LOAD) }, .drift = true, .open = true, .line = 28 },
     [LAYOUT_FORKLIFT] = { "FORKLIFT", "ROUND THE MAST AND ALONG THE QUAY", { D(FORKLIFT) }, .drift = true, .open = true, .line = 28 },
     [LAYOUT_BALLET] = { "BALLET", "EVERY CORNER OF THE YARD", { D(BALLET) }, .drift = true, .open = true, .line = 28 },
+    [LAYOUT_BOWL] = { "DUST BOWL", "WIDE AND FAST, ONE KINK", { 1 }, .dirt = true },
+    [LAYOUT_SWITCHES] = { "SWITCHBACK DIRT", "HAIRPINS, THERE AND BACK", { 2 }, .dirt = true },
+    [LAYOUT_BADLANDS] = { "BADLANDS", "SHARP CORNERS ROUND THE MIDDLE", { 3 }, .dirt = true },
 };
 
 /* where a road goes at one of its ends, going away from there */
@@ -102,10 +105,23 @@ bool track_uses(int l, int s) { for (int k = 0; k < 14; k++) { int p = LAYOUTS[l
 int  layout_net(int l) { return LAYOUTS[l].hills ? NET_HILLS : LAYOUTS[l].highway ? NET_HIGHWAY : LAYOUTS[l].airport ? NET_AIRPORT : LAYOUTS[l].drift ? NET_DRIFT : -1; }
 int  layout_course(int l) { const int s = LAYOUTS[l].drift ? LAYOUTS[l].part[0] - 1 : -1; return s >= DL_CENTRE_RING && s <= DL_EARTHQUAKE ? s - DL_CENTRE_RING : -1; }
 const char *drift_place(int l) { const int s = LAYOUTS[l].part[0] - 1; return s <= DL_NIGHT_SHIFT ? "PARK 64" : s <= DL_EARTHQUAKE ? "SIDEWAYS DOME" : "PIER 9"; }
+/* The rally courses on the arena's dirt: loops through these points, which are given in metres; the first is the start line. */
+#define DIRT_COURSES 3
+#define DIRT_POINTS 96
+static const signed char DIRT[DIRT_COURSES][20][2] = {
+    { { -10, -47 }, { 30, -47 }, { 58, -42 }, { 76, -20 }, { 76, 16 }, { 56, 40 }, { 30, 40 }, { 10, 20 }, { -10, 20 }, { -30, 40 }, { -56, 40 }, { -76, 16 }, { -76, -20 }, { -58, -42 } },
+    { { -10, -48 }, { 30, -48 }, { 62, -45 }, { 76, -31 }, { 62, -17 }, { 25, -16 }, { 9, 0 }, { 25, 16 }, { 60, 17 }, { 75, 31 }, { 60, 45 }, { 0, 48 }, { -58, 44 }, { -76, 22 }, { -58, 6 }, { -40, -8 }, { -56, -20 }, { -72, -32 }, { -50, -47 } },
+    { { -20, -48 }, { 15, -48 }, { 50, -44 }, { 74, -22 }, { 60, 0 }, { 30, -6 }, { 12, 12 }, { 34, 28 }, { 30, 46 }, { 0, 48 }, { -40, 46 }, { -74, 24 }, { -58, 2 }, { -26, 4 }, { -14, -12 }, { -34, -22 }, { -70, -22 }, { -64, -40 } } };
+static void dirt_point(int s, int k, float *x, float *z)
+{
+    int n = 0; while (n < 20 && (DIRT[s][n][0] || DIRT[s][n][1])) n++;
+    const float at = (float)(k % DIRT_POINTS) * n / DIRT_POINTS; const int i = at; const float t = at - i, t2 = t * t, t3 = t2 * t, w[4] = { -.5f * t3 + t2 - .5f * t, 1.5f * t3 - 2.5f * t2 + 1, -1.5f * t3 + 2 * t2 + .5f * t, .5f * t3 - .5f * t2 };
+    *x = *z = 0; for (int q = 0; q < 4; q++) { const signed char *p = DIRT[s][(i + q + n - 1) % n]; *x += w[q] * p[0]; *z += w[q] * p[1]; }
+}
 /* a layout can be asked about from any area */
 #define THERE(l, road, track) do { const int net = layout_net(l); if (net < 0) { track; } else { const int was = road_net(net); road; road_net(was); } } while (0)
 float layout_begins(int l) { float y; THERE(l, y = road_begins(LAYOUTS[l].part[0] - 1), y = 0); return y; }
-int  layout_points(int l, int s) { int n; THERE(l, n = road_points(s), n = track_points(s)); return n; }
-void layout_point(int l, int s, int k, float *x, float *z) { THERE(l, road_point(s, k, x, z), track_point(s, k, x, z)); }
-float layout_half(int l, int s) { float h; THERE(l, h = road_half(s), h = 7); return h; }
-int  layout_sections(int l) { int n; THERE(l, n = road_count(), n = track_sections()); return n; }
+int  layout_points(int l, int s) { int n; if (LAYOUTS[l].dirt) return DIRT_POINTS + 1; THERE(l, n = road_points(s), n = track_points(s)); return n; }
+void layout_point(int l, int s, int k, float *x, float *z) { if (LAYOUTS[l].dirt) { dirt_point(s, k, x, z); return; } THERE(l, road_point(s, k, x, z), track_point(s, k, x, z)); }
+float layout_half(int l, int s) { float h; if (LAYOUTS[l].dirt) return 6.5f; THERE(l, h = road_half(s), h = 7); return h; }
+int  layout_sections(int l) { int n; if (LAYOUTS[l].dirt) return DIRT_COURSES; THERE(l, n = road_count(), n = track_sections()); return n; }

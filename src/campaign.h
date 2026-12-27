@@ -28,6 +28,7 @@ int  campaign_deal_won(int event);          /* a race was won: what the deal pay
 int  campaign_beaten(void);                 /* the boss was: hands out the rewards, starts the next chapter, returns the vehicle won or -1 */
 void campaign_draw(int page);               /* PAGE_GOALS, PAGE_INTRO, PAGE_OUTRO */
 enum { PAGE_GOALS, PAGE_INTRO, PAGE_OUTRO };
+unsigned campaign_wants(void);              /* the kinds of special events the chapter still asks for, a bit each */
 bool campaign_intro_due(void);              /* this chapter's opening was not shown yet */
 void campaign_intro_seen(void);
 #endif

@@ -26,6 +26,7 @@
 #define HILL_SPONSOR (AIR_EVENT + SETS * SET_AIR)       /* the first of the sponsors' races on the hillside, */
 #define AIR_SPONSOR (HILL_SPONSOR + SETS * SET_SPONSORS)        /* and of those at the airport */
 #define NUM_EVENTS  (AIR_SPONSOR + SETS * SET_SPONSORS)
+#define SPECIAL     NUM_EVENTS          /* made up for the special events, see special.h. Behind all the others, and never in the save */
 #define CLUB_X (-31.4f)         /* where the sponsors wait on the hillside, */
 #define CLUB_Z 213.7f
 #define LOUNGE_X 3.2f           /* and in front of the terminal */
@@ -33,7 +34,7 @@
 #define PATH_MAX_  2760
 #define PATH_STEP  4.0f         /* metres between points of a route */
 
-typedef enum { RT_SPRINT, RT_CIRCUIT, RT_DRAG, RT_DRIFT, RT_DUEL, RT_SPEED, NUM_RACE_TYPES } race_type_t;      /* speed: alone past the speed traps, and what they show is added up */
+typedef enum { RT_SPRINT, RT_CIRCUIT, RT_DRAG, RT_DRIFT, RT_DUEL, RT_SPEED, RT_TEST, RT_CONES, RT_OUTRUN, NUM_RACE_TYPES } race_type_t;      /* speed: alone past the speed traps, and what they show is added up. The last ones are in contest.h: a quarter mile against the clock, gates of cones, and getting away from a rival */
 
 typedef struct {
     const char *name, *rival[RACERS - 1];
@@ -45,12 +46,15 @@ typedef struct {
     int laps, target[RACERS - 1];       /* of a circuit; the rivals' scores in a drift event or past speed traps */
     int layout, bonus;                  /* at the raceway, on the hillside and on the highway: which way it goes (track.h); and what the sponsor adds for the first win */
     int dist;                           /* of a drag race, metres; 0: a quarter mile */
+    uint8_t traffic;                    /* how many others are on the road; 0: as usual */
+    bool edge;                          /* a road down the hill without a rail to hold you: over the edge is the end */
 } event_t;
-extern event_t EVENTS[NUM_EVENTS];
+extern event_t EVENTS[NUM_EVENTS + 1];
 extern const uint8_t OLD_EVENT[20];     /* the numbers races had in older saves */
 int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...], EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] EVENTS[HILL_EVENT + set * SET_HILLS ...] and EVENTS[HWAY_EVENT + set * SET_HWAY ...] */
-typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT, AT_DRIFT } venue_t;
-bool race_scored(const event_t *e);     /* a drift event or speed traps: points against points, not first over the line */
+typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT, AT_DRIFT, AT_ARENA } venue_t;
+bool race_scored(const event_t *e);     /* alone, against scores to beat: a drift event, speed traps; and by the clock, see race_timed */
+bool race_timed(const event_t *e);      /* the score is a time: minus so many hundredths of a second, so that more is better here, too */
 venue_t race_venue(int event);
 float race_time(const event_t *e);      /* seconds a drift run may take */
 
@@ -92,6 +96,7 @@ typedef struct {
     racer_t r[RACERS];
     bool wrong_way, hold;       /* hold: the countdown waits for the other players */
     int lap; float lap_len;     /* counts from 1 */
+    bool leads, apart; float gap, limit;        /* getting away: the player is in front; it is decided; metres between the two, and how many it takes */
     float score, banked, chain; bool lost; float trap, trap_at;     /* drift points so far, those that are safe, and the slide under way; just lost one to a wall; what the last speed trap showed, and when */
 } race_t;
 extern race_t race;
@@ -104,6 +109,9 @@ void race_begin(int event, car_t *player, const carspec_t *spec);
 /* moves the whole field this many metres down the route and lets it go (the benchmark starts at the worst place) */
 void race_skip(float by);
 void race_quit(void);
+float race_par(const carspec_t *spec, float *traps);        /* a good time over the route that is laid out, for a car like this; and what its speeds at the checkpoints add up to in km/h, or NULL */
+float race_rival_level(int k);          /* 0 to 1: how much was done to the vehicle of rival 1 to 3 */
+bool race_drag(const event_t *e);       /* the player changes gear, and the revs count at the start */
 /* one frame: works out places and drives the rivals (the caller moves the player's car). Obstacles are other traffic. */
 void race_step(float dt, const float (*obstacle)[2], int nobstacle);
 /* what a rival would do in the player's seat: drives on after the finish, and tests */

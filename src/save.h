@@ -17,8 +17,8 @@ typedef struct {
     uint8_t deal_high;              /* the rest of the deal's number: there are more than 255 races now */
 } campaign_t;
 
-/* zero is how the game comes: full volume, km/h, the stick. The bits are placed so that mph is where it was as a whole byte */
-typedef struct { uint8_t quiet_music, quiet_fx, : 6, dpad : 1, mph : 1; } settings_t;      /* the first two: steps of ten turned down */
+/* zero is how the game comes: full volume, km/h, the stick, rivals race for money; skill is how hard they are. The bits are placed so that mph is where it was as a whole byte */
+typedef struct { uint8_t quiet_music, quiet_fx, : 3, pinks : 1, skill : 2, dpad : 1, mph : 1; } settings_t;      /* the first two: steps of ten turned down */
 
 typedef struct {
     uint32_t magic; uint16_t version, size; uint32_t turn;      /* the copy with the higher turn is the newer */
@@ -33,7 +33,12 @@ typedef struct {
     uint8_t hill_cash[4];                                       /* the same, on the hillside */
     uint8_t awards[24];                                         /* which steps of the achievements were reached, see awards.h */
     uint32_t metres, drifted, flat_out, tally[6];               /* what the achievements count that nothing else does */
-    uint8_t spare[64];                                          /* for later steps; zero */
+    uint8_t awards2[16];                                        /* the achievements after the first 48 */
+    uint8_t special[16];                                        /* special events won, by kind: see contest.h */
+    uint16_t strip[5];                                          /* the best of the quarter mile test: reaction, 0-60, 0-100, an eighth, a quarter; hundredths of a second, 0 for none */
+    uint8_t pinks_won, pinks_lost;                              /* vehicles */
+    uint8_t derby[8];                                           /* kept for the demolition derby */
+    uint8_t spare[12];                                          /* for later steps; zero */
     uint32_t sum;
 } profile_t;
 _Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 3708, "the save's layout changed: raise SAVE_VERSION");
