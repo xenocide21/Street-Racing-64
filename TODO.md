@@ -29,6 +29,7 @@ Done things move to `CHANGELOG.md`.
 - [ ] Bosses, above all the two drift bosses, whose targets were only worked out, never played
 - [ ] Prizes, prices and rep: does each tier take the right time? Rep comes slower since 0.22.0
 - [ ] Rivals by chapter and the pay of the achievements (0.22.0)
+- [ ] The four difficulty levels: is each a real step, and is EXTREME fair?
 - [ ] Are the chapters' stories and names right?
 
 ## Release

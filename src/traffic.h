@@ -1,6 +1,7 @@
 #ifndef SR_TRAFFIC_H
 #define SR_TRAFFIC_H
 #include "render.h"
+#include "race.h"
 #define MAX_TRAFFIC 20
 void traffic_init(int n, float clear);      /* none of them closer than this at first */
 /* everybody else on the road, this console's player first. mine: driven here, so what it hits is worked out here;
@@ -12,6 +13,7 @@ int  traffic_draw(drawcar_t *out);
 void traffic_rival(int veh, const look_t *look);
 bool traffic_find_rival(float *x, float *z);
 void traffic_positions(float (*xz)[2], int *n);
+void traffic_obstacles(obstacle_t *o, int *n);          /* the same cars, for race_step. Room for MAX_TRAFFIC */
 void traffic_hide(bool on);     /* out of this console's way for a while: neither seen nor hit */
 
 /* Shared over NetCart. One console runs the traffic and sends it; the others move it on along the same streets in between.

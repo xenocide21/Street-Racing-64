@@ -3,6 +3,22 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## Next version: rivals that see where they are going, and a difficulty setting
+
+- **Rivals plan ahead.** Ten times a second each one weighs up eleven ways past everything on the road: the other racers, you, the traffic
+  and the walls, by where all that will be when it gets there. If nothing is free it slows down behind the car instead of running into
+  it. Knocked off the road it looks for a way round what stands between
+- **DIFFICULTY in the options**, on the title screen and in the pause menu: EASY, NORMAL, HARD and EXTREME. It is about how rivals drive:
+  how close they pass, how much room they leave you, whether they move over to keep you behind them, when they use nitrous, how good
+  their start is in a drag race, how long they wait for you and how hard they come back. On EXTREME they lean on you
+  - What they drive, the prizes and the rep are the same on every level. The scores to beat in drift and speed trap events do change
+  - It counts from the next race. In a race over NetCart the console that leads the race decides, in a lobby the host
+- Measured in thousands of races on a PC, NORMAL against 0.23.2: about half as many knocks between racers in the city, a third fewer at the
+  raceway, half as many knocks into other cars on a full highway and fewer walls. NORMAL is about as hard to beat as before
+- New traffic no longer appears right in front of a rival who is out of your sight
+- Saves carry over and start on NORMAL. NetCart: this version does not meet earlier ones, as the rivals drive differently
+- As fast as 0.23.2: 30 pictures a second in the benchmark, 29.7 in the hairpins
+
 ## 0.23.2 (2026-12-26, 13c8fdb): analog pedals and rumble through an OPX
 
 - With an Orion Peripheral Expansion (OPX, github.com/xenocide21/Orion-Peripheral-Expansion) in the EXT port, the game changes to a

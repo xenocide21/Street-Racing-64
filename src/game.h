@@ -75,6 +75,7 @@ bool game_together(void);       /* in a city shared with other players */
 int game_suits(int race_type);  /* the profile that AUTO picks for it */
 bool game_cut_off(void);        /* the session has ended under a race or the lobby */
 void game_front(int page);      /* there at once, the screen still black */
+int game_skill(void);           /* the difficulty of races now: the player's own setting, or in a lobby the host's */
 int game_perf(void);            /* the vehicle's performance score */
 bool game_camera(const car_t *car, float time, camera_t *cam);      /* the shop and the garage have their own */
 #endif

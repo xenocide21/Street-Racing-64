@@ -320,8 +320,8 @@ int main(void)
                 }
             }
             static float others[MAX_TRAFFIC][2]; int nother = 0;
-            if (racing) { traffic_positions(others, &nother); race_step(dt, (const float (*)[2])others, nother); }
-            if (game_drives() && !game.quick && !extras && bench_scene() < 0) { if (!racing) traffic_positions(others, &nother); awards_drive(&car, dt, (const float (*)[2])others, nother); }
+            if (racing) { static obstacle_t road[MAX_TRAFFIC]; int n; traffic_obstacles(road, &n); race_step(dt, road, n); }
+            if (game_drives() && !game.quick && !extras && bench_scene() < 0) { traffic_positions(others, &nother); awards_drive(&car, dt, (const float (*)[2])others, nother); }
             if (extra_on(EXTRA_NITROUS) && bench_scene() < 0) car.nitro = 1;
             on_the_road(spec, racing, dt);
             smoke_and_marks(&in, dt); fx_step(dt);

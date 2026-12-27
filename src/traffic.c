@@ -148,7 +148,7 @@ static void spawn(tcar_t *c, const meet_t *who, int nwho, int at, float lo)
         c->t = rnd(); place(c);
         float dx = c->x - px, dz = c->z - pz, r = sqrtf(dx * dx + dz * dz); bool clear = r > lo && r < (c->rival ? 180 : 290);
         for (int k = 0; k < num && clear; k++) if (cars[k].on && &cars[k] != c && fabsf(cars[k].x - c->x) + fabsf(cars[k].z - c->z) < 14) clear = false;
-        for (int k = 0; k < nwho && clear; k++) if (k != at && who[k].player && fabsf(who[k].c->x - c->x) + fabsf(who[k].c->z - c->z) < fminf(lo, 110)) clear = false;
+        for (int k = 0; k < nwho && clear; k++) if (k != at && fabsf(who[k].c->x - c->x) + fabsf(who[k].c->z - c->z) < fminf(lo, who[k].player ? 110 : 90)) clear = false;      /* nor right in front of a rival */
         if (!clear) continue;
         c->on = true; c->cruise = 10.5f + rnd() * 4.5f; c->v = c->cruise; static const uint8_t KIND[] = { V_NORDEN, V_NORDEN, V_NORDEN, V_ESTATE, V_ESTATE, V_TENSHI, V_TENSHI, V_RANCHER, V_RANCHER, V_TERRANE, V_TERRANE, V_PARCEL, V_PARCEL, V_HAULMASTER, V_OUTLAW, V_GRILLO, V_GRILLO, V_TANUKI, V_TANUKI, V_YAMA, V_YAMA, V_N60, V_RIDGEBACK, V_SIDEWINDER, V_KURIER, V_GIPFEL };
         c->veh = KIND[(int)(rnd() * sizeof KIND)]; c->look = rnd() * LOOKS; if (c->veh == V_HAULMASTER) c->cruise = 10;
@@ -252,6 +252,14 @@ int traffic_draw(drawcar_t *o)
 }
 
 void traffic_positions(float (*xz)[2], int *n) { *n = 0; for (int k = 0; k < num; k++) if (cars[k].on && (!hidden || !k)) { xz[*n][0] = cars[k].x; xz[(*n)++][1] = cars[k].z; } }
+
+void traffic_obstacles(obstacle_t *o, int *n)
+{
+    *n = 0; for (int k = 0; k < num; k++) if (cars[k].on && (!hidden || !k)) {
+        const tcar_t *c = &cars[k]; carspec_t s; spec_size(&s, c->veh, 0, 0);
+        o[(*n)++] = (obstacle_t){ c->x, c->z, c->vx, c->vz, c->h, s.half, (s.nose + s.tail) * .5f };
+    }
+}
 
 /* ---------------------------------------------------------------- shared over NetCart */
 enum { B_ON = 1, B_LOOSE = 2, B_BRAKE = 4, B_INSIDE = 8, B_LANE = 16 /* two bits */, B_NEXT = 64 };

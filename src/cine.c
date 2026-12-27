@@ -202,7 +202,7 @@ static void open_shot(const shot_t *s)
         act[k].c.spin_f = act[k].c.spin_r = k * .7f; if (a->does == STANDS) act[k].c.rpm = 900 + 60 * k;
     }
     race_quit(); game.arrow = false;
-    if (s->kind == RACED) { act[0].spec = level_spec(s->act[0].veh, .9f, 0); race_begin(s->event, &act[0].c, &act[0].spec); race_skip(s->skip); race.clock = .001f; race.state = RACE_ON; }
+    if (s->kind == RACED) { act[0].spec = level_spec(s->act[0].veh, .9f, 0); race_skill = SKILL_NORMAL; race_begin(s->event, &act[0].c, &act[0].spec); race_skip(s->skip); race.clock = .001f; race.state = RACE_ON; }
 #ifdef TRAILER
     if (s->kind == RACED) {
         if (s->corner) race_skip(race.turn[s->corner - 1].at - s->run - race.r[0].at);
@@ -342,7 +342,7 @@ bool cine_frame(float dt)
     const float t = now - s->from; clock_ += dt;
 
     /* ---- the vehicles, in the same small steps as in the game */
-    static float others[MAX_TRAFFIC][2]; int nother = 0; meet_t who[ACTORS]; int nwho = 0;
+    static obstacle_t others[MAX_TRAFFIC]; int nother = 0; meet_t who[ACTORS]; int nwho = 0;
     if (s->kind == RACED) {
 #ifdef TRAILER
         const bool sliding = EVENTS[s->event].type == RT_DRIFT; static float tap; static int into; if (cut) { tap = 0; into = -1; }
@@ -361,7 +361,7 @@ bool cine_frame(float dt)
         if (s->pad) { static float eased; static int dir; if (cut) eased = dir = 0; const float w = act[0].in.steer; dir = w > (dir > 0 ? .22f : .32f) ? 1 : w < (dir < 0 ? -.22f : -.32f) ? -1 : 0; act[0].in.steer = eased = dpad_steer(eased, dir, dt); }
 #endif
         for (acc += dt; acc >= 1 / 120.0f; acc -= 1 / 120.0f) { ground_t g = city_surface(act[0].c.x, act[0].c.y, act[0].c.z); car_step(&act[0].c, &act[0].spec, &act[0].in, 1, &g, city_collide, 1 / 120.0f); }
-        traffic_positions(others, &nother); race_step(dt, (const float (*)[2])others, nother);
+        traffic_obstacles(others, &nother); race_step(dt, others, nother);
         for (int q = 0; q < race.nr; q++) { who[nwho] = (meet_t){ race.r[q].c, race.r[q].spec, true, !nwho }; nwho++; }
     } else {
         for (acc += dt; acc >= 1 / 120.0f; acc -= 1 / 120.0f) {

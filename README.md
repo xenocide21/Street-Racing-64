@@ -40,6 +40,8 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
   highway, five at the airport and four sponsor races each at the raceway, on the hillside and at the airport. That makes 296. At the airport there are speed traps too: alone against
   the clocks, and the speeds are added up. The rivals, also those in the traffic, are of the same class and tier. One of each kind is open from the start, the rest ask for rep.
   With every chapter you win, the rivals bring more upgrades.
+- **Difficulty**: EASY, NORMAL, HARD or EXTREME, in the options. It sets how rivals drive (how close they pass, whether they block or
+  shove, how they use nitrous), not what they drive or what a race pays. Rivals look for a way past each other, you and the traffic.
 - **Campaign**: eight chapters. Each has a crew, goals that ask for a bit of everything (races, parts, looks, sound, rank) and a
   boss who turns up in the city once they are met. Sponsors offer one deal a chapter, for two to three times the prize.
   Beating the bosses of chapters 2 and 5 opens the hillside and the airport.
@@ -78,7 +80,7 @@ to SRAM 256 kbit. Up to 0.23.0 the opening film froze it; 0.23.1 fixed that. Rep
 | L | Frame counter. With the D-PAD layout: in the pause menu's options |
 | C left | City map: pick a race or a shop and an arrow shows the way. R there opens the campaign |
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
-| Start | Pause: save game, photo mode, controls, options (with the benchmark), back to the start, title screen; in a race, back on the route or leave it |
+| Start | Pause: save game, photo mode, controls, options (with the difficulty and the benchmark), back to the start, title screen; in a race, back on the route or leave it |
 
 With an [OPX](https://github.com/xenocide21/Orion-Peripheral-Expansion) (so far the virtual one in NetCart Desktop 0.4.0 and later) a
 modern controller has a layout of its own. Without an OPX it is always the one above. The code is in `src/pads.c`.
@@ -136,7 +138,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
   `cc -O2 -Isrc tools/handling.c src/car.c -lm -o handling && ./handling`
 
 - `tools/racesim.c` runs every race on a PC with every vehicle and level of parts its tier allows and prints times, places
-  and crashes; the command is at the top of the file. `tools/gen_races.py` makes the races.
+  and knocks into walls, racers and traffic, on any difficulty: run it before and after a change to how rivals drive; the command is at the top of the file. `tools/gen_races.py` makes the races.
 - `python3 tools/check_car.py` and `python3 tools/check_world.py` look for see-through places in the vehicles and in the areas; run
   them after a change to a `tools/gen_*.py`
 - `make DEFS="-DCINE_AT=29.5"` begins the opening film there; `-DNO_FILM` goes straight to the title

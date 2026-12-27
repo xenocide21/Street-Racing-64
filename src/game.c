@@ -303,12 +303,14 @@ static void finish_race(void)
     rewards(); if (id != BOSS) gather_boss(); game.saved = save_store(); sound_play(p->place == 1 ? SND_WIN : SND_LOSE);
 }
 
+int game_skill(void) { return game.online && netplay.on && netplay.mode == NM_RACES && !netplay.host ? netplay.room_skill : set_skill(&me.set); }
+
 static void act(car_t *car)
 {
     switch (wait_for) {
     case DO_RACE: {
         const int world = (const uint8_t[]){ [IN_CITY] = WORLD_CITY, [AT_RACEWAY] = WORLD_TRACK, [ON_HILLS] = WORLD_HILLS, [ON_HIGHWAY] = WORLD_HIGHWAY, [AT_AIRPORT] = WORLD_AIRPORT, [AT_DRIFT] = WORLD_DRIFT }[race_venue(race_event)]; game.heading = EVENTS[race_event].layout; if (world != world_now) render_world(world);
-        set_up(EVENTS[race_event].type); if (!game.joined) netplay_in_race(false); race_stage = game.joined ? netplay.stage : game.quick ? 0 : me.story.chapter; race_begin(race_event, car, &game.spec); if (game.joined) netplay_in_race(true);
+        set_up(EVENTS[race_event].type); if (!game.joined) netplay_in_race(false); race_skill = game.joined ? netplay.skill : game_skill(); race_stage = game.joined ? netplay.stage : game.quick ? 0 : me.story.chapter; race_begin(race_event, car, &game.spec); if (game.joined) netplay_in_race(true);
 #ifdef SKIP
         race_skip(SKIP);
 #endif
