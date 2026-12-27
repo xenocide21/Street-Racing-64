@@ -125,9 +125,10 @@ What is still planned is in [TODO.md](TODO.md).
 
 ## Building
 
-1. libdragon: github.com/xenocide21/libdragon, branch `preview`, installed at `$N64_INST`, with one change:
-   `git apply <this repo>/tools/libdragon-syncfull.patch` before `make install`. It makes the RSP wait until the CPU has handled the end of a
-   picture before it gives the RDP the next one. Without it a PAL console stopped in the opening film; no emulator does
+1. libdragon: github.com/xenocide21/libdragon, branch `preview` at commit `73df9c6` or later, installed at `$N64_INST`. Since that commit the RSP
+   waits until the CPU has handled the end of a picture before it gives the RDP the next one. Without that a PAL console stopped in the opening
+   film; no emulator does. The Makefile refuses a libdragon that lacks it. An older checkout or another fork needs
+   `git apply <this repo>/tools/libdragon-syncfull.patch` before `make install`; the fork as it is now has it already
 2. Tiny3D: github.com/HailToDodongo/tiny3d (tested with commit `f81bd5b`), `make clean && make && make install` with the same `$N64_INST`, after libdragon: it has that code built in
 3. `make`
 
