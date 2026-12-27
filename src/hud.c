@@ -64,6 +64,7 @@ void hud_text(int font, int style, int align, float x, float y, const char *s)
     static struct { rdpq_paragraph_t *p; rspq_block_t *b; uint32_t used; float x, y; uint8_t font, style, align; char s[61]; } kept[48];
     static uint32_t now; now++; int k = 0, old = 0;
     if (!*s) return;
+    s = pads_hint(s);
     for (; k < 48; k++) {
         if (kept[k].p && kept[k].font == font && kept[k].style == style && kept[k].align == align && !strcmp(kept[k].s, s)) break;
         if (!kept[k].p || (kept[old].p && kept[k].used < kept[old].used)) old = k;

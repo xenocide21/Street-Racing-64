@@ -50,6 +50,7 @@ void ui_badge(int make, float x, float y)
 static struct { char text[SAY_WIDE + 1]; uint8_t style; } said[10]; static int nsaid;
 static void say(int style, const char *s)
 {
+    s = pads_hint(s);           /* with the names that will stand there, to break the lines in the right places */
     while (*s == ' ') s++;
     while (*s && nsaid < 10) {
         int n = strlen(s); if (n > SAY_WIDE) { n = SAY_WIDE; while (n > 0 && s[n] != ' ') n--; if (!n) n = SAY_WIDE; }
@@ -204,7 +205,8 @@ static void map_screen(const car_t *c)
     if (!way) hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 8, 40, b);
     if (!hills && !way) { sprintf(b, "TIPS %d/%d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 8, 50, b); }
     hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 66, game_tier()); sprintf(b, "WON %d/%d", game_won(game_first(), game_races()), game_races()); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 76, b);
-    hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 231, pads_text(game.target == game.cursor ? "A: ARROW OFF   Z: WHOLE MAP   R: CAMPAIGN   B: BACK" : "A: SHOW WAY   Z: WHOLE MAP   R: CAMPAIGN   B: BACK", false));
+    hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 231, pads_text(pads_on() ? game.target == game.cursor ? "A: ARROW OFF   Z: ALL   R: CAMPAIGN   B: BACK" : "A: SHOW WAY   Z: ALL   R: CAMPAIGN   B: BACK"
+        : game.target == game.cursor ? "A: ARROW OFF   Z: WHOLE MAP   R: CAMPAIGN   B: BACK" : "A: SHOW WAY   Z: WHOLE MAP   R: CAMPAIGN   B: BACK", false));
 }
 
 /* ---------------------------------------------------------------- racing */

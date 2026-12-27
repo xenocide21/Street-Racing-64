@@ -60,6 +60,17 @@ Dates are US Pacific time.
 - In Quickplay it is the last entry under RACE, for one player
 - Tyres hold less well on dirt, and throw up dust
 
+### Controllers
+
+- With an OPX (protocol 0.2, NetCart Desktop 0.5.0), the game knows which controller is in use and names its buttons as they are printed
+  on it, in every hint and on the CONTROLS page: CROSS, R2 and OPTIONS on a PlayStation 5 controller, ZR and PLUS on a Switch one, WHITE and
+  BLACK on an original Xbox one, MENU on an Xbox One. Controllers that OPX does not know are named like an Xbox 360's, as before
+- On Nintendo's controllers A chooses and B goes back in menus, where those letters are on them
+- The CONTROLS page no longer says "by pressure" for triggers that are only on or off
+- Without an OPX the hints are as they were
+- NetCart: a Quickplay sprint, a drift race and a race in a shared city, each with two linked consoles in the emulator, ended with the same
+  places and times on both
+
 ## 0.23.2 (2026-12-26, 13c8fdb): analog pedals and rumble through an OPX
 
 - With an Orion Peripheral Expansion (OPX, github.com/xenocide21/Orion-Peripheral-Expansion) in the EXT port, the game changes to a
