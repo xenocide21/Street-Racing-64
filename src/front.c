@@ -7,6 +7,7 @@
 #include "game.h"
 #include "hud.h"
 #include "netplay.h"
+#include "opx_protocol.h"
 #include "pads.h"
 #include "sound.h"
 #include "track.h"
@@ -340,12 +341,16 @@ pause_does_t pause_step(joypad_buttons_t p, int dx, int dy, bool racing)
     return d;
 }
 
-/* the controls page for a controller on an OPX: names as on an Xbox pad, and how far its pedals are down */
+/* the controls page for a controller on an OPX: its own names, and how far its pedals are down */
 static void controls_opx(void)
 {
-    const bool soft = pads_pressure();
-    const char *const L[][2] = { { me.set.dpad ? "L STICK, D-PAD" : "L STICK", "STEER" }, { soft ? "RT OR A" : "RT", "GAS, BY PRESSURE" }, { soft ? "LT OR X" : "LT", "BRAKE / REVERSE, BY PRESSURE" }, { "LB", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "RB", "NITROUS" },
-        { "Y / B", "CAMERA / LOOK BACK" }, { soft ? "BACK" : "X OR BACK", "CITY MAP. THERE, RB: CAMPAIGN" }, { soft ? "R STICK RIGHT" : "A", "ENTER A PLACE, CHALLENGE A RIVAL" }, { "OPTIONS", "STEREO, FRAME COUNTER" } };
+    const bool soft = pads_pressure(), analog = pads_analog();
+    char gas[24], brake[24], view[24], map[24], camp[48];
+    const char *const south = pads_key(OPX_BTN_SOUTH), *const west = pads_key(OPX_BTN_WEST), *const select = pads_key(OPX_BTN_SELECT);
+    sprintf(gas, soft ? "%s OR %s" : "%s", pads_key(OPX_BTN_R2), south); sprintf(brake, soft ? "%s OR %s" : "%s", pads_key(OPX_BTN_L2), west);
+    sprintf(view, "%s/%s", pads_key(OPX_BTN_NORTH), pads_key(OPX_BTN_EAST)); sprintf(map, soft ? "%s" : "%s, %s", soft ? select : west, select); sprintf(camp, "CITY MAP. THERE, %s: CAMPAIGN", pads_key(OPX_BTN_R1));
+    const char *const L[][2] = { { me.set.dpad ? "L STICK, D-PAD" : "L STICK", "STEER" }, { gas, analog ? "GAS, BY PRESSURE" : "GAS" }, { brake, analog ? "BRAKE / REVERSE, BY PRESSURE" : "BRAKE / REVERSE" }, { pads_key(OPX_BTN_L1), "HANDBRAKE. DRAG RACES: SHIFT UP" }, { pads_key(OPX_BTN_R1), "NITROUS" },
+        { view, "CAMERA / LOOK BACK" }, { map, camp }, { soft ? "R STICK RIGHT" : south, "ENTER A PLACE, CHALLENGE A RIVAL" }, { "IN OPTIONS", "STEREO, FRAME COUNTER" } };
     char name[29]; snprintf(name, sizeof name, "%s", pads_name()); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 76, name);
     for (int k = 0; k < COUNT(L); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 90 + k * 11, L[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 134, 90 + k * 11, L[k][1]); }
     carinput_t in = { 0 }; pads_drive(&in); hud_flat();

@@ -1,5 +1,5 @@
 /*
- * libopx: the driver for N64 games that use OPX (protocol 0.1).
+ * libopx: the driver for N64 games that use OPX (protocol 0.2).
  *
  * Add opx.c, opx.h and opx_protocol.h to a libdragon game, then:
  *
@@ -60,6 +60,43 @@ const opx_record_t* opx_get_device(int slot);
 /* The controller port, 1 to 4, at which OPX also plays this device as a normal
  * N64 controller; 0 for none. Do not read that port as another player. */
 int  opx_get_n64_port(int slot);
+
+/* Which controller it is: OPX_MODEL_..., or 0 if OPX does not know. A pad of
+ * another brand has the model it behaves as, and its own name in the device
+ * information. */
+int  opx_get_model(int slot);
+int  opx_get_family(int slot);                      /* OPX_FAMILY_... */
+/* What is printed on this controller, for hints on the screen: "A", "CROSS",
+ * "RB", "R1", "ZR". For an unknown controller the names of an Xbox pad. */
+const char* opx_button_name(int slot, uint32_t button);     /* one OPX_BTN_... */
+
+/* What a game asks of a controller. Whatever is left at 0 does not matter:
+ *
+ *   static const opx_need_t need = { .axes = OPX_AXIS_RX | OPX_AXIS_RY };   // a second stick
+ *   int pad = opx_find(&need, 0);                                           // -1: nobody has one
+ *
+ * Ask for what the game uses rather than for models: then controllers that do
+ * not exist yet work as well. */
+typedef struct {
+    uint8_t  type;              /* OPX_TYPE_... */
+    uint8_t  family;            /* OPX_FAMILY_... */
+    uint16_t axes;              /* OPX_AXIS_..., all of them */
+    uint32_t buttons;           /* OPX_BTN_..., all of them */
+    uint16_t pressure;          /* bits 1 << OPX_PRESSURE_...: measured, not on or off */
+    uint16_t feedback;          /* OPX_FB_..., all of them */
+    const uint16_t* models;     /* any of these OPX_MODEL_..., with a 0 at the end */
+} opx_need_t;
+
+/* why a controller does not do, to tell the player */
+#define OPX_MISSING_DEVICE      (1u << 0)       /* empty slot, or no OPX */
+#define OPX_MISSING_TYPE        (1u << 1)
+#define OPX_MISSING_MODEL       (1u << 2)       /* not one of the models, or of the family */
+#define OPX_MISSING_BUTTONS     (1u << 3)
+#define OPX_MISSING_AXES        (1u << 4)
+#define OPX_MISSING_PRESSURE    (1u << 5)
+#define OPX_MISSING_FEEDBACK    (1u << 6)
+uint32_t opx_missing(int slot, const opx_need_t* need);     /* 0: it has everything */
+int  opx_find(const opx_need_t* need, int from);            /* first slot that has everything, or -1 */
 
 /* Gamepads, wheels and flight sticks */
 bool opx_get_button(int slot, uint32_t button);     /* OPX_BTN_... */

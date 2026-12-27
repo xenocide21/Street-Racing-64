@@ -122,6 +122,67 @@ const opx_info_t* opx_get_device_info(int slot) { return opx_connected(slot) ? &
 const opx_record_t* opx_get_device(int slot) { return opx_connected(slot) ? &snap.slot[slot] : NULL; }
 int opx_get_n64_port(int slot) { return opx_connected(slot) ? info[slot].port : 0; }
 
+int opx_get_model(int slot) { return opx_connected(slot) ? info[slot].model : OPX_MODEL_UNKNOWN; }
+int opx_get_family(int slot) { return opx_connected(slot) ? info[slot].family : OPX_FAMILY_UNKNOWN; }
+
+const char* opx_button_name(int slot, uint32_t button)
+{
+    /* bits 0 to 17; select, start and the last one differ between models */
+    static const char* const names[3][18] = {
+        { "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "UP", "DOWN", "LEFT", "RIGHT", "BACK", "START", "LS", "RS", "GUIDE", "SHARE" },
+        { "CROSS", "CIRCLE", "SQUARE", "TRIANGLE", "L1", "R1", "L2", "R2", "UP", "DOWN", "LEFT", "RIGHT", "SELECT", "START", "L3", "R3", "PS", "TOUCHPAD" },
+        { "B", "A", "Y", "X", "L", "R", "ZL", "ZR", "UP", "DOWN", "LEFT", "RIGHT", "MINUS", "PLUS", "L STICK", "R STICK", "HOME", "CAPTURE" },
+    };
+    int bit = button ? __builtin_ctz(button) : 32, family = opx_get_family(slot);
+    if (bit == 18 || bit == 19) return bit == 18 ? "SHIFT UP" : "SHIFT DOWN";
+    if (bit > 19) return "?";
+    switch (opx_get_model(slot)) {
+    case OPX_MODEL_XBOX:
+        if (bit == 4 || bit == 5) return bit == 4 ? "WHITE" : "BLACK";
+        if (bit == 6 || bit == 7) return bit == 6 ? "L" : "R";
+        break;
+    case OPX_MODEL_XBOX_ONE: case OPX_MODEL_XBOX_ONE_S: case OPX_MODEL_XBOX_SERIES: case OPX_MODEL_XBOX_ELITE: case OPX_MODEL_XBOX_ELITE_2:
+    case OPX_MODEL_XBOX_ADAPTIVE: case OPX_MODEL_STEAM_DECK: case OPX_MODEL_STEAM_2:
+        if (bit == 12 || bit == 13) return bit == 12 ? "VIEW" : "MENU";
+        break;
+    case OPX_MODEL_STADIA:
+        if (bit == 12 || bit == 13) return bit == 12 ? "OPTIONS" : "MENU";
+        break;
+    case OPX_MODEL_PS4:
+        if (bit == 12 || bit == 13) return bit == 12 ? "SHARE" : "OPTIONS";
+        break;
+    case OPX_MODEL_PS5: case OPX_MODEL_PS5_EDGE: case OPX_MODEL_PS5_ACCESS:
+        if (bit == 12 || bit == 13) return bit == 12 ? "CREATE" : "OPTIONS";
+        break;
+    }
+    return names[family == OPX_FAMILY_PLAYSTATION ? 1 : family == OPX_FAMILY_NINTENDO ? 2 : 0][bit];
+}
+
+uint32_t opx_missing(int slot, const opx_need_t* need)
+{
+    const opx_info_t* d = opx_get_device_info(slot);
+    if (!d) return OPX_MISSING_DEVICE;
+    uint32_t out = 0;
+    if (need->type && d->type != need->type) out |= OPX_MISSING_TYPE;
+    if (need->family && d->family != need->family) out |= OPX_MISSING_MODEL;
+    if (need->models) {
+        const uint16_t* m = need->models;
+        while (*m && *m != d->model) m++;
+        if (!*m) out |= OPX_MISSING_MODEL;
+    }
+    if (need->buttons & ~d->buttons) out |= OPX_MISSING_BUTTONS;
+    if (need->axes & ~d->axes) out |= OPX_MISSING_AXES;
+    if (need->pressure & ~d->pressure) out |= OPX_MISSING_PRESSURE;
+    if (need->feedback & ~d->feedback) out |= OPX_MISSING_FEEDBACK;
+    return out;
+}
+
+int opx_find(const opx_need_t* need, int from)
+{
+    for (int s = from < 0 ? 0 : from; s < OPX_SLOTS; s++) if (!opx_missing(s, need)) return s;
+    return -1;
+}
+
 /* the record, if it has the layout of a gamepad */
 static const opx_record_t* pad(int slot)
 {
