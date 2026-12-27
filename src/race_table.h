@@ -1,5 +1,5 @@
 /* made by tools/gen_races.py */
-event_t EVENTS[NUM_EVENTS] = {
+event_t EVENTS[NUM_EVENTS + 1] = {
     /* street class C, B, A, S, then heavy class; ten each */
     { "DOWNTOWN DASH", { "COLT", "DASH", "MARCO" }, RT_SPRINT, CLASS_STREET, TIER_C, 5, { { 3, 4 }, { 3, 2 }, { 1, 2 }, { 1, 5 }, { 4, 5 } }, .prize = 1400, .hard = 0.00f, .need = 0, .rep = 12, .veh = { V_TENSHI, V_NORDEN, V_GRILLO } },
     { "RING RUNNER", { "OTTO", "JINX", "ONYX" }, RT_SPRINT, CLASS_STREET, TIER_C, 4, { { 0, 5 }, { 0, 0 }, { 6, 0 }, { 6, 4 } }, .prize = 2100, .hard = 0.40f, .need = 65, .rep = 15, .veh = { V_NORDEN, V_GRILLO, V_TANUKI } },

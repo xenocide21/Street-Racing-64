@@ -37,16 +37,22 @@ extern const char *const VOICE_NAME[NUM_VOICES];
 extern const vehicle_t VEHICLES[NUM_VEHICLES];
 extern const char *const MAKE_NAME[NUM_MAKES], *const KIND_NAME[NUM_KINDS];
 int vehicle_class(int v);
+enum { DRIVE_REAR = 1, DRIVE_FRONT = 2, DRIVE_ALL = 4, DRIVE_ANY = 7 };          /* which wheels the engine turns; bits, so that an event can take several */
+int vehicle_drive(int v);
+const char *drive_name(int drive);          /* "RWD" */
 
 carspec_t spec_tune(const carspec_t *base, float gain, float power, float grip, float brakes, float weight, float nitro, float gearbox, float suspension);     /* each 0..1 */
 carspec_t ride_spec(int vehicle, const ride_t *r);
 carspec_t level_spec(int vehicle, float level, float bias);        /* a rival's: parts from 0 to 1, power traded for grip by the bias */
-void spec_size(carspec_t *s, int vehicle, int kit, int wide);       /* as big as the vehicle is with that kit and those wheels */
+void spec_size(carspec_t *s, int vehicle, int kit, int wide);       /* as big as the vehicle is with that kit and those wheels, and driven by its own */
 int score_perf(const carspec_t *s);         /* the first car straight from the shop is 100 */
-/* The tier it races in: parts can lift a vehicle one tier above its own (C to B, B to A). Tiers A and S stay what they
- * are and earn a plus; so does the TENSHI in tier B, for reasons nobody can explain. plus may be NULL. */
+/* The tier it races in, and whether it has earned a plus there. Parts lift a vehicle one tier above its own: C, C+, B, and B, B+, A, A+.
+ * Tiers A and S stay what they are and earn a plus. The TENSHI alone goes on to B+, for reasons nobody can explain. plus may be NULL. */
 int tier_of(int vehicle, const carspec_t *s, bool *plus);
 int ride_tier(int vehicle, const ride_t *r);
+int ride_grade(int vehicle, const ride_t *r);       /* the same as one number: tier * 2, and 1 for a plus. B+ is GRADE(TIER_B, 1) */
+#define GRADE(tier, plus) ((tier) * 2 + (plus))
+const char *grade_name(int grade);
 const char *ride_tier_name(int vehicle, const ride_t *r);           /* "B", "A+" */
 int score_looks(const ride_t *r);
 #endif

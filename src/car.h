@@ -30,9 +30,11 @@ typedef struct {
     float bias;             /* braking moved to the front (+) or the back (-), as a share */
     float abs, tc;          /* anti-lock brakes and traction control: 0 off, 1 on */
     float bottle, heat;     /* nitrous: how much faster it empties, and refills */
+    float pull;             /* the share of the power that goes to the front wheels: 0 rear-wheel drive, 1 front, AWD_PULL all four */
     float half, nose, tail; /* its size: half the width, and how far it reaches forward and back from the middle; 0 is an ordinary car's */
 } carspec_t;
 
+#define AWD_PULL .42f
 enum { TUNE_STOCK, TUNE_STREET, TUNE_MAX, NUM_TUNES };
 extern const carspec_t CAR_TUNES[NUM_TUNES];
 

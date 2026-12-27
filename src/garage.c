@@ -59,8 +59,16 @@ carspec_t spec_tune(const carspec_t *b, float gain, float power, float grip, flo
     #undef BY
 }
 
+static const uint8_t DRIVE[NUM_VEHICLES] = {       /* the rest are rear-wheel drive */
+    [V_TENSHI] = DRIVE_FRONT, [V_GRILLO] = DRIVE_FRONT, [V_PARCEL] = DRIVE_FRONT,
+    [V_ESTATE] = DRIVE_ALL, [V_TERRANE] = DRIVE_ALL, [V_TANUKI] = DRIVE_ALL, [V_ARASHI] = DRIVE_ALL, [V_RIDGEBACK] = DRIVE_ALL, [V_YAMA] = DRIVE_ALL, [V_SIDEWINDER] = DRIVE_ALL,
+    [V_GIPFEL] = DRIVE_ALL, [V_TEMPESTA] = DRIVE_ALL, [V_RAIJIN] = DRIVE_ALL, [V_SANDSTORM] = DRIVE_ALL, [V_MASTINO] = DRIVE_ALL,
+};
+int vehicle_drive(int v) { return DRIVE[v] ? DRIVE[v] : DRIVE_REAR; }
+const char *drive_name(int d) { return d == DRIVE_FRONT ? "FWD" : d == DRIVE_ALL ? "AWD" : "RWD"; }
+
 _Static_assert(sizeof CAR_SIZE / sizeof CAR_SIZE[0] == NUM_VEHICLES, "run tools/gen_car.py");
-void spec_size(carspec_t *s, int v, int kit, int wide) { const float *z = CAR_SIZE[v][kit % 3], t = z[3] + .057f * wide; s->half = z[0] > t ? z[0] : t; s->nose = z[1]; s->tail = z[2]; }
+void spec_size(carspec_t *s, int v, int kit, int wide) { const float *z = CAR_SIZE[v][kit % 3], t = z[3] + .057f * wide; s->half = z[0] > t ? z[0] : t; s->nose = z[1]; s->tail = z[2]; s->pull = vehicle_drive(v) == DRIVE_FRONT ? 1 : vehicle_drive(v) == DRIVE_ALL ? AWD_PULL : 0; }
 
 carspec_t ride_spec(int v, const ride_t *r)
 {
@@ -85,20 +93,18 @@ int score_perf(const carspec_t *s)
 
 int tier_of(int v, const carspec_t *s, bool *plus)
 {
-    /* the score that makes a C a B, a B an A, and gives an A and an S their plus; heavy vehicles score lower */
-    static const short UP[2][5] = { { 0, 150, 195, 244, 256 }, { 0, 135, 172, 218, 220 } };
-    const int score = score_perf(s), own = VEHICLES[v].tier; bool up = score >= UP[vehicle_class(v) == CLASS_HEAVY][own];
-    if (plus) *plus = own >= TIER_A ? up : v == V_TENSHI && score >= 200;
-    return own < TIER_A && up ? own + 1 : own;
+    /* the scores that take a vehicle of tier C, B, A or S up a step each: to a plus, to the next tier, and to the plus of that. Heavy vehicles score lower */
+    static const short UP[2][5][3] = { { { 0 }, { 125, 150, 999 }, { 170, 195, 222 }, { 244, 999, 999 }, { 256, 999, 999 } }, { { 0 }, { 112, 135, 999 }, { 155, 172, 193 }, { 218, 999, 999 }, { 220, 999, 999 } } };
+    const int score = score_perf(s), own = VEHICLES[v].tier; const short *up = UP[vehicle_class(v) == CLASS_HEAVY][own];
+    int steps = 0; while (steps < 3 && score >= (v == V_TENSHI && steps == 2 ? 200 : up[steps])) steps++;
+    if (plus) *plus = steps & 1;
+    return own + (steps >> 1);
 }
 
 int ride_tier(int v, const ride_t *r) { carspec_t s = ride_spec(v, r); return tier_of(v, &s, NULL); }
-
-const char *ride_tier_name(int v, const ride_t *r)
-{
-    static const char *const NAME[2][5] = { { "", "C", "B", "A", "S" }, { "", "C+", "B+", "A+", "S+" } };
-    carspec_t s = ride_spec(v, r); bool plus; int t = tier_of(v, &s, &plus); return NAME[plus][t];
-}
+int ride_grade(int v, const ride_t *r) { carspec_t s = ride_spec(v, r); bool plus; const int t = tier_of(v, &s, &plus); return GRADE(t, plus); }
+const char *grade_name(int g) { static const char *const NAME[] = { "", "", "C", "C+", "B", "B+", "A", "A+", "S", "S+" }; return NAME[g]; }
+const char *ride_tier_name(int v, const ride_t *r) { return grade_name(ride_grade(v, r)); }
 
 int score_looks(const ride_t *r)
 {

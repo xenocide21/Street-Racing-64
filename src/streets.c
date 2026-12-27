@@ -103,10 +103,12 @@ void place_car_at(car_t *c, float x, float y, float z, float h)
     ground_t g = city_surface(x, y, z); car_reset(c, x, z, h); c->y = g.y; car_tilt(&g, h, &c->tpitch, &c->troll);
 }
 
+static bool edge_gone; void edge_open(bool on) { edge_gone = on; }
 bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth)
 {
     deck_t on;
     if (streets.highway && on_deck(x, y, z, &on)) { *nx = on.nx; *nz = on.nz; *depth = rad > on.in ? rad - on.in : 0; return rad > on.in; }
+    if (streets.wall && edge_gone && !streets.nx && !streets.highway && !streets.airport && !streets.dirt) { *depth = 0; return false; }
     if (streets.wall) {
         float a = (x - streets.x0) * 0.25f, b = (z - streets.z0) * 0.25f;
         a = a < 0 ? 0 : a > streets.ww - 1.01f ? streets.ww - 1.01f : a; b = b < 0 ? 0 : b > streets.wh - 1.01f ? streets.wh - 1.01f : b;

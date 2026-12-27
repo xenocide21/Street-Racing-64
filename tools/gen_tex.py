@@ -349,6 +349,10 @@ def i_done(d, P): d.line(P([(4, 17), (12, 26), (28, 6)]), fill=255, width=int(5 
 def i_deal(d, P): d.rounded_rectangle([c for p in P([(5, 2), (25, 30)]) for c in p], 2 * K, fill=255); [d.rectangle([c for p in P([(9, y), (21, y + 1.8)]) for c in p], fill=70) for y in (7, 11.5, 16)]; d.line(P([(12, 26), (17, 23), (29, 11)]), fill=40, width=int(4.4 * K)); d.line(P([(17, 23), (29, 11)]), fill=190, width=int(2.4 * K))
 def i_trophy(d, P): d.arc([c for p in P([(2, 4), (30, 18)]) for c in p], 0, 360, fill=170, width=int(2.4 * K)); d.pieslice([c for p in P([(8, -12), (24, 21)]) for c in p], 0, 180, fill=255); d.rectangle([c for p in P([(14, 20), (18, 26)]) for c in p], fill=255); d.rectangle([c for p in P([(9, 26), (23, 30)]) for c in p], fill=200)
 sheet("icons5", (i_crown, i_done, i_deal, i_trophy))
+def i_cone(d, P): d.polygon(P([(13.5, 1), (18.5, 1), (26, 27), (6, 27)]), fill=255); d.rounded_rectangle([c for p in P([(2, 26), (30, 31)]) for c in p], K, fill=230)
+def i_band(d, P): d.polygon(P([(12, 10), (20, 10), (22.2, 17), (9.8, 17)]), fill=255)
+def i_star(d, P): d.polygon(P([(16 + r * np.sin(a), 17 - r * np.cos(a)) for k in range(10) for a, r in [(k * np.pi / 5, 15 if k % 2 == 0 else 6)]]), fill=255)
+sheet("icons6", (i_cone, i_band, i_star, i_tree))
 
 # the makers' badges, 32x32 each, five to a row, in the order of src/garage.h
 K = 16; im = Image.new("RGBA", (160 * K, 64 * K), (0, 0, 0, 0)); D = ImageDraw.Draw(im)

@@ -218,6 +218,7 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, co
     float W = s->mass * G, bf = brake * s->brake * (1 + 0.04f * s->abs) * flat * W * clampf(au, 0, 1);
     float acc = clampf((drive - (u > 0 ? bf : -bf)) / s->mass, -12.0f, 9.0f);
     float shiftw = s->mass * acc * 0.20f;
+    const float on_nose = s->pull > 0.9f ? 0.13f * W + 0.8f * fmaxf(0, shiftw) : 0;          /* front-wheel drive carries its engine over the driven wheels; for their traction only, so it corners like the rest */
     float Nf = W * 0.5f - shiftw, Nr = W * 0.5f + shiftw, held = 1.0f - c->drift;
     /* cornering: more than real tyres could, and until a drift is asked for the tail stays planted whatever the pedals do */
     float Sf = mu * side * (1 + s->front) * (1 - 0.14f * brake * (1 + s->bias * 3) * (1 - s->abs)) * (Nf + (W * 0.5f - Nf) * 0.7f * held), Sr = mu * side * (1 + s->rear) * (Nr + (W * 0.55f - Nr) * held);
@@ -225,8 +226,11 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, co
     /* ---- tyres */
     float eps = 1.6f, sg = u >= 0 ? 1.0f : -1.0f;
     float af = atan2f(v + LF * c->r, au + eps) - c->steer * sg, ar = atan2f(v - LR * c->r, au + eps);
-    const float nose = 0.64f + s->bias; float cap = mu * flat * Nr * 1.06f + 1; if (s->tc > 0 && !in->handbrake) drive = fminf(drive, cap * 0.97f);
-    float Fxr = drive - sg * bf * (1 - nose), Fxf = -sg * bf * nose;
+    const float nose = 0.64f + s->bias; float cap = mu * flat * Nr * 1.06f + 1; const float capf = mu * flat * (Nf + on_nose) * 1.06f + 1;
+    if (s->tc > 0 && !in->handbrake) drive = fminf(drive, 0.97f * (s->pull > 0 ? fminf(capf / s->pull, s->pull < 1 ? cap / (1 - s->pull) : 1e9f) : cap));
+    /* wheels that pull have less left to steer with: front-wheel drive runs wide on the gas, and spins its front wheels off the line */
+    float pulls = drive * s->pull; const float work = fabsf(pulls) / capf; if (work > 1) pulls /= work;
+    float Fxr = drive * (1 - s->pull) - sg * bf * (1 - nose), Fxf = pulls - sg * bf * nose; const float bite = s->pull > 0 ? 1 - 0.10f * fminf(1, work) * s->pull : 1;
     float rear = 1.0f;
     if (in->handbrake) { rear = 0.34f; Fxr = -sg * 0.42f * cap * clampf(au, 0, 1); }
     float spin = fabsf(Fxr) / cap;
@@ -236,8 +240,8 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, co
     float slide = clampf((fabsf(ar) - 0.13f) * 4.5f, 0, 1);
     rear *= 1.0f - slide * (0.07f + 0.15f * thr) * c->drift;
     if (!in->handbrake) rear = fmaxf(rear, (0.92f + 0.05f * s->tc) * held);
-    float Ff = -Sf * 0.98f * tyre(af), Fr = -Sr * 1.10f * rear * tyre(ar);
-    c->slip = clampf(fmaxf(slide, spin > 1.0f ? fminf(1.0f, spin - 0.8f) : 0) * fminf(1, (c->speed + 3 * thr) * 0.2f), 0, 1);
+    float Ff = -Sf * bite * 0.98f * tyre(af), Fr = -Sr * 1.10f * rear * tyre(ar);
+    c->slip = clampf(fmaxf(slide, fmaxf(spin, work) > 1.0f ? fminf(1.0f, fmaxf(spin, work) - 0.8f) : 0) * fminf(1, (c->speed + 3 * thr) * 0.2f), 0, 1);
 
     float cs = cosf(c->steer), ss = sinf(c->steer);
     float Fu = Fxr + Fxf * cs - Ff * ss * 0.45f * sg - s->drag * u * au - 14.0f * u;   /* 0.45: slides cost less speed than they should */
@@ -246,7 +250,7 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, co
     if (u > 6.0f) Fv += c->drift * in->steer * (0.10f + 0.16f * thr) * W * mu;          /* the stick bends the path of a drift too, not only its angle */
     float yaw = LF * Ff * cs - LR * Fr;
     if (c->drift > 0 && u > 4.0f) {
-        float hold = -in->steer * (1.45f - 0.45f * fabsf(in->steer)) * (0.16f + 0.50f * thr + 0.25f * in->handbrake), path = Fv / (s->mass * fmaxf(u, 8.0f));
+        float hold = -in->steer * (1.45f - 0.45f * fabsf(in->steer)) * (0.16f + 0.50f * thr * (1 - 0.18f * s->pull) + 0.25f * in->handbrake), path = Fv / (s->mass * fmaxf(u, 8.0f));
         float help = ((c->beta - hold) * 13.0f - (c->r - path) * 4.6f) * s->mass * 1.62f;
         yaw += (help - yaw) * 0.80f * c->drift;
     }
@@ -273,7 +277,7 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, co
 
     /* ---- what the player sees and hears */
     float rwheel = in->handbrake ? 0 : wheel * (spin > 1.0f ? 1.0f + fminf(1.2f, spin - 1.0f) : 1.0f);
-    c->spin_f = fmodf(c->spin_f + wheel * dt, 2 * PI); c->spin_r = fmodf(c->spin_r + rwheel * dt, 2 * PI);
+    c->spin_f = fmodf(c->spin_f + wheel * (work > 1 ? 1 + fminf(1.2f, work - 1) : 1) * dt, 2 * PI); c->spin_r = fmodf(c->spin_r + rwheel * dt, 2 * PI);
     float show = rpm * (1.0f + 0.22f * c->slip * thr); if (c->shift > 0 && thr > 0.1f) show *= 0.82f;
     c->rpm += (clampf(show, 900.0f + 60.0f * sinf(c->x * 7 + c->rpm), s->redline * 1.02f) - c->rpm) * fminf(1, 13 * dt);
     float tp = clampf(-ax * 0.0062f, -0.055f, 0.055f), tr = clampf(ay * 0.0075f / (s->stiff * (1 + 0.4f * s->firm)), -0.085f, 0.085f);

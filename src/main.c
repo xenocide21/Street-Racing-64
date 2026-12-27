@@ -9,6 +9,7 @@
 #include "hud.h"
 #include "bench.h"
 #include "derby_show.h"
+#include "special.h"
 #include "tune.h"
 #include "tuner.h"
 #include "awards.h"
@@ -300,8 +301,16 @@ int main(void)
         if (city && (game.mode == G_MAP || game.mode == G_RACEWAY || game.mode == G_STORY || (hi.paused && game.mode == G_FREE))) {
             const float v = car.vx * sinf(car.h) + car.vz * cosf(car.h); still = false; in.brake = v > 1 ? 1 : 0; in.throttle = v < -1 ? .4f : 0; in.handbrake = fabsf(v) <= 1;
         }
-        const bool racing = race.state != RACE_OFF, grid = race.state == RACE_GRID, drag = racing && EVENTS[race.event].type == RT_DRAG;
+        const bool racing = race.state != RACE_OFF, drag = racing && race_drag(&EVENTS[race.event]);
         if (drag) { in.manual = true; in.handbrake = false; in.up = pedals ? own.up : p.z || (pad && p.l); }
+        if (racing && contest_waits() && !still && !menu) {        /* against the light: the player says when */
+#ifdef AUTOPILOT
+            in.up = race.clock > .25f; in.throttle = car.rpm < game.spec.redline * .67f;
+#endif
+            if (in.up) contest_launch();
+            in.up = false;
+        }
+        const bool grid = racing && (race.state == RACE_GRID || contest_waits());
 
         const float real = dt; static bool wrecked; if (car.wreck > 0) { crash_t = wrecked ? crash_t + real : 0; if (!still && !game.online && bench_scene() < 0) dt *= crash_slow(); } wrecked = car.wreck > 0;
         if (!still) {
@@ -336,6 +345,7 @@ int main(void)
         else pads_rumble(car.wreck > 0 ? .15f + car.hit * .05f : shake, car.air > .05f ? 0 : fmaxf(car.slip > .25f && car.speed > 3 ? car.slip * .4f : 0, car.nitro_on ? .3f : 0));
         blur += ((car.nitro_on && car.speed > 12 ? 1 : fminf(.55f, fmaxf(0, car.speed - 52) * .03f)) - blur) * fminf(1, 6 * dt);
         const bool tested = game.mode == G_SHOP && shop_tuning(), pull = tested && dyno_on() && !hi.paused;
+        const float spins = special_revs(); if (spins > 0) car.rpm = spins;
         if (pull) { car.rpm = dyno_revs(); dyno_smoke(&car, dt); fx_step(dt); }
         /* at the dealer and in the garage, R revs the vehicle that is looked at */
         static float revs; int show = me.cur; ride_t unused; bool rev = false;
@@ -344,7 +354,7 @@ int main(void)
             revs += ((j.btn.r ? VEHICLES[show].spec.redline : 700) - revs) * fminf(1, (j.btn.r ? 2.4f : 2.8f) * dt); rev = j.btn.r || revs > 1000;
         } else revs = 700;
         if (rev) { car_t c = car; c.rpm = revs; c.slip = c.speed = 0; c.nitro_on = false; sound_car(&c, show, j.btn.r ? 1 : 0, false); }
-        else sound_car(&car, me.cur, pull ? dyno_gas() : in.throttle, hi.paused || (still && !pull) || game.mode == G_FRONT);
+        else sound_car(&car, me.cur, pull ? dyno_gas() : spins > 0 ? 1 : in.throttle, hi.paused || (still && !pull && spins <= 0) || game.mode == G_FRONT);
         {   /* boost comes with the revs while the throttle is open, and goes when it shuts or the clutch is in */
             carspec_t other; const carspec_t *q = spec; float psi = bench_scene() >= 0 ? 0 : game.psi, rpm = car.rpm, flow = pull ? dyno_gas() : hi.paused || still ? 0 : car.shift > 0 ? 0 : in.throttle;
             if (rev) { other = tuned_spec(show, &me.ride[show], P_STREET); q = &other; psi = me.ride[show].own ? ride_psi(show, &me.ride[show], P_STREET) : 0; rpm = revs; flow = j.btn.r; }

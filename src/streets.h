@@ -36,6 +36,7 @@ float ground_grip(int kind);                        /* how well tyres hold on it
 bool solid_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth);         /* the same, and the barriers of a course; for cars. A camera looks over them */
 void course_use(int k);                             /* sets the stadium's barriers up for its race k, or puts them away: -1 */
 void ring_use(bool on);                             /* the same for the ring of the derby and the scrap round it */
+void edge_open(bool on);                            /* the hillside no longer holds a car on its roads */
 bool course_away(int chunk);                        /* this piece of the drift grounds is of another course, or of the derby */
 float city_ceiling(float x, float y, float z);      /* how high one can be there: under the next floor of the garage, or anywhere */
 float city_floor(float y);                          /* the storey of the garage that is under something at this height */

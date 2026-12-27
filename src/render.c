@@ -32,7 +32,7 @@
 
 rstats_t rstats;
 static pack_t cars_pack;
-static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons[5];
+static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons[6];
 static rspq_block_t *mat_on[NUM_MATS], *mat_mirror[NUM_MATS];
 static T3DViewport vp;
 #define MAX_CHUNKS 320
@@ -129,7 +129,7 @@ void render_init(void)
     vp = t3d_viewport_create_buffered(BUFFERS);
     vp.guardBandScale = 2;
     for (int m = 0; m < NUM_MATS; m++) if (DEF[m].file) spr[m] = tex(DEF[m].file);
-    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons[0] = tex("icons"); spr_icons[1] = tex("icons2"); spr_icons[2] = tex("icons3"); spr_icons[3] = tex("icons4"); spr_icons[4] = tex("icons5");
+    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons[0] = tex("icons"); spr_icons[1] = tex("icons2"); spr_icons[2] = tex("icons3"); spr_icons[3] = tex("icons4"); spr_icons[4] = tex("icons5"); spr_icons[5] = tex("icons6");
     for (int m = 0; m < NUM_MATS; m++) {
         if (DEF[m].kind == K_CAR) continue;
         mat_on[m] = material(m, false);
@@ -317,12 +317,24 @@ static void draw_holos(const camera_t *cam, float time)
         rdpq_sprite_upload(TILE0, spr_holo, &(rdpq_texparms_t){ .s = { .repeats = REPEAT_INFINITE }, .t = { .repeats = REPEAT_INFINITE } });
         t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | T3D_FLAG_TEXTURED); quads_flush(q0); quads_done();
     }
-    for (int sheet = 0; sheet < 4; sheet++) {
+    for (int sheet = 0; sheet < 6; sheet++) {
     q0 = nquad;
     for (int k = 0; k < nholo; k++) {
         const holo_t *h = &holos[k]; float d2 = DIST2(h), u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1 & 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h), g = h->y ? h->y : city_height(h->x, h->z), tall = h->low ? .42f : 1;
         if (d2 > 260 * 260 || h->icon >> 2 != sheet) continue;
         if (h->kind == HOLO_TAG) { float w = .75f, y = g + 2.5f + .10f * sinf(time * 5); panel(h->x - crx * w, h->z - crz * w, h->x + crx * w, h->z + crz * w, y, y + 1.5f, u, u + 31, v, v + 31, COL(1), rgba(255, 255, 255, 1)); continue; }
+        if (h->kind == HOLO_CONE) {         /* always turned to the camera; h: how far it has tumbled. First the cone, then its white band */
+            const float si = sinf(h->h), co = cosf(h->h), y = g + .02f + .22f * fabsf(si), rise = .74f * co, lean = .74f * si, w = .27f;
+            for (int p = 0; p < 2 && nquad < MAX_QUADS; p++) {
+                T3DVertPacked *q = &quads[fb][nquad++ * 2]; const uint32_t c = p ? rgba(255, 250, 240, 1) : COL(1); const float o = p * .03f;
+                for (int e = 0; e < 2; e++) {
+                    const float my = y + (e ? rise : 0), ux = w * co, uy = -w * si;
+                    qv(q[e].posA, h->x + crx * ((e ? lean : 0) - ux) + crz * o, my - uy, h->z + crz * ((e ? lean : 0) - ux) - crx * o); qv(q[e].posB, h->x + crx * ((e ? lean : 0) + ux) + crz * o, my + uy, h->z + crz * ((e ? lean : 0) + ux) - crx * o);
+                    q[e].normA = q[e].normB = 0; q[e].rgbaA = q[e].rgbaB = c; const float s0 = (p ? 32 : 0) + .5f; q[e].stA[0] = s0 * 32; q[e].stB[0] = (s0 + 31) * 32; q[e].stA[1] = q[e].stB[1] = (e ? .5f : 31.5f) * 32;
+                }
+            }
+            continue;
+        }
         if (h->kind == HOLO_FIND) {
             float a = time * 2.6f + h->x + h->half * 9, w = 1.0f * (1 - .6f * h->half), y = g + 1.0f + .12f * sinf(time * 3 + h->z) + 4 * h->half, c = 1 - h->half;
             panel(h->x - sinf(a) * w, h->z - cosf(a) * w, h->x + sinf(a) * w, h->z + cosf(a) * w, y, y + w * 2, u, u + 31, v, v + 31, COL(c), rgba((h->r + 255) / 2, (h->g + 255) / 2, (h->b + 255) / 2, c)); continue;

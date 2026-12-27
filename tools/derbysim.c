@@ -1,5 +1,5 @@
 /* Runs whole demolition derbies on a PC, with a rival's brain in the player's seat, and prints how they go.
- *   cc -O2 -Isrc tools/derbysim.c src/derby.c src/race.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/derbysim && /tmp/derbysim [rounds] [hard] [verbose] */
+ *   cc -O2 -Isrc tools/derbysim.c src/contest.c src/derby.c src/race.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/derbysim && /tmp/derbysim [rounds] [hard] [verbose] */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
