@@ -62,9 +62,8 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
 
 A ready-to-run ROM is in `builds/`; [CHANGELOG.md](CHANGELOG.md) says what each version changed. The pause screen shows the version.
 
-**Real consoles:** on some the game stopped in its opening film. 0.23.1 should cure that, which no console has confirmed yet. If it still stops, hold START from switching on until the title
-shows to skip the film. `builds/street_racer_64_hardware_test_2.z64` is a test for the cause; [itch/README.txt](itch/README.txt) says how
-to run it and what to send us.
+**Real consoles:** it runs on a real Nintendo 64, confirmed by a player with a European (PAL) console and a SummerCart64. Set the save type
+to SRAM 256 kbit. Up to 0.23.0 the opening film froze it; 0.23.1 fixed that. Reports from NTSC consoles and other flash carts are welcome.
 
 ## Controls
 

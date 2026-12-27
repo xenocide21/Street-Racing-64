@@ -1,14 +1,13 @@
-# 0.23.0: drive with the D-pad, and new engine sounds
+# 0.23.1: Street Racer 64 runs on a real Nintendo 64
 
-**There is a new trailer:** https://www.youtube.com/watch?v=owLewSaHIzU
+**It works on console!** A player confirmed it on a European (PAL) N64 with a SummerCart64: the opening film that used to freeze now plays to its end.
 
-**The D-pad steers.** One of you asked for it on YouTube, and here it is: under Options, set Controls to D-PAD. The D-pad steers, and L does what Z does, so you can drift without letting go of it. Tap for a small correction, hold for full lock.
+**What was wrong:** the N64 draws a picture while the next one is being prepared. With sound playing as well, the console's graphics chip could be handed the next picture before it had quite finished the last one, and then it stopped for good. No emulator we tried ever showed it. The game now waits until a picture is certainly finished, in the film and in races.
 
-**Every engine sounds new**, from the V-twin to the V12, and so does the turbo. The bigger the turbo you fit, the more it has to say: a soft pssh, then a blow-off valve, then a flutter.
+**Thank you.** You reported the freeze, you found out that START gets past it, and one of you ran three test ROMs on their own console so we could find it. We could not have done this without you.
 
-**Real N64 consoles: thank you, and one more favor.** Players with real consoles told us that the game freezes in its opening film, and found out themselves that pressing START gets past it. Those reports are how we know about this bug at all, and a first test ROM run by one of you narrowed it down to the moment the film cuts to the garage. We don't have the cause yet, so real consoles are still pending.
+**To play on your console:** a flash cart with the save type set to SRAM 256 kbit, and the Expansion Pak. If you skipped the film with START until now, let it run this time.
 
-- **To play now:** hold START from switching on until the title shows. If the film does freeze your console, switch it off and on, and the game leaves the film out from then on. We could only test that in emulators.
-- **To help:** if you have a flash cart, run *Hardware test 2* from the downloads. It takes about 6 minutes and ends with a line that begins with RESULT. Type that line into a comment, with your console's region and your flash cart. The page has the steps.
+**One more wish:** we have no reports from NTSC consoles (America, Japan) or other flash carts yet. If you try one, tell us how it went.
 
-**Your save carries on.** Online, 0.23.0 plays with 0.22.1 to 0.22.3, too.
+**Your save carries on.** Online, 0.23.1 plays with 0.22.1 to 0.23.0, too.

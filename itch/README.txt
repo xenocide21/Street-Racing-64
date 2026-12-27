@@ -39,33 +39,20 @@ NetCart Desktop (or a NetCart adapter, once the hardware exists).
 Updating? Your save carries on, as long as the ROM keeps its name.
 
 ------------------------------------------------------------------------
-ON A REAL N64: NOT CONFIRMED YET, AND YOU CAN HELP
+ON A REAL N64
 ------------------------------------------------------------------------
-Players with real consoles told us that the game freezes in its opening
-film. They also found the way around it: skip the film with START, and the
-game plays. Thank you! We don't know the cause yet.
+It runs on a real Nintendo 64. A player confirmed it on a European (PAL)
+console with a SummerCart64. You need:
+  - a flash cart, with the save type set to SRAM 256 kbit
+  - the Expansion Pak
 
-To play now, with a flash cart, the Expansion Pak and the save type set to
-SRAM 256 kbit:
-  - Hold START from the moment you switch the console on until the title
-    shows. The film is skipped.
-  - If the film does stop your console, the game says so and notes it on
-    the save chip. Switch the console off and on: from then on it goes
-    straight to the title. Your saved game is not touched.
-This has been tested in emulators only.
+Before version 0.23.1 the opening film froze real consoles. Players
+reported it, found a way around it and ran the tests that led to the
+repair. Thank you!
 
-To help us find the cause, run the hardware test, a separate download on
-the itch.io page (street_racer_64_hardware_test_2.z64):
-  1. Put it on your flash cart, save type SRAM 256 kbit, Expansion Pak in.
-     It has its own name, so it leaves your game's save alone.
-  2. Start it and let it run, about 6 minutes. It shows the scene that
-     freezes in nine parts, each part without one thing.
-  3. If it stops, switch the console off and on. It goes on with the next
-     part. If that keeps happening, that is just what we want to know.
-  4. At the end it shows a line that begins with RESULT. Type it into a
-     comment on the itch.io page, with your console's region (PAL or NTSC)
-     and your flash cart. No photo needed.
-Hold Z while switching on to start the test over. "All OK" helps us too.
+We have no reports yet from NTSC consoles (America, Japan) or from other
+flash carts. If you try one, tell us in a comment on the itch.io page how
+it went. Should the game ever stop, it shows a short line to send us.
 
 ------------------------------------------------------------------------
 CONTROLS
