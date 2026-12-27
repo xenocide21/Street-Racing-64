@@ -115,7 +115,7 @@ static rspq_block_t *material(int m, bool mirror)
     return rspq_block_end();
 }
 
-#define MAX_SMOKE 56
+#define MAX_SMOKE 80
 #define MAX_SKID  56
 static struct { float x, y, z, vx, vy, vz, size, life, max; color_t c; } smoke[MAX_SMOKE];
 static struct { float x0, y0, z0, x1, y1, z1, dx, dy, dz, a; } skid[2][MAX_SKID];
@@ -503,9 +503,10 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         paint[k] = shown_paint(d->look, dx, dz, d->h);
         const ground_t *g = mirror ? &under[k] : NULL; frame_t b, q; frame(&b, d->h, d->tpitch, d->troll); frame(&q, d->h, d->pitch + d->tpitch, d->roll + d->troll);
         #define FLIP(px, py, pz) (g ? 2 * (g->y + g->gx * ((px) - d->x) + g->gz * ((pz) - d->z)) - (py) : (py))
-        body_mat[k] = car_matrix(d->x, FLIP(d->x, d->y + d->lift, d->z), d->z, &q, 1, 1, g);
         /* the axles, half the track, the wheel's size and whether there is only one behind come with the model */
-        const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; const look_t *l = d->look;
+        const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; float at0[3] = { d->x, d->y + d->lift, d->z };
+        if (d->crush_front + d->crush_rear > 0) { const float n = m->hi[2], t = -m->lo[2], shorter = 1 - (n * d->crush_front + t * d->crush_rear) / (n + t), go = n * (1 - d->crush_front - shorter); for (int i = 0; i < 3; i++) { at0[i] += q.f[i] * go; q.f[i] *= shorter; } }
+        body_mat[k] = car_matrix(at0[0], FLIP(at0[0], at0[1], at0[2]), at0[2], &q, 1, 1, g); const look_t *l = d->look;
         float rad = m->glow * .001f, wide = 1 + .28f * l->wide + (rad > .37f ? .25f : 0), track = m->org[2] + (l->kit == 2 ? .075f : 0);
         nwheel[k] = m->nglow ? 3 : 4;
         for (int w = 0; w < 4; w++) {

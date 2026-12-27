@@ -263,7 +263,7 @@ static void net_page(void)
 
 static void lobby(void)
 {
-    static const char *const N[] = { "CLASS", "TIER", "RACE", "VEHICLE" }, *const TYPE[] = { "SPRINT", "CIRCUIT", "DRAG", "DRIFT", "DUEL", "SPEED TRAPS" }; char b[64];
+    static const char *const N[] = { "CLASS", "TIER", "RACE", "VEHICLE" }, *const TYPE[] = { "SPRINT", "CIRCUIT", "DRAG", "DRIFT", "DUEL", "SPEED TRAPS", "DERBY" }; char b[64];
     const event_t *e = &EVENTS[front_race()]; const vehicle_t *v = &VEHICLES[front_vehicle()];
     hud_flat(); hud_box(12, 12, 160, 228, DARK); hud_box(12, 12, 160, 14, GOLD); hud_box(226, 12, 308, 96, DARK);
     hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 20, 32, game.online ? "NETCART RACE" : "QUICKPLAY"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, 43, game.online ? netplay.host ? "YOU PICK THE RACE" : "THE HOST PICKS THE RACE" : "STOCK VEHICLES, ANY RACE");

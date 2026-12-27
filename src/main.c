@@ -8,6 +8,7 @@
 #include "sound.h"
 #include "hud.h"
 #include "bench.h"
+#include "derby_show.h"
 #include "tune.h"
 #include "tuner.h"
 #include "awards.h"
@@ -74,17 +75,17 @@ static float stick(int v) { float f = v / 78.0f, a = fabsf(f); a = a < 0.09f ? 0
 
 static void smoke_and_marks(const carinput_t *in, float dt)
 {
-    if (car.land > 1.5f) { sound_land(car.land); shake = fmaxf(shake, fminf(1, car.land * .16f)); for (int k = 0; k < 6; k++) { float a = k * 1.047f; fx_smoke(car.x + sinf(a), car.y + .1f, car.z + cosf(a), car.vx * .5f + sinf(a) * 2, .4f, car.vz * .5f + cosf(a) * 2, .4f, .5f, RGBA32(176, 172, 190, 120)); } }
+    if (car.land > 1.5f) { sound_land(car.land); shake = fmaxf(shake, fminf(1, car.land * .16f)); for (int k = 0; k < 6; k++) { float a = k * 1.047f; fx_smoke(car.x + sinf(a), car.y + .1f, car.z + cosf(a), car.vx * .5f + sinf(a) * 2, .4f, car.vz * .5f + cosf(a) * 2, .4f, .5f, streets.dirt ? RGBA32(172, 132, 94, 140) : RGBA32(176, 172, 190, 120)); } }
     car.land = 0;
-    static float acc; float s = sinf(car.h), c = cosf(car.h); int g = city_surface(car.x, car.y, car.z).kind;
+    static float acc; const bool dirt = streets.dirt; const color_t dust = dirt ? RGBA32(172, 132, 94, 170) : RGBA32(176, 172, 190, 150); float s = sinf(car.h), c = cosf(car.h); int g = city_surface(car.x, car.y, car.z).kind;
     for (int w = 0; w < 2; w++) {
         float o = w ? -.72f : .72f, x = car.x - s * 1.24f + c * o, z = car.z - c * 1.24f - s * o, m = car.air < .05f && (car.slip > .25f || (in->handbrake && car.speed > 4)) ? fmaxf(car.slip, .6f) : 0;
         fx_skid(w, x, car.y, z, c, -s, g == 2 ? 0 : m);
     }
-    acc += dt * (car.slip > .3f && car.air < .05f ? 24 * car.slip * rstats.detail : 0);
+    acc += dt * (car.air > .05f ? 0 : car.slip > .3f ? 24 * car.slip * rstats.detail : dirt && car.speed > 4 ? 7 * rstats.detail : 0);
     for (; acc > 1; acc -= 1) {
         float o = rand() & 1 ? .72f : -.72f, q = (rand() % 100) * .01f;
-        fx_smoke(car.x - s * 1.4f + c * o, car.y + .1f, car.z - c * 1.4f - s * o, car.vx * .25f + (q - .5f) * 1.6f, .5f + q * .5f, car.vz * .25f - (q - .5f) * 1.6f, .38f, .75f + q * .4f, RGBA32(176, 172, 190, 150));
+        fx_smoke(car.x - s * 1.4f + c * o, car.y + .1f, car.z - c * 1.4f - s * o, car.vx * .25f + (q - .5f) * 1.6f, .5f + q * .5f, car.vz * .25f - (q - .5f) * 1.6f, .38f, .75f + q * .4f, dust);
     }
     if (car.hit > 5) for (int k = 0; k < 2; k++) { float q = (rand() % 100) * .01f - .5f, r = (rand() % 100) * .01f - .5f; fx_smoke(car.hx, car.y + .5f, car.hz, car.vx * .5f + q * 9, 2.5f + r * 3, car.vz * .5f + r * 9, .08f, .28f, RGBA32(255, 200, 90, 255)); }
 }
@@ -119,6 +120,7 @@ static camera_t chase(bool back, float dt)
         cam_x += nx * dep; cam_z += nz * dep;
         squeeze = fmaxf(0, d - hypotf(cam_x - car.x, cam_z - car.z));       /* no room behind the car: look over it instead */
     }
+    if (streets.dirt && solid_collide(cam_x, car.y, cam_z, .3f, &nx, &nz, &dep)) squeeze = fmaxf(squeeze, 1.7f);       /* over the barriers of the ring, which are low */
     lift += (fminf(squeeze * .55f, 2.2f) - lift) * fminf(1, 6 * dt);
     static float near; near += (fminf(1, squeeze * .4f) - near) * fminf(1, 8 * dt);
     float ahead = V[v].ahead * (1 - near);                                  /* and keep the car in the picture */
@@ -226,7 +228,7 @@ int main(void)
     bench_start();                      /* make BENCH=1: goes straight into the benchmark */
 #endif
     bool lined_up = false;
-#if !defined(START_AT) && !defined(START_RACE) && !defined(AUTOBENCH) && !defined(SPOT) && !defined(NO_FILM)
+#if !defined(START_AT) && !defined(START_RACE) && !defined(START_DERBY) && !defined(AUTOBENCH) && !defined(SPOT) && !defined(NO_FILM)
     if (hang_seen & HANG_FILM) { front_place(&car); traffic_init(TRAFFIC, 40); front_reveal(false); } else cine_start(CINE_FILM);
 #endif
     float acc = 0, time = 0, blur = 0; uint32_t prev = get_ticks_us();
@@ -289,7 +291,7 @@ int main(void)
         hi.perf = front_perf;
         if (!menu && p.c_up) view = (view + 1) % 3;
         if (!menu && !hi.paused && p.d_up && !pad && me.ride[me.cur].stereo) { me.radio ^= 1; hi.note = me.radio ? "STEREO ON" : "STEREO OFF"; hi.note_t = 1.4f; }
-        const carspec_t *spec = bench_scene() >= 0 ? &CAR_TUNES[TUNE_STOCK] : &game.spec;
+        const carspec_t *spec = bench_scene() >= 0 ? &CAR_TUNES[TUNE_STOCK] : derby.on ? &derby.car[0].now : &game.spec;
         carinput_t in = { .steer = pad && fabsf(pad_steer) > fabsf(stick(j.stick_x)) ? pad_steer : -stick(j.stick_x), .throttle = j.btn.a, .brake = j.btn.b, .handbrake = j.btn.z || (pad && j.btn.l), .nitro = j.btn.r };
         if (pedals) { if (pad && fabsf(pad_steer) > fabsf(own.steer)) own.steer = pad_steer; in = own; }
         if (menu || hi.paused) in = (carinput_t){ 0 };
@@ -311,6 +313,7 @@ int main(void)
                 if (racing) race_autopilot(&in);
 #endif
                 if (game.mode == G_RESULTS || bench_race()) { race_autopilot(&in); in.nitro = false; }
+                derby_drive_player(&in);
                 if (grid) { car.rpm += (900 + (drag ? spec->redline : 5200) * in.throttle - car.rpm) * fminf(1, (drag ? 1.7f : 6) * dt); acc = 0; lined_up = true; }        /* rev all you like */
                 else {
                     if (lined_up && drag) { float t = car.rpm / spec->redline; car_call(&car, t < LAUNCH_LO ? CALL_EARLY : t > LAUNCH_HI ? CALL_LATE : CALL_PERFECT); if (car.call == CALL_LATE) car.shift = .35f; }      /* too much: the wheels spin */
@@ -327,7 +330,7 @@ int main(void)
             if (game_drives() && !game.quick && !extras && bench_scene() < 0) { if (!racing) traffic_positions(others, &nother); awards_drive(&car, dt, (const float (*)[2])others, nother); }
             if (extra_on(EXTRA_NITROUS) && bench_scene() < 0) car.nitro = 1;
             on_the_road(spec, racing, dt);
-            smoke_and_marks(&in, dt); fx_step(dt);
+            smoke_and_marks(&in, dt); if (derby.on) derby_effects(dt); fx_step(dt);
         } else if (city) on_the_road(spec, false, dt);
         if (still || menu || bench_scene() >= 0) pads_rumble(0, 0);
         else pads_rumble(car.wreck > 0 ? .15f + car.hit * .05f : shake, car.air > .05f ? 0 : fmaxf(car.slip > .25f && car.speed > 3 ? car.slip * .4f : 0, car.nitro_on ? .3f : 0));
@@ -350,6 +353,7 @@ int main(void)
         }
         const car_t *closest = NULL; float cd = 60; int cv = 0;
         if (racing && !still) for (int k = 1; k < race.nr; k++) { float d = hypotf(race.r[k].c->x - car.x, race.r[k].c->z - car.z); if (d < cd) { cd = d; closest = race.r[k].c; cv = race.r[k].veh; } }
+        if (derby.on && !still) for (int k = 1; k < DERBY_CARS; k++) { const car_t *c = derby.car[k].c; const float d = hypotf(c->x - car.x, c->z - car.z); if (d < cd && !derby.car[k].out) { cd = d; closest = c; cv = derby.car[k].veh; } }
         sound_rival(closest, cv, cd, closest ? CLAMP(((closest->z - car.z) * sinf(cam_h) - (closest->x - car.x) * cosf(cam_h)) / (cd + 4), -1, 1) : 0);
         sound_radio(me.radio && !hi.paused && game.mode != G_SHOP && game.mode != G_HOME ? .09f + .055f * me.ride[me.cur].stereo : (game.mode == G_SHOP || game.mode == G_HOME) && !pull && !rev ? .16f : 0);
         mixer_try_play();
@@ -364,7 +368,8 @@ int main(void)
                                  .brake = in.brake || in.handbrake, .nitro = car.nitro_on, .player = true, .beam = .62f };
         car_flipped(&car, &cars[0].x, &cars[0].y, &cars[0].z, &cars[0].troll);
         if (tested) dyno_pose(&cars[0], time_now);
-        if (!racing) styled = -1;
+        if (derby.on) { derby_worn(&cars[0], 0); n += derby_cars(cars + n); }
+        if (!racing || derby.on) styled = -1;
         else {
             if (styled != race.event + (race.event == BOSS ? race.r[1].veh * 1000 : 0)) { styled = race.event + (race.event == BOSS ? race.r[1].veh * 1000 : 0); for (int k = 1; k < race.nr; k++) if (race_field.on && race.r[k].human) look_of(&theirs[k], &netplay.player[netplay_seat(race.r[k].id)].ride); else look_random(&theirs[k], race.event * 131 + race.r[k].id * 977, fminf(3, EVENTS[race.event].tier + (EVENTS[race.event].hard > .6f))); if (race.event == DUEL) theirs[1] = game.rival; }
             for (int k = 1; k < race.nr; k++) { race_size(k, theirs[k].kit, theirs[k].wide);

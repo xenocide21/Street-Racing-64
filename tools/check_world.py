@@ -7,7 +7,7 @@ import argparse, os, struct, subprocess, sys, tempfile
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from mesh import MATS
-BOTH = {"flat", "tree", "pine", "barrier", "stone", "tiles"}; ROADS = {"road4", "road2", "asph", "xwalk", "bays", "hway", "track", "kerb", "apron"}
+BOTH = {"flat", "tree", "pine", "barrier", "stone", "tiles"}; ROADS = {"road4", "road2", "asph", "xwalk", "bays", "hway", "track", "kerb", "apron", "dirt"}
 
 
 def load(name):

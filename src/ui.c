@@ -2,6 +2,7 @@
 #include <string.h>
 #include "pads.h"
 #include "bench.h"
+#include "derby_show.h"
 #include "campaign.h"
 #include "city.h"
 #include "game.h"
@@ -18,7 +19,7 @@
 
 #define DARK RGBA32(6, 8, 20, 215)
 static const color_t GOLD = { 255, 206, 70, 255 };
-static const char *const PLACE[] = { "", "1ST", "2ND", "3RD", "4TH" };
+static const char *const PLACE[] = { "", "1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH" };
 static sprite_t *icons[5];
 static void load_icons(void) { static const char *const N[5] = { "rom:/gfx/icons.sprite", "rom:/gfx/icons2.sprite", "rom:/gfx/icons3.sprite", "rom:/gfx/icons4.sprite", "rom:/gfx/icons5.sprite" }; if (!icons[0]) for (int k = 0; k < 5; k++) icons[k] = sprite_load(N[k]); }
 
@@ -87,6 +88,10 @@ void ui_minimap(int x, int y, int size, int s0, int t0)
 {
     load_icons();
     mapview_t m = { x, y, 1, s0, t0, x + size, y + size };
+    if (game.mode == G_RACE && derby.on) {        /* wrecks grey, the others in the color of their health */
+        hud_flat(); for (int k = DERBY_CARS; k-- > 1; ) { const derby_car_t *q = &derby.car[k]; const float left = q->hp / q->t.health; float a, b; if (on_map(&m, q->c->x, q->c->z, &a, &b, 2)) hud_box(a - 2, b - 2, a + 2, b + 2, q->out ? RGBA32(110, 110, 120, 255) : left > .5f ? RGBA32(90, 230, 110, 255) : left > .25f ? RGBA32(255, 196, 50, 255) : RGBA32(255, 70, 60, 255)); }
+        return;
+    }
     if (game.mode == G_RACE) {
         draw_route(&m, true);
         for (int k = 1; k < race.nr; k++) { float a, b; if (on_map(&m, race.r[k].c->x, race.r[k].c->z, &a, &b, 2)) hud_box(a - 2, b - 2, a + 2, b + 2, race_field.on && race.r[k].human ? netplay_color(netplay_seat(race.r[k].id)) : RGBA32(70, 230, 255, 255)); }
@@ -231,6 +236,7 @@ static bool company(void)
 
 static void race_info(void)
 {
+    if (derby.on) { derby_info(); return; }
     char b[64], t[24]; const racer_t *p = &race.r[0]; const event_t *e = &EVENTS[race.event]; bool drift = race_scored(e);
     static float shown_gap[RACERS], next; if (race.clock > next || race.clock < next - 1) { next = race.clock + .4f; for (int k = 1; k < race.nr; k++) shown_gap[k] = (race.r[k].at - p->at) / fmaxf(12, p->c->speed); }
     sprintf(b, "%d", p->place); hud_text(F_BIG, p->place == 1 ? S_GOLD : S_WHITE, ALIGN_LEFT, 18, 34, b); hud_text(F_HEAD, S_DIM, ALIGN_LEFT, 33, 34, !drift && race.nr == 2 ? "/2" : "/4");
@@ -262,9 +268,9 @@ static void race_info(void)
 static void results(void)
 {
     const event_t *e = &EVENTS[race.event]; bool drift = race_scored(e);
-    char b[64], t[24]; hud_flat(); hud_box(60, 38, 260, 206, DARK); hud_box(60, 38, 260, 40, GOLD);
+    const int w = derby.on ? 118 : 100; char b[64], t[24]; hud_flat(); hud_box(160 - w, 38, 160 + w, 206, DARK); hud_box(160 - w, 38, 160 + w, 40, GOLD);
     hud_text(F_BIG, game.place == 1 ? S_GOLD : S_WHITE, ALIGN_CENTER, 160, 66, game.place == 1 ? "YOU WIN!" : PLACE[game.place]); hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 78, e->name);
-    board_t row[RACERS]; const int rows = race_board(row);
+    board_t row[RACERS]; const int rows = derby.on ? 0 : race_board(row); if (derby.on) derby_results();
     for (int q = 0; q < rows; q++) {
         const int k = row[q].k, y = 93 + q * 13, st = k ? S_WHITE : S_GOLD; const float in = k >= 0 ? race.r[k].finish : 1;
         hud_text(F_SMALL, st, ALIGN_LEFT, 82, y, PLACE[q + 1]); hud_text(F_SMALL, st, ALIGN_LEFT, 116, y, row[q].name);

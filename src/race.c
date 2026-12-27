@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "roads.h"
-#include "race.h"
+#include "derby.h"
 #include "streets.h"
 #include "track.h"
 
@@ -11,7 +11,7 @@
 
 #include "race_table.h"
 
-venue_t race_venue(int e) { const int l = EVENTS[e].layout; return !l ? IN_CITY : LAYOUTS[l].hills ? ON_HILLS : LAYOUTS[l].highway ? ON_HIGHWAY : LAYOUTS[l].airport ? AT_AIRPORT : LAYOUTS[l].drift ? AT_DRIFT : AT_RACEWAY; }
+venue_t race_venue(int e) { const int l = EVENTS[e].layout; if (EVENTS[e].type == RT_DERBY) return AT_DERBY; return !l ? IN_CITY : LAYOUTS[l].hills ? ON_HILLS : LAYOUTS[l].highway ? ON_HIGHWAY : LAYOUTS[l].airport ? AT_AIRPORT : LAYOUTS[l].drift ? AT_DRIFT : AT_RACEWAY; }
 float race_time(const event_t *e) { return !e->layout ? 80 : LAYOUTS[e->layout].drift ? 120 : 150; }
 bool race_scored(const event_t *e) { return e->type == RT_DRIFT || e->type == RT_SPEED; }
 int race_set(int cls, int tier) { return (cls == CLASS_HEAVY ? 4 : 0) + tier - TIER_C; }
@@ -163,7 +163,7 @@ static void lay_track(const event_t *e)
 
 static void gates(const event_t *e)
 {
-    static const int EACH[NUM_RACE_TYPES] = { 5, 4, 1, 4, 4, 4 }; int want = EACH[e->type] * (e->type == RT_CIRCUIT ? e->laps : 1); if (want > CHECKS) want = CHECKS;
+    static const int EACH[NUM_RACE_TYPES] = { 5, 4, 1, 4, 4, 4, 1 }; int want = EACH[e->type] * (e->type == RT_CIRCUIT ? e->laps : 1); if (want > CHECKS) want = CHECKS;
     race.ncheck = 0;            /* some on the way, moved on to where the road is straight, and the finish */
     for (int c = 1; c <= want; c++) {
         int k = (race.line + (race.end - race.line) * c / want) / PATH_STEP;
@@ -265,7 +265,7 @@ static void drive(int who, float dt, const float (*ob)[2], int nob)
     in->manual = !who && drag(); in->up = c->rpm > r->spec->redline * 0.92f && c->shift <= 0;
 }
 
-void race_autopilot(carinput_t *in) { if (race.state != RACE_OFF) { drive(0, 1 / 30.0f, NULL, 0); *in = race.r[0].in; } }
+void race_autopilot(carinput_t *in) { if (derby.on) derby_autopilot(in, 1 / 30.0f); else if (race.state != RACE_OFF) { drive(0, 1 / 30.0f, NULL, 0); *in = race.r[0].in; } }
 
 /* ---------------------------------------------------------------- the race */
 static float rnd(unsigned *s) { *s = *s * 1664525u + 1013904223u; return (*s >> 8) * (1.0f / 16777216.0f); }
@@ -306,7 +306,7 @@ who:
 
 /* a rival's vehicle: as many parts as the race is hard, but never so many that it belongs in the next tier */
 int race_stage;
-static carspec_t rival_level(int v, int tier, float hard, float bias)
+carspec_t race_rival_spec(int v, int tier, float hard, float bias)
 {
     const float on = race.event == BOSS ? 0 : fminf(1, race_stage / 7.0f), all = tier == TIER_C ? .4f : tier == TIER_B ? .5f : 1;       /* a boss is as good as its chapter says */
     float l = (hard + (1 - hard) * .7f * on) * (all + (1 - all) * .8f * on); carspec_t s = level_spec(v, l, bias);
@@ -325,8 +325,18 @@ static void build_track(const event_t *e)
 void race_prepare(int event) { if (EVENTS[event].layout) build_track(&EVENTS[event]); }
 
 void race_size(int k, int kit, int wide) { if (k) spec_size(&rival_spec[k - 1], race.r[k].veh, kit, wide); }
+/* a derby has no route: one point in the middle of the ring stands for it */
+static void begin_derby(int event, car_t *player, const carspec_t *spec)
+{
+    static unsigned round; const int veh = race.r[0].veh; race.event = event; race.nr = 1; race.n = 2; race.nturn = race.ncheck = race.nfence = race.passed = race.lap = 0; race.line = 0; race.end = race.lap_len = PATH_STEP;
+    for (int k = 0; k < 2; k++) { race.x[k] = 0; race.z[k] = (k - 7) * PATH_STEP; race.h[k] = race.y[k] = 0; }
+    race.score = race.banked = race.chain = race.trap = 0; race.lost = race.wrong_way = race.hold = false; race.r[0] = (racer_t){ .c = player, .spec = spec, .veh = veh, .place = 1, .name = "YOU" };
+    derby_begin(&EVENTS[event], player, spec, ++round * 7919 + event); race.state = RACE_GRID; race.clock = -4.2f;
+}
+
 void race_begin(int event, car_t *player, const carspec_t *spec)
 {
+    ring_use(false); derby.on = false; if (EVENTS[event].type == RT_DERBY) { begin_derby(event, player, spec); return; }
     const event_t *e = &EVENTS[event]; race.event = event; race.nfence = 0; course_use(layout_course(e->layout)); if (e->layout) build_track(e); else build(e);
     const race_field_t *f = &race_field; const int players = f->on ? f->players : 1;
     race.nr = race_scored(e) ? players : !e->rival[1][0] ? 2 : RACERS;
@@ -340,7 +350,7 @@ void race_begin(int event, car_t *player, const carspec_t *spec)
         racer_t *r = &race.r[k]; *r = (racer_t){ .lane = e->type == RT_DRAG ? STRIP[strip] : k ? LANE[k] : 0, .place = slot + 1, .id = id, .human = id < players, .name = k ? e->rival[(id - players) & 3] : "YOU" };
         if (f->on && k && r->human) { r->veh = f->veh[id]; rival_spec[k - 1] = f->spec[id]; r->c = &rival[k - 1]; r->spec = &rival_spec[k - 1]; r->name = f->name[id]; r->lane = 0; }
         else if (k) {        /* each rival is good at something */
-            rival_spec[k - 1] = rival_level(r->veh = e->veh[id - players], e->tier, e->hard, 0.05f * (id - players - 1)); r->c = &rival[k - 1]; r->spec = &rival_spec[k - 1];
+            rival_spec[k - 1] = race_rival_spec(r->veh = e->veh[id - players], e->tier, e->hard, 0.05f * (id - players - 1)); r->c = &rival[k - 1]; r->spec = &rival_spec[k - 1];
         } else { r->c = player; r->spec = spec; }
         float x, z, h;      /* the player starts at the back */
         r->at = race.line - 5 - (race.nr > 2 ? 6.5f * (slot >> 1) + 1.5f * (slot & 1) : 0); float side = slot & 1 ? -2.4f : 2.4f;
@@ -363,7 +373,7 @@ void race_skip(float by)
     race.clock = -0.05f;
 }
 
-void race_quit(void) { race.state = RACE_OFF; }
+void race_quit(void) { race.state = RACE_OFF; ring_use(derby.on = false); }
 
 int race_board(board_t *o)
 {
@@ -384,6 +394,11 @@ void race_step(float dt, const float (*ob)[2], int nob)
     if (!race.hold) race.clock += dt;
     if (race.state == RACE_GRID && race.clock >= 0) race.state = RACE_ON;
     const event_t *e = &EVENTS[race.event];
+    if (e->type == RT_DERBY) {          /* over when the player is out, or the only one that is not. The others go on while the results are on */
+        derby_step(dt); racer_t *p = &race.r[0]; p->place = derby.car[0].place;
+        if (race.state == RACE_ON && (derby.car[0].out || derby.left == 1)) { p->finish = race.clock; race.state = RACE_DONE; }
+        return;
+    }
     for (int k = 0; k < race.nr; k++) {
         racer_t *r = &race.r[k]; locate(r);
         if (!r->finish && !r->remote && race.state != RACE_GRID && r->at >= race.end) r->finish = race.clock;

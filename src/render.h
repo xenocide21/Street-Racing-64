@@ -19,6 +19,7 @@ typedef struct {
     bool keep;                  /* always the good model, and there even when the camera is right beside it */
     bool dark; float flare;     /* its lights are off; the size of the glare of its headlights */
     bool fowl;                  /* a cockerel in its place */
+    float crush_front, crush_rear;      /* the share of each end that is pushed in */
     bool rig; float drum;       /* it stands on the dyno, whose rollers have turned this far */
 } drawcar_t;
 
