@@ -1,5 +1,5 @@
 /* Runs whole races on a PC, with a rival's brain in the player's seat, and prints how they go.
- *   cc -O2 -Isrc tools/racesim.c src/race.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin assets/data/hills.bin assets/data/highway.bin assets/data/airport.bin assets/data/drift.bin */
+ *   cc -O2 -Isrc tools/racesim.c src/derby.c src/race.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin assets/data/hills.bin assets/data/highway.bin assets/data/airport.bin assets/data/drift.bin */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -36,7 +36,7 @@ int main(int argc, char **argv)
     int which = argc > 7 ? atoi(argv[7]) : -1, from = argc > 8 ? atoi(argv[8]) : 0, to = argc > 9 ? atoi(argv[9]) : NUM_EVENTS - 1; bool wheres = getenv("WHERE") != NULL;
     if (getenv("STAGE")) race_stage = atoi(getenv("STAGE"));        /* chapters won */
     if (getenv("CHAPTER")) race_boss(atoi(getenv("CHAPTER")), atoi(getenv("CLS")), atoi(getenv("TIER")), false);        /* that boss is event 113 */
-    static const int SUITS[NUM_RACE_TYPES] = { P_SPRINT, P_CIRCUIT, P_DRAG, P_DRIFT, P_SPRINT, P_SPRINT };
+    static const int SUITS[NUM_RACE_TYPES] = { P_SPRINT, P_CIRCUIT, P_DRAG, P_DRIFT, P_SPRINT, P_SPRINT, P_STREET };
     for (int e = from; e <= to; e++) for (int v = 0, first = 1; v < NUM_VEHICLES && e != DUEL && EVENTS[e].cls; v++) for (int up = 0; up <= 3; up++) {
         const event_t *ev = &EVENTS[e]; if ((which >= 0 && v != which) || vehicle_class(v) != ev->cls) continue;
         ride_t ride = { .own = 1 }; for (int k = 0; k < NUM_PARTS; k++) ride.part[k] = up;
@@ -45,7 +45,7 @@ int main(int argc, char **argv)
         race_begin(e, &me, &spec); int hits[RACERS] = { 0 }, backs[RACERS] = { 0 }, wrecks[RACERS] = { 0 }; float worst[RACERS] = { 0 }, top[RACERS] = { 0 }, was[RACERS] = { 0 }; bool backing[RACERS] = { 0 }, wrecked[RACERS] = { 0 }; const float dt = 1 / 30.0f;
         for (float t = 0; t < 600; t += dt) {
             race_step(dt, NULL, 0); carinput_t in = { 0 }; race_autopilot(&in);
-            if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { ground_t g = city_surface(me.x, me.y, me.z); car_step(&me, &spec, &in, g.kind == 2 ? .74f : 1, &g, solid_collide, dt / 4); }
+            if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { ground_t g = city_surface(me.x, me.y, me.z); car_step(&me, &spec, &in, ground_grip(g.kind), &g, solid_collide, dt / 4); }
             bool all = true;
             for (int k = 0; k < race.nr; k++) {
                 racer_t *r = &race.r[k];

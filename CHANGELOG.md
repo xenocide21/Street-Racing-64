@@ -3,6 +3,20 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## Next version: demolition derby
+
+- **The Rust Bowl**, a dirt arena with stands, floodlights and a scrapyard. Eight vehicles of one class and tier in a ring of concrete
+  barriers, until only one still runs
+- Every vehicle has health and armor. Health comes from its weight and tier; armor from what kind of vehicle it is, body kits, wide wheels
+  and suspension parts. Weight reduction makes a vehicle easier to break
+- What a hit costs depends on how fast the two meet, how heavy the other one is, and where it lands: doors are weak, the tail takes the
+  most, and whoever does the ramming loses less than whoever is rammed
+- Damage shows and counts: ends are crushed, paint is scorched, at half health the engine smokes and loses power, near the end it burns
+- Hiding does not work: 20 seconds without a hit bring a warning, 30 put you out
+- The other seven pick targets, cut off their way, ram in reverse and back out for another run. How many go for you at once depends on the difficulty
+- In Quickplay it is the last entry under RACE, for one player
+- Tyres hold less well on dirt, and throw up dust
+
 ## 0.23.2 (2026-12-26, 13c8fdb): analog pedals and rumble through an OPX
 
 - With an Orion Peripheral Expansion (OPX, github.com/xenocide21/Orion-Peripheral-Expansion) in the EXT port, the game changes to a
