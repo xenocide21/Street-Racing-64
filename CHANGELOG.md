@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.24.0 (2026-12-27, HASH): special events, pink slips, a demolition derby and smarter rivals
+## 0.24.0 (2026-12-26, 6906a90): special events, pink slips, a demolition derby and smarter rivals
 
 - **Special events.** Every few minutes something is going on somewhere: a marker, an icon on the map, and a few minutes to get there. The first comes
   after about a minute of driving. Fourteen kinds:
