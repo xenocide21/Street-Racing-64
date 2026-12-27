@@ -1,0 +1,111 @@
+#include <ctype.h>
+#include <math.h>
+#include <string.h>
+#include "opx.h"
+#include "pads.h"
+
+#define FULL_PRESS 200          /* of 255: a thumb need not press as hard as it can for full gas */
+#define HOLD .25f               /* s: port 1 can be a frame behind, and there the triggers are Z and R */
+
+static int slot = -1; static carinput_t now; static float touched; static uint32_t down, fresh;     /* buttons, and those just pressed */
+
+/* triggers and the right stick as buttons, beside OPX's own bits */
+#define B_LT (1u << 24)
+#define B_RT (1u << 25)
+#define B_RUP (1u << 26)
+#define B_RDOWN (1u << 27)
+#define B_RLEFT (1u << 28)
+#define B_RRIGHT (1u << 29)
+
+/* the part of a trigger or a stick beyond its slack, 0 to 1 */
+static float past(float v, float slack) { return v <= slack ? 0 : fminf(1, (v - slack) / (1 - slack)); }
+
+static float trigger(uint32_t axis, uint32_t button)
+{
+    if (opx_get_device_info(slot)->axes & axis) return past(opx_get_axis(slot, axis) / 65535.0f, .06f);
+    return opx_get_button(slot, button);
+}
+
+/* by how hard it is pressed, if the controller measures that */
+static float button(uint32_t which, int index)
+{
+    const int p = opx_get_pressure(slot, index);
+    return p == OPX_NOT_SUPPORTED ? opx_get_button(slot, which) : past((float)p / FULL_PRESS, .04f);
+}
+
+void pads_init(void) { opx_init(); }
+void pads_poll_ahead(void) { opx_poll_ahead(); }
+bool pads_on(void) { return slot >= 0; }
+const char *pads_name(void) { return pads_on() ? opx_get_device_info(slot)->name : ""; }
+bool pads_pressure(void) { return pads_on() && opx_get_pressure(slot, OPX_PRESSURE_SOUTH) != OPX_NOT_SUPPORTED; }
+
+void pads_poll(float dt)
+{
+    if (!opx_detect()) { slot = -1; return; }
+    opx_poll(); slot = -1; touched -= dt; now = (carinput_t){ 0 };
+    for (int s = 0; s < OPX_SLOTS && slot < 0; s++) if (opx_get_n64_port(s) == 1 && opx_get_device_info(s)->type == OPX_TYPE_GAMEPAD) slot = s;
+    if (slot < 0) { touched = 0; down = 0; return; }
+
+    const float x = opx_get_axis(slot, OPX_AXIS_LX) / 32767.0f, a = past(fabsf(x), .15f), turn = .45f * a + .55f * a * a;      /* the N64 stick's curve */
+    const float gas = trigger(OPX_AXIS_RT, OPX_BTN_R2), brake = trigger(OPX_AXIS_LT, OPX_BTN_L2);
+    const int rx = opx_get_axis(slot, OPX_AXIS_RX), ry = opx_get_axis(slot, OPX_AXIS_RY), half = 16384; const bool soft = pads_pressure();
+    const uint32_t was = down;
+    down = (opx_get_device(slot)->pad.buttons & 0xffff) | (gas > .5f) * B_RT | (brake > .5f) * B_LT | (ry > half) * B_RUP | (ry < -half) * B_RDOWN | (rx < -half) * B_RLEFT | (rx > half) * B_RRIGHT;
+    fresh = down & ~was;
+    now.steer = x < 0 ? turn : -turn;
+    now.throttle = soft ? fmaxf(gas, button(OPX_BTN_SOUTH, OPX_PRESSURE_SOUTH)) : gas;
+    now.brake = soft ? fmaxf(brake, button(OPX_BTN_WEST, OPX_PRESSURE_WEST)) : brake;
+    now.handbrake = down & OPX_BTN_L1; now.nitro = down & OPX_BTN_R1; now.up = fresh & OPX_BTN_L1;
+    if (turn > 0 || now.throttle > 0 || now.brake > 0 || down) touched = HOLD;
+}
+
+/* what the controller's buttons are on an N64 one */
+static joypad_buttons_t as_n64(uint32_t b, bool driving)
+{
+    const bool free = !pads_pressure();         /* A and X are no pedals */
+    joypad_buttons_t n = { 0 };
+    n.start = !!(b & OPX_BTN_START); n.r = !!(b & (OPX_BTN_R1 | B_RT)); n.z = !!(b & B_LT);
+    n.d_up = !!(b & OPX_BTN_UP); n.d_down = !!(b & OPX_BTN_DOWN); n.d_left = !!(b & OPX_BTN_LEFT); n.d_right = !!(b & OPX_BTN_RIGHT);
+    n.c_up = !!(b & (OPX_BTN_NORTH | B_RUP)); n.c_down = !!(b & B_RDOWN); n.c_left = !!(b & (OPX_BTN_SELECT | B_RLEFT)); n.c_right = !!(b & B_RRIGHT);
+    if (free && (b & OPX_BTN_WEST)) n.c_left = 1;               /* also in menus: it closes the map that it opened */
+    if (driving) { n.c_down |= !!(b & OPX_BTN_EAST); if (free && (b & OPX_BTN_SOUTH)) n.c_right = 1; }
+    else { n.a = !!(b & OPX_BTN_SOUTH); n.b = !!(b & OPX_BTN_EAST); }
+    return n;
+}
+
+void pads_buttons(joypad_buttons_t *held, joypad_buttons_t *pressed, bool driving)
+{
+    if (!pads_on() || touched <= 0) return;
+    *held = as_n64(down, driving); *pressed = as_n64(fresh, driving);
+}
+
+const char *pads_text(const char *s, bool driving)
+{
+    if (!pads_on()) return s;
+    const bool free = !pads_pressure();
+    const char *const NAME[][2] = { { "C LEFT", free ? "X" : "BACK" }, { "C RIGHT", free ? "A" : "R STICK RIGHT" }, { "C UP", "Y" }, { "C DOWN", "B" }, { "C BUTTONS", "R STICK" }, { "L OR Z", "LB" }, { "Z", driving ? "LB" : "LT" }, { "R", "RB" } };
+    static char out[96]; int n = 0;
+    for (const char *at = s; *at && n < (int)sizeof out - 16;) {
+        const char *to = NULL; int len = 0;
+        if (at == s || !isalnum((int)at[-1])) for (int k = 0; k < 8 && !to; k++) { len = strlen(NAME[k][0]); if (!strncmp(at, NAME[k][0], len) && !isalnum((int)at[len])) to = NAME[k][1]; }
+        if (to) { strcpy(out + n, to); n += strlen(to); at += len; } else out[n++] = *at++;
+    }
+    out[n] = 0; return out;
+}
+
+bool pads_drive(carinput_t *in)
+{
+    if (!pads_on() || touched <= 0) return false;
+    *in = now; return true;
+}
+
+void pads_rumble(float heavy, float light)
+{
+    static int sent = -1; static uint8_t to;
+    if (!pads_on()) { sent = -1; return; }
+    if (!(opx_get_device_info(slot)->feedback & (OPX_FB_LARGE | OPX_FB_SMALL))) return;
+    /* in sixteenths, so that it is sent only when it can be felt */
+    const int h = fminf(1, heavy) * 15 + .5f, l = fminf(1, light) * 15 + .5f, connection = opx_get_device_info(slot)->connection;
+    if (sent == h * 16 + l && to == (uint8_t)(slot * 31 + connection)) return;
+    sent = h * 16 + l; to = slot * 31 + connection; opx_set_rumble(slot, h * 4369, l * 4369);
+}

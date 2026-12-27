@@ -3,6 +3,25 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.23.2 (2026-12-26): analog pedals and rumble through an OPX
+
+- With an Orion Peripheral Expansion (OPX, github.com/xenocide21/Orion-Peripheral-Expansion) in the EXT port, the game changes to a
+  layout of its own for the first controller on it: gas on the right trigger, brake on the left one, as far as they are pulled. LB is the
+  handbrake, and the shift in drag races; RB is nitrous, A goes into places and challenges rivals, X or Back opens the map, Y is the
+  camera, B looks back. In menus A and B are A and B. The hints on the screen name these buttons
+- On controllers whose buttons measure pressure, A and X are pedals as well, by how hard they are pressed. There the right stick goes into
+  places and Back opens the map. Pressure is never made up for the others
+- Steering reads the stick's full resolution
+- Rumble: crashes, landings, slides and nitrous
+- The pause menu's CONTROLS page shows this layout, the controller's name, and how far gas and brake are down
+- The tip about getting back on the route named a button that does not do it
+- **How to use it:** NetCart Desktop 0.4.0 has a virtual OPX; choose it in the launcher. There is no OPX hardware yet
+- Without an OPX, and with a normal controller next to one, nothing changes. Same driving, same saves, and NetCart meets 0.22.1 to 0.23.1
+- As fast as 0.23.1: 30 pictures a second in the benchmark, 29.6 in the hairpins, with and without an OPX.
+  Reading it takes at most 0.2 of the 33 ms a picture has
+- Played with a real Xbox 360 controller through NetCart Desktop: the triggers work well. Buttons that measure pressure (original Xbox
+  controllers) are tested with pretend controllers only. Steering wheels are not supported yet
+
 ## 0.23.1 (2026-12-26, dd044e4): runs on a real Nintendo 64
 
 - A player ran hardware test 2 on a PAL N64, thank you! The film stopped in every part but two: without sound, and with each picture

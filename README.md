@@ -80,6 +80,21 @@ to SRAM 256 kbit. Up to 0.23.0 the opening film froze it; 0.23.1 fixed that. Rep
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
 | Start | Pause: save game, photo mode, controls, options (with the benchmark), back to the start, title screen; in a race, back on the route or leave it |
 
+With an [OPX](https://github.com/xenocide21/Orion-Peripheral-Expansion) (so far the virtual one in NetCart Desktop 0.4.0 and later) a
+modern controller has a layout of its own. Without an OPX it is always the one above. The code is in `src/pads.c`.
+
+| | |
+|---|---|
+| Right / left trigger | Gas / brake, then reverse, by how far they are pulled |
+| Left stick | Steer |
+| LB / RB | Handbrake, in a drag race shift up / nitrous |
+| A | Enter the race or shop you are standing at, or challenge a rival |
+| X or Back | City map |
+| Y / B | Change camera / look back |
+
+If the controller measures how hard A and X are pressed (an original Xbox one does), they are gas and brake too; then the right stick
+pushed right enters, and Back opens the map.
+
 YOUR GARAGE, beside the start, holds every vehicle you own: pick the one to drive there.
 
 Green holograms in the city are cash and light bulbs are tips. Each can be picked up once; the map counts them.

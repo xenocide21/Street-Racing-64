@@ -71,6 +71,20 @@ Stereo (D-pad up)             Up arrow      D-pad up
 Frame counter (L)             Q             Left bumper
 Start / pause                 Enter         Start
 
+ANALOG PEDALS AND RUMBLE, with a gamepad: in NetCart Desktop, before you
+press Start, set "OPX in the expansion port" to "With your gamepads". The
+game then changes to a layout of its own (names as on an Xbox gamepad):
+  Right / left trigger   Gas / brake, by how far you pull it
+  Left stick             Steer
+  LB                     Handbrake; in drag races: shift up
+  RB                     Nitrous
+  A                      Enter a race or shop, challenge a rival
+  X or Back              City map
+  Y / B                  Camera / look back
+OPX is the Orion Peripheral Expansion, an open design for an adapter in the
+port under the N64. NetCart Desktop has a virtual one; there is no hardware
+yet. Without it the table above applies.
+
 Rather steer with the D-pad? START > OPTIONS > CONTROLS: D-PAD. Then the
 D-pad steers (arrow keys on a keyboard) and L is a second handbrake (Q, or
 the left bumper). Stereo and frame counter are in the pause menu's options.
@@ -85,6 +99,8 @@ LINKS
     https://github.com/xenocide21/Street-Racing-64
   NetCart (spec, emulator, NetCart Desktop):
     https://github.com/xenocide21/N64-NetCart
+  OPX (Orion Peripheral Expansion):
+    https://github.com/xenocide21/Orion-Peripheral-Expansion
 
 ------------------------------------------------------------------------
 LINUX NOTES

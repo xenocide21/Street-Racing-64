@@ -4,6 +4,7 @@
 #include "render.h"
 #include "traffic.h"
 #include "netplay.h"
+#include "pads.h"
 #include "sound.h"
 #include "hud.h"
 #include "bench.h"
@@ -192,6 +193,7 @@ int main(void)
 {
     save_detect();                      /* before the kernel: see there */
     netplay_init();                     /* and this looks for a NetCart */
+    pads_init();                        /* and for an OPX in the EXT port */
 #ifdef LOG
     debug_init_isviewer();              /* make DEFS=-DLOG: not together with the kernel, for the same reason */
 #else
@@ -227,13 +229,15 @@ int main(void)
     float acc = 0, time = 0, blur = 0; uint32_t prev = get_ticks_us();
     for (;;) {
         uint32_t now = get_ticks_us(); float dt = fminf((now - prev) * 1e-6f, 0.1f); prev = now;
-        joypad_poll();
+        joypad_poll(); pads_poll(dt);
         joypad_inputs_t j = joypad_get_inputs(JOYPAD_PORT_1); joypad_buttons_t p = joypad_get_buttons_pressed(JOYPAD_PORT_1);
+        { joypad_buttons_t held = j.btn; pads_buttons(&held, &p, (game.mode == G_FREE || game.mode == G_RACE) && !hi.paused && !cine_on() && bench_scene() < 0 && !bench_done()); j.btn = held; }
         netplay_receive(dt);
 #ifdef TOUR
         tour();
 #endif
         if (cine_on()) {
+            pads_rumble(0, 0);
             const bool skip = p.start || (cine_demo() && p.a);
             if (!skip && cine_frame(dt)) {
                 render_end(); mixer_try_play(); report(&car, &hi, (get_ticks_us() - now) * 1e-3f - rstats.wait_ms, now * 1e-6f); continue;
@@ -274,14 +278,17 @@ int main(void)
             if (was != game.mode && (game.mode == G_RACE || game.mode == G_SHOP || was == G_SHOP || was == G_HOME)) cam_h = car.h;
             if ((was == G_RESULTS && game.mode == G_RACE) || there != world_now) cam_h = car.h;
         }
+        carinput_t own;
         /* the D-pad layout: it steers, and L is a second Z. What those did otherwise is in the options */
         const bool pad = me.set.dpad; static float pad_steer; const int dir = pad ? j.btn.d_left - j.btn.d_right : 0; pad_steer = still || menu ? 0 : dpad_steer(pad_steer, dir, dt);
+        const bool pedals = bench_scene() < 0 && pads_drive(&own);
         if (p.l && !photo.on && !pad) front_perf = !front_perf;
         hi.perf = front_perf;
         if (!menu && p.c_up) view = (view + 1) % 3;
         if (!menu && !hi.paused && p.d_up && !pad && me.ride[me.cur].stereo) { me.radio ^= 1; hi.note = me.radio ? "STEREO ON" : "STEREO OFF"; hi.note_t = 1.4f; }
         const carspec_t *spec = bench_scene() >= 0 ? &CAR_TUNES[TUNE_STOCK] : &game.spec;
         carinput_t in = { .steer = pad && fabsf(pad_steer) > fabsf(stick(j.stick_x)) ? pad_steer : -stick(j.stick_x), .throttle = j.btn.a, .brake = j.btn.b, .handbrake = j.btn.z || (pad && j.btn.l), .nitro = j.btn.r };
+        if (pedals) { if (pad && fabsf(pad_steer) > fabsf(own.steer)) own.steer = pad_steer; in = own; }
         if (menu || hi.paused) in = (carinput_t){ 0 };
         /* a city with others in it never stands still: reading the map or a menu, the player pulls up */
         const bool city = game_together() && netplay.on && world_now == game.area;
@@ -289,7 +296,7 @@ int main(void)
             const float v = car.vx * sinf(car.h) + car.vz * cosf(car.h); still = false; in.brake = v > 1 ? 1 : 0; in.throttle = v < -1 ? .4f : 0; in.handbrake = fabsf(v) <= 1;
         }
         const bool racing = race.state != RACE_OFF, grid = race.state == RACE_GRID, drag = racing && EVENTS[race.event].type == RT_DRAG;
-        if (drag) { in.manual = true; in.handbrake = false; in.up = p.z || (pad && p.l); }
+        if (drag) { in.manual = true; in.handbrake = false; in.up = pedals ? own.up : p.z || (pad && p.l); }
 
         const float real = dt; static bool wrecked; if (car.wreck > 0) { crash_t = wrecked ? crash_t + real : 0; if (!still && !game.online && bench_scene() < 0) dt *= crash_slow(); } wrecked = car.wreck > 0;
         if (!still) {
@@ -319,6 +326,8 @@ int main(void)
             on_the_road(spec, racing, dt);
             smoke_and_marks(&in, dt); fx_step(dt);
         } else if (city) on_the_road(spec, false, dt);
+        if (still || menu || bench_scene() >= 0) pads_rumble(0, 0);
+        else pads_rumble(car.wreck > 0 ? .15f + car.hit * .05f : shake, car.air > .05f ? 0 : fmaxf(car.slip > .25f && car.speed > 3 ? car.slip * .4f : 0, car.nitro_on ? .3f : 0));
         blur += ((car.nitro_on && car.speed > 12 ? 1 : fminf(.55f, fmaxf(0, car.speed - 52) * .03f)) - blur) * fminf(1, 6 * dt);
         const bool tested = game.mode == G_SHOP && shop_tuning(), pull = tested && dyno_on() && !hi.paused;
         if (pull) { car.rpm = dyno_revs(); dyno_smoke(&car, dt); fx_step(dt); }
@@ -379,6 +388,7 @@ int main(void)
         netplay.free = game_together() && game.mode == G_FREE && !hi.paused && game.fade < .1f;
         netplay_send(dt, &car, &in, time);
         render_end();
+        pads_poll_ahead();
         mixer_try_play();
 
         report(&car, &hi, (get_ticks_us() - now) * 1e-3f - rstats.wait_ms, time);

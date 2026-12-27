@@ -7,6 +7,7 @@
 #include "game.h"
 #include "hud.h"
 #include "netplay.h"
+#include "pads.h"
 #include "sound.h"
 #include "track.h"
 #include "ui.h"
@@ -312,7 +313,7 @@ void front_draw(void)
     } else if (game.page == FRONT_ERASE) {
         hud_text(F_HEAD, S_RED, ALIGN_LEFT, 22, 96, "NEW GAME?"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 112, "IT REPLACES YOUR SAVE:"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 123, "VEHICLES, MONEY, REP"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 134, "AND CAMPAIGN ARE GONE.");
         line(28, 164, "KEEP MY SAVE", row == 0); line(28, 188, "START AGAIN", row == 1);
-    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 110, 18); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 205, option_on() != O_PAD ? "" : me.set.dpad ? "D-PAD STEERS, L DRIFTS" : "THE STICK STEERS"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
+    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 110, 18); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 205, option_on() != O_PAD ? "" : me.set.dpad ? pads_on() ? "THE D-PAD STEERS TOO" : "D-PAD STEERS, L DRIFTS" : "THE STICK STEERS"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
 }
 
 /* ---------------------------------------------------------------- pause */
@@ -339,6 +340,19 @@ pause_does_t pause_step(joypad_buttons_t p, int dx, int dy, bool racing)
     return d;
 }
 
+/* the controls page for a controller on an OPX: names as on an Xbox pad, and how far its pedals are down */
+static void controls_opx(void)
+{
+    const bool soft = pads_pressure();
+    const char *const L[][2] = { { me.set.dpad ? "L STICK, D-PAD" : "L STICK", "STEER" }, { soft ? "RT OR A" : "RT", "GAS, BY PRESSURE" }, { soft ? "LT OR X" : "LT", "BRAKE / REVERSE, BY PRESSURE" }, { "LB", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "RB", "NITROUS" },
+        { "Y / B", "CAMERA / LOOK BACK" }, { soft ? "BACK" : "X OR BACK", "CITY MAP. THERE, RB: CAMPAIGN" }, { soft ? "R STICK RIGHT" : "A", "ENTER A PLACE, CHALLENGE A RIVAL" }, { "OPTIONS", "STEREO, FRAME COUNTER" } };
+    char name[29]; snprintf(name, sizeof name, "%s", pads_name()); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 76, name);
+    for (int k = 0; k < COUNT(L); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 90 + k * 11, L[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 134, 90 + k * 11, L[k][1]); }
+    carinput_t in = { 0 }; pads_drive(&in); hud_flat();
+    hud_box(74, 187, 164, 193, RGBA32(74, 84, 122, 255)); hud_box(210, 187, 300, 193, RGBA32(74, 84, 122, 255)); hud_box(74, 187, 74 + 90 * in.throttle, 193, GOLD); hud_box(210, 187, 210 + 90 * in.brake, 193, GOLD);
+    hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 48, 193, "GAS"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 172, 193, "BRAKE");
+}
+
 void pause_draw(bool racing)
 {
     if (leaf == P_AWARDS) { awards_draw(); return; }
@@ -346,6 +360,7 @@ void pause_draw(bool racing)
     hud_text(F_HEAD, S_BLUE, ALIGN_LEFT, 48, 62, leaf == P_CONTROLS ? "CONTROLS" : leaf == P_OPTIONS ? "OPTIONS" : "PAUSED"); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 300, 54, "V" VERSION);
     if (leaf == P_CONTROLS) {
         const bool pad = me.set.dpad;
+        if (pads_on()) { controls_opx(); return; }
         const char *const L[][2] = { { pad ? "D-PAD, STICK" : "STICK", "STEER" }, { "A", "GAS" }, { "B", "BRAKE / REVERSE" }, { pad ? "L OR Z" : "Z", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "R", "NITROUS" }, { "C LEFT", "CITY MAP. THERE, R: CAMPAIGN" }, { "C RIGHT", "ENTER A PLACE, CHALLENGE A RIVAL" },
             { "C UP / DOWN", "CAMERA / LOOK BACK" }, { pad ? "OPTIONS" : "D-PAD UP", "STEREO ON OR OFF, IF FITTED" }, { pad ? "OPTIONS" : "L", "FRAME COUNTER" } };
         hud_flat(); hud_box(118, 66, 300, 80, LIT); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 209, 76, pad ? "<  LAYOUT: D-PAD  >" : "<  LAYOUT: STANDARD  >");
