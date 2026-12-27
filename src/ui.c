@@ -3,6 +3,7 @@
 #include "pads.h"
 #include "bench.h"
 #include "derby_show.h"
+#include "bowl.h"
 #include "campaign.h"
 #include "city.h"
 #include "extras.h"
@@ -144,6 +145,7 @@ static int place_facts(int k, char *b)          /* what is to be known about a p
         else sprintf(b, "WIN %s   BEST %s   %s", ui_money(c, e->prize), clock_(t, best), place ? PLACE[place] : "NOT RACED YET");
     } else if (k == SPECIAL_PLACE) strcpy(b, special_what());
     else if (k == RACEWAY) { sprintf(b, "%s SPONSOR RACES   WON %d OF %d", race_rule(game_sponsor(0)), game_won(game_sponsor(0), SET_SPONSORS), SET_SPONSORS); }
+    else if (k == DERBY_PLACE) sprintf(b, "EIGHT CARS IN A RING, %s   WON %d OF %d", game_tier(), bowl_won(), BOWL_DERBIES);
     else if (k == HOME) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) n += me.ride[v].own; sprintf(b, "%d OF %d VEHICLES. PICK ONE TO DRIVE", n, NUM_VEHICLES); }
     else if (k == BRIDGE && game_closed(way_to())) { const int ch = game_closed(way_to()); sprintf(b, "CLOSED UNTIL YOU BEAT %s, CHAPTER %d", CHAPTER[ch - 1].boss, ch); style = S_RED; }
     else if (k == BRIDGE) sprintf(b, "%s", game.area == WORLD_AIRPORT ? "THE RING AROUND THE CITY" : game.area == WORLD_HIGHWAY ? "DRAG STRIP, SPEEDWAY AND RUNWAYS. ALL YOURS" : game.area == WORLD_HILLS ? "THE CITY, AND THE SR64 RACEWAY" : "MORE ROADS, RACES AND SHOPS. AND A GARAGE");
@@ -291,6 +293,12 @@ static void race_info(void)
     else if (race.wrong_way) hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 58, "WRONG WAY");
 }
 
+static const char *wrecks_paid(void)         /* what is on top of the prize at the Rust Bowl */
+{
+    static char b[64]; char t[24]; const int n = derby.car[0].kills, first = game.bonus >= EVENTS[race.event].bonus && game.place == 1;
+    sprintf(b, first ? "FIRST WIN BONUS%s: %s INCLUDED" : "%s%s INCLUDED", first ? n ? " AND WRECKS" : "" : n == 1 ? "FOR A WRECK: " : "FOR YOUR WRECKS: ", ui_money(t, game.bonus)); return b;
+}
+
 static void results(void)
 {
     const event_t *e = &EVENTS[race.event]; bool drift = race_scored(e);
@@ -307,10 +315,10 @@ static void results(void)
     if (game.quick) { if (game.shown > 1) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, game_cut_off() ? "A: CONTINUE" : game.online ? "A: BACK TO THE LOBBY" : "A: BACK TO THE LOBBY    B: RACE AGAIN"); return; }
     if (race.event == SPECIAL || (race.event == DUEL && special.pinks)) { special_results(); return; }
     int count = (game.prize + game.bonus + game.deal) * fminf(1, game.shown * .8f); char m[24]; sprintf(b, "%s   +%d REP", ui_money(m, count), game.rep); hud_text(F_HEAD, S_GREEN, ALIGN_CENTER, 160, 152, b);
-    hud_text(F_SMALL, game.saved ? S_GOLD : S_RED, ALIGN_CENTER, 160, 164, !game.saved ? "NOT SAVED: NO SAVE CHIP" : game.deal ? "PAID IN FULL: YOUR SPONSOR DEAL" : game.bonus ? "SPONSOR BONUS INCLUDED" : game.best ? drift ? "NEW BEST SCORE" : "NEW BEST TIME" : "");
+    hud_text(F_SMALL, game.saved ? S_GOLD : S_RED, ALIGN_CENTER, 160, 164, !game.saved ? "NOT SAVED: NO SAVE CHIP" : game.deal ? "PAID IN FULL: YOUR SPONSOR DEAL" : game.bowl && game.bonus ? wrecks_paid() : game.bonus ? "SPONSOR BONUS INCLUDED" : game.best ? drift ? "NEW BEST SCORE" : "NEW BEST TIME" : "");
     sprintf(b, "REP %ld   DRIVER RANK %s (%d)", (long)me.rep, ui_rank(me.rank), (int)me.rank); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 176, b);
     if (game.note_t > 0) hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 187, game.note);
-    if (game.shown > 1) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, race.event == DUEL || (race.event == BOSS && game.place == 1) || game.joined ? "A: CONTINUE" : "A: CONTINUE    B: RACE AGAIN");
+    if (game.shown > 1) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, (race.event == DUEL && !game.bowl) || (race.event == BOSS && game.place == 1) || game.joined ? "A: CONTINUE" : "A: CONTINUE    B: RACE AGAIN");
 }
 
 /* ---------------------------------------------------------------- the raceway: its races, and the way round */
@@ -385,6 +393,7 @@ bool ui_draw(const car_t *c, bool paused, const char *hint)
     case G_FRONT: front_draw(); return true;
     case G_MAP: map_screen(c); return true;
     case G_RACEWAY: raceway_screen(); return true;
+    case G_BOWL: bowl_screen(); return true;
     case G_HOME: home_draw(); return true;
     case G_STORY: campaign_draw(game.page); return true;
     case G_CARD: special_draw(); return true;

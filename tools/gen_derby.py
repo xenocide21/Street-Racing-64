@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mesh import Mesh
-import world
+import world, scrap
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 rng = np.random.default_rng(1974)
@@ -127,17 +127,7 @@ def barriers(P):
         for k in list(K)[1:-1:3]: c.glows.append((Q[k][0], 1.25, Q[k][1], AMBER if (k // 3) % 2 else RED, .8, 1))
 barriers(oval(0, RZ0, RX + .36, RZ + .36, RR + .36, 3.6))
 
-RUST = [(150, 74, 44), (120, 82, 64), (96, 92, 98), (134, 44, 40), (58, 82, 110), (160, 128, 60), (84, 104, 78), (52, 50, 56)]
-def wreck(x, z, h, tint, y=0.0, squash=1.0, tilt=0.0):
-    """a car that has had its day: no wheels, no glass, bent in the middle"""
-    ch = at(x, z); m = ch.mesh("flat"); s, k = math.sin(h), math.cos(h); c = RUST[tint % len(RUST)]; D = (18, 16, 20); bend = rng.uniform(-.12, .12, 6)
-    P = lambda a, b, d, col, f=1.0, lit=.8: V(x + a * k + d * s, y + max(.02, b * squash + tilt * a), z - a * s + d * k, c=dim(col, f), lit=lit)
-    def across(*rows): m.grid([[P(a * w, b, d, col, f) for a in (-1, 1)] for w, b, d, col, f in rows])
-    across((.84, .06, 2.04, c, .5), (.84, .56 + bend[0], 2.1, c, .8), (.80, .80 + bend[1], 1.0, c, 1.1)); across((.78, .80 + bend[1], 1.0, D, 1), (.62, 1.2 + bend[2], .3, D, 1.8)); across((.64, 1.2 + bend[2], .3, c, .9), (.64, 1.18 + bend[3], -1.0, c, 1.1))
-    across((.62, 1.18 + bend[3], -1.0, D, 1.8), (.78, .84 + bend[4], -1.7, D, 1)); across((.80, .84 + bend[4], -1.7, c, 1), (.84, .78 + bend[5], -2.1, c, .8), (.84, .08, -2.04, c, .5))
-    for a in (1, -1):
-        g = lambda *r: m.grid([q[::-1] for q in r] if a > 0 else r)
-        g([P(a * .86, .05, -2.02, c, .4), P(a * .86, .05, 2.05, c, .4)], [P(a * .82, .80 + bend[5], -2.02, c, .8), P(a * .82, .68 + bend[0], 2.05, c, .8)]); g([P(a * .78, .8, -1.7, D, 1), P(a * .78, .8, 1.0, D, 1)], [P(a * .62, 1.18 + bend[3], -1.0, D, 1.7), P(a * .62, 1.2 + bend[2], .3, D, 1.7)])
+def wreck(x, z, h, tint, y=0.0, squash=1.0, tilt=0.0): m = at(x, z).mesh("flat"); scrap.wreck(m, V, rng.uniform(-.12, .12, 6), x, z, h, tint, y, squash, tilt)
 def drum(x, z, burning=False):
     c = (150, 60, 40) if rng.random() < .5 else (60, 84, 120); ring("flat", x, z, .34, .34, 0, .95, c, .7, 7, detail=NEAR); disc(x, z, .34, .95, (20, 18, 20) if burning else dim(c, 1.2), .7, 7, NEAR)
     if burning: glow(x, 1.35, z, FIRE, 1.9); glow(x, 1.9, z, (255, 200, 90), 1.0, 0); light(x, 2, z, FIRE, 1.1, 7)

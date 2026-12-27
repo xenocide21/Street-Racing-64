@@ -30,6 +30,7 @@ Done things move to `CHANGELOG.md`.
 - [ ] Prizes, prices and rep: does each tier take the right time? Rep comes slower since 0.22.0
 - [ ] Rivals by chapter and the pay of the achievements (0.22.0)
 - [ ] Special events (0.24.0): how often they come, what they pay, and the drift scores to beat in Drift or Die, which nobody has played yet
+- [ ] The Rust Bowl's four derbies (0.24.0): is each a real step, and does the pay fit the two to three minutes they take?
 - [ ] The four difficulty levels: is each a real step, and is EXTREME fair?
 - [ ] Are the chapters' stories and names right?
 

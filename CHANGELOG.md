@@ -24,7 +24,7 @@ Dates are US Pacific time.
 - **FWD, RWD and AWD.** Every vehicle has its drivetrain and drives like it; MOTOR ROW shows which
 - **New steps for upgrades.** Your first car goes from C to C+, B and B+, the other Cs stop at B; a B goes to B+, A and A+, an A to A+, and an S to S+, where parts help
   less and less. An A at A+ still beats a B that got there, and the top exotic fully tuned stays the fastest of all
-- 18 new achievements for the events, 65 in all, and one more goal in every chapter
+- 20 new achievements for the events, 67 in all, and one more goal in every chapter
 - **A clear view over the car.** Tips, prompts and messages stand small in the top left corner, drift scores at the right, and the arrow is
   smaller and higher. In a race the countdown and calls moved up
 - Traffic further off thins out a little sooner where there is a lot of it
@@ -57,6 +57,11 @@ Dates are US Pacific time.
 - Damage shows and counts: ends are crushed, paint is scorched, at half health the engine smokes and loses power, near the end it burns
 - Hiding does not work: 20 seconds without a hit bring a warning, 30 put you out
 - The other seven pick targets, cut off their way, ram in reverse and back out for another run. How many go for you at once depends on the difficulty
+- **The Rust Bowl has its own gate in the city**, in the block between REDLINE and YOUR GARAGE, with an icon on the map. It is always open:
+  drive up and pick a derby, as at the raceway. There are four for every class and tier, each harder than the one before, 32 in all: OPENING NIGHT,
+  SCRAPYARD SHUFFLE, METAL MAYHEM and KING OF THE BOWL. Finish in the top three to open the next. The first win of each pays a bonus, and
+  the crowd pays for every car you wreck
+- It still turns up as a special event now and then, and a win at the Rust Bowl counts where a chapter or an achievement asks for a derby
 - In Quickplay it is the last entry under RACE, for one player
 - Tyres hold less well on dirt, and throw up dust
 

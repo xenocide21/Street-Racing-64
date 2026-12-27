@@ -85,7 +85,7 @@ void derby_info(void)
     if (who > 0) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, (int)CLAMP(at[who][0], 20 + 3 * strlen(derby.car[who].name), 300 - 3 * strlen(derby.car[who].name)), (int)at[who][1] - 4, derby.car[who].name);
 
     sprintf(b, "%d", derby.left); hud_text(F_BIG, S_GOLD, ALIGN_LEFT, 18, 34, b); hud_text(F_HEAD, S_DIM, ALIGN_LEFT, 33, 34, "LEFT");
-    if (p->kills) { sprintf(b, "WRECKED BY YOU: %d", p->kills); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 18, 46, b); }
+    if (p->kills && race.state != RACE_DONE) { sprintf(b, "WRECKED BY YOU: %d", p->kills); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 18, 46, b); }
     const int d = fmaxf(0, race.clock) * 10; sprintf(b, "%d:%02d.%d", d / 600, d / 10 % 60, d % 10); hud_text(F_HEAD, S_WHITE, ALIGN_RIGHT, 302, 28, b);
 
     const float left = health(p); hud_flat(); bar(97, 213, 124, 7, left);
@@ -94,7 +94,7 @@ void derby_info(void)
     /* news: who is out, for a moment */
     static int told; static float until; if (derby.nfell < told) told = derby.nfell; if (derby.nfell > told) { told = derby.nfell; until = race.clock + 2.6f; }
     if (race.state == RACE_GRID) {
-        const int n = ceilf(-race.clock); until = -9; if (n > 3) { hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 58, "DEMOLITION DERBY"); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 70, "THE LAST CAR ROLLING WINS"); } else { sprintf(b, "%d", n); hud_text(F_BIG, S_GOLD, ALIGN_CENTER, 160, 70, b); }
+        const int n = ceilf(-race.clock); until = -9; if (n > 3) { hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 58, EVENTS[race.event].name); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 70, "THE LAST CAR ROLLING WINS"); } else { sprintf(b, "%d", n); hud_text(F_BIG, S_GOLD, ALIGN_CENTER, 160, 70, b); }
     } else if (race.state == RACE_DONE) {
         if (p->out) {
             hud_text(F_BIG, S_RED, ALIGN_CENTER, 160, 58, p->late ? "DISQUALIFIED" : "WRECKED!");

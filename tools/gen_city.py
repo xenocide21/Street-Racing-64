@@ -9,7 +9,7 @@ import deck_plan
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mesh import Mesh
-import world
+import world, scrap
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 rng = np.random.default_rng(1964)
@@ -20,9 +20,9 @@ NX, NZ = len(XS), len(ZS)
 R = 62.0                                                  # ring road corner radius
 WALK, CURB = 5.0, 0.125
 # a shop stands in the middle of its lot, facing north: texture, colour of its light. src/game.c has the markers
-SHOPS = {(1, 4): ("garage", (255, 60, 45)), (4, 1): ("dealer", (90, 170, 255)), (5, 3): ("body", (255, 90, 200)), (0, 2): ("chroma", (80, 255, 170)), (3, 5): ("bassline", (150, 90, 255)), (2, 1): ("tuner", (255, 170, 40)), (3, 4): ("home", (255, 206, 110))}
-PARKING, PARK = set(SHOPS), {(2, 4)}
-LATER = {(3, 4)}                                          # lots that came after the city was built: the dice still fall for the houses there, so all the others stay as they were
+SHOPS = {(1, 4): ("garage", (255, 60, 45)), (4, 1): ("dealer", (90, 170, 255)), (5, 3): ("body", (255, 90, 200)), (0, 2): ("chroma", (80, 255, 170)), (3, 5): ("bassline", (150, 90, 255)), (2, 1): ("tuner", (255, 170, 40)), (3, 4): ("home", (255, 206, 110)), (2, 4): ("rustbowl", (255, 130, 50))}
+PARKING, PARK = set(SHOPS), {(2, 4)}                      # there was a park before the derby came
+LATER = {(3, 4), (2, 4)}                                          # lots that came after the city was built: the dice still fall for the houses there, so all the others stay as they were
 def hwx(i): return 11.0 if i in (0, NX - 1, AVE_X) else 7.5
 def hwz(j): return 11.0 if j in (0, NZ - 1, AVE_Z) else 7.5
 # how high each junction is, in metres; north at the top. The streets are level across, and flat where they meet, so a
@@ -257,6 +257,32 @@ def garage(ch, xm, zm, tex, col):
         circles.append((x + .5, z0 + .15, .9))
     rects.append((x0, z0, x1, z1)); buildings.append(dict(ch=ch, r=(x0, z0, x1, z1), h=h, done=True))
 
+def bowl(ch, xm, zm):
+    """the way into the Rust Bowl, where the demolition derbies are: a gate in the back of the stands, facing north, with floodlights over it and scrap in front"""
+    x0, x1, z0, z1, h, top = xm - 32, xm + 32, zm + 10.5, zm + 32.5, 10.5, 17.0; W3 = (255, 255, 255); T, D, S = (176, 150, 132), (112, 92, 84), (92, 74, 70); AMBER, FIRE = (255, 170, 50), (255, 130, 50)
+    wall(ch, "rustbowl", (xm + 10, z0 - .5), (xm - 10, z0 - .5), 0, 10, (0, 64, 0, 31.5), W3, W3, (0, 0))
+    for s in (1, -1):
+        a, b = (x1, xm + 10) if s > 0 else (xm - 10, x0); wall(ch, "conc", (a, z0), (b, z0), 0, h, (0, 88, 20, 62), T, D, (1, .5), n=2); wall(ch, "flat", (a, z0 - .1), (b, z0 - .1), h - .6, h, (0, 0, 0, 0), AMBER, AMBER, (0, 0))
+        m = xm + s * 21; wall(ch, "boarda" if s > 0 else "boardb", (m + 7, z0 - .3), (m - 7, z0 - .3), 2.4, 9.4, (.5, 63.5, .5, 31.5), W3, W3, (0, 0)); light(m, 4, z0 - 5, FIRE, .8, 10)
+    for p, q in (((x0, z0), (x0, z1)), ((x0, z1), (x1, z1)), ((x1, z1), (x1, z0))): wall(ch, "conc", p, q, 0, h, (0, round((abs(p[0] - q[0]) + abs(p[1] - q[1])) / 4) * 16, 20, 62), T, D, (1, .3), n=2)
+    u0, u1, w0 = x0 + 3, x1 - 3, z0 + 7                     # the upper stands, further in, and the ledge in front of them
+    ch.mesh("flat").quad(V(x1, h, z0, c=S, lit=.4), V(x0, h, z0, c=S, lit=.4), V(u0, h + 1.5, w0, c=S, lit=.4), V(u1, h + 1.5, w0, c=S, lit=.4))
+    for p, q in (((u1, w0), (u0, w0)), ((u0, w0), (u0, z1)), ((u0, z1), (u1, z1)), ((u1, z1), (u1, w0))): wall(ch, "conc", p, q, h, top, (0, round((abs(p[0] - q[0]) + abs(p[1] - q[1])) / 4) * 16, 0, 26), D, S, (.4, .2)); wall(ch, "flat", p, q, top, top + .5, (0, 0, 0, 0), FIRE, FIRE, (0, 0))
+    for x in np.linspace(u0 + 4, u1 - 4, 5): ch.glows.append((x, top + .7, w0, AMBER, 2.2, 1))
+    for s in (1, -1):                                         # floodlights that look into the ring, and two over the gate
+        x = xm + s * 27
+        for ax, az in ((.3, 0), (0, .3)): ch.mesh("flat").quad(V(x - ax, h, w0 - 1 - az, c=(96, 98, 112), lit=.5), V(x + ax, h, w0 - 1 + az, c=(96, 98, 112), lit=.5), V(x + ax, 26, w0 - 1 + az, c=(96, 98, 112), lit=.3), V(x - ax, 26, w0 - 1 - az, c=(96, 98, 112), lit=.3))
+        wall(ch, "flat", (x + 4, w0 - 1), (x - 4, w0 - 1), 24.5, 28.5, (0, 0, 0, 0), (60, 58, 70), (60, 58, 70), (.3, .3)); wall(ch, "flat", (x - 4, w0 - .9), (x + 4, w0 - .9), 24.8, 28.2, (0, 0, 0, 0), W3, W3, (0, 0))
+        for k in (-2.4, 0, 2.4): ch.glows.append((x + k, 28.6, w0 - 1, (240, 244, 255), 4.5, 0))
+        light(xm + s * 6, 5, z0 - 4, FIRE, 1.3, 13); ch.glows.append((xm + s * 9, 10.6, z0 - .8, FIRE, 3.0, 0))
+        x = xm + s * 14; m = ch.mesh("flat", True); r = [(x + .5 * np.cos(t), z0 - 2 + .5 * np.sin(t)) for t in np.linspace(0, 2 * np.pi, 7)]        # a fire in a drum
+        m.grid([[V(a, y, b, c=(130, 60, 40), lit=.8) for a, b in r[::-1]] for y in (0, 1.1)]); ch.glows += [(x, 1.6, z0 - 2, FIRE, 2.2, 0), (x, 2.2, z0 - 2, (255, 210, 110), 1.1, 0)]; light(x, 2, z0 - 3, FIRE, 1.2, 8); circles.append((x, z0 - 2, .6))
+        dice = np.random.default_rng(77 + s); x = xm + s * 30.5  # wrecks in a heap on either side
+        for k in range(3):
+            for q in range(int(dice.integers(2, 4))): scrap.wreck(ch.mesh("flat", True), V, dice.uniform(-.12, .12, 6), x + dice.uniform(-.3, .3), z0 - 5 - 4.2 * k, np.pi / 2 + dice.uniform(-.1, .1) + np.pi * dice.integers(2), int(dice.integers(99)), q * 1.05, .84)
+        rects.append((x - 2.2, z0 - 14.6, x + 2.2, z0 - 3.8))
+    rects.extend([(x0, z0, x1, z1), (xm - 10, z0 - .6, xm + 10, z0)]); buildings.append(dict(ch=ch, r=(x0, z0, x1, z1), h=h, done=True))
+
 def lot(ch, L):
     """the ground of a shop's lot: bays along the streets, asphalt, and grass where a bank is too steep to park on"""
     x0, z0, x1, z1 = L["box"]; xs = [x0, *[x for x in L["nx"] if x0 + 1.5 < x < x1 - 1.5], x1]; zs = [z0, z0 + 6, *[z for z in L["nz"] if z0 + 7.5 < z < z1 - 7.5], z1 - 6, z1]; NI, NJ = len(xs) - 1, len(zs) - 1
@@ -269,7 +295,7 @@ def lot(ch, L):
         while a < NI:
             e = a + 1
             while e < NI and e - a < 7 and G[b, e] == G[b, a]: e += 1
-            mat = "grass" if G[b, a] else "bays" if b in (0, NJ - 1) else "asph"; y = CURB if G[b, a] else 0; c = (70, 130, 80) if G[b, a] else GREY; ox, oz = (xs[a] // 8) * 8, (zs[b] // 8) * 8
+            mat = "grass" if G[b, a] else "bays" if b in (0, NJ - 1) else "dirt" if L["at"] == (2, 4) else "asph"; y = CURB if G[b, a] else 0; c = (70, 130, 80) if G[b, a] else (206, 150, 108) if mat == "dirt" else GREY; ox, oz = (xs[a] // 8) * 8, (zs[b] // 8) * 8
             uv = (lambda x, z: ((x - xs[a]) * 11.85, (z - zs[b]) * 4)) if mat == "bays" else (lambda x, z: ((x - ox) * 4, (z - oz) * 4))
             ch.mesh(mat).grid([[V(x, y, z, *uv(x, z), c) for x in xs[a:e + 1]] for z in (zs[b + 1], zs[b])]); a = e
     at = lambda a, b: 0 <= a < NI and 0 <= b < NJ and G[b, a]
@@ -286,7 +312,9 @@ def block(i, j):
         L = next(L for L in LOTS if L["at"] == (i, j)); czm = L["zm"]; lot(Chunk(f"lot{i}{j}"), L); ch = chunks[-1]
         for fx in (.25, .75):
             for fz in (.3, .7): lamp(ch, x0 + (x1 - x0) * fx, z0 + (z1 - z0) * fz, 1 if fx < .5 else -1, 0, 1.5, 9)
-        garage(Chunk(f"shop{i}{j}"), cxm, czm, *SHOPS[i, j]); print("shop", SHOPS[i, j][0], "marker", cxm, czm - .5)
+        if SHOPS[i, j][0] == "rustbowl": bowl(Chunk(f"shop{i}{j}"), cxm, czm)
+        else: garage(Chunk(f"shop{i}{j}"), cxm, czm, *SHOPS[i, j])
+        print("shop", SHOPS[i, j][0], "marker", cxm, czm - .5)
         return
     if (i, j) in PARK:
         ch = Chunk(f"park{i}{j}"); pavement(ch, x0, z0, x1, z0 + WALK, "n"); pavement(ch, x0, z1 - WALK, x1, z1, "s")

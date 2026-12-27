@@ -18,7 +18,7 @@ static const int16_t CASH_AT[NUM_CASH][2] = {
     { -281, -178 }, { -79, 26 }, { -144, -146 }, { -406, 202 }, { -212, 234 }, { 188, -130 }, { 316, 121 }, { -341, -10 },
     { 62, 335 }, { -72, -130 }, { -118, 166 }, { -27, 228 }, { -357, -315 }, { -376, 306 }, { 356, -296 }, { 337, 325 },
 };
-#define HIDDEN 36               /* from here on: behind the shops, in the park, in the ring road's corners. Worth more */
+#define HIDDEN 36               /* from here on: behind the shops, beside the Rust Bowl, in the ring road's corners. Worth more */
 #define ALL_CASH 10000          /* for the last one */
 
 static const int16_t TIP_AT[NUM_TIPS][2] = {

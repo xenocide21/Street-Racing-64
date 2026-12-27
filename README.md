@@ -47,9 +47,11 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
   Beating the bosses of chapters 2 and 5 opens the hillside and the airport.
 - **Special events**: every few minutes one of fourteen kinds opens somewhere for a few minutes: the Midnight Highway Showdown for pink slips, cups,
   autocross, outruns, a downhill where one can fall off the road, dirt rallies, quarter mile tests, car shows, a barn find, a demolition derby and more.
+- **The Rust Bowl**: demolition derbies at any time, behind a gate in the city between REDLINE and YOUR GARAGE. Eight cars, one keeps rolling;
+  four derbies for every class and tier, each harder than the one before.
 - **Pink slips**: at the Showdown, and in races against rivals in the traffic if you turn that on in the options. Lose and the car is gone; your
   first car is never at stake.
-- **Achievements**: 65 in six groups, most in four steps. Every step pays a little cash and rep.
+- **Achievements**: 67 in six groups, most in four steps. Every step pays a little cash and rep.
 - **Vehicles**: thirty from ten makers, all invented, sold at MOTOR ROW: cars, light and medium trucks, SUVs and exotics in tiers
   C, B, A and S, with front, rear or all-wheel drive. Fully tuned, a vehicle is about level with one a tier up. S is about status: hardly quicker than A, and very expensive.
   Parts take a C to C+ and B (the first car on to B+), a B to B+, A and A+, an A to A+ and an S to S+.
@@ -163,7 +165,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 
 ## Where things are
 
-`front.c` is the title, its menus, the Quickplay lobby and the pause menu, `special.c` the special events (when, where, their cards, what is won and lost) and `contest.c` the rules of their races, `derby.c` the demolition derby and its drivers, `derby_show.c` what is seen and heard of it, `cine.c` the opening film and the demo races: a table of
+`front.c` is the title, its menus, the Quickplay lobby and the pause menu, `special.c` the special events (when, where, their cards, what is won and lost) and `contest.c` the rules of their races, `derby.c` the demolition derby and its drivers, `derby_show.c` what is seen and heard of it, `bowl.c` the derbies on offer at its gate in the city, `cine.c` the opening film and the demo races: a table of
 shots with vehicles, cues and camera splines. `game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
 rivals, `chapters.c` the campaign's chapters and bosses, `campaign.c` how far the player is, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
 the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c` is the ground and the walls,
