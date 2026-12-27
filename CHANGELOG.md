@@ -5,7 +5,31 @@ Dates are US Pacific time.
 
 ## 0.24.0 (2026-12-27, HASH): special events, pink slips, a demolition derby and smarter rivals
 
-SPECIALS
+- **Special events.** Every few minutes something is going on somewhere: a marker, an icon on the map, and a few minutes to get there. The first comes
+  after about a minute of driving. Fourteen kinds:
+  - **Midnight Highway Showdown**: four rear-wheel drive cars of B+ or better on the SR64 Express Way in heavy traffic, for pink slips. Win and one
+    of the other three cars is yours, at random; now and then one of them is from tier S. Anything but first and your car is gone, and you go
+    home in your first car, which can't enter. The game warns you twice before it starts, and this one is rare
+  - **Street Cup**: three races against the same three rivals, 10, 6, 3 and 1 points, some for one kind of drivetrain only
+  - **Drift or Die**: down the hillside for drift points, with rails that don't hold. Hit one hard where the ground falls away and you go over the
+    edge: last place at once, and back to the top
+  - **Quarter Mile Test**: reaction, 0-60, 0-100, eighth and quarter mile, with a light to wait for. Your records are kept
+  - **Autocross**: cones through the parking garage, the container yard and other tight places. A cone costs a second, a missed gate two
+  - **Outrun**: no route and no finish. Get in front and then far enough away; how far depends on the area
+  - **Highway Speed Run**, **Dirt Rally** (all-wheel drive and heavy vehicles) and the **Demolition Derby** below
+  - **Car Show** (three judges, a theme each night), **Dyno Contest**, **Courier Run**, **Near Miss Hunt**, and the **Barn Find**: a forgotten car
+    somewhere near, and only "warmer" and "colder" to go by. Find it and it is yours
+- **RIVAL PINK SLIPS in the options**, off by default: rivals in the traffic then race you for your car instead of money. Never in your first car.
+  A card shows what is at stake before the race, and leaving the race is losing it
+- **FWD, RWD and AWD.** Every vehicle has its drivetrain and drives like it; MOTOR ROW shows which
+- **New steps for upgrades.** Your first car and the other Cs go from C to C+, B and B+, a B to B+, A and A+, an A to A+, and an S to S+, where parts help
+  less and less. An A at A+ still beats a B that got there, and the top exotic fully tuned stays the fastest of all
+- 18 new achievements for the events, 65 in all, and one more goal in every chapter
+- **A clear view over the car.** Tips, prompts and messages stand small in the top left corner, drift scores at the right, and the arrow is
+  smaller and higher. In a race the countdown and calls moved up
+- Traffic further off thins out a little sooner where there is a lot of it
+- Saves carry over. A vehicle's tier can change with the new steps
+
 ### Rivals and difficulty
 
 - **Rivals plan ahead.** Ten times a second each one weighs up eleven ways past everything on the road: the other racers, you, the traffic

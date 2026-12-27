@@ -46,7 +46,7 @@ void ui_badge(int make, float x, float y)
 
 /* What the game has to say while driving stands in the corner at the top left, in small letters, so that the road over the car stays free.
    say adds to it, broken into lines; say_card shows it */
-#define SAY_WIDE 21
+#define SAY_WIDE 20
 static struct { char text[SAY_WIDE + 1]; uint8_t style; } said[10]; static int nsaid;
 static void say(int style, const char *s)
 {
