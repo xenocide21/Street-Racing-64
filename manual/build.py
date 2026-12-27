@@ -36,14 +36,14 @@ def vehicles(heavy):
             rows += f'<tr><td class="t t{t}">{t}</td><td><img class="badge" src="{cell("assets/gfx/badges.rgba16.png", 32, 5, MAKES.index(c["make"]), 3)}"></td><td><b>{c["model"]}</b><i>{c["make"]}</i></td><td>{c["body"].capitalize().replace("suv", "SUV").replace("Suv", "SUV")}</td><td>{VOICE_AT[voice.get(c["id"], "FOUR")]}</td><td>{dict(FRONT="FWD", ALL="AWD").get(drive.get(c["id"]), "RWD")}</td><td class="n">{"yours" if c["price"] == "0" else "$" + format(int(c["price"]), ",")}</td><td class="n">{c["rep"] if c["rep"] != "0" else ""}</td></tr>'
     return f'<table class="cars"><tr><th></th><th></th><th>Model</th><th>Body</th><th>Engine</th><th>Drive</th><th class="n">Price</th><th class="n">Rep</th></tr>{rows}</table>'
 
-CREWS = [("New in Town", "Side Street Kids", "JINX", "Win a sprint and a circuit, fit three levels of parts, beat a rival.", "$2,500"),
-         ("Sideways", "The Slipstream Club", "KIRA", "Drift, look good, sign your first sponsor.", "$4,000 and a tier B vehicle. Opens the HILLSIDE"),
-         ("Quarter Mile", "Redline Royals", "COLT", "Drag races in tier B, and 165 performance.", "$8,000"),
-         ("Big Iron", "The Haulers", "BRUNO", "Get something heavy and win with it.", "Cash"),
-         ("Lap Record", "Scuderia Nove", "ENZA", "Circuits, every part at level 2, driver rank 60.", "$15,000 and a tier A vehicle. Opens the AIRPORT"),
-         ("Showtime", "Velvet Smoke", "KAI", "90 looks, a show system, tier A drifts.", "Cash"),
-         ("After Midnight", "The Night Ring", "RAVEN", "Build an A+ vehicle. Sprints and drags in tier A.", "$50,000 and a tier S vehicle"),
-         ("Nine Years", "The Crown", "ONYX", "Win in tier S, every part at level 3, 100 looks.", "$250,000 and the city")]
+CREWS = [("New in Town", "Side Street Kids", "JINX", "Win a sprint and a circuit, fit three levels of parts, beat a rival. Any special event.", "$2,500"),
+         ("Sideways", "The Slipstream Club", "KIRA", "Drift, look good, sign your first sponsor. A car show.", "$4,000 and a tier B vehicle. Opens the HILLSIDE"),
+         ("Quarter Mile", "Redline Royals", "COLT", "Drag races in tier B, and 165 performance. A Drift or Die.", "$8,000"),
+         ("Big Iron", "The Haulers", "BRUNO", "Get something heavy and win with it. A dirt rally.", "Cash"),
+         ("Lap Record", "Scuderia Nove", "ENZA", "Circuits, every part at level 2, driver rank 60. An autocross.", "$15,000 and a tier A vehicle. Opens the AIRPORT"),
+         ("Showtime", "Velvet Smoke", "KAI", "90 looks, a show system, tier A drifts. A quarter mile test.", "Cash"),
+         ("After Midnight", "The Night Ring", "RAVEN", "Build an A+ vehicle. Sprints and drags in tier A. A speed run.", "$50,000 and a tier S vehicle"),
+         ("Nine Years", "The Crown", "ONYX", "Win in tier S, every part at level 3, 100 looks. A cup.", "$250,000 and the city")]
 ch = re.findall(r"\.cash = (\d+)", read("src/chapters.c")); assert len(ch) == 8
 crews = "".join(f'<div class="crew"><img src="{cell("assets/gfx/crews.ci8.png", 64, 4, k, 3)}"><div><h3>{k + 1}. {n}</h3><p><b>{c}</b>, led by {b}. {w}</p><p class="gold">Prize: {p.replace("Cash", "$" + format(int(ch[k]), ","))}</p></div></div>' for k, (n, c, b, w, p) in enumerate(CREWS))
 
@@ -131,7 +131,7 @@ page("Tuning and the dyno", f'''<div class="two">{shot("manual/img/tuning.png")}
 
 page("Street class", '<p>Cars, light trucks and exotics. S is hardly quicker than A. You pay for the stares.</p>' + vehicles(False))
 page("Heavy class", '<p>SUVs and medium trucks. You will need one in chapter 4.</p>' + vehicles(True) + shot("manual/img/truck.png", "", "wide1") )
-page("The campaign", '<p>Meet a chapter\'s goals and its boss waits in the city, in a vehicle of your class and tier. Goals count wins in different races, and there is always a race open that counts.</p>' + crews)
+page("The campaign", '<p>Meet a chapter\'s goals and its boss waits in the city, in a vehicle of your class and tier. Goals count wins in different races, and there is always a race open that counts. The last goal of each chapter is to win a special event.</p>' + crews)
 
 page("Quickplay and NetCart", f'''{shot("manual/img/quickplay.png", "", "half")}<h3>Quickplay</h3><p>Pick class, tier, race and a stock vehicle, and go. Everything is open, and your save is left alone. The last entry under RACE is a demolition derby, for one player.</p>
 <h3 class="clear">NetCart: up to four players</h3><p>NetCart is an adapter for the N64's cartridge slot that links consoles. The hardware is still in development; NetCart Desktop has it built in and plays over the internet.</p>
