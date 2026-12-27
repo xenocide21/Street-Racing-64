@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 #include "contest.h"
+#include "derby.h"
 #include "streets.h"
 #include "track.h"
 
@@ -197,6 +198,7 @@ bool special_make(int kind, int cls, int tier, unsigned seed_, int round, int dr
         for (int k = 0; k < 3; k++) e->target[k] = (int)(PTS[tier] * len * (cls == CLASS_HEAVY ? .85f : 1) * (1 - .3f * k) / 50) * 50;
         return true; }
     case SP_RALLY: *e = was; e->type = RT_CIRCUIT; e->name = "DIRT RALLY"; e->layout = LAYOUT_BOWL + (int)(luck * 3); e->laps = 3; names(e, cls, &s); for (int k = 0; k < 3; k++) e->veh[k] = driven(cls, tier, cls == CLASS_HEAVY ? DRIVE_ANY : DRIVE_ALL, &s); e->hard = .55f; return true;
+    case SP_DERBY: derby_event(e, cls, tier, .5f); e->name = "DEMOLITION DERBY"; return true;
     default: return false;
     }
 }

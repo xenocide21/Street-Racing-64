@@ -34,7 +34,7 @@
 #define PATH_MAX_  2760
 #define PATH_STEP  4.0f         /* metres between points of a route */
 
-typedef enum { RT_SPRINT, RT_CIRCUIT, RT_DRAG, RT_DRIFT, RT_DUEL, RT_SPEED, RT_TEST, RT_CONES, RT_OUTRUN, NUM_RACE_TYPES } race_type_t;      /* speed: alone past the speed traps, and what they show is added up. The last ones are in contest.h: a quarter mile against the clock, gates of cones, and getting away from a rival */
+typedef enum { RT_SPRINT, RT_CIRCUIT, RT_DRAG, RT_DRIFT, RT_DUEL, RT_SPEED, RT_TEST, RT_CONES, RT_OUTRUN, RT_DERBY, NUM_RACE_TYPES } race_type_t;      /* speed: alone past the speed traps, and what they show is added up. The last ones are in contest.h: a quarter mile against the clock, gates of cones, and getting away from a rival; derby: the last car that runs, see derby.h */
 
 typedef struct {
     const char *name, *rival[RACERS - 1];
@@ -52,7 +52,7 @@ typedef struct {
 extern event_t EVENTS[NUM_EVENTS + 1];
 extern const uint8_t OLD_EVENT[20];     /* the numbers races had in older saves */
 int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...], EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] EVENTS[HILL_EVENT + set * SET_HILLS ...] and EVENTS[HWAY_EVENT + set * SET_HWAY ...] */
-typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT, AT_DRIFT, AT_ARENA } venue_t;
+typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT, AT_DRIFT, AT_DERBY } venue_t;
 bool race_scored(const event_t *e);     /* alone, against scores to beat: a drift event, speed traps; and by the clock, see race_timed */
 bool race_timed(const event_t *e);      /* the score is a time: minus so many hundredths of a second, so that more is better here, too */
 venue_t race_venue(int event);
@@ -119,6 +119,7 @@ void race_autopilot(carinput_t *in);
 void race_point(float at, float *x, float *z, float *h);
 float race_height(float at);            /* what to give city_surface() for a place on the route */
 /* makes up EVENTS[DUEL]: a sprint from the street the car is on, turning corners as it goes, against somebody of this class and tier */
+carspec_t race_rival_spec(int vehicle, int tier, float hard, float bias);        /* what a rival has made of it */
 int race_vehicle(int cls, int tier, int k);      /* one of the vehicles that rivals of this class and tier drive */
 void race_duel(const car_t *c, int cls, int tier, float hard, unsigned seed);
 #endif

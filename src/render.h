@@ -19,6 +19,7 @@ typedef struct {
     bool keep;                  /* always the good model, and there even when the camera is right beside it */
     bool dark; float flare;     /* its lights are off; the size of the glare of its headlights */
     bool fowl;                  /* a cockerel in its place */
+    float crush_front, crush_rear;      /* the share of each end that is pushed in */
     bool rig; float drum;       /* it stands on the dyno, whose rollers have turned this far */
 } drawcar_t;
 
@@ -48,8 +49,8 @@ void fx_step(float dt);
 
 /* holograms: a column of light with an icon (a place to stop), a gate across the road, arrows at a turn, a tag over a car, a fence across a closed road,
    a small thing to pick up (half: how far gone it is, 0 to 1) */
-enum { HOLO_PLACE, HOLO_GATE, HOLO_ARROWS, HOLO_TAG, HOLO_FENCE, HOLO_FIND };
-enum { ICON_FLAGS, ICON_WRENCH, ICON_CHEVRON, ICON_CHEQUERS, ICON_LOOP, ICON_TREE, ICON_SLIDE, ICON_DUEL, ICON_CAR, ICON_BRUSH, ICON_SPEAKER, ICON_WING, ICON_GAUGE, ICON_CASH, ICON_TIP, ICON_HOME, ICON_CROWN, ICON_DONE, ICON_DEAL, ICON_TROPHY };      /* four to a picture: icons, icons2, icons3, icons4 */
+enum { HOLO_PLACE, HOLO_GATE, HOLO_ARROWS, HOLO_TAG, HOLO_FENCE, HOLO_FIND, HOLO_CONE };
+enum { ICON_FLAGS, ICON_WRENCH, ICON_CHEVRON, ICON_CHEQUERS, ICON_LOOP, ICON_TREE, ICON_SLIDE, ICON_DUEL, ICON_CAR, ICON_BRUSH, ICON_SPEAKER, ICON_WING, ICON_GAUGE, ICON_CASH, ICON_TIP, ICON_HOME, ICON_CROWN, ICON_DONE, ICON_DEAL, ICON_TROPHY, ICON_CONE, ICON_BAND, ICON_STAR };      /* four to a picture: icons, icons2 to icons6 */
 typedef struct { int kind, icon; float x, z, h, half; bool left; uint8_t r, g, b; float y; bool low; } holo_t;      /* arrows: pointing left; y: how high it stands when that is not on the ground, as on a bridge; low: it stands under a ceiling */
 void render_holos(const holo_t *h, int n);      /* what the next frames show; the array must stay put */
 

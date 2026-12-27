@@ -2,6 +2,7 @@
 #include <string.h>
 #include "pads.h"
 #include "bench.h"
+#include "derby_show.h"
 #include "campaign.h"
 #include "city.h"
 #include "game.h"
@@ -11,6 +12,7 @@
 #include "nav.h"
 #include "netplay.h"
 #include "render.h"
+#include "special.h"
 #include "track.h"
 #include "traffic.h"
 #include "ui.h"
@@ -18,9 +20,9 @@
 
 #define DARK RGBA32(6, 8, 20, 215)
 static const color_t GOLD = { 255, 206, 70, 255 };
-static const char *const PLACE[] = { "", "1ST", "2ND", "3RD", "4TH" };
-static sprite_t *icons[5];
-static void load_icons(void) { static const char *const N[5] = { "rom:/gfx/icons.sprite", "rom:/gfx/icons2.sprite", "rom:/gfx/icons3.sprite", "rom:/gfx/icons4.sprite", "rom:/gfx/icons5.sprite" }; if (!icons[0]) for (int k = 0; k < 5; k++) icons[k] = sprite_load(N[k]); }
+static const char *const PLACE[] = { "", "1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH" };
+static sprite_t *icons[6];
+static void load_icons(void) { static const char *const N[6] = { "rom:/gfx/icons.sprite", "rom:/gfx/icons2.sprite", "rom:/gfx/icons3.sprite", "rom:/gfx/icons4.sprite", "rom:/gfx/icons5.sprite", "rom:/gfx/icons6.sprite" }; if (!icons[0]) for (int k = 0; k < 6; k++) icons[k] = sprite_load(N[k]); }
 
 static const char *clock_(char *b, float t) { if (t <= 0) return "--:--.-"; int d = t * 100 + .5f; sprintf(b, "%d:%02d.%02d", d / 6000, d / 100 % 60, d % 100); return b; }
 /* rdpq reads $ as an escape, so it is doubled */
@@ -68,7 +70,7 @@ static void others_on_map(const mapview_t *m, float half);
 static void draw_route(const mapview_t *m, bool racing)
 {
     float x, y; hud_flat(); rdpq_set_prim_color(RGBA32(255, 196, 50, 255));
-    int n = racing ? race.end / PATH_STEP : nav.n; if (racing && EVENTS[race.event].type == RT_CIRCUIT) { int lap = race.lap_len / PATH_STEP + 1, from = race.r[0].at / PATH_STEP; if (n > from + lap) n = from + lap; }
+    int n = racing ? race.end / PATH_STEP : nav.n; if (racing && n > race.n) n = race.n; if (racing && EVENTS[race.event].type == RT_CIRCUIT) { int lap = race.lap_len / PATH_STEP + 1, from = race.r[0].at / PATH_STEP; if (n > from + lap) n = from + lap; }
     for (int k = racing ? race.r[0].at / PATH_STEP : 0; k < n; k += racing ? 2 : 1)
         if (on_map(m, racing ? race.x[k] : nav.p[k][0], racing ? race.z[k] : nav.p[k][1], &x, &y, 1)) rdpq_fill_rectangle(x - 1, y - 1, x + 1, y + 1);
 }
@@ -87,6 +89,10 @@ void ui_minimap(int x, int y, int size, int s0, int t0)
 {
     load_icons();
     mapview_t m = { x, y, 1, s0, t0, x + size, y + size };
+    if (game.mode == G_RACE && derby.on) {        /* wrecks grey, the others in the color of their health */
+        hud_flat(); for (int k = DERBY_CARS; k-- > 1; ) { const derby_car_t *q = &derby.car[k]; const float left = q->hp / q->t.health; float a, b; if (on_map(&m, q->c->x, q->c->z, &a, &b, 2)) hud_box(a - 2, b - 2, a + 2, b + 2, q->out ? RGBA32(110, 110, 120, 255) : left > .5f ? RGBA32(90, 230, 110, 255) : left > .25f ? RGBA32(255, 196, 50, 255) : RGBA32(255, 70, 60, 255)); }
+        return;
+    }
     if (game.mode == G_RACE) {
         draw_route(&m, true);
         for (int k = 1; k < race.nr; k++) { float a, b; if (on_map(&m, race.r[k].c->x, race.r[k].c->z, &a, &b, 2)) hud_box(a - 2, b - 2, a + 2, b + 2, race_field.on && race.r[k].human ? netplay_color(netplay_seat(race.r[k].id)) : RGBA32(70, 230, 255, 255)); }
@@ -112,7 +118,8 @@ static void place_facts(int k, float y)
         else if (me.rep < e->need) { sprintf(b, "OPENS AT %d REP. YOU HAVE %ld", e->need, (long)me.rep); style = S_RED; }
         else if (race_scored(e) && best > 0) sprintf(b, "WIN %s   BEST %d   %s", ui_money(c, e->prize), (int)best, PLACE[place]);
         else sprintf(b, "WIN %s   BEST %s   %s", ui_money(c, e->prize), clock_(t, best), place ? PLACE[place] : "NOT RACED YET");
-    } else if (k == RACEWAY) { sprintf(b, "%s SPONSOR RACES   WON %d OF %d", race_rule(game_sponsor(0)), game_won(game_sponsor(0), SET_SPONSORS), SET_SPONSORS); }
+    } else if (k == SPECIAL_PLACE) strcpy(b, special_what());
+    else if (k == RACEWAY) { sprintf(b, "%s SPONSOR RACES   WON %d OF %d", race_rule(game_sponsor(0)), game_won(game_sponsor(0), SET_SPONSORS), SET_SPONSORS); }
     else if (k == HOME) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) n += me.ride[v].own; sprintf(b, "%d OF %d VEHICLES. PICK ONE TO DRIVE", n, NUM_VEHICLES); }
     else if (k == BRIDGE && game_closed(way_to())) { const int ch = game_closed(way_to()); sprintf(b, "CLOSED UNTIL YOU BEAT %s, CHAPTER %d", CHAPTER[ch - 1].boss, ch); style = S_RED; }
     else if (k == BRIDGE) sprintf(b, "%s", game.area == WORLD_AIRPORT ? "THE RING AROUND THE CITY" : game.area == WORLD_HIGHWAY ? "DRAG STRIP, SPEEDWAY AND RUNWAYS. ALL YOURS" : game.area == WORLD_HILLS ? "THE CITY, AND THE SR64 RACEWAY" : "MORE ROADS, RACES AND SHOPS. AND A GARAGE");
@@ -181,10 +188,10 @@ static void map_screen(const car_t *c)
 /* the rev bar of a drag race: change up, or launch, while the needle is in the green */
 static void rev_bar(const car_t *c)
 {
-    const float X = 90, W = 140, Y = 196; bool grid = race.state == RACE_GRID; float t = CLAMP(c->rpm / game.spec.redline, 0, 1.05f) / 1.05f, a = (grid ? LAUNCH_LO : .86f) / 1.05f, b = (grid ? LAUNCH_HI : .975f) / 1.05f; bool in = t >= a && t <= b;
+    const float X = 90, W = 140, Y = 196; bool grid = race.state == RACE_GRID || contest_waits(); float t = CLAMP(c->rpm / game.spec.redline, 0, 1.05f) / 1.05f, a = (grid ? LAUNCH_LO : .86f) / 1.05f, b = (grid ? LAUNCH_HI : .975f) / 1.05f; bool in = t >= a && t <= b;
     hud_flat(); hud_box(X - 2, Y - 2, X + W + 2, Y + 12, RGBA32(6, 8, 20, 215)); hud_box(X + W * a, Y, X + W * b, Y + 10, RGBA32(40, 150, 70, 255));
     hud_box(X, Y + 3, X + W * t, Y + 7, in ? RGBA32(110, 255, 140, 255) : t > b ? RGBA32(255, 80, 80, 255) : RGBA32(90, 200, 255, 255));
-    hud_text(F_SMALL, in ? S_GREEN : S_WHITE, ALIGN_CENTER, 160, Y + 22, pads_text(grid ? "HOLD THE REVS IN THE GREEN" : in ? me.set.dpad ? "L OR Z: SHIFT NOW" : "Z: SHIFT NOW" : me.set.dpad ? "L OR Z: SHIFT UP" : "Z: SHIFT UP", true));
+    hud_text(F_SMALL, in ? S_GREEN : S_WHITE, ALIGN_CENTER, 160, Y + 22, pads_text(contest_waits() && race.clock >= 0 ? me.set.dpad ? "L OR Z: LAUNCH!" : "Z: LAUNCH!" : grid ? "HOLD THE REVS IN THE GREEN" : in ? me.set.dpad ? "L OR Z: SHIFT NOW" : "Z: SHIFT NOW" : me.set.dpad ? "L OR Z: SHIFT UP" : "Z: SHIFT UP", true));
     static const char *const CALL[] = { "", "PERFECT", "EARLY", "LATE" };
     if (c->call && c->call_t < .9f) hud_text(F_HEAD, c->call == CALL_PERFECT ? S_GREEN : S_RED, ALIGN_CENTER, 160, 126, CALL[c->call]);
 }
@@ -231,26 +238,28 @@ static bool company(void)
 
 static void race_info(void)
 {
+    if (derby.on) { derby_info(); return; }
     char b[64], t[24]; const racer_t *p = &race.r[0]; const event_t *e = &EVENTS[race.event]; bool drift = race_scored(e);
     static float shown_gap[RACERS], next; if (race.clock > next || race.clock < next - 1) { next = race.clock + .4f; for (int k = 1; k < race.nr; k++) shown_gap[k] = (race.r[k].at - p->at) / fmaxf(12, p->c->speed); }
     sprintf(b, "%d", p->place); hud_text(F_BIG, p->place == 1 ? S_GOLD : S_WHITE, ALIGN_LEFT, 18, 34, b); hud_text(F_HEAD, S_DIM, ALIGN_LEFT, 33, 34, !drift && race.nr == 2 ? "/2" : "/4");
     board_t row[RACERS]; const int rows = race_board(row);         /* in a drift event, with the scores to beat */
     for (int q = 0; q < rows; q++) {
         const int k = row[q].k; const racer_t *r = k >= 0 ? &race.r[k] : NULL;
-        if (drift) sprintf(b, "%s  %d", row[q].name, (int)row[q].score); else if (!k || race.state == RACE_GRID) sprintf(b, "%d %s", q + 1, row[q].name); else if (r->finish) sprintf(b, "%d %s  IN", q + 1, row[q].name); else sprintf(b, "%d %s %+.1f", q + 1, row[q].name, shown_gap[k]);
+        if (race_timed(e)) sprintf(b, "%s  %.2f", row[q].name, fmaxf(0, -row[q].score / 100)); else if (drift) sprintf(b, "%s  %d", row[q].name, (int)row[q].score); else if (!k || race.state == RACE_GRID) sprintf(b, "%d %s", q + 1, row[q].name); else if (r->finish) sprintf(b, "%d %s  IN", q + 1, row[q].name); else sprintf(b, "%d %s %+.1f", q + 1, row[q].name, shown_gap[k]);
         hud_text(F_SMALL, k ? S_WHITE : S_GOLD, ALIGN_LEFT, 18, 46 + q * 10, b);
     }
     const bool timed = e->type == RT_DRIFT; float time = timed ? race_time(e) - fmaxf(0, race.clock) : fmaxf(0, race.clock);
     int d = fmaxf(0, time) * 10; sprintf(b, "%d:%02d.%d", d / 600, d / 10 % 60, d % 10); hud_text(F_HEAD, timed && time < 10 ? S_RED : S_WHITE, ALIGN_RIGHT, 302, 28, b);
-    float best = race.event == DUEL || race.event == BOSS ? 0 : *best_of(race.event); if (best > 0) { if (drift) sprintf(b, "BEST %d", (int)best); else sprintf(b, "BEST %s", clock_(t, best)); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 302, 38, b); }
+    float best = race.event == DUEL || race.event == BOSS || race.event == SPECIAL ? 0 : *best_of(race.event); if (best > 0) { if (drift) sprintf(b, "BEST %d", (int)best); else sprintf(b, "BEST %s", clock_(t, best)); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 302, 38, b); }
     int left = race.end - p->at; if (left < 0) left = 0;
-    sprintf(b, "%d M TO GO", left - left % 10); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 48, b);
+    sprintf(b, "%d M TO GO", left - left % 10); if (e->type != RT_OUTRUN) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 48, b);
     if (e->type == RT_CIRCUIT) { sprintf(b, "LAP %d/%d", race.lap, e->laps); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 64, b); }
-    if (e->type == RT_DRAG) rev_bar(p->c);
+    if (race_drag(e)) rev_bar(p->c);
     if (e->type == RT_SPEED) {
         sprintf(b, "TRAP %d/%d", race.passed < race.ncheck ? race.passed + 1 : race.ncheck, race.ncheck); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 64, b);
         if (race.trap > 0 && race.clock < race.trap_at + 2) { sprintf(b, "%d", (int)race.trap); hud_text(F_BIG, S_GREEN, ALIGN_CENTER, 160, 104, b); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 116, "KM/H THROUGH THE TRAP"); }
     }
+    if (e->type == RT_TEST && race.state != RACE_DONE) return;           /* it has a light of its own */
     if (race.hold) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 100, "WAITING FOR PLAYERS");
     else if (race.state == RACE_DONE && race.clock > p->finish + 1) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 100, "WAITING FOR THE OTHERS");
     else if (race.state == RACE_GRID) {
@@ -262,17 +271,18 @@ static void race_info(void)
 static void results(void)
 {
     const event_t *e = &EVENTS[race.event]; bool drift = race_scored(e);
-    char b[64], t[24]; hud_flat(); hud_box(60, 38, 260, 206, DARK); hud_box(60, 38, 260, 40, GOLD);
+    const int w = derby.on ? 118 : 100; char b[64], t[24]; hud_flat(); hud_box(160 - w, 38, 160 + w, 206, DARK); hud_box(160 - w, 38, 160 + w, 40, GOLD);
     hud_text(F_BIG, game.place == 1 ? S_GOLD : S_WHITE, ALIGN_CENTER, 160, 66, game.place == 1 ? "YOU WIN!" : PLACE[game.place]); hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 78, e->name);
-    board_t row[RACERS]; const int rows = race_board(row);
+    board_t row[RACERS]; const int rows = derby.on ? 0 : race_board(row); if (derby.on) derby_results();
     for (int q = 0; q < rows; q++) {
         const int k = row[q].k, y = 93 + q * 13, st = k ? S_WHITE : S_GOLD; const float in = k >= 0 ? race.r[k].finish : 1;
         hud_text(F_SMALL, st, ALIGN_LEFT, 82, y, PLACE[q + 1]); hud_text(F_SMALL, st, ALIGN_LEFT, 116, y, row[q].name);
-        if (drift) sprintf(b, in ? "%d" : "%d...", (int)row[q].score);
+        if (race_timed(e)) sprintf(b, in ? "%.2f" : "%.2f...", fmaxf(0, -row[q].score / 100)); else if (drift) sprintf(b, in ? "%d" : "%d...", (int)row[q].score);
         hud_text(F_SMALL, st, ALIGN_RIGHT, 240, y, drift ? b : in ? clock_(t, in) : "RACING");
     }
     if (game.friendly) { hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 164, "FRIENDLY RACE"); if (game.shown > 1) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, "A: CONTINUE"); return; }
     if (game.quick) { if (game.shown > 1) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, game_cut_off() ? "A: CONTINUE" : game.online ? "A: BACK TO THE LOBBY" : "A: BACK TO THE LOBBY    B: RACE AGAIN"); return; }
+    if (race.event == SPECIAL || (race.event == DUEL && special.pinks)) { special_results(); return; }
     int count = (game.prize + game.bonus + game.deal) * fminf(1, game.shown * .8f); char m[24]; sprintf(b, "%s   +%d REP", ui_money(m, count), game.rep); hud_text(F_HEAD, S_GREEN, ALIGN_CENTER, 160, 152, b);
     hud_text(F_SMALL, game.saved ? S_GOLD : S_RED, ALIGN_CENTER, 160, 164, !game.saved ? "NOT SAVED: NO SAVE CHIP" : game.deal ? "PAID IN FULL: YOUR SPONSOR DEAL" : game.bonus ? "SPONSOR BONUS INCLUDED" : game.best ? drift ? "NEW BEST SCORE" : "NEW BEST TIME" : "");
     sprintf(b, "REP %ld   DRIVER RANK %s (%d)", (long)me.rep, ui_rank(me.rank), (int)me.rank); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 176, b);
@@ -354,21 +364,22 @@ bool ui_draw(const car_t *c, bool paused)
     case G_RACEWAY: raceway_screen(); return true;
     case G_HOME: home_draw(); return true;
     case G_STORY: campaign_draw(game.page); return true;
+    case G_CARD: special_draw(); return true;
     case G_SHOP: shop_draw(); if (game.note_t > 0) {        /* beside the panel, on two lines */
             strcpy(b, game.note); char *two = strstr(b, ": "); if (two) { *two = 0; hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 302, 72, two + 2); } hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 302, 62, b);
         }
         return true;
     case G_RESULTS: results(); return true;
-    case G_RACE: name_tags(); race_info(); if (game.online && netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 90, netplay.say); break;
+    case G_RACE: name_tags(); race_info(); if (!derby.on) special_hud(); if (game.online && netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 90, netplay.say); break;
     case G_FREE:
         if (bench_scene() >= 0 || bench_done()) break;
         hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 28, ui_money(b, me.cash));
-        name_tags();
+        name_tags(); special_hud();
         if (company()) { }
         else if (game.near >= 0) {
             const place_t *p = &places[game.near];
             hud_flat(); hud_box(44, 56, 276, 102, DARK); hud_box(44, 56, 276, 58, p->color);
-            hud_text(F_HEAD, S_WHITE, ALIGN_CENTER, 160, 73, p->name); place_facts(game.near, 84); sprintf(b, pads_text(p->event < 0 ? "C RIGHT: GO IN" : game_may_enter(p->event) ? p->event != BOSS && netplay_beside(c) ? "%s   C RIGHT: RACE TOGETHER" : "%s   C RIGHT: RACE" : "%s", true), p->what); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 96, b);
+            hud_text(F_HEAD, S_WHITE, ALIGN_CENTER, 160, 73, p->name); place_facts(game.near, 84); sprintf(b, pads_text(game.near == SPECIAL_PLACE ? "%s   C RIGHT: HAVE A LOOK" : p->event < 0 ? "C RIGHT: GO IN" : game_may_enter(p->event) ? p->event != BOSS && netplay_beside(c) ? "%s   C RIGHT: RACE TOGETHER" : "%s   C RIGHT: RACE" : "%s", true), p->what); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 96, b);
         } else if (game.duel) {
             hud_flat(); hud_box(60, 60, 260, 92, DARK); hud_box(60, 60, 260, 62, RGBA32(255, 70, 70, 255)); sprintf(b, "%s  WANTS TO RACE", EVENTS[DUEL].rival[0]); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 74, b);
             sprintf(b, pads_text("WIN %s   C RIGHT: RACE", true), ui_money(t, EVENTS[DUEL].prize)); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 85, b);
