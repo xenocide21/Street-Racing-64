@@ -9,10 +9,27 @@ with NetCart online play, set up to start the game.
 
   Windows:  double-click "Play Street Racer 64.bat"
   Linux:    run ./play.sh   (x86-64)
-  Mac:      NetCart Desktop for Intel Macs is on its releases page (see
-            LINKS); open street_racing_64.z64 with it
+  Mac:      UNTESTED, see MAC below   (Intel, macOS 12 or newer)
 
 Manual.pdf explains everything: races, shops, tuning, the campaign.
+
+MAC (UNTESTED): this download has not been tried on a real Mac yet. Please
+tell us in a comment on the itch.io page how it runs on yours.
+Requirements:
+  - macOS 12 Monterey or newer
+  - an Intel processor. A Mac with an Apple processor may run it through
+    Rosetta; that is untested too
+  - for full speed, graphics with Metal (System Report > Graphics/Displays
+    shows it). Without Metal it plays on the slower core, which is too slow
+    on old Macs: an older version ran at about 10 fps on an old Mac mini
+  - about 400 MB of free disk space
+The first time:
+  1. Right-click "NetCart Desktop" and choose Open, then Open again. The app
+     has no Apple signature, so macOS blocks a normal double-click.
+     From macOS 15: double-click it once, then go to System Settings,
+     Privacy & Security, and click Open Anyway.
+  2. Click "Choose ROM..." and pick street_racing_64.z64 from this folder.
+     The app remembers it: next time, open it and press Start.
 
 WINDOWS WARNINGS: NetCart Desktop is not code-signed (certificates cost
 money), so Windows asks whether you trust it the first time:
@@ -44,8 +61,8 @@ play everyone needs the same version.
 ------------------------------------------------------------------------
 ON A REAL N64
 ------------------------------------------------------------------------
-It runs on a real Nintendo 64. A player confirmed version 0.23.1 on a European (PAL)
-console with a SummerCart64. You need:
+It runs on a real Nintendo 64. A player confirmed version 0.23.1 on a
+European (PAL) console with a SummerCart64. You need:
   - a flash cart, with the save type set to SRAM 256 kbit
   - the Expansion Pak
 

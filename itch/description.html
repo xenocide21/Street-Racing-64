@@ -26,12 +26,22 @@
 <h2>Downloads</h2>
 <ul>
   <li><strong>Windows</strong> and <strong>Linux</strong> (x86-64): the game with NetCart Desktop, an N64 emulator that is set up to start it. Unzip, then run <em>Play Street Racer 64.bat</em> (Windows) or <em>play.sh</em> (Linux). Its fast core, ares, uses your graphics card through Vulkan; without Vulkan it plays on a slower one.</li>
-  <li><strong>Mac</strong> (Intel, macOS 12 or newer, first version): get NetCart Desktop's <em>mac-intel.dmg</em> from <a href="https://github.com/xenocide21/N64-NetCart/releases">its releases page</a>, and open the ROM from this page with it. It has no Apple signature, so macOS blocks the first start: right-click the app and choose Open, or from macOS 15 allow it under System Settings, Privacy &amp; Security. Its fast core has not been tried on a real Mac yet, and very old Macs are too slow for the game.</li>
+  <li><strong>Mac (untested):</strong> the game with NetCart Desktop for Intel Macs. See the requirements below.</li>
   <li><strong>ROM only</strong> (.z64): for a real N64 with a flash cart (see below), or the ares emulator. Expansion Pak, save type SRAM 256 kbit. Your save carries on as long as you keep the file's name.</li>
-  <li><strong>Manual</strong> (PDF): 21 pages with every control, shop and vehicle. It is in the Windows and Linux downloads too.</li>
+  <li><strong>Manual</strong> (PDF): 21 pages with every control, shop and vehicle. It is in the Windows, Linux and Mac downloads too.</li>
 </ul>
 
 <p><strong>Windows will ask whether you trust it.</strong> NetCart Desktop is not code-signed, so the first time SmartScreen says "Windows protected your PC": click <strong>More info</strong>, then <strong>Run anyway</strong>. Allow it through the firewall when asked, for online play. Its full source is on GitHub.</p>
+
+<h2>Mac version: untested</h2>
+<p>This download has not been tried on a real Mac yet. If you try it, tell us in a comment how it runs. <strong>Requirements:</strong></p>
+<ul>
+  <li><strong>macOS 12 Monterey or newer</strong></li>
+  <li><strong>An Intel processor.</strong> A Mac with an Apple processor may run it through Rosetta; that is untested too.</li>
+  <li><strong>Graphics with Metal</strong> for full speed. Without it the game plays on a slower core, which is too slow on old Macs: an older version ran at about 10 fps on an old Mac mini.</li>
+  <li>About 400 MB of free disk space</li>
+</ul>
+<p><strong>The first start:</strong> right-click <em>NetCart Desktop</em> and choose Open, because it has no Apple signature. From macOS 15, allow it under System Settings, Privacy &amp; Security. Then click <em>Choose ROM</em> and pick <em>street_racing_64.z64</em> from the same folder; the app remembers it.</p>
 
 <h2>On a real N64</h2>
 <p><strong>It works on console.</strong> A player confirmed version 0.23.1 on a European (PAL) N64 with a SummerCart64. You need:</p>
