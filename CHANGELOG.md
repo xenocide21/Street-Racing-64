@@ -22,7 +22,7 @@ Dates are US Pacific time.
 - **RIVAL PINK SLIPS in the options**, off by default: rivals in the traffic then race you for your car instead of money. Never in your first car.
   A card shows what is at stake before the race, and leaving the race is losing it
 - **FWD, RWD and AWD.** Every vehicle has its drivetrain and drives like it; MOTOR ROW shows which
-- **New steps for upgrades.** Your first car and the other Cs go from C to C+, B and B+, a B to B+, A and A+, an A to A+, and an S to S+, where parts help
+- **New steps for upgrades.** Your first car goes from C to C+, B and B+, the other Cs stop at B; a B goes to B+, A and A+, an A to A+, and an S to S+, where parts help
   less and less. An A at A+ still beats a B that got there, and the top exotic fully tuned stays the fastest of all
 - 18 new achievements for the events, 65 in all, and one more goal in every chapter
 - **A clear view over the car.** Tips, prompts and messages stand small in the top left corner, drift scores at the right, and the arrow is
