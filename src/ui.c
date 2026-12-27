@@ -393,7 +393,7 @@ bool ui_draw(const car_t *c, bool paused)
 void ui_arrival(int world)
 {
     static const struct { const char *name, *from; color_t c; } A[WORLDS] = { [WORLD_CITY] = { "DOWNTOWN", "BACK IN THE CITY", { 90, 200, 255, 255 } }, [WORLD_TRACK] = { "SR64 RACEWAY", "BACK IN THE CITY", { 90, 200, 255, 255 } },
-        [WORLD_HILLS] = { "THE HILLSIDE", "ACROSS THE BRIDGE", { 120, 220, 150, 255 } }, [WORLD_HIGHWAY] = { "THE HIGHWAY", "ALL AROUND THE CITY", { 255, 190, 70, 255 } }, [WORLD_AIRPORT] = { "THE AIRPORT", "CLEARED FOR TAKEOFF", { 190, 150, 255, 255 } }, [WORLD_DRIFT] = { "", "", { 255, 70, 180, 255 } } };
+        [WORLD_HILLS] = { "THE HILLSIDE", "ACROSS THE BRIDGE", { 120, 220, 150, 255 } }, [WORLD_HIGHWAY] = { "THE HIGHWAY", "ALL AROUND THE CITY", { 255, 190, 70, 255 } }, [WORLD_AIRPORT] = { "THE AIRPORT", "CLEARED FOR TAKEOFF", { 190, 150, 255, 255 } }, [WORLD_DERBY] = { "THE RUST BOWL", "MUD, SCRAP AND GLORY", { 255, 140, 60, 255 } }, [WORLD_DRIFT] = { "", "", { 255, 70, 180, 255 } } };
     const bool drift = world == WORLD_DRIFT; const char *name = drift ? drift_place(game.heading) : A[world].name, *from = drift ? LAYOUTS[game.heading].name : A[world].from;
     rdpq_sync_pipe(); hud_flat(); hud_box(60, 131, 260, 132, A[world].c); hud_text(F_BIG, 0, 1, 160, 124, name); hud_text(F_SMALL, 2, 1, 160, 146, from);
 }

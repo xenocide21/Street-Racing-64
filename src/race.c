@@ -420,7 +420,7 @@ void race_step(float dt, const float (*ob)[2], int nob)
         drive(k, dt, ob, nob);
         if (race.state == RACE_GRID) continue;
         int n = dt * 60 + 0.5f;        /* half as often as the player's car: nobody can tell */ if (n < 1) n = 1;
-        for (int s = 0; s < n; s++) { ground_t g = city_surface(r->c->x, r->c->y, r->c->z); car_step(r->c, r->spec, &r->in, g.kind == 2 ? .74f : 1, &g, solid_collide, dt / n); }
+        for (int s = 0; s < n; s++) { ground_t g = city_surface(r->c->x, r->c->y, r->c->z); car_step(r->c, r->spec, &r->in, ground_grip(g.kind), &g, solid_collide, dt / n); }
         /* badly lost, and out of the player's sight: put it back on the route */
         if (r->stuck > 0 || fabsf(r->off) > 16) {
             float dx = r->c->x - p->c->x, dz = r->c->z - p->c->z;
