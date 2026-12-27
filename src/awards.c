@@ -23,7 +23,7 @@ static const award_t LIST[] = {
     { "STREET SMART", "STREET VEHICLES OWNED", COLLECTION, A_OWN_CLASS, CLASS_STREET, { 3, 8, 14, ALL } },
     { "HEAVY METAL", "HEAVY VEHICLES OWNED", COLLECTION, A_OWN_CLASS, CLASS_HEAVY, { 1, 3, 5, ALL } },
     { "BRAND LOYALTY", "MAKERS WITH EVERY MODEL OWNED", COLLECTION, A_MAKES, 0, { 1, 3, 6, ALL } },
-    { "PLUS CLUB", "VEHICLES TUNED TO A PLUS", COLLECTION, A_PLUS, 0, { 1, 3, 6, 10 } },
+    { "PLUS CLUB", "TUNED AS FAR AS THEY GO: A+ OR S+", COLLECTION, A_PLUS, 0, { 1, 3, 6, 10 } },
 
     { "BOLT BY BOLT", "LEVEL OF ALL PARTS IN ONE VEHICLE", TUNING, A_ONE, 0, { 1, 2, 3 } },
     { "STAGE ONE FLEET", "VEHICLES WITH ALL PARTS AT 1", TUNING, A_FLEET, 1, { 2, 5, 12, ALL } },
@@ -86,7 +86,7 @@ static int have(const award_t *a, int *all)
         }
         break;
     case A_MAKES: for (int m = 0; m < NUM_MAKES; m++) { bool every = true, any = false; for (int v = 0; v < NUM_VEHICLES; v++) if (VEHICLES[v].make == m) { any = true; every &= me.ride[v].own; } of += any; n += any && every; } break;
-    case A_PLUS: for (int v = 0; v < NUM_VEHICLES; v++) if (me.ride[v].own) { const carspec_t s = ride_spec(v, &me.ride[v]); bool plus = false; tier_of(v, &s, &plus); n += plus; } break;
+    case A_PLUS: for (int v = 0; v < NUM_VEHICLES; v++) if (me.ride[v].own) { const int g = ride_grade(v, &me.ride[v]); n += g == GRADE(TIER_A, 1) || g == GRADE(TIER_S, 1) || (v == V_TENSHI && g == GRADE(TIER_B, 1)); } break;
     case A_ONE: for (int v = 0; v < NUM_VEHICLES; v++) if (me.ride[v].own && low_part(&me.ride[v]) > n) n = low_part(&me.ride[v]); break;
     case A_LOOKS: for (int v = 0; v < NUM_VEHICLES; v++) if (me.ride[v].own && score_looks(&me.ride[v]) > n) n = score_looks(&me.ride[v]); break;
     case A_LOOKERS: for (int v = 0; v < NUM_VEHICLES; v++) n += me.ride[v].own && score_looks(&me.ride[v]) >= a->arg; break;

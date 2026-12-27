@@ -89,7 +89,7 @@ void home_draw(void)
     ui_badge(c->make, 20, 171);
     hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 58, 183, c->model); hud_text(F_HEAD, TINT_[ride_tier(v, &me.ride[v])], ALIGN_RIGHT, 178, 183, ride_tier_name(v, &me.ride[v]));
     hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 58, 193, c->body);
-    bool heavy = vehicle_class(v) == CLASS_HEAVY; hud_text(F_SMALL, heavy ? S_RED : S_BLUE, ALIGN_LEFT, 58, 203, heavy ? "HEAVY CLASS" : "STREET CLASS"); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 178, 203, MAKE_NAME[c->make]);
+    bool heavy = vehicle_class(v) == CLASS_HEAVY; hud_text(F_SMALL, heavy ? S_RED : S_BLUE, ALIGN_LEFT, 58, 203, heavy ? "HEAVY" : "STREET"); hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 96, 203, drive_name(vehicle_drive(v))); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 178, 203, MAKE_NAME[c->make]);
     sprintf(b, "LOOKS %d   PERF %d", score_looks(&me.ride[v]), perf); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 20, 213, b); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 178, 213, VOICE_NAME[VOICE[v]]);
     meter(188, 171, "POWER", spec.torque * spec.redline / spec.mass, 500, 3300); meter(188, 180, "GRIP", spec.mu, .8f, 2.0f); meter(188, 189, "BRAKES", spec.brake, .7f, 1.65f); meter(188, 198, "NITROUS", spec.nitro / spec.mass, 1, 5.4f);
     sprintf(b, "0-100 KM/H  %.1f S", to100); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 188, 213, b);
