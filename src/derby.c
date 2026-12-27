@@ -49,7 +49,7 @@ void derby_event(event_t *e, int cls, int tier, float hard)
 void derby_begin(const event_t *e, car_t *player, const carspec_t *spec, unsigned seed)
 {
     static const char *const NAME[] = { "CRUSHER", "DIESEL DAN", "MAULER", "TINY", "RUSTY", "BIG SAL", "ANVIL", "HAMMER", "MOLLY", "SCRAP", "BULLDOG", "NITRO NAN", "DENT", "GRANNY", "SLEDGE", "PIT BULL" };
-    derby = (derby_t){ .on = true, .mean = clampf(e->hard, 0, 1), .left = DERBY_CARS, .seed = seed * 2654435761u + 77 }; ring_use(true);
+    derby = (derby_t){ .on = true, .mean = (const float[NUM_SKILLS]){ .05f, .4f, .7f, 1 }[race_skill], .left = DERBY_CARS, .seed = seed * 2654435761u + 77 }; ring_use(true);
     int kinds[NUM_VEHICLES], n = 0; for (int v = 0; v < NUM_VEHICLES; v++) if (vehicle_class(v) == e->cls && VEHICLES[v].tier == e->tier) kinds[n++] = v;
     int from = rnd() * 16, first = rnd() * n;
     for (int k = 0; k < DERBY_CARS; k++) {

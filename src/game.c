@@ -550,7 +550,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     case G_RESULTS:
         game.shown += dt; said = 4; passed = 0; if (game.quick || game.friendly) game.place = race.r[0].place;      /* news of who was first can come late */
         if (game.shown > (special.won >= 0 && race.nr > 2 ? 2.8f : 1) && p.a) { if (special_goes_on()) then(DO_RACE); else game_leave_race(); }
-        else if (game.shown > 1 && p.b && !game.joined && race.event != SPECIAL && race.event != DUEL && !beaten) { race_event = race.event; then(DO_RACE); }
+        else if (game.shown > 1 && p.b && !game.joined && race.event != SPECIAL && (race.event != DUEL || derby.on) && !beaten) { race_event = race.event; then(DO_RACE); }
         break;
     }
 

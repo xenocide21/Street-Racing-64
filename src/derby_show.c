@@ -114,9 +114,9 @@ void derby_results(void)
 {
     /* those who still run first, then the others, last out first */
     int order[DERBY_CARS], n = 0; for (int k = 0; k < DERBY_CARS; k++) if (!derby.car[k].out) order[n++] = k; for (int k = derby.nfell; k-- > 0; ) order[n++] = derby.fell[k];
-    char b[64]; for (int x = 156; x < 280; x += 114) hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, x, 84, "WRECKS");
+    char b[64]; for (int x = 156; x < 280; x += 114) hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, x, 88, "WRECKS");
     for (int q = 0; q < DERBY_CARS; q++) {
-        const derby_car_t *r = &derby.car[order[q]]; const int x = q < 4 ? 50 : 164, y = 93 + q % 4 * 13, st = order[q] ? S_WHITE : S_GOLD; const bool runs = !r->out && derby.left > 1;
+        const derby_car_t *r = &derby.car[order[q]]; const int x = q < 4 ? 50 : 164, y = 99 + q % 4 * 12, st = order[q] ? S_WHITE : S_GOLD; const bool runs = !r->out && derby.left > 1;
         hud_text(F_SMALL, st, ALIGN_LEFT, x, y, runs ? "--" : NTH[q + 1]); hud_text(F_SMALL, st, ALIGN_LEFT, x + 22, y, r->name);
         if (r->kills) { sprintf(b, "%d", r->kills); hud_text(F_SMALL, S_RED, ALIGN_RIGHT, x + 106, y, b); }
     }

@@ -1,5 +1,5 @@
 /* Runs whole demolition derbies on a PC, with a rival's brain in the player's seat, and prints how they go.
- *   cc -O2 -Isrc tools/derbysim.c src/derby.c src/race.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/derbysim && /tmp/derbysim [rounds] [hard] [verbose] */
+ *   cc -O2 -Isrc tools/derbysim.c src/contest.c src/derby.c src/race.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/derbysim && /tmp/derbysim [rounds] [hard] [verbose] */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,6 +31,7 @@ static streets_t load(const char *name)
 int main(int argc, char **argv)
 {
     const int rounds = argc > 1 ? atoi(argv[1]) : 20, talk = argc > 3 ? atoi(argv[3]) : 0; const float hard = argc > 2 ? atof(argv[2]) : .5f, dt = 1 / 30.0f;
+    if (getenv("SKILL")) race_skill = atoi(getenv("SKILL"));        /* the difficulty, 0 to 3: how hard they go at the player's seat */
     streets = load("assets/data/derby.bin"); streets.dirt = true;
     for (int cls = 1; cls <= 2; cls++) for (int tier = TIER_C; tier <= TIER_S; tier++) {
         float time = 0, longest = 0, shortest = 1e9f, first = 0, hits = 0, late = 0, wall_hits = 0, idle = 0, mine = 0, dealt[NUM_VEHICLES] = { 0 }, place[NUM_VEHICLES] = { 0 }; int cars[NUM_VEHICLES] = { 0 }, wins = 0;
