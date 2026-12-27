@@ -5,6 +5,7 @@
 #include "derby_show.h"
 #include "campaign.h"
 #include "city.h"
+#include "extras.h"
 #include "game.h"
 #include "finds.h"
 #include "home.h"
@@ -382,7 +383,7 @@ bool ui_draw(const car_t *c, bool paused)
             hud_text(F_HEAD, S_WHITE, ALIGN_CENTER, 160, 73, p->name); place_facts(game.near, 84); sprintf(b, pads_text(game.near == SPECIAL_PLACE ? "%s   C RIGHT: HAVE A LOOK" : p->event < 0 ? "C RIGHT: GO IN" : game_may_enter(p->event) ? p->event != BOSS && netplay_beside(c) ? "%s   C RIGHT: RACE TOGETHER" : "%s   C RIGHT: RACE" : "%s", true), p->what); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 96, b);
         } else if (game.duel) {
             hud_flat(); hud_box(60, 60, 260, 92, DARK); hud_box(60, 60, 260, 62, RGBA32(255, 70, 70, 255)); sprintf(b, "%s  WANTS TO RACE", EVENTS[DUEL].rival[0]); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 74, b);
-            sprintf(b, pads_text("WIN %s   C RIGHT: RACE", true), ui_money(t, EVENTS[DUEL].prize)); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 85, b);
+            const bool pinks = me.set.pinks && me.cur != V_TENSHI && !game.online && !extras; if (pinks) strcpy(b, pads_text("FOR PINK SLIPS   C RIGHT: RACE", true)); else sprintf(b, pads_text("WIN %s   C RIGHT: RACE", true), ui_money(t, EVENTS[DUEL].prize)); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 85, b);
         } else if (game.online && netplay.say_t > 0) hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 84, netplay.say);
         else if (game.note_t > 0) hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 84, game.note);
         else if (game.tip_t > 0) {

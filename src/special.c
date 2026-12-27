@@ -227,7 +227,7 @@ static void run_over(bool good)
 
 static void run_begin(const car_t *car)
 {
-    special.t = 0; special.count = 0; special.care = 100; special.on = false; special_place();
+    game.note_t = 0; game.next_note[0] = 0; special.t = 0; special.count = 0; special.care = 100; special.on = false; special_place();
     if (special.kind == SP_COURIER) {
         int to = -1; for (int tries = 0; tries < 80; tries++) { const int k = rnd() * (SHOP_PLACE + NUM_SHOPS); const float d = hypotf(places[k].x - car->x, places[k].z - car->z); if (!places[k].gone && d > 260 && d < 640) { to = k; break; } }
         if (to < 0) for (int k = 0; k < SHOP_PLACE + NUM_SHOPS; k++) if (!places[k].gone && (to < 0 || hypotf(places[k].x - car->x, places[k].z - car->z) > hypotf(places[to].x - car->x, places[to].z - car->z))) to = k;
@@ -309,10 +309,18 @@ static void show_begin(void)
 static void dyno_begin(void)
 {
     peak = hp_peak(&game.spec); rpm = 1500; pulled = false; power[0] = 0;
-    for (int k = 1; k < 4; k++) { const carspec_t s = level_spec(race_vehicle(special.cls, special.tier, special.seed + k), (special.tier == TIER_C ? .30f : special.tier == TIER_B ? .5f : .8f) * (1 - .25f * (k - 1)), 0); power[k] = hp_peak(&s) * .97f; }
+    for (int k = 1; k < 4; k++) { const carspec_t s = level_spec(race_vehicle(special.cls, special.tier, special.seed + k), (special.tier == TIER_C ? .30f : special.tier == TIER_B ? .45f : .7f) * (1 - .25f * (k - 1)), 0); power[k] = hp_peak(&s) * .97f; }
 }
 
-static card_t start_race(void) { special_make(special.kind, special.cls, special.tier, special.seed, 0, special.drive ? special.drive : DRIVE_ANY, open_venues()); return CARD_RACE; }
+static card_t start_race(void)
+{
+    special_make(special.kind, special.cls, special.tier, special.seed, 0, special.drive ? special.drive : DRIVE_ANY, open_venues());
+    if (special.kind == SP_SHOWDOWN) for (int k = 0; k < 3; k++) if (EVENTS[SPECIAL].veh[k] == me.cur) for (int v = 0; v < NUM_VEHICLES; v++) {       /* nobody brings what the player has come in */
+        const uint8_t *w = EVENTS[SPECIAL].veh; if (v == me.cur || v == w[0] || v == w[1] || v == w[2] || VEHICLES[v].tier != VEHICLES[me.cur].tier || vehicle_class(v) != CLASS_STREET || vehicle_drive(v) != DRIVE_REAR || v == V_TENSHI) continue;
+        EVENTS[SPECIAL].veh[k] = v; break;
+    }
+    return CARD_RACE;
+}
 static card_t done(int place) { pay(place); me.cash += paid; me.rep += paid_rep; sound_play(place == 1 ? SND_WIN : SND_LOSE); game.saved = save_store(); page = C_DONE; page_t = 0; end_it(); return CARD_STAY; }
 
 static car_t *wheel;             /* the player's car, for the runs */
@@ -398,7 +406,7 @@ void special_draw(void)
     }
     if (page == C_DYNO) {
         const float red = game.spec.redline, t = CLAMP(rpm / red, 0, 1.12f) / 1.12f; hud_flat(); hud_box(48, 164, 272, 178, RGBA32(30, 36, 62, 255)); hud_box(48 + 224 / 1.12f, 164, 272, 178, RGBA32(140, 30, 40, 255)); hud_box(48, 167, 48 + 224 * t, 175, RGBA32(90, 200, 255, 255));
-        sprintf(b, "%d RPM", (int)rpm / 50 * 50); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 48, 190, b); sprintf(b, "THE BEST IT HAS IS %d HP", (int)peak); if (pulled) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 272, 190, b); hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 208, pulled ? power[0] > peak * .985f ? "PERFECT PULL" : rpm > red ? "TOO LATE" : "THE PULL IS IN" : "A: NOW!");
+        sprintf(b, "%d RPM", (int)rpm / 50 * 50); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 48, 190, b); sprintf(b, "THE BEST IT HAS IS %d HP", (int)peak); if (pulled) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 272, 190, b); hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 208, pulled ? power[0] > peak * .985f ? "PERFECT PULL" : rpm > red ? "TOO LATE" : "THE PULL IS IN" : "PRESS A AT THE PEAK");
     }
     if (page == C_DONE) {
         const int place = my_place(); hud_text(F_HEAD, place == 1 ? S_GOLD : S_WHITE, ALIGN_CENTER, 160, 172, place == 1 ? show ? "BEST IN SHOW" : "MOST POWER OF THE NIGHT" : place == 2 ? "SECOND PLACE" : place == 3 ? "THIRD PLACE" : "NO PRIZE THIS TIME");
@@ -454,7 +462,7 @@ void special_results(void)
         const bool set = cars < 2 || game.shown >= 2.2f; ui_badge(VEHICLES[v].make, 84, 146); hud_text(F_HEAD, set ? S_GREEN : S_WHITE, ALIGN_LEFT, 124, 160, VEHICLES[v].model); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 124, 171, VEHICLES[v].body);
         if (set) { if (game.bonus) { sprintf(b, "YOU HAVE ONE: %s INSTEAD", ui_money(m, game.bonus)); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 187, b); } else hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 187, "IT IS YOURS, AND IN YOUR GARAGE"); }
     } else if (special.lost) {
-        sprintf(b, "YOUR %s IS GONE", VEHICLES[me.cur].model); hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 158, b); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 172, "YOUR FIRST CAR IS WAITING TO TAKE YOU HOME");
+        sprintf(b, "YOUR %s IS GONE", VEHICLES[me.cur].model); hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 158, b); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 172, "YOUR FIRST CAR TAKES YOU HOME");
     } else if (special.kind == SP_CUP) {
         int o[4] = { 0, 1, 2, 3 }; for (int a = 0; a < 3; a++) for (int c = a + 1; c < 4; c++) if (special.points[o[c]] > special.points[o[a]]) { const int q = o[a]; o[a] = o[c]; o[c] = q; }
         sprintf(b, more ? "AFTER ROUND %d OF 3" : "THE CUP IS DECIDED", special.round); hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 160, 148, b);
@@ -466,7 +474,7 @@ void special_results(void)
             static const char *const N[5] = { "REACTION", "0-60", "0-100", "1/8", "1/4" }; for (int k = 0; k < 5; k++) { if (records[k] > 0) sprintf(t, "%.2f", records[k]); else strcpy(t, k ? "--" : "RED"); sprintf(b, "%s %s", N[k], t); hud_text(F_SMALL, better >> k & 1 ? S_GOLD : S_WHITE, ALIGN_CENTER, k < 2 ? 114 + k * 88 : 98 + (k - 2) * 62, k < 2 ? 163 : 174, b); }
             speed_text(t, contest.trap); sprintf(b, better ? "%s OVER THE LINE. NEW RECORDS!" : "%s OVER THE LINE", t); hud_text(F_SMALL, better ? S_GOLD : S_DIM, ALIGN_CENTER, 160, 186, b);
         } else if (e->type == RT_CONES) { sprintf(b, "%d CONES HIT, %d GATES MISSED: +%d S", contest.hits, contest.missed, (int)contest.penalty); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 168, b); if (!contest.hits && !contest.missed) hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 180, "A CLEAN RUN"); }
-        else if (contest.over) { hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 168, "OVER THE EDGE: NO POINTS"); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 180, "THEY HAULED YOU BACK TO THE TOP"); }
+        else if (contest.over) { hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 168, "OVER THE EDGE: NO POINTS"); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 180, "THEY HAULED YOU BACK UP"); }
         else if (e->type == RT_DERBY && derby.car[0].kills) { sprintf(b, "%d WRECKED BY YOU: %s INCLUDED", derby.car[0].kills, ui_money(m, game.bonus)); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 172, b); }
         else { sprintf(b, "REP %ld   WON %d SO FAR", (long)me.rep, me.special[special.kind]); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 172, b); }
     }

@@ -192,9 +192,9 @@ bool special_make(int kind, int cls, int tier, unsigned seed_, int round, int dr
         *e = was; e->type = RT_CONES; e->name = "AUTOCROSS"; e->layout = WHERE[(int)(luck * sizeof WHERE)]; names(e, cls, &s); return true; }        /* the times to beat follow when the course stands: contest_begin */
     case SP_OUTRUN: *e = was; e->type = RT_OUTRUN; e->name = "OUTRUN"; names(e, cls, &s); e->rival[1] = e->rival[2] = ""; e->veh[0] = race_vehicle(cls, tier, die(&s) * 5); e->layout = streets.nx ? 0 : LAYOUT_WANDER; return true;
     case SP_DOWNHILL: {
-        static const uint8_t DOWN[] = { LAYOUT_SNAKE, LAYOUT_STACK, LAYOUT_SHORE_RUN, LAYOUT_CANYON };
+        static const uint8_t DOWN[] = { LAYOUT_SHORE_RUN, LAYOUT_CANYON, LAYOUT_SHORE_RUN };         /* beside the others there is nowhere to fall */
         *e = was; e->type = RT_DRIFT; e->name = "DRIFT OR DIE"; e->edge = true; e->layout = DOWN[(int)(luck * sizeof DOWN)]; names(e, cls, &s);
-        static const short PTS[5] = { 0, 1500, 1900, 2300, 2700 }; const float len = e->layout == LAYOUT_SNAKE || e->layout == LAYOUT_STACK ? 1 : .9f;
+        static const short PTS[5] = { 0, 1500, 1900, 2300, 2700 }; const float len = .8f;
         for (int k = 0; k < 3; k++) e->target[k] = (int)(PTS[tier] * len * (cls == CLASS_HEAVY ? .85f : 1) * (1 - .3f * k) / 50) * 50;
         return true; }
     case SP_RALLY: *e = was; e->type = RT_CIRCUIT; e->name = "DIRT RALLY"; e->layout = LAYOUT_BOWL + (int)(luck * 3); e->laps = 3; names(e, cls, &s); for (int k = 0; k < 3; k++) e->veh[k] = driven(cls, tier, cls == CLASS_HEAVY ? DRIVE_ANY : DRIVE_ALL, &s); e->hard = .55f; return true;
