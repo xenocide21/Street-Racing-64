@@ -436,7 +436,7 @@ void special_hud(void)
         sprintf(b, "%d OF %d M %s", (int)race.gap, (int)race.limit, race.leads ? "AWAY" : "BEHIND"); hud_text(F_HEAD, race.leads ? S_GREEN : S_RED, ALIGN_CENTER, 160, 192, b); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 216, race.leads ? "LOSE THEM" : "GET IN FRONT"); break; }
     case RT_CONES:
         sprintf(b, "GATE %d/%d", contest.next, contest.ngate); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 64, b); if (contest.penalty > 0) { sprintf(b, "+%d S", (int)contest.penalty); hud_text(F_HEAD, S_RED, ALIGN_RIGHT, 302, 78, b); }
-        if (contest.penalty_t < 1.4f) { sprintf(b, "%s +%d S", contest.why, contest.why[0] == 'C' ? (int)CONE_COSTS : (int)GATE_COSTS); hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 104, b); }
+        if (contest.penalty_t < 1.4f) { sprintf(b, "%s +%d S", contest.why, contest.why[0] == 'C' ? (int)CONE_COSTS : (int)GATE_COSTS); hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 58, b); }
         break;
     case RT_TEST: {
         static const char *const N[4] = { "0-60 MPH", "0-100 MPH", "1/8 MILE", "1/4 MILE" }; const float v[4] = { contest.t60, contest.t100, contest.t8, contest.t4 };
@@ -444,13 +444,13 @@ void special_hud(void)
             const bool green = race.clock >= 0; hud_flat(); hud_box(142, 70, 178, 118, RGBA32(6, 8, 20, 230)); for (int k = 0; k < 3; k++) for (int s = 0; s < 2; s++) hud_box(146 + s * 16, 74 + k * 14, 158 + s * 16, 84 + k * 14, green && k == 2 ? RGBA32(80, 255, 110, 255) : !green && k < 2 ? RGBA32(255, 60, 50, 255) : RGBA32(50, 54, 74, 255));
             hud_text(F_HEAD, green ? S_GREEN : S_WHITE, ALIGN_CENTER, 160, 134, green ? "GO!" : "WAIT FOR GREEN"); break;
         }
-        if (contest.penalty_t < 1.6f) hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 104, "RED LIGHT +1 S"); else if (race.clock - contest.go < 1.6f) { sprintf(b, "REACTION %.2f", contest.react); hud_text(F_HEAD, contest.react < .25f ? S_GREEN : S_GOLD, ALIGN_CENTER, 160, 104, b); }
+        if (contest.penalty_t < 1.6f) hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 58, "RED LIGHT +1 S"); else if (race.clock - contest.go < 1.6f) { sprintf(b, "REACTION %.2f", contest.react); hud_text(F_HEAD, contest.react < .25f ? S_GREEN : S_GOLD, ALIGN_CENTER, 160, 58, b); }
         for (int k = 0; k < 4; k++) { sprintf(b, "%s  ", N[k]); if (v[k] > 0) sprintf(t, "%.2f", v[k]); else strcpy(t, "--"); strcat(b, t); hud_text(F_SMALL, v[k] > 0 ? S_GOLD : S_DIM, ALIGN_RIGHT, 302, 62 + k * 10, b); }
         break; }
-    case RT_DRIFT: if (contest.over) hud_text(F_BIG, S_RED, ALIGN_CENTER, 160, 104, "OVER THE EDGE"); break;
+    case RT_DRIFT: if (contest.over) hud_text(F_BIG, S_RED, ALIGN_CENTER, 160, 62, "OVER THE EDGE"); break;
     default: break;
     }
-    if (race.event == SPECIAL && special.kind == SP_CUP && race.clock < 0 && race.clock > -4.2f) { sprintf(b, "ROUND %d OF 3", special.round + 1); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 114, b); }
+    if (race.event == SPECIAL && special.kind == SP_CUP && race.clock < 0 && race.clock > -4.2f) { sprintf(b, "ROUND %d OF 3", special.round + 1); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 74, b); }
     if (special_stakes(race.event)) hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 232, "FOR PINK SLIPS");
 }
 
