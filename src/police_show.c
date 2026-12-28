@@ -79,7 +79,7 @@ void cops_step(car_t *car, const carspec_t *spec, bool still, float dt)
 
 int cops_meet(meet_t *who)
 {
-    int n = 0; if (here) for (int k = 0; k < MAX_COPS; k++) if (police.cop[k].on) who[n++] = (meet_t){ &police.cop[k].c, &police.cop[k].now, true, false };
+    int n = 0; if (here) for (int k = 0; k < MAX_COPS; k++) if (police.cop[k].on) who[n++] = (meet_t){ &police.cop[k].c, &police.cop[k].now, true, false, police.cop[k].on && !police.cop[k].out && police.cop[k].siren };
     return n;
 }
 

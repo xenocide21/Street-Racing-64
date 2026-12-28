@@ -132,7 +132,7 @@ static void cops_on_map(const mapview_t *m, float half, float size)
 {
     if (!cops_about()) return; float x, y; hud_flat(); const spot_t *s; const int n = police_spots(&s);
     if (cops_chase() || game.mode == G_MAP) for (int k = 0; k < n; k++) if (on_map(m, s[k].x, s[k].z, &x, &y, 3)) { const color_t c = police_spot_rest(k) > 0 ? RGBA32(130, 90, 100, 255) : RGBA32(70, 255, 190, 255); hud_box(x - size / 2 - 1, y - size / 2 - 1, x + size / 2 + 1, y + size / 2 + 1, RGBA32(6, 8, 20, 230)); hud_box(x - size / 2, y - size / 2, x + size / 2, y + size / 2, c); hud_box(x - size / 2 + 1, y - size / 2 + 2, x + size / 2 - 1, y + size / 2, RGBA32(10, 30, 40, 255)); }
-    if (cops_chase()) for (int k = 0; k < MAX_COPS; k++) { const cop_t *q = &police.cop[k]; if (q->on && on_map(m, q->c.x, q->c.z, &x, &y, 2)) hud_box(x - half, y - half, x + half, y + half, q->out ? RGBA32(110, 110, 120, 255) : (get_ticks_ms() / 180 + k) & 1 ? RGBA32(255, 50, 60, 255) : RGBA32(70, 120, 255, 255)); }
+    for (int k = 0; k < MAX_COPS; k++) { const cop_t *q = &police.cop[k]; if (q->on && on_map(m, q->c.x, q->c.z, &x, &y, 2)) hud_box(x - half, y - half, x + half, y + half, q->out ? RGBA32(110, 110, 120, 255) : q->siren && (get_ticks_ms() / 180 + k) & 1 ? RGBA32(255, 50, 60, 255) : RGBA32(70, 120, 255, 255)); }
 }
 
 void ui_minimap(int x, int y, int size, int s0, int t0)

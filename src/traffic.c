@@ -19,6 +19,7 @@ typedef struct {
     int veh, look; bool rival;
     int next, fi, fj;                       /* the way it will take at the junction ahead: on, right or left; where it came from */
     int road, was; float from, to;          /* the hillside: its road, which it follows from here to there, and the road before */
+    float yield, over;                      /* seconds for which it makes way for a siren; how far over it has pulled, 0 to 1 */
     float ex, ez, hold;                     /* NetCart: shown this far off, less and less; hit here, and the news from the others waits */
 } tcar_t;
 static tcar_t cars[MAX_TRAFFIC];
@@ -117,7 +118,7 @@ static void junction(tcar_t *c)
     c->turning = pick != 0; c->fi = di; c->fj = dj; c->di = ei; c->dj = ej; c->ni = -1 - i; c->nj = j;      /* negative: inside the junction */
 }
 
-static void place(tcar_t *c)
+static void place_on(tcar_t *c)
 {
     if (HILLY && c->ni >= 0) { road_at(c->road, c->from + (c->to - c->from) * c->t, hill_lane(c, c->road) * c->di, &c->x, &c->z, &c->h); if (c->di < 0) c->h += 3.14159f; return; }
     float t = c->t, s = 1 - t, b0 = s * s * s, b1 = 3 * s * s * t, b2 = 3 * s * t * t, b3 = t * t * t;
@@ -126,6 +127,14 @@ static void place(tcar_t *c)
     float dx = s * s * (c->p[1][0] - c->p[0][0]) + 2 * s * t * (c->p[2][0] - c->p[1][0]) + t * t * (c->p[3][0] - c->p[2][0]);
     float dz = s * s * (c->p[1][1] - c->p[0][1]) + 2 * s * t * (c->p[2][1] - c->p[1][1]) + t * t * (c->p[3][1] - c->p[2][1]);
     c->h = atan2f(dx, dz);
+}
+
+/* where the police want to get through: on the highway the left lane keeps left and the others right, with a free path in between; elsewhere everybody moves to the right */
+static void place(tcar_t *c)
+{
+    place_on(c); if (c->over < .01f) return;
+    float by; if (HIGHWAY) by = c->lane ? 2.4f : -2.3f; else if (HILLY) by = road_half(c->road) * .3f; else by = lane_off(c->ni < 0 ? -1 - c->ni : c->ni, c->nj, c->di != 0, 0) > 2.8f ? 1.5f : 1.9f;
+    by *= c->over * c->over * (3 - 2 * c->over); c->x -= cosf(c->h) * by; c->z += sinf(c->h) * by;
 }
 
 /* at the end of its curve: into the junction, or out of it */
@@ -215,6 +224,12 @@ void traffic_step(const meet_t *who, int nwho, bool racing, float dt)
                 float rem = (1 - c->t) * c->len; int s = rem < 30 && !HILLY ? signal_at(c->ni, c->nj, c->di != 0) : SIGNAL_GO;
                 if (s != SIGNAL_GO && (s == SIGNAL_STOP || rem > 11) && rem < 30) want = fminf(want, rem < 1.2f ? 0 : rem * .55f);
             }
+            /* a siren that comes near, from behind or towards it */
+            for (int o = 0; o < nwho; o++) if (who[o].siren) {
+                const car_t *q = who[o].c; const float x = c->x - q->x, z = c->z - q->z; if (x * x + z * z > 85 * 85) continue; const float s = sinf(q->h), k2 = cosf(q->h), f = x * s + z * k2;
+                if (f > -8 && fabsf(x * k2 - z * s) < 9 + f * .2f) c->yield = 1.6f;
+            }
+            c->yield -= dt; c->over = CLAMP(c->over + (c->yield > 0 ? 1.5f : -.6f) * dt, 0, 1); if (c->yield > 0) want = fminf(want, HIGHWAY ? 17 : c->turning || c->ni < 0 ? want : 2.5f);
             if (gap < (HIGHWAY ? 46 : 26)) want = fminf(want, fmaxf(0, (gap - 6.5f) * 0.8f));
             c->brake = want < c->v - 0.6f || c->v < 0.5f;
             c->v += CLAMP(want - c->v, -9 * dt, 2.6f * dt); c->t += c->v * dt / c->len;

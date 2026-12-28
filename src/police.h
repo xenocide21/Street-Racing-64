@@ -1,7 +1,7 @@
 #ifndef SR_POLICE_H
 #define SR_POLICE_H
 /*
- * The police. A patrol car drives about while the player does. Speeding or hitting things where it can see that raises the heat,
+ * The police. Four patrol cars drive about all over the map while the player does. Speeding or hitting things where it can see that raises the heat,
  * and when that is full a chase begins. The heat stays full as long as anybody sees the player, runs down while nobody does, and
  * much faster in a hiding spot; when it has gone, the player got away. The longer it takes, the more cars come. They can be
  * knocked out: each has health and loses it to the player's car, and to the walls and the traffic the player leads it into.
@@ -13,19 +13,21 @@
 #include "race.h"
 
 #define MAX_COPS 5
+#define PATROLS 4               /* so many drive about all the time, all over the map */
 #define COP_BACK 12.0f          /* seconds until another takes the place of one that was knocked out: the time to get to a hiding spot */
 #define COP_STOP 3.0f           /* so long next to a police car without getting away, and the player is caught */
 
 typedef struct { short a, b; float along; } way_t;      /* on a street from junction a to b, or in a net of roads on road a, b 1 or -1 for the way along it */
 typedef struct {
     bool on, out;               /* there; knocked out */
+    bool called, rail;          /* takes part in the chase; too far away to be seen, so it only runs along its street */
     car_t c; carspec_t own, now; int veh; carinput_t in;    /* now: as it runs with the damage it has */
     float hp, health, front, rear;                          /* health left, and at first; how far each end is crushed, 0 to 1 */
     float gone;                 /* seconds since it was knocked out */
     bool sees, siren, chasing;  /* the player; its lights are on; it follows the player's trail */
     float look, lost;           /* seconds until it looks again; since it saw the player */
     /* its driver */
-    way_t way, next; int at; float back, stuck, wedged, touched, seen, side;
+    way_t way, next; int at; float back, stuck, wedged, touched, seen, side, daring, haste, block;      /* daring: how much faster than carefully it takes a bend, 0 is not. haste: 0 to 1, how much it has to catch up. block: how far to the side it goes to be in the player's way */
 } cop_t;
 
 typedef enum { POLICE_CALM, POLICE_CHASE } police_mode_t;
@@ -42,7 +44,7 @@ typedef struct {
     float caught;               /* 0 to 1: stopped by a police car */
     int most, down;             /* how many cars take part by now; how many were knocked out */
     int spot;                   /* the hiding spot the player is in, or -1 */
-    float rest;                 /* seconds until a patrol comes up again */
+    float rest;                 /* seconds for which they look the other way */
     scan_t scan;                /* news of this frame */
     cop_t cop[MAX_COPS];
     cop_hit_t hit[4]; int hits; /* this frame's knocks, for the sparks and the noise */
