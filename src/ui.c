@@ -223,7 +223,7 @@ static void map_screen(const car_t *c)
     const float S = way ? .66f : hills ? .72f : .7f, X = 160 - w * S / 2, Y = air ? 36 : 26; mapview_t m = { X, Y, S, s0, t0, X + w * S, Y + h * S };
     rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, PRIM, 0), (TEX0, 0, PRIM, 0))); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_mode_filter(FILTER_BILINEAR); rdpq_set_prim_color(RGBA32(90, 140, 215, 255));
     rdpq_sprite_blit(hud_map, X, Y, &(rdpq_blitparms_t){ .s0 = s0, .t0 = t0, .width = w, .height = h, .scale_x = S, .scale_y = S });
-    draw_route(&m, false);
+    draw_route(&m, false); cops_on_map(&m, 2.5f, 5);
     for (int k = 0; k < game.places; k++) if (k != game.cursor) draw_place(&m, k, 13, true);
     hud_flat(); for (int k = 0; k < game.places; k++) if (k != game.cursor && !places[k].gone && race_trial(places[k].event)) {        /* and the medals, on their corners */
         float a, b; const medal_t have = race_medal(places[k].event, *best_of(places[k].event)); if (have && on_map(&m, places[k].x, places[k].z, &a, &b, 7)) medal_dot(a + 5, b + 5, have);
