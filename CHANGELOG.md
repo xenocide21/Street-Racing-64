@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.25.0 (2026-12-28): police, a rally park, endurance races, the Street Cup and time trials
+## 0.25.0 (2026-12-28, 44ad3ab): police, a rally park, endurance races, the Street Cup and time trials
 
 - **Mudhound Rally Park**, on the hillside: the raceway's idea on dirt. Drive in through the timber gate and pick a sponsor's race
   - Twelve sections that open and close: jumps, a quarry, a ridge, switchbacks, a creek crossing and more, with eleven jumps in all. Ten layouts,
