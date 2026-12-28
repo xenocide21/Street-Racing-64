@@ -3,6 +3,17 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## Not released yet
+
+- **Mudhound Rally Park**, on the hillside: the raceway's idea on dirt. Drive in through the timber gate and pick a sponsor's race
+  - Twelve sections that open and close: jumps, a quarry, a ridge, switchbacks, a creek crossing and more, with eleven jumps in all. Ten layouts,
+    circuits and point to point stages, some of them run both ways
+  - 32 sponsored rallies, four for every class and tier, with a bonus for the first win like at the raceway. The park is in Quickplay, too
+  - Loose ground: cars slide more and brake later, wheels throw up dust, and all-wheel drive helps
+- **The Dirt Rally event is held at the park.** When it opens, the arrow leads you there, from the city by way of the bridge, and you have eight
+  minutes. It comes only once the hillside is open, and more often while you are there
+- Saves carry over
+
 ## 0.24.0 (2026-12-26, bf3212d): special events, pink slips, a demolition derby and smarter rivals
 
 - **Special events.** Every few minutes something is going on somewhere: a marker, an icon on the map, and a few minutes to get there. The first comes

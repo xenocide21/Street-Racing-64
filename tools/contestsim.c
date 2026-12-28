@@ -1,5 +1,5 @@
 /* Runs the special events on a PC with the computer at the wheel, and prints how they go. As tools/racesim.c, with
- *   cc -O2 -Itools/pc -Isrc -Wl,--wrap=car_bump tools/contestsim.c src/contest.c src/derby.c src/race.c src/traffic.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/contestsim && /tmp/contestsim assets/data/{city,track,hills,highway,airport,drift,derby}.bin [kind] [seeds] */
+ *   cc -O2 -Itools/pc -Isrc -Wl,--wrap=car_bump tools/contestsim.c src/contest.c src/derby.c src/race.c src/traffic.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/contestsim && /tmp/contestsim assets/data/{city,track,hills,highway,airport,drift,derby,rally}.bin [kind] [seeds] */
 #define main racesim
 #include "racesim.c"
 #undef main
@@ -8,8 +8,8 @@
 
 int main(int argc, char **argv)
 {
-    streets_t w[7]; for (int k = 0; k < 7; k++) w[k] = load(argv[1 + k]);
-    w[3].highway = w[4].airport = w[5].floors = w[6].dirt = true; const int only = argc > 8 ? atoi(argv[8]) : -1, seeds = argc > 9 ? atoi(argv[9]) : 3;
+    streets_t w[8]; for (int k = 0; k < 8; k++) w[k] = load(argv[1 + k]);
+    w[3].highway = w[4].airport = w[5].floors = w[6].dirt = w[7].rally = true; const int only = argc > 9 ? atoi(argv[9]) : -1, seeds = argc > 10 ? atoi(argv[10]) : 3;
     static const char *const N[] = { "SHOWDOWN", "CUP", "SPEED", "STRIP", "CONES", "OUTRUN", "DOWNHILL", "RALLY" }; static const int SUITS[NUM_RACE_TYPES] = { P_SPRINT, P_CIRCUIT, P_DRAG, P_DRIFT, P_SPRINT, P_SPRINT, P_DRAG, P_CIRCUIT, P_SPRINT };
     for (int kind = 0; kind <= SP_RALLY; kind++) if (only < 0 || kind == only) for (int cls = 1; cls <= (kind ? 2 : 1); cls++) for (int tier = kind ? 1 : 2; tier <= 4; tier++) {
         int place[5] = { 0 }, runs = 0;
