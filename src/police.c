@@ -318,7 +318,7 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
         const int due = 1 + police.time / LEVEL[skill].every, most = due < LEVEL[skill].most ? due : LEVEL[skill].most; if (most > police.most) { police.most = most; police.scan = SCAN_BACKUP; }
         if (called < police.most) {
             int best = -1; float bd = 1e9f; for (int k = 0; k < MAX_COPS; k++) { const cop_t *q = &police.cop[k]; if (q->called || q->out) continue; const float d = q->on ? hypotf(q->c.x - p->x, q->c.z - p->z) : 1e8f; if (d < bd) { bd = d; best = k; } }
-            if (best >= 0) { call(best); if (!police.cop[best].on) police.cop[best].gone = COP_BACK; }
+            if (best >= 0) { call(best); if (bd > (streets.highway ? 380 : 260)) { police.cop[best].on = false; police.cop[best].gone = COP_BACK; } }          /* all too far off: one from nearer by */
         }
     }
     for (int k = 0; k < MAX_COPS; k++) {
