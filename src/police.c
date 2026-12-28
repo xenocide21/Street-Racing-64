@@ -1,0 +1,353 @@
+#include <math.h>
+#include <string.h>
+#include "garage.h"
+#include "police.h"
+#include "race.h"
+#include "roads.h"
+#include "spots.h"
+#include "streets.h"
+
+#define PI 3.14159265f
+#define G 9.81f
+#ifndef COP_DAMAGE
+#define COP_DAMAGE 2.0f         /* points for a hit at 2.7 m/s between two of a weight. tools/copsim.c says how many hits that makes */
+#endif
+#define COP_ONCE .34f           /* no single hit takes more than this share of a car's health */
+police_t police;
+static int cls = CLASS_STREET, tier = TIER_C, skill = SKILL_NORMAL;
+
+static float clampf(float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; }
+static float wrap(float a) { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; }
+static float rnd(void) { police.seed = police.seed * 1664525u + 1013904223u; return (police.seed >> 8) * (1.0f / 16777216.0f); }
+
+/* how fast one may go, m/s; and the difficulties: how many cars at most, how fast more of them come, how far they see, how fast the heat goes, how hard they drive */
+static float limit(void) { return streets.highway ? 54 : streets.airport ? 40 : streets.nx ? 28 : 30; }
+static const struct { uint8_t most; float every, sees, cool, push, stop; } LEVEL[NUM_SKILLS] = { { 3, 34, 85, .058f, .86f, 4.5f }, { 4, 26, 105, .046f, .96f, 3.4f }, { 5, 20, 125, .040f, 1.02f, 2.8f }, { 5, 14, 145, .034f, 1.08f, 2.3f } };
+
+/* ---------------------------------------------------------------- the hiding spots */
+static float rests[MAX_SPOTS];
+int police_spots(const spot_t **s)
+{
+    static const struct { const spot_t *s; int n; } ALL[] = { { CITY_SPOTS, sizeof CITY_SPOTS / sizeof *CITY_SPOTS }, { HILL_SPOTS, sizeof HILL_SPOTS / sizeof *HILL_SPOTS }, { AIR_SPOTS, sizeof AIR_SPOTS / sizeof *AIR_SPOTS } };
+    const int k = streets.highway || streets.floors || streets.dirt || streets.rally ? -1 : streets.nx ? 0 : streets.airport ? 2 : 1; if (k < 0) { *s = NULL; return 0; }
+    *s = ALL[k].s; return ALL[k].n;
+}
+float police_spot_rest(int k) { return rests[k]; }
+
+/* ---------------------------------------------------------------- who sees whom */
+/* along the line, at the height of the windows. In a world with a wall round its roads, the land beyond is only in the way where there is a good deal of it: across a bend one still sees */
+bool police_line(float ax, float ay, float az, float bx, float by, float bz)
+{
+    const float dx = bx - ax, dz = bz - az, d = sqrtf(dx * dx + dz * dz); float solid = 0, nx, nz, in; const int n = d / 5 + 1;
+    for (int k = 1; k < n; k++) {
+        const float t = (float)k / n, x = ax + dx * t, z = az + dz * t, y = ay + (by - ay) * t; if (city_height(x, z) > y + 2.6f) return false;        /* over the top of a hill */
+        if (!city_collide(x, y, z, .05f, &nx, &nz, &in)) continue;
+        solid += streets.wall ? 5 : in > .6f ? 99 : 0; if (solid > 11) return false;          /* a lamp or a tree hides nobody */
+    }
+    return true;
+}
+
+/* ---------------------------------------------------------------- the player's trail: where it went and how fast, every 4 m. They follow it, so they get round everything the player got round */
+enum { TRAIL = 256 }; static struct { float x, y, z, v; } trail[TRAIL]; static int trail_n; static int known;       /* how far along it anybody saw the player */
+#define T(k) trail[(k) & (TRAIL - 1)]
+static void trail_add(const car_t *p)
+{
+    if (trail_n) { const float dx = p->x - T(trail_n - 1).x, dz = p->z - T(trail_n - 1).z, d2 = dx * dx + dz * dz; if (d2 < 16) return; if (d2 > 60 * 60) trail_n = known = 0; }
+    T(trail_n).x = p->x; T(trail_n).y = p->y; T(trail_n).z = p->z; T(trail_n).v = p->speed; trail_n++;
+}
+/* the place on the trail nearest to the car, among the last ones; -1: it is not near it */
+static int trail_near(const car_t *c, float reach)
+{
+    int best = -1; float bd = reach * reach; const int from = trail_n > TRAIL - 8 ? trail_n - TRAIL + 8 : 0;
+    for (int k = trail_n - 1; k >= from; k--) { const float dx = T(k).x - c->x, dz = T(k).z - c->z, d = dx * dx + dz * dz; if (d < bd && fabsf(T(k).y - c->y) < 4) { bd = d; best = k; } }
+    return best;
+}
+
+/* ---------------------------------------------------------------- the streets, for whoever does not know where the player is */
+#define CITY (streets.nx > 0)
+#define JI(n) ((n) % streets.nx)
+#define JJ(n) ((n) / streets.nx)
+#define JX(n) streets.xs[JI(n)]
+#define JZ(n) streets.zs[JJ(n)]
+static float way_len(way_t w) { return CITY ? fabsf(JX(w.b) - JX(w.a)) + fabsf(JZ(w.b) - JZ(w.a)) : road_length(w.a); }
+static void way_dir(int a, int b, float *dx, float *dz) { *dx = (JI(b) > JI(a)) - (JI(b) < JI(a)); *dz = (JJ(b) > JJ(a)) - (JJ(b) < JJ(a)); }
+static int corner_other(int c, int from)       /* the ring road's corners join two streets: the one that does not come from there */
+{
+    const int across = JI(c) ? c - 1 : c + 1, down = JJ(c) ? c - streets.nx : c + streets.nx; return across == from ? down : across;
+}
+static bool way_corner(int n) { return city_corner(JI(n), JJ(n)); }
+static void way_at(way_t w, float along, float *x, float *z, float *h)
+{
+    float fx, fz, px, pz;
+    if (!CITY) {
+        const float half = road_half(w.a), l = road_length(w.a), side = streets.highway ? (half > 7 ? 1.2f : 0) : half * .4f;
+        road_at(w.a, w.b > 0 ? along : l - along, side * w.b, x, z, h); if (w.b < 0) *h = wrap(*h + PI); return;
+    }
+    const float l = way_len(w); way_dir(w.a, w.b, &fx, &fz); px = JX(w.a) + fx * along; pz = JZ(w.a) + fz * along;
+    const bool in = way_corner(w.b) && along > l - CITY_R, out = way_corner(w.a) && along < CITY_R;
+    if (in || out) {            /* round the corner: half of the bend belongs to each of its streets */
+        const int c = in ? w.b : w.a; float dx, dz, ex, ez; if (in) { dx = fx; dz = fz; way_dir(c, corner_other(c, w.a), &ex, &ez); } else { way_dir(corner_other(c, w.b), c, &dx, &dz); ex = fx; ez = fz; }
+        const float a = (in ? along - l + CITY_R : CITY_R + along) / CITY_R * PI * .25f, s = sinf(a), k = cosf(a);
+        px = JX(c) - dx * CITY_R + ex * CITY_R + CITY_R * (dx * s - ex * k); pz = JZ(c) - dz * CITY_R + ez * CITY_R + CITY_R * (dz * s - ez * k); fx = dx * k + ex * s; fz = dz * k + ez * s;
+    }
+    const float side = (fx * fx > .5f ? city_half_z(JJ(w.a)) : city_half_x(JI(w.a))) > 9 ? 4.2f : 2.9f;
+    *x = px - fz * side; *z = pz + fx * side; *h = atan2f(fx, fz);
+}
+/* where to turn at its end: towards a place, or anywhere */
+static way_t way_next(way_t w, bool goal, float gx, float gz)
+{
+    way_t best = w; float bs = -1e9f;
+    if (CITY) {
+        static const int8_t D[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }; const int i = JI(w.b), j = JJ(w.b); const float d0 = hypotf(gx - JX(w.b), gz - JZ(w.b));
+        for (int k = 0; k < 4; k++) {
+            const int e = i + D[k][0], f = j + D[k][1]; if (e < 0 || f < 0 || e >= streets.nx || f >= streets.nz) continue;
+            const int n = f * streets.nx + e; if (n == w.a) continue;
+            const float s = goal ? (d0 - hypotf(gx - JX(n), gz - JZ(n))) / way_len((way_t){ w.b, n }) + .3f * rnd() : rnd(); if (s > bs) { bs = s; best = (way_t){ w.b, n, 0 }; }
+        }
+        return best;
+    }
+    int a, b, out[8]; road_ends(w.a, &a, &b); const int node = w.b > 0 ? b : a, n = road_exits(node, w.a, out, 8); float x, z, h; way_at(w, way_len(w), &x, &z, &h); const float d0 = hypotf(gx - x, gz - z);
+    for (int k = 0; k < n; k++) {
+        if (road_closed(out[k])) continue; road_ends(out[k], &a, &b); const way_t q = { out[k], a == node ? 1 : -1, 0 }; const int end = a == node ? b : a; if (end == road_way_out()) continue;
+        way_at(q, way_len(q), &x, &z, &h); const float s = goal ? (d0 - hypotf(gx - x, gz - z)) / way_len(q) + .3f * rnd() : rnd() + (streets.highway && road_half(out[k]) > 7); if (s > bs) { bs = s; best = q; }
+    }
+    if (bs < -1e8f) { best.along = 0; if (!road_oneway(w.a)) best.b = -w.b; }        /* a dead end */
+    return best;
+}
+static void way_ahead(const cop_t *q, float by, float *x, float *z, float *h) { const float l = way_len(q->way), s = q->way.along + by; if (s < l) way_at(q->way, s, x, z, h); else way_at(q->next, fminf(s - l, way_len(q->next)), x, z, h); }
+
+/* ---------------------------------------------------------------- the cars */
+static void worn(cop_t *q)
+{
+    q->now = q->own; const float left = clampf(q->hp / q->health, 0, 1); q->now.torque *= left < .5f ? .72f + .56f * left : 1; q->now.nose *= 1 - .17f * q->front; q->now.tail *= 1 - .17f * q->rear;
+}
+/* its vehicle goes by what the player drives, and so does how fast it is: a chase should be close in anything */
+static void dress(cop_t *q, int k, const carspec_t *mine)
+{
+    static const uint8_t DRIVES[4] = { V_NORDEN, V_OUTLAW, V_VIGILANTE, V_RAIJIN }, TALL[4] = { V_RANCHER, V_RIDGEBACK, V_GIPFEL, V_GIPFEL };
+    const int t = clampf(tier - TIER_C, 0, 3); q->veh = cls == CLASS_HEAVY || k % 3 == 2 ? TALL[t] : DRIVES[t]; q->own = level_spec(q->veh, .5f, 0); spec_size(&q->own, q->veh, 0, 0);
+    const float push = LEVEL[skill].push, his = mine->torque * mine->redline / mine->mass, has = q->own.torque * q->own.redline / q->own.mass;
+    q->own.torque *= clampf(his / has * push, .7f, 2); q->own.drag *= clampf(mine->drag / mine->mass * q->own.mass / q->own.drag / push, .5f, 1.3f); q->own.mu = clampf(mine->mu * (.90f + .08f * push), 1.1f, 2); q->own.brake = fmaxf(q->own.brake, mine->brake * .95f); q->own.nitro = 0;
+    q->health = 55 + .032f * q->own.mass + 6 * t; q->hp = q->health; q->front = q->rear = 0; worn(q);
+}
+static bool chased(void) { return police.mode == POLICE_CHASE; }
+
+/* on a road between so and so far away from the player, where the player does not see it come; in a chase rather behind than in front */
+static bool come_up(int k, const car_t *p, const carspec_t *mine, float lo, float hi)
+{
+    cop_t *q = &police.cop[k];
+    for (int tries = 0; tries < 6; tries++) {
+        way_t w;
+        if (CITY) { const int a = (int)(rnd() * streets.nz) * streets.nx + (int)(rnd() * streets.nx); w = (way_t){ a, a, 0 }; const int d = rnd() * 4, i = JI(a) + (d == 0) - (d == 1), j = JJ(a) + (d == 2) - (d == 3); if (i < 0 || j < 0 || i >= streets.nx || j >= streets.nz) continue; w.b = j * streets.nx + i; }
+        else { w.a = rnd() * road_count(); if (road_closed(w.a) || (streets.highway && road_half(w.a) < 7)) continue; w.b = road_oneway(w.a) || rnd() < .5f ? 1 : -1; }
+        const float l = way_len(w); w.along = l * (.15f + .7f * rnd()); float x, z, h; way_at(w, w.along, &x, &z, &h);
+        const float dx = x - p->x, dz = z - p->z, d = sqrtf(dx * dx + dz * dz); if (d < lo || d > hi) continue;
+        if (chased()) {
+            const float ahead = (dx * p->vx + dz * p->vz) / (d * fmaxf(p->speed, 1)); if (streets.highway ? ahead > -.6f || cosf(h - p->h) < .3f : ahead > .3f && rnd() < .6f) continue;
+            if (!CITY && !streets.highway && dx * sinf(h) + dz * cosf(h) > 0 && !road_oneway(w.a)) { w.b = -w.b; w.along = l - w.along; way_at(w, w.along, &x, &z, &h); }        /* already on the way here */
+        }
+        const float y = city_surface(x, ON_GROUND, z).y; float nx, nz, in; if (solid_collide(x, y, z, 2.6f, &nx, &nz, &in)) continue;
+        bool free = !police_line(p->x, p->y + 1, p->z, x, y + 1, z) || d > 170; for (int o = 0; o < MAX_COPS && free; o++) if (o != k && police.cop[o].on && hypotf(police.cop[o].c.x - x, police.cop[o].c.z - z) < 18) free = false;
+        if (!free) continue;
+        const float side = q->side; *q = (cop_t){ .on = true, .way = w, .look = .2f * rnd(), .lost = 99, .at = -1, .side = side ? side : k & 1 ? -1 : 1, .siren = chased() }; dress(q, k, mine);
+        place_car_at(&q->c, x, y, z, h); const float v = chased() ? clampf(p->speed, 12, 40) : 11; q->c.vx = sinf(h) * v; q->c.vz = cosf(h) * v; q->c.speed = v; q->c.gear = v > 25 ? 3 : 2; q->next = way_next(w, chased(), p->x, p->z); return true;
+    }
+    return false;
+}
+
+static void note_hit(float x, float y, float z, float power, int k) { if (police.hits < 4) police.hit[police.hits++] = (cop_hit_t){ x, y, z, power, k }; }
+static void hurt(int k, float points, float px, float pz)
+{
+    cop_t *q = &police.cop[k]; if (q->out) return;
+    points = fminf(points, q->health * COP_ONCE); q->hp -= points;
+    const float dx = px - q->c.x, dz = pz - q->c.z, f = dx * sinf(q->c.h) + dz * cosf(q->c.h), part = 2.2f * points / q->health;
+    if (f > .4f * q->now.nose) q->front = fminf(1, q->front + part); else if (f < -.4f * q->now.tail) q->rear = fminf(1, q->rear + part);
+    worn(q); if (q->hp > 0) return;
+    q->hp = 0; q->out = true; q->gone = 0; q->siren = false; q->sees = false; if (chased()) { police.down++; police.scan = SCAN_DOWN; }
+}
+/* the player's car against one of theirs: whoever brought the speed gives more than it takes */
+static void clash(int k, car_t *p, const carspec_t *spec)
+{
+    cop_t *q = &police.cop[k]; car_t *c = &q->c; const float before = c->hit, ax = p->vx, az = p->vz, bx = c->vx, bz = c->vz; c->hit = 0; const float v = car_bump(p, spec, c, &q->now), hx = c->hx, hz = c->hz; c->hit = fmaxf(before, c->hit);
+    if (v <= 0) return;
+    q->touched = 3.5f; if (!chased() && v > 2.5f) police.heat = 1;                  /* that is no way to treat the police */
+    if (v < 2.6f || q->seen > 0) return;
+    float nx = c->x - p->x, nz = c->z - p->z; const float l = sqrtf(nx * nx + nz * nz) + 1e-4f; nx /= l; nz /= l;
+    const float in = fmaxf(0, ax * nx + az * nz), on = fmaxf(0, -bx * nx - bz * nz), share = in / (in + on + .01f), weight = 2 * spec->mass / (spec->mass + q->own.mass);
+    q->seen = .35f; hurt(k, COP_DAMAGE * powf(v - 1.7f, 1.25f) * weight * (.4f + .9f * share), hx, hz); note_hit(hx, c->y + .5f, hz, v, k);
+}
+
+/* ---------------------------------------------------------------- their drivers */
+static float brakes(const cop_t *q, float v, float in) { return sqrtf(v * v + 2 * .62f * q->own.brake * G * fmaxf(in, 0)); }
+static bool blocked(const car_t *c, float a, float far) { float nx, nz, d; for (float s = 2.5f; s <= far; s += 2) if (solid_collide(c->x + sinf(a) * s, c->y, c->z + cosf(a) * s, 1.1f, &nx, &nz, &d)) return true; return false; }
+static float way_round(const car_t *c, float a, float far)
+{
+    static const float TURN[] = { 0, .4f, -.4f, .8f, -.8f, 1.3f, -1.3f }; far = clampf(far, 3, 12); for (int k = 0; k < 7; k++) if (!blocked(c, a + TURN[k], far)) return wrap(a + TURN[k]); return a;
+}
+
+/* the traffic: they pull out for what is in front, seeing it as late as somebody does who has eyes for the player only */
+static const obstacle_t *road; static int nroad;
+static float around(const car_t *c, float a, float sees)
+{
+    const float s = sinf(a), k = cosf(a); float near = 6 + c->speed * sees, by = 0;
+    for (int o = 0; o < nroad; o++) {
+        const float dx = road[o].x - c->x, dz = road[o].z - c->z, f = dx * s + dz * k, l = dx * k - dz * s; if (f < 1 || f > near || fabsf(l) > 2.7f) continue;
+        near = f; by = (l > 0 ? -1 : 1) * atan2f(3.1f - fabsf(l) , f);
+    }
+    return by;
+}
+
+static void steer(cop_t *q, float tx, float tz, float fast, float dt)
+{
+    car_t *c = &q->c; carinput_t *in = &q->in; float a = atan2f(tx - c->x, tz - c->z); if (c->speed > 6) a += around(c, a, q->chasing ? .55f : 1.1f);
+    const float to = c->speed < 22 ? way_round(c, a, hypotf(tx - c->x, tz - c->z)) : a, err = wrap(to - (c->speed > 5 ? c->h + c->beta * .6f : c->h));
+    in->steer = clampf(err * 3, -1, 1); if (fabsf(err) > .35f) fast = fminf(fast, 12 + 5 / fabsf(err));
+    const float over = c->speed - fast; in->throttle = over < -.5f ? (fabsf(c->beta) > .35f ? .4f : 1) : over < .6f ? .4f : 0; in->brake = over > 1.4f ? clampf(over * .3f, 0, 1) : 0;
+    if (c->speed > 12) q->wedged = 0;
+    if (q->back > 0) { q->back -= dt; *in = (carinput_t){ .brake = 1, .steer = (int)q->wedged % 3 == 2 ? 0 : -in->steer }; if (q->back <= 0) q->stuck = 0; }
+    else if (c->wreck <= 0) { q->stuck = c->speed < 1.6f && fast > 4 ? q->stuck + dt : fmaxf(0, q->stuck - dt); if (q->stuck > .9f) { q->back = 1 + .4f * fminf(q->wedged, 4); q->wedged++; } }
+}
+
+/* along the player's trail, or straight at the player when nothing is in between */
+static void chase(int k, const car_t *p, float dt)
+{
+    cop_t *q = &police.cop[k]; car_t *c = &q->c; const float dx = p->x - c->x, dz = p->z - c->z, d = sqrtf(dx * dx + dz * dz), sp = sinf(p->h), cp = cosf(p->h);
+    if (q->at < 0 || q->at < trail_n - TRAIL + 8) q->at = trail_near(c, 40);
+    while (q->at >= 0 && q->at < trail_n - 1) { const float ax = T(q->at).x - c->x, az = T(q->at).z - c->z, bx = T(q->at + 1).x - c->x, bz = T(q->at + 1).z - c->z; if (bx * bx + bz * bz > ax * ax + az * az) break; q->at++; }
+    const bool straight = q->sees && d < (c->speed < 10 ? 18 : 34); const int behind = q->at < 0 ? 0 : trail_n - 1 - q->at;
+    if (straight || q->at < 0 || behind < 3) {
+        /* the first goes for the tail, the others come up beside the player and turn in, and one gets in front */
+        const float lead = clampf(d / fmaxf(10, c->speed), 0, .7f), role = k % 3, along = p->speed < 6 ? 0 : role == 0 ? -1.2f : role == 1 ? 1.2f : 5, side = p->speed < 6 ? 0 : role == 0 ? .7f * q->side : (d > 7 ? 2.5f : .6f) * q->side;
+        const float tx = p->x + p->vx * lead + sp * along + cp * side, tz = p->z + p->vz * lead + cp * along - sp * side; float fast = p->speed + clampf(d * .55f, 1.5f, 13) * LEVEL[skill].push;
+        if (p->speed < 5) fast = d < 7 ? 0 : clampf((d - 6) * 1.1f, 3, 24);                     /* it has stopped: box it in, do not run it over */
+        steer(q, tx, tz, fast, dt); return;
+    }
+    const float ahead = 6 + c->speed * .42f; const int aim = q->at + (int)(ahead * .25f) + 1, i = aim < trail_n ? aim : trail_n - 1, j = i > q->at ? i - 1 : i; float tx = T(i).x, tz = T(i).z;
+    { const float ux = T(i).x - T(j).x, uz = T(i).z - T(j).z, l = sqrtf(ux * ux + uz * uz) + .01f, off = k % 2 ? 1.3f * q->side : 0; if (j != i && behind > 8) { tx += uz / l * off; tz -= ux / l * off; } }         /* not all in one line */
+    /* as fast as the player was there, or as the bend allows */
+    float fast = 99; for (int s = 1; s < 22 && q->at + s < trail_n; s += 2) {
+        const int e = q->at + s, a = e - 2 > q->at - 2 ? e - 2 : e, b = e + 2 < trail_n ? e + 2 : trail_n - 1, m = (a + b) / 2; float bend = .02f;
+        if (a >= 0 && b - a > 2) bend = fabsf(wrap(atan2f(T(b).x - T(m).x, T(b).z - T(m).z) - atan2f(T(m).x - T(a).x, T(m).z - T(a).z))) / ((b - a) * 2);
+        fast = fminf(fast, brakes(q, fmaxf(fmaxf(T(e).v * (1.03f + .10f * LEVEL[skill].push), 11), sqrtf(.62f * q->own.mu * G / fmaxf(bend, .004f))), s * 4 - 5));
+    }
+    fast = fminf(fast, brakes(q, p->speed + 14, behind * 4 - 10));
+    steer(q, tx, tz, fast, dt);
+}
+
+/* on patrol, or on the way to where the player was seen last */
+static void cruise(cop_t *q, bool goal, float gx, float gz, float most, float dt)
+{
+    car_t *c = &q->c; float x, z, h; way_at(q->way, q->way.along, &x, &z, &h); const float fx = sinf(h), fz = cosf(h), off = (c->x - x) * fz - (c->z - z) * fx;
+    q->way.along += clampf((c->x - x) * fx + (c->z - z) * fz, -4, 8); if (q->way.along < 0) q->way.along = 0;
+    if (fabsf(off) > 30 && q->back <= 0) { q->lost = 99; q->on = !goal ? false : q->on; }
+    if (q->way.along >= way_len(q->way)) { const float over = q->way.along - way_len(q->way); q->way = q->next; q->way.along = over; q->next = way_next(q->way, goal, gx, gz); }
+    const float l = way_len(q->way), left = l - q->way.along; float tx, tz, th, fast = most, ah, bh; way_ahead(q, 6 + c->speed * .5f, &tx, &tz, &th);
+    way_at(q->way, l, &x, &z, &ah); way_at(q->next, 0, &x, &z, &bh); const float turn = fabsf(wrap(bh - ah)); if (turn > .2f) fast = fminf(fast, brakes(q, 26 / (1 + 1.1f * turn), left - 9));
+    if (CITY) { if (way_corner(q->way.b)) fast = fminf(fast, brakes(q, 25, left - CITY_R)); if (way_corner(q->way.a) && q->way.along < CITY_R) fast = fminf(fast, 25); if (way_corner(q->next.b) && way_len(q->next) < 90) fast = fminf(fast, 28); }
+    else for (int k = 0; k < 4; k++) {
+        const float s = (4 + c->speed * .7f) * k; way_t w = q->way; float a = w.along + s; if (a > way_len(w)) { a -= way_len(w); w = q->next; } a = clampf(a, 0, way_len(w));
+        const float b = road_bend(w.a, w.b > 0 ? a : way_len(w) - a); if (b > .004f) fast = fminf(fast, brakes(q, sqrtf(.72f * q->own.mu * G / b), s - 3));
+    }
+    steer(q, tx, tz, fast, dt);
+}
+
+/* ---------------------------------------------------------------- one frame */
+void police_reset(void) { const unsigned seed = police.seed + 77; memset(&police, 0, sizeof police); police.seed = seed; police.spot = -1; police.rest = 15; trail_n = known = 0; memset(rests, 0, sizeof rests); }
+void police_area(void)
+{
+    memset(rests, 0, sizeof rests); trail_n = known = 0; police.spot = -1; police.seen = false; police.hidden = 0; police.caught = 0;
+    for (int k = 0; k < MAX_COPS; k++) { police.cop[k].on = false; police.cop[k].gone = 5 + 2 * k; }          /* they come after the player a moment later */
+}
+void police_enter(int c, int t, int s) { cls = c; tier = t; skill = s < 0 || s >= NUM_SKILLS ? SKILL_NORMAL : s; }
+
+int police_near(void) { return police.mode == POLICE_CHASE && police.seen ? 0 : -1; }
+int police_window(void)
+{
+    if (!chased()) return 0; float in = 99; for (int k = 0; k < police.most; k++) { const cop_t *q = &police.cop[k]; if (q->on && !q->out) return 0; in = fminf(in, COP_BACK - q->gone); } return ceilf(clampf(in, 1, 99));
+}
+int police_rep(void) { const int down = police.down < 12 ? police.down : 12; return 8 + 2 * police.most + clampf(police.time / 12, 0, 15) + 8 * down; }
+int police_fine(int cash) { const int most = 1000 << (tier - TIER_C), f = clampf(cash * .08f, 50, most) + 25 * police.down * tier; return f < cash ? f / 10 * 10 : cash; }
+
+static void look(int k, const car_t *p)
+{
+    cop_t *q = &police.cop[k]; const car_t *c = &q->c; const float dx = p->x - c->x, dz = p->z - c->z, d = sqrtf(dx * dx + dz * dz) + .01f, ahead = (dx * sinf(c->h) + dz * cosf(c->h)) / d;
+    /* they see far in front and little behind them; somebody who waits quietly in a hiding spot they have to stumble over */
+    float reach = LEVEL[skill].sees * (streets.highway ? 1.5f : 1) * (ahead > .2f ? 1 : ahead > -.4f ? .5f : .3f); if (police.spot >= 0 && !police.seen) reach = 9; else if (!chased()) reach = fminf(reach, 70); else if (!police.seen && p->speed < 2) reach *= .6f;
+    q->sees = d < reach && fabsf(p->y - c->y) < 7 && police_line(c->x, c->y + 1, c->z, p->x, p->y + 1, p->z);
+}
+
+void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob, float dt)
+{
+    road = ob; nroad = nob;
+    police.scan = SCAN_NONE; police.hits = 0; trail_add(p); const float before = police.heat; static int turn; turn++;
+    const spot_t *spot; const int ns = police_spots(&spot); police.spot = -1;
+    for (int k = 0; k < ns; k++) { rests[k] = fmaxf(0, rests[k] - dt); const float dx = p->x - spot[k].x, dz = p->z - spot[k].z; if (dx * dx + dz * dz < SPOT_R * SPOT_R && rests[k] <= 0 && fabsf(p->y - city_surface(spot[k].x, ON_GROUND, spot[k].z).y - spot[k].y) < 3) police.spot = k; }
+
+    /* who is there */
+    police.rest = fmaxf(0, police.rest - dt); if (chased()) { const int most = 1 + police.time / LEVEL[skill].every; if (police.most < LEVEL[skill].most && most > police.most) { police.most = most; police.scan = SCAN_BACKUP; } }
+    const int want = chased() ? police.most : police.rest <= 0; int about = 0;
+    for (int k = 0; k < MAX_COPS; k++) {
+        cop_t *q = &police.cop[k]; const float d = q->on ? hypotf(q->c.x - p->x, q->c.z - p->z) : 0; q->gone += dt;
+        if (q->out && q->gone > COP_BACK && (d > 45 || q->gone > COP_BACK + 8)) q->on = q->out = false;
+        if (q->on && !q->out && (d > (chased() ? streets.highway ? 420 : 300 : 340) || (k >= want && !q->sees && d > 90) || (q->wedged > 5 && !q->sees))) { q->on = false; q->gone = chased() ? COP_BACK - 3 : 0; }
+        if (!q->on && k < want && (turn + k) % 4 == 0 && (!chased() || q->gone > COP_BACK || police.time < 1)) come_up(k, p, spec, chased() ? streets.highway ? 130 : 110 : 120, chased() ? 230 : 280);
+        about += q->on && !q->out;
+    }
+    /* what they see: one of them looks each frame */
+    bool seen = false; float near = 1e9f;
+    for (int k = 0; k < MAX_COPS; k++) {
+        cop_t *q = &police.cop[k]; q->touched = fmaxf(0, q->touched - dt); q->seen = fmaxf(0, q->seen - dt); if (!q->on || q->out) { q->sees = false; continue; }
+        if (turn % MAX_COPS == k) look(k, p);
+        q->lost = q->sees ? 0 : q->lost + dt; near = fminf(near, hypotf(q->c.x - p->x, q->c.z - p->z)); seen |= q->lost < .5f;
+    }
+    /* the heat */
+    if (!chased()) {
+        const float over = p->speed - limit(); if (seen && over > 0) police.heat += (.22f + over * .028f) * dt; else police.heat -= (seen ? .10f : .16f) * dt;
+        if (seen && p->hit > 6) police.heat += 1.1f * dt;
+        if (before < .3f && police.heat >= .3f && police.heat < 1) police.scan = SCAN_WARN;
+        if (police.heat >= 1) { police.mode = POLICE_CHASE; police.time = police.hidden = police.caught = 0; police.most = 1; police.down = 0; police.scan = SCAN_CHASE; seen = true; known = trail_n; for (int k = 0; k < MAX_COPS; k++) if (police.cop[k].on && !police.cop[k].out) { police.cop[k].siren = true; police.cop[k].lost = 0; } }
+    } else {
+        police.time += dt;
+        if (seen) { if (police.hidden > 2.5f) police.scan = SCAN_FOUND; police.hidden = 0; police.heat = fminf(1, police.heat + 1.5f * dt); known = trail_n; }
+        else {
+            if (police.hidden <= 1.2f && police.hidden + dt > 1.2f && about) police.scan = SCAN_LOST;
+            police.hidden += dt; float cool = LEVEL[skill].cool * (police.spot >= 0 ? 5.5f : !about || near > (streets.highway ? 260 : 190) ? 1.8f : 1); if (police.hidden > .8f) police.heat -= cool * dt;
+        }
+        if (police.heat <= 0) { police.mode = POLICE_CALM; police.scan = SCAN_AWAY; if (police.spot >= 0) rests[police.spot] = SPOT_REST; police.rest = 45; police.caught = 0; for (int k = 0; k < MAX_COPS; k++) police.cop[k].siren = false; }
+        bool held = false; for (int k = 0; k < MAX_COPS; k++) { const cop_t *q = &police.cop[k]; if (q->on && !q->out && q->sees && hypotf(q->c.x - p->x, q->c.z - p->z) < 9.5f) held = true; }
+        police.caught = held && p->speed < 3.2f && p->wreck <= 0 ? police.caught + dt / LEVEL[skill].stop : fmaxf(0, police.caught - .6f * dt);
+        if (police.caught >= 1) { police.scan = SCAN_CAUGHT; }
+    }
+    police.heat = clampf(police.heat, 0, 1); police.seen = seen;
+
+    /* and what they do */
+    static float was[MAX_COPS]; const int l = known > 0 ? known - 1 : 0; const float gx = trail_n ? T(l).x + p->vx * 0 : p->x, gz = trail_n ? T(l).z : p->z;
+    for (int k = 0; k < MAX_COPS; k++) {
+        cop_t *q = &police.cop[k]; if (!q->on) continue; car_t *c = &q->c;
+        /* a wall or a car in the traffic that the player led it into, between the last frame and this one */
+        if (c->hit > was[k] + .3f && c->hit > 5 && chased() && !q->out && (q->touched > 0 || hypotf(c->x - p->x, c->z - p->z) < 60)) { hurt(k, 1.7f * (c->hit - 4), c->hx, c->hz); note_hit(c->hx, c->y + .5f, c->hz, c->hit * .7f, k); }
+        q->in = (carinput_t){ 0 };
+        if (q->out) { q->in.handbrake = true; if (c->speed < .05f && fabsf(c->r) < .02f && c->hit <= 0) { c->vx = c->vz = c->r = 0; was[k] = 0; continue; } }
+        else {
+            /* after the player as far as anybody has seen where it went; then they look round there */
+            if (chased() && (q->sees || (q->at >= 0 && q->at < known + 3) || (q->at < 0 && seen && trail_near(c, 16) >= 0))) { q->chasing = true; chase(k, p, dt); }
+            else {
+                if (q->chasing) {        /* back onto the streets */
+                    q->chasing = false; q->at = -1; float bd = 1e9f;
+                    if (!CITY) { int r; float a; road_snap(c->x, c->z, &r, &a); float x, z, h; road_at(r, a, 0, &x, &z, &h); const bool on = road_oneway(r) || cosf(h - c->h) > 0; q->way = (way_t){ r, on ? 1 : -1, on ? a : road_length(r) - a }; }
+                    else for (int a = 0; a < streets.nx * streets.nz; a++) for (int s = 0; s < 2; s++) {
+                        const int b = s ? a + 1 : a + streets.nx; if (s ? JI(a) == streets.nx - 1 : JJ(a) == streets.nz - 1) continue; const float x = clampf(c->x, JX(a), JX(b)), z = clampf(c->z, JZ(a), JZ(b)), d = hypotf(x - c->x, z - c->z); if (d >= bd) continue;
+                        bd = d; const bool on = s ? sinf(c->h) > 0 : cosf(c->h) > 0; const float u = s ? x - JX(a) : z - JZ(a); q->way = on ? (way_t){ a, b, u } : (way_t){ b, a, way_len((way_t){ a, b }) - u };
+                    }
+                    q->next = way_next(q->way, true, gx, gz);
+                }
+                const bool there = hypotf(gx - c->x, gz - c->z) < 60; cruise(q, chased() && !there, gx, gz, chased() ? there ? 17 : fminf(limit() * 1.25f, 38) : limit() * (streets.highway ? .62f : .48f), dt);
+            }
+        }
+        int n = dt * 60 + .5f; if (n < 1) n = 1;
+        for (int s = 0; s < n; s++) { const ground_t g = city_surface(c->x, c->y, c->z); car_step(c, &q->now, &q->in, ground_grip(g.kind), &g, solid_collide, dt / n); }
+        was[k] = c->hit; clash(k, p, spec); was[k] = fmaxf(was[k], c->hit);
+        c->land = 0; c->lost = false;
+    }
+    for (int a = 0; a < MAX_COPS; a++) for (int b = a + 1; b < MAX_COPS; b++) if (police.cop[a].on && police.cop[b].on) { car_t *c = &police.cop[a].c, *d = &police.cop[b].c; const float x = c->hit, y = d->hit; car_bump(c, &police.cop[a].now, d, &police.cop[b].now); c->hit = x; d->hit = y; }        /* among themselves they only shove */
+}
