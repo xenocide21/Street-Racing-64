@@ -100,3 +100,9 @@ for bar, (root, chord) in enumerate(CH):
     for n in chord: put(b0 + 1.5 * step, tone(hz(n), step * 5, 1300, 3.2), .10); put(b0 + 9.5 * step, tone(hz(n), step * 5, 1300, 3.2), .10)
 F = np.fft.rfft(np.tanh(song * 1.1)); M = N * 2 // 3; M -= M % 2; save("radio", np.fft.irfft(F[:M // 2 + 1], M), .8, SR * 2 // 3)
 print("sounds:", len(os.listdir(OUT)))
+# ---- the pit crew: a wheel gun takes a nut, the hammering slows as it bites. With dice of its own, so that the others stay as they are
+def gun(seed=9):
+    r=np.random.default_rng(seed); d=.62; t=np.arange(int(SR*d))/SR; f=62-20*np.clip((t-.12)/.4,0,1); hit=np.exp(-np.mod(np.cumsum(f)/SR,1)*7)
+    whine=.5*np.sin(TAU*np.cumsum(900+700*np.minimum(t/.08,1)-500*np.clip((t-.15)/.4,0,1))/SR); metal=sum(np.sin(TAU*q*t+q) for q in (1710,2630,3890))/3
+    return one(fade((one(spec(r.standard_normal(len(t)),lambda q:res(2100,.9)(q)+.4*hp(4000)(q)))*(.25+hit)+metal*hit*.7+whine)*np.minimum(t/.01,1),d))
+save("gun", gun(), .7)

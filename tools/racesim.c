@@ -1,12 +1,13 @@
 /* Runs whole races on a PC, with a rival's brain in the player's seat, and prints how they go.
- *   cc -O2 -Itools/pc -Isrc -Wl,--wrap=car_bump tools/racesim.c src/contest.c src/derby.c src/race.c src/traffic.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin assets/data/hills.bin assets/data/highway.bin assets/data/airport.bin assets/data/drift.bin
+ *   cc -O2 -Itools/pc -Isrc -Wl,--wrap=car_bump tools/racesim.c src/contest.c src/derby.c src/pits.c src/race.c src/traffic.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin assets/data/hills.bin assets/data/highway.bin assets/data/airport.bin assets/data/drift.bin
  * TRAFFIC=6 puts that many cars on the road where a race has traffic, SKILL=0..3 is the difficulty (race.h), SLOW=.9 has the player's seat hold
- * back, BRIEF=1 prints only the sums at the end, WHERE=1 every knock. */
+ * back, BRIEF=1 prints only the sums at the end, WHERE=1 every knock, PITS=1 the stops of an endurance race and PITS=2 its laps, too. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include "chapters.h"
+#include "pits.h"
 #include "race.h"
 #include "roads.h"
 #include "streets.h"
@@ -62,7 +63,7 @@ int main(int argc, char **argv)
         streets = (const streets_t[]){ city, track, hills, highway, airport, drift }[race_venue(e)]; road_net(streets.floors ? NET_DRIFT : streets.airport ? NET_AIRPORT : streets.highway ? NET_HIGHWAY : NET_HILLS); static car_t me; carspec_t spec = tuned_spec(v, &ride, SUITS[ev->type]);
         race_begin(e, &me, &spec); int hits[RACERS][CAUSES] = { 0 }, backs[RACERS] = { 0 }, wrecks[RACERS] = { 0 }; float worst[RACERS] = { 0 }, top[RACERS] = { 0 }, was[RACERS][CAUSES] = { 0 }; bool backing[RACERS] = { 0 }, wrecked[RACERS] = { 0 }; const float dt = 1 / 30.0f;
         const venue_t at = race_venue(e); const int about = at == AT_RACEWAY || at == AT_DRIFT || at == AT_AIRPORT || ev->type == RT_DRAG ? 0 : cars; signal_time = 0; traffic_rival(-1, NULL); traffic_init(about, 70);
-        for (float t = 0; t < 600; t += dt) {
+        for (float t = 0; t < (ev->pits ? 1500 : 600); t += dt) {
             static obstacle_t ob[MAX_TRAFFIC]; int nob = 0; float hit[RACERS]; memset(met, 0, sizeof met);
             #define NEW(k) (race.r[k].c->hit - fmaxf(0, hit[k] - 40 * dt) > .01f ? race.r[k].c->hit : 0)
             #define NOTE(why, hard_) do { const float now_ = (hard_); if (now_ > KNOCK && was[k][why] <= 0) { hits[k][why]++; was[k][why] = .5f; if (wheres) printf("%s e%d v%d up%d r%d at %.0f of %.0f off %.1f v %.0f hit %.1f x %.0f z %.0f\n", (const char *[]){ "WALL", "RACER", "TRAFFIC" }[why], e, v, up, k, race.r[k].at, race.end, race.r[k].off, race.r[k].c->speed * 3.6f, now_, race.r[k].c->x, race.r[k].c->z); } was[k][why] -= dt; } while (0)
@@ -72,8 +73,15 @@ int main(int argc, char **argv)
 #else
             traffic_obstacles(ob, &nob); race_step(dt, ob, nob);
 #endif
-            carinput_t in = { 0 }; race_autopilot(&in); if (me.speed > 12) in.throttle *= slow;
-            if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { ground_t g = city_surface(me.x, me.y, me.z); car_step(&me, &spec, &in, ground_grip(g.kind), &g, solid_collide, dt / 4); }
+            carinput_t in = { 0 }; race_autopilot(&in); if (me.speed > 12) in.throttle *= slow; if (pits.on) race.r[0].in.throttle = in.throttle;
+            if (pits.on && !brief && getenv("PITS")) for (int k = 0; k < race.nr; k++) {         /* every stop, and what was left */
+                static int was_[RACERS], full_[RACERS]; static float had[RACERS][2], from_[RACERS]; const pit_car_t *p = &pits.car[k]; if (t == 0) was_[k] = full_[k] = 0;
+                if (was_[k] != PIT_BOX && p->state == PIT_BOX) { had[k][0] = p->tread; had[k][1] = p->fuel; from_[k] = t; }
+                if (was_[k] == PIT_BOX && p->state != PIT_BOX) printf("    r%d stops at %.0f s after %d laps for %.1f s, tread %.2f fuel %.2f, leaves with %.2f\n", k, from_[k], race.r[k].full, t - from_[k], had[k][0], had[k][1], p->fuel);
+                if (race.r[k].full != full_[k] && atoi(getenv("PITS")) > 1) printf("      r%d lap %d at %.1f s, tread %.2f fuel %.2f\n", k, race.r[k].full, t, p->tread, p->fuel);
+                was_[k] = p->state; full_[k] = race.r[k].full;
+            }
+            if (race.state != RACE_GRID) for (int q = 0; q < 4; q++) { ground_t g = city_surface(me.x, me.y, me.z); car_step(&me, race.r[0].spec, &in, ground_grip(g.kind), &g, solid_collide, dt / 4); }
             for (int k = 0; k < race.nr; k++) { NOTE(BY_RACER, met[k]); if (met[k] <= 0) NOTE(BY_WALL, NEW(k)); hit[k] = race.r[k].c->hit; }
             meet_t who[RACERS]; for (int k = 0; k < race.nr; k++) who[k] = (meet_t){ race.r[k].c, race.r[k].spec, true, !k };
             if (about) { const float now[RACERS] = { race.r[0].c->hit, race.r[1].c ? race.r[1].c->hit : 0, race.r[2].c ? race.r[2].c->hit : 0, race.r[3].c ? race.r[3].c->hit : 0 }; traffic_step(who, race.nr, true, dt); for (int k = 0; k < race.nr; k++) NOTE(BY_TRAFFIC, race.r[k].c->hit > now[k] ? race.r[k].c->hit : 0); }

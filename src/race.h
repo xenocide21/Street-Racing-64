@@ -25,7 +25,9 @@
 #define SET_AIR     5
 #define HILL_SPONSOR (AIR_EVENT + SETS * SET_AIR)       /* the first of the sponsors' races on the hillside, */
 #define AIR_SPONSOR (HILL_SPONSOR + SETS * SET_SPONSORS)        /* and of those at the airport */
-#define NUM_EVENTS  (AIR_SPONSOR + SETS * SET_SPONSORS)
+#define ENDURO_EVENT (AIR_SPONSOR + SETS * SET_SPONSORS)        /* the endurance races on the speedway, see pits.h */
+#define SET_ENDURO  2                   /* a short one and a long one */
+#define NUM_EVENTS  (ENDURO_EVENT + SETS * SET_ENDURO)
 #define SPECIAL     NUM_EVENTS          /* made up for the special events, see special.h. Behind all the others, and never in the save */
 #define CLUB_X (-31.4f)         /* where the sponsors wait on the hillside, */
 #define CLUB_Z 213.7f
@@ -48,6 +50,7 @@ typedef struct {
     int dist;                           /* of a drag race, metres; 0: a quarter mile */
     uint8_t traffic;                    /* how many others are on the road; 0: as usual */
     bool edge;                          /* a road down the hill without a rail to hold you: over the edge is the end */
+    bool pits;                          /* an endurance race: tires and tanks do not last, see pits.h */
 } event_t;
 extern event_t EVENTS[NUM_EVENTS + 1];
 extern const uint8_t OLD_EVENT[20];     /* the numbers races had in older saves */
@@ -74,6 +77,7 @@ typedef struct {
     int place;                  /* 1..4 */
     const char *name; float score;      /* what the board calls it; drift points */
     int id; bool human, remote; /* online: its number in race_field; somebody drives it, but not here: race_remote moves it */
+    float base; int full;       /* an endurance race: the metres of the laps the route has started over for, and how often it came past the line */
 } racer_t;
 
 /* An online race: who is in it, the same on every console. The players come first, bots fill up the rest. */
@@ -120,6 +124,8 @@ bool race_drag(const event_t *e);       /* the player changes gear, and the revs
 /* what else is on the road: where, how fast, which way it points, and half its width and length */
 typedef struct { float x, z, vx, vz, h, half, len; } obstacle_t;
 /* one frame: works out places and drives the rivals (the caller moves the player's car). The obstacles have to stay put until the next one. */
+float race_total(int k);                /* metres since the start of the route, all laps of an endurance race included */
+float race_to_go(int k);                /* and to the finish */
 void race_step(float dt, const obstacle_t *obstacle, int nobstacle);
 /* what a rival would do in the player's seat: drives on after the finish, and tests */
 void race_autopilot(carinput_t *in);

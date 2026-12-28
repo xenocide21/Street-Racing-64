@@ -3,6 +3,20 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## Next version
+
+- **Endurance races on the airport's banked speedway.** They have a place of their own: a gate next to the track, open at any time. Sixteen
+  sponsored races, a short one of about five minutes and a long one of about ten for every class and tier
+  - **Tires wear and fuel burns.** Two gauges at the bottom of the screen show what is left. Worn tires slide, and an empty tank only crawls.
+    Turns, slides and spinning wheels eat tread; the pedal and nitrous drink fuel
+  - **A pit lane inside the straight, with a crew of your own.** They call you when it is time. Drive in, let go of the gas and the car stops at
+    the gold light. Four new tires take about six seconds, a full tank eight: press the gas to leave early with less fuel. In the lane the
+    car keeps to 80 km/h by itself
+  - **The rivals stop, too,** each on a plan of its own, so who leads changes with the stops. Anyone can be lapped; once the winner is home,
+    everybody finishes the lap they are on
+  - They are in Quickplay as well, for who plays alone
+- Players with different versions of the game can't race each other over NetCart: everybody needs this one
+
 ## 0.24.0 (2026-12-26, bf3212d): special events, pink slips, a demolition derby and smarter rivals
 
 - **Special events.** Every few minutes something is going on somewhere: a marker, an icon on the map, and a few minutes to get there. The first comes

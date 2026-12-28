@@ -4,6 +4,8 @@
 #include "bench.h"
 #include "derby_show.h"
 #include "bowl.h"
+#include "enduro.h"
+#include "pits_show.h"
 #include "campaign.h"
 #include "city.h"
 #include "extras.h"
@@ -27,6 +29,7 @@ static sprite_t *icons[6];
 static void load_icons(void) { static const char *const N[6] = { "rom:/gfx/icons.sprite", "rom:/gfx/icons2.sprite", "rom:/gfx/icons3.sprite", "rom:/gfx/icons4.sprite", "rom:/gfx/icons5.sprite", "rom:/gfx/icons6.sprite" }; if (!icons[0]) for (int k = 0; k < 6; k++) icons[k] = sprite_load(N[k]); }
 
 static const char *clock_(char *b, float t) { if (t <= 0) return "--:--.-"; int d = t * 100 + .5f; sprintf(b, "%d:%02d.%02d", d / 6000, d / 100 % 60, d % 100); return b; }
+const char *ui_clock(char *b, float t) { return clock_(b, t); }
 /* rdpq reads $ as an escape, so it is doubled */
 const char *ui_money(char *b, int v) { if (v >= 1000000) sprintf(b, "$$%d,%03d,%03d", v / 1000000, v / 1000 % 1000, v % 1000); else if (v >= 1000) sprintf(b, "$$%d,%03d", v / 1000, v % 1000); else sprintf(b, "$$%d", v); return b; }
 
@@ -146,6 +149,7 @@ static int place_facts(int k, char *b)          /* what is to be known about a p
     } else if (k == SPECIAL_PLACE) strcpy(b, special_what());
     else if (k == RACEWAY) { sprintf(b, "%s SPONSOR RACES   WON %d OF %d", race_rule(game_sponsor(0)), game_won(game_sponsor(0), SET_SPONSORS), SET_SPONSORS); }
     else if (k == DERBY_PLACE) sprintf(b, "EIGHT CARS IN A RING, %s   WON %d OF %d", game_tier(), bowl_won(), BOWL_DERBIES);
+    else if (k == ENDURO_PLACE) sprintf(b, "PIT STOPS, NEW TIRES, FUEL   WON %d OF %d", game_won(enduro_event(0), SET_ENDURO), SET_ENDURO);
     else if (k == HOME) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) n += me.ride[v].own; sprintf(b, "%d OF %d VEHICLES. PICK ONE TO DRIVE", n, NUM_VEHICLES); }
     else if (k == BRIDGE && game_closed(way_to())) { const int ch = game_closed(way_to()); sprintf(b, "CLOSED UNTIL YOU BEAT %s, CHAPTER %d", CHAPTER[ch - 1].boss, ch); style = S_RED; }
     else if (k == BRIDGE) sprintf(b, "%s", game.area == WORLD_AIRPORT ? "THE RING AROUND THE CITY" : game.area == WORLD_HIGHWAY ? "DRAG STRIP, SPEEDWAY AND RUNWAYS. ALL YOURS" : game.area == WORLD_HILLS ? "THE CITY, AND THE SR64 RACEWAY" : "MORE ROADS, RACES AND SHOPS. AND A GARAGE");
@@ -170,7 +174,7 @@ static void whole_map(const car_t *c)
     for (int k = 0; k < 5; k++) if (SEEN(AREA[k].y)) {
         hud_text(F_HEAD, (k == 2 && game_closed(WORLD_HILLS)) || (k == 4 && game_closed(WORLD_AIRPORT)) ? S_DIM : AREA[k].style, ALIGN_CENTER, AREA[k].x, AREA[k].y - top, AREA[k].name);
         const int ch = k == 2 ? game_closed(WORLD_HILLS) : k == 4 ? game_closed(WORLD_AIRPORT) : 0;
-        if (ch) sprintf(b, "BEAT %s TO OPEN", CHAPTER[ch - 1].boss); else { const int more = k == 2 ? HILL_SPONSOR : k == 4 ? AIR_SPONSOR : 0, n = more ? SET_SPONSORS : 0; sprintf(b, "WON %d/%d", game_won(from[k], of[k]) + game_won(more + game.set * SET_SPONSORS, n), of[k] + n); }
+        if (ch) sprintf(b, "BEAT %s TO OPEN", CHAPTER[ch - 1].boss); else { const int more = k == 2 ? HILL_SPONSOR : k == 4 ? AIR_SPONSOR : 0, n = more ? SET_SPONSORS : 0, far = k == 4 ? SET_ENDURO : 0; sprintf(b, "WON %d/%d", game_won(from[k], of[k]) + game_won(more + game.set * SET_SPONSORS, n) + game_won(ENDURO_EVENT + game.set * SET_ENDURO, far), of[k] + n + far); }
         if (SEEN(AREA[k].y + 10)) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, AREA[k].x, AREA[k].y + 10 - top, b);
     }
     float x, y; hud_flat();
@@ -265,21 +269,22 @@ static void race_info(void)
 {
     if (derby.on) { derby_info(); return; }
     char b[64], t[24]; const racer_t *p = &race.r[0]; const event_t *e = &EVENTS[race.event]; bool drift = race_scored(e);
-    static float shown_gap[RACERS], next; if (race.clock > next || race.clock < next - 1) { next = race.clock + .4f; for (int k = 1; k < race.nr; k++) shown_gap[k] = (race.r[k].at - p->at) / fmaxf(12, p->c->speed); }
+    static float shown_gap[RACERS], next; if (race.clock > next || race.clock < next - 1) { next = race.clock + .4f; for (int k = 1; k < race.nr; k++) shown_gap[k] = (race_total(k) - race_total(0)) / fmaxf(12, p->c->speed); }
     sprintf(b, "%d", p->place); hud_text(F_BIG, p->place == 1 ? S_GOLD : S_WHITE, ALIGN_LEFT, 18, 34, b); hud_text(F_HEAD, S_DIM, ALIGN_LEFT, 33, 34, !drift && race.nr == 2 ? "/2" : "/4");
     board_t row[RACERS]; const int rows = race_board(row);         /* in a drift event, with the scores to beat */
     for (int q = 0; q < rows; q++) {
         const int k = row[q].k; const racer_t *r = k >= 0 ? &race.r[k] : NULL;
-        if (race_timed(e)) sprintf(b, "%s  %.2f", row[q].name, fmaxf(0, -row[q].score / 100)); else if (drift) sprintf(b, "%s  %d", row[q].name, (int)row[q].score); else if (!k || race.state == RACE_GRID) sprintf(b, "%d %s", q + 1, row[q].name); else if (r->finish) sprintf(b, "%d %s  IN", q + 1, row[q].name); else sprintf(b, "%d %s %+.1f", q + 1, row[q].name, shown_gap[k]);
+        if (race_timed(e)) sprintf(b, "%s  %.2f", row[q].name, fmaxf(0, -row[q].score / 100)); else if (drift) sprintf(b, "%s  %d", row[q].name, (int)row[q].score); else if (!k || race.state == RACE_GRID) sprintf(b, "%d %s", q + 1, row[q].name); else if (r->finish) sprintf(b, "%d %s  IN", q + 1, row[q].name); else if (pits.on && pits.car[k].state >= PIT_BOX && pits.car[k].state < PIT_LEAVING) sprintf(b, "%d %s  PIT", q + 1, row[q].name); else if (pits.on && fabsf(race_total(k) - race_total(0)) > race.lap_len) { const int laps = (race_total(k) - race_total(0)) / race.lap_len; sprintf(b, "%d %s %+d LAP%s", q + 1, row[q].name, laps, abs(laps) > 1 ? "S" : ""); } else sprintf(b, "%d %s %+.1f", q + 1, row[q].name, shown_gap[k]);
         hud_text(F_SMALL, k ? S_WHITE : S_GOLD, ALIGN_LEFT, 18, 46 + q * 10, b);
     }
     const bool timed = e->type == RT_DRIFT; float time = timed ? race_time(e) - fmaxf(0, race.clock) : fmaxf(0, race.clock);
     int d = fmaxf(0, time) * 10; sprintf(b, "%d:%02d.%d", d / 600, d / 10 % 60, d % 10); hud_text(F_HEAD, timed && time < 10 ? S_RED : S_WHITE, ALIGN_RIGHT, 302, 28, b);
     float best = race.event == DUEL || race.event == BOSS || race.event == SPECIAL ? 0 : *best_of(race.event); if (best > 0) { if (drift) sprintf(b, "BEST %d", (int)best); else sprintf(b, "BEST %s", clock_(t, best)); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 302, 38, b); }
-    int left = race.end - p->at; if (left < 0) left = 0;
+    int left = race_to_go(0); if (left < 0) left = 0;
     sprintf(b, "%d M TO GO", left - left % 10); if (e->type != RT_OUTRUN) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 48, b);
     if (e->type == RT_CIRCUIT) { sprintf(b, "LAP %d/%d", race.lap, e->laps); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 64, b); }
     if (race_drag(e)) rev_bar(p->c);
+    if (pits.on) pits_info();
     if (e->type == RT_SPEED) {
         sprintf(b, "TRAP %d/%d", race.passed < race.ncheck ? race.passed + 1 : race.ncheck, race.ncheck); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 64, b);
         if (race.trap > 0 && race.clock < race.trap_at + 2) { sprintf(b, "%d", (int)race.trap); hud_text(F_HEAD, S_GREEN, ALIGN_CENTER, 160, 56, b); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 66, "KM/H THROUGH THE TRAP"); }
@@ -299,6 +304,8 @@ static const char *wrecks_paid(void)         /* what is on top of the prize at t
     sprintf(b, first ? "FIRST WIN BONUS%s: %s INCLUDED" : "%s%s INCLUDED", first ? n ? " AND WRECKS" : "" : n == 1 ? "FOR A WRECK: " : "FOR YOUR WRECKS: ", ui_money(t, game.bonus)); return b;
 }
 
+static const char *behind(int laps, char *b) { sprintf(b, "-%d LAP%s", laps, laps > 1 ? "S" : ""); return b; }
+
 static void results(void)
 {
     const event_t *e = &EVENTS[race.event]; bool drift = race_scored(e);
@@ -309,7 +316,7 @@ static void results(void)
         const int k = row[q].k, y = 93 + q * 13, st = k ? S_WHITE : S_GOLD; const float in = k >= 0 ? race.r[k].finish : 1;
         hud_text(F_SMALL, st, ALIGN_LEFT, 82, y, PLACE[q + 1]); hud_text(F_SMALL, st, ALIGN_LEFT, 116, y, row[q].name);
         if (race_timed(e)) sprintf(b, in ? "%.2f" : "%.2f...", fmaxf(0, -row[q].score / 100)); else if (drift) sprintf(b, in ? "%d" : "%d...", (int)row[q].score);
-        hud_text(F_SMALL, st, ALIGN_RIGHT, 240, y, drift ? b : in ? clock_(t, in) : "RACING");
+        hud_text(F_SMALL, st, ALIGN_RIGHT, 240, y, drift ? b : in && pits.on && k >= 0 && race.r[k].full < e->laps ? behind(e->laps - race.r[k].full, t) : in ? clock_(t, in) : "RACING");
     }
     if (game.friendly) { hud_text(F_HEAD, S_BLUE, ALIGN_CENTER, 160, 164, "FRIENDLY RACE"); if (game.shown > 1) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, "A: CONTINUE"); return; }
     if (game.quick) { if (game.shown > 1) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, game_cut_off() ? "A: CONTINUE" : game.online ? "A: BACK TO THE LOBBY" : "A: BACK TO THE LOBBY    B: RACE AGAIN"); return; }
@@ -394,6 +401,7 @@ bool ui_draw(const car_t *c, bool paused, const char *hint)
     case G_MAP: map_screen(c); return true;
     case G_RACEWAY: raceway_screen(); return true;
     case G_BOWL: bowl_screen(); return true;
+    case G_ENDURO: enduro_screen(); return true;
     case G_HOME: home_draw(); return true;
     case G_STORY: campaign_draw(game.page); return true;
     case G_CARD: special_draw(); return true;

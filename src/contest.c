@@ -160,7 +160,7 @@ static int driven(int cls, int tier, int drive, unsigned *s)
 static const event_t *usual(int cls, int tier, unsigned types, unsigned venues, unsigned *s)
 {
     const event_t *pick = NULL; int n = 0;
-    for (int e = 0; e < NUM_EVENTS; e++) if (e != DUEL && e != BOSS && EVENTS[e].cls == cls && EVENTS[e].tier == tier && types >> EVENTS[e].type & 1 && venues >> race_venue(e) & 1 && !EVENTS[e].dist && die(s) * ++n < 1) pick = &EVENTS[e];
+    for (int e = 0; e < NUM_EVENTS; e++) if (e != DUEL && e != BOSS && EVENTS[e].cls == cls && EVENTS[e].tier == tier && !EVENTS[e].pits && types >> EVENTS[e].type & 1 && venues >> race_venue(e) & 1 && !EVENTS[e].dist && die(s) * ++n < 1) pick = &EVENTS[e];
     return pick;
 }
 

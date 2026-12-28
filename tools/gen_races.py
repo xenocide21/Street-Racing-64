@@ -76,6 +76,9 @@ AIR_SPONSORS = {
     ("STREET", "A"): "ZENKA SPEED WEEK:CIRCUIT:OVAL:5|SONIC LOUNGE CUP:CIRCUIT:INFIELD:3|RED EYE COFFEE RUN:SPRINT:EAST_SIDE|HALCYON ENDURANCE:CIRCUIT:PERIMETER:2", ("STREET", "S"): "NITRONIX 600:CIRCUIT:OVAL:6|PLATINUM WINGS CUP:CIRCUIT:TAXI_LOOP:4|PRIVATE JET SPRINT:SPRINT:WEST_SIDE|WORLD TERMINAL GRAND PRIX:CIRCUIT:AIR_TOUR:2",
     ("HEAVY", "C"): "FORKLIFT KINGS 300:CIRCUIT:OVAL:3|CARGO CULT CUP:CIRCUIT:TAXI_LOOP:2|CATERING VAN SPRINT:SPRINT:WEST_SIDE|DE-ICER TROPHY:CIRCUIT:INFIELD:2", ("HEAVY", "B"): "OKTANIA TANKER 400:CIRCUIT:OVAL:4|RUNWAY SWEEPERS CUP:CIRCUIT:INFIELD:2|TOW BAR SPRINT:SPRINT:EAST_SIDE|HOSHU LOGISTICS TROPHY:CIRCUIT:PERIMETER:1",
     ("HEAVY", "A"): "MAMMOTH AIR 500:CIRCUIT:OVAL:5|HANGAR DOORS CUP:CIRCUIT:TAXI_LOOP:3|FIRE TRUCK SPRINT:SPRINT:WEST_SIDE|NORDEN FREIGHT TROPHY:CIRCUIT:PERIMETER:2", ("HEAVY", "S"): "IRONSIDE 600:CIRCUIT:OVAL:6|HEAVY WEATHER CUP:CIRCUIT:INFIELD:4|MAXIMUM TAKEOFF WEIGHT:SPRINT:EAST_SIDE|AIRPORT COLOSSUS:CIRCUIT:AIR_TOUR:2"}
+# the endurance races on the speedway, with pit stops: a short one of about five minutes and a long one of about ten. Name and laps, which tools/racesim.c helps to choose
+ENDURO = {("STREET", "C"): "SLOW ROASTED 6:7|MIDNIGHT NOODLE 13:13", ("STREET", "B"): "PIT CREW PIZZA 8:8|THERMOS KING 15:15", ("STREET", "A"): "GRIPWORKS HALF DISTANCE:9|EVERGLOW BATTERY 500:17", ("STREET", "S"): "KUROGAI TIRE SPRINT:10|THE LONG LEFT TURN:18",
+          ("HEAVY", "C"): "TRUCK STOP BREAKFAST:6|ALL YOU CAN HAUL:13", ("HEAVY", "B"): "BIG RIG BUFFET:7|OVERTIME PAY 400:14", ("HEAVY", "A"): "TIMBERJAW TWO TANKER:8|MIDNIGHT FREIGHT 500:16", ("HEAVY", "S"): "STEELHIDE STAMPEDE:9|LAST TRUCK STANDING:16"}
 SHARD = [.2, .45, .65, 1.0]             # how hard the four are
 PRIZE = {"C": (1400, 3200), "B": (3500, 7500), "A": (8500, 17000), "S": (20000, 48000)}; REP = {"C": (12, 20), "B": (20, 32), "A": (30, 45), "S": (45, 65)}
 NEED = {"C": (0, 160), "B": (120, 400), "A": (400, 900), "S": (900, 1600)}         # rep that opens the easiest and the hardest; one of each kind is always open
@@ -168,10 +171,16 @@ for n, s in enumerate(SETS):
             if kind == "DRIFT": q = TARGET[t] * .8 * (.85 if cls == "HEAVY" else 1); extra = ", .target = { %d, %d, %d }" % tuple(int(round(q * f / 50) * 50) for f in (1, .7, .42))
             ids[name] = 234 + far * 32 + n * 4 + k
             more[far].append('    { "%s", { "%s", "%s", "%s" }, RT_%s, CLASS_%s, TIER_%s, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d, .layout = LAYOUT_%s, .bonus = %d%s%s },' % (name, *w, kind, cls, t, money(pay), d, need, rep, lay, money(pay * .9), "" if kind == "DRIFT" else ", .veh = { %s }" % ", ".join("V_" + (veh * 3)[(k + far + i) % len(veh)] for i in range(3)), extra))
-assert len(ids) == 296, "two races share a name"
+lasting = []
+for n, s in enumerate(SETS):
+    cls, t = s; veh = VEH[s].split(); r_ = random.Random("endurance" + cls + t)
+    for k, (one, d, worth) in enumerate(zip(ENDURO[s].split("|"), (.35, .75), (1.9, 3.4))):
+        name, laps = one.split(":"); w = r_.sample(BRUTES if cls == "HEAVY" else RIVALS, 3); pay = mix(PRIZE[t], d) * worth; rep = round(mix(REP[t], d) * (1.6 + k * .9)); need = int(round(mix(NEED[t], d * .8) / 5) * 5); ids[name] = 298 + n * 2 + k
+        lasting.append('    { "%s", { "%s", "%s", "%s" }, RT_CIRCUIT, CLASS_%s, TIER_%s, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d, .layout = LAYOUT_OVAL, .bonus = %d, .veh = { %s }, .laps = %s, .pits = true },' % (name, *w, cls, t, money(pay), d, need, rep, money(pay * .5), ", ".join("V_" + (veh * 3)[(k + i) % len(veh)] for i in range(3)), laps))
+assert len(ids) == 312, "two races share a name"
 OLD = ["DOWNTOWN DASH", "RING RUNNER", "NEON ZIGZAG", "MARKET LOOP", "GRAND LOOP", "AVENUE QUARTER", "TOP END", "HARBOUR SLIDE", "NEON SLIDE", "HEAVY HAUL", "BIG RIG RING", "TONNAGE"]
 OLDT = ["BRISKO COLA CUP", "KUROGAI TIRE SLIDE", "OKTANIA TRUCK TROPHY", "ZENKA AUDIO NIGHT", "GRIPWORKS CHALLENGE", "NITRONIX 200", "GALLUCCI TROPHY", "RACEWAY GRAND PRIX"]
 with open(ROOT + "/src/race_table.h", "w") as f:
-    f.write("/* made by tools/gen_races.py */\nevent_t EVENTS[NUM_EVENTS + 1] = {\n    /* street class C, B, A, S, then heavy class; ten each */\n" + "\n".join(rows) + '\n    { "STREET DUEL", { "RIVAL", "", "" }, RT_DUEL, CLASS_ANY },\n    /* the sponsors, four a set */\n' + "\n".join(sponsors) + '\n    { "BOSS", { "", "", "" }, RT_SPRINT },\n    /* the hillside, five a set */\n' + "\n".join(hills) + "\n    /* the highway, five a set */\n" + "\n".join(hway) + "\n    /* and the airport, five a set */\n" + "\n".join(air) + "\n    /* the sponsors of the hillside, four a set, and of the airport */\n" + "\n".join(more[0] + more[1]) + "\n};\n")
+    f.write("/* made by tools/gen_races.py */\nevent_t EVENTS[NUM_EVENTS + 1] = {\n    /* street class C, B, A, S, then heavy class; ten each */\n" + "\n".join(rows) + '\n    { "STREET DUEL", { "RIVAL", "", "" }, RT_DUEL, CLASS_ANY },\n    /* the sponsors, four a set */\n' + "\n".join(sponsors) + '\n    { "BOSS", { "", "", "" }, RT_SPRINT },\n    /* the hillside, five a set */\n' + "\n".join(hills) + "\n    /* the highway, five a set */\n" + "\n".join(hway) + "\n    /* and the airport, five a set */\n" + "\n".join(air) + "\n    /* the sponsors of the hillside, four a set, and of the airport */\n" + "\n".join(more[0] + more[1]) + "\n    /* the endurance races, a short one and a long one a set */\n" + "\n".join(lasting) + "\n};\n")
     f.write("/* where the races of saves before version 4 are now: the city's, then the raceway's */\nconst uint8_t OLD_EVENT[20] = { " + ", ".join(str(ids[n]) for n in OLD + OLDT) + " };\n")
 for r in rows: print(r[5:42], r[r.index("CLASS_") + 6:r.index(", .prize")][:110])

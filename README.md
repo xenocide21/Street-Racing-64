@@ -37,9 +37,12 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
 - **Races**: what you drive decides which are there. The street class (cars, light trucks and exotics) and the heavy class
   (SUVs and medium trucks) each have a set for tiers C, B, A and S: ten races in the city (three sprints, three circuits, two
   drag races with manual gears, two drift runs against scores), five on the hillside, five on the
-  highway, five at the airport and four sponsor races each at the raceway, on the hillside and at the airport. That makes 296. At the airport there are speed traps too: alone against
+  highway, five at the airport and four sponsor races each at the raceway, on the hillside and at the airport. With the two endurance races of every set at the speedway, that makes 312. At the airport there are speed traps too: alone against
   the clocks, and the speeds are added up. The rivals, also those in the traffic, are of the same class and tier. One of each kind is open from the start, the rest ask for rep.
   With every chapter you win, the rivals bring more upgrades.
+- **The Speedway**: endurance races at any time, behind a gate next to the airport's banked track. A short one of about five minutes and a long one of
+  about ten for every class and tier. Tires wear and fuel runs out, so watch both gauges: worn tires slide, an empty tank crawls. Your pit crew
+  calls you in, changes four tires and fills up; leave early if you dare. The rivals have to stop, too.
 - **Difficulty**: EASY, NORMAL, HARD or EXTREME, in the options. It sets how rivals drive (how close they pass, whether they block or
   shove, how they use nitrous), not what they drive or what a race pays. Rivals look for a way past each other, you and the traffic.
 - **Campaign**: eight chapters. Each has a crew, goals that ask for a bit of everything (races, parts, looks, sound, rank) and a
@@ -156,7 +159,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 - `make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT"` starts at the first place on the map with that much money and
   rep, in vehicle 4, and lets the computer drive it in races. `-DTEXT_CHECK` notes every text that
   runs into another or off the screen, and `TEXTS=1 node tools/run.js` lists them at the end; `-DSPEED=60` with `-DSPOT` starts
-  at 60 m/s, for crashes. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `-DSTART_AIRPORT`, `-DSTART_HIGHWAY` and `-DSTART_HILLS` start in those areas, and `-DTOUR=60` stops at each of their roads for that many frames. `SRAM=file` makes `run.js` keep the save between runs.
+  at 60 m/s, for crashes. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PITS=.3f` starts an endurance race with that much tread and fuel. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `-DSTART_AIRPORT`, `-DSTART_HIGHWAY` and `-DSTART_HILLS` start in those areas, and `-DTOUR=60` stops at each of their roads for that many frames. `SRAM=file` makes `run.js` keep the save between runs.
 
 ## Release
 
@@ -165,12 +168,12 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 
 ## Where things are
 
-`front.c` is the title, its menus, the Quickplay lobby and the pause menu, `special.c` the special events (when, where, their cards, what is won and lost) and `contest.c` the rules of their races, `derby.c` the demolition derby and its drivers, `derby_show.c` what is seen and heard of it, `bowl.c` the derbies on offer at its gate in the city, `cine.c` the opening film and the demo races: a table of
+`front.c` is the title, its menus, the Quickplay lobby and the pause menu, `special.c` the special events (when, where, their cards, what is won and lost) and `contest.c` the rules of their races, `derby.c` the demolition derby and its drivers, `derby_show.c` what is seen and heard of it, `bowl.c` the derbies on offer at its gate in the city, `pits.c` tires, fuel and pit stops, `pits_show.c` the crews and gauges, `enduro.c` the races on offer at the speedway's gate, `crew.py` the figures of the crew, `cine.c` the opening film and the demo races: a table of
 shots with vehicles, cues and camera splines. `game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
 rivals, `chapters.c` the campaign's chapters and bosses, `campaign.c` how far the player is, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
 the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c` is the ground and the walls,
 `track.c` the raceway's sections and layouts, `roads.c` the roads of the hillside, the highway and the airport, `sound.c` every sound, `gen_audio.py` and `gen_engines.py` what they are made of, `gen_hills.py` the hillside, `gen_highway.py` and `highway_plan.py` the highway, `gen_airport.py` and `airport_plan.py` the airport, `gen_drift.py` and `drift_plan.py` the drift grounds, `awards.c` the achievements, `world_map.py` the map of everything, `deck_plan.py` the bridge out of the city, and `tools/world.py` bakes them all. `streets.c`, `track.c`, `car.c`, `garage.c`,
-`race.c`, `chapters.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
+`race.c`, `pits.c`, `chapters.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
 
 ## Notes for whoever changes the renderer
 

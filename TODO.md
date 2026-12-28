@@ -26,6 +26,7 @@ Done things move to `CHANGELOG.md`.
 
 ## Balance (needs players)
 
+- [ ] Endurance races: wear, fuel and the time a stop takes were tuned with the computer driving
 - [ ] Bosses, above all the two drift bosses, whose targets were only worked out, never played
 - [ ] Prizes, prices and rep: does each tier take the right time? Rep comes slower since 0.22.0
 - [ ] Rivals by chapter and the pay of the achievements (0.22.0)
