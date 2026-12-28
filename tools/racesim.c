@@ -1,7 +1,9 @@
 /* Runs whole races on a PC, with a rival's brain in the player's seat, and prints how they go.
  *   cc -O2 -Itools/pc -Isrc -Wl,--wrap=car_bump tools/racesim.c src/contest.c src/derby.c src/race.c src/traffic.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin assets/data/hills.bin assets/data/highway.bin assets/data/airport.bin assets/data/drift.bin assets/data/rally.bin
  * TRAFFIC=6 puts that many cars on the road where a race has traffic, SKILL=0..3 is the difficulty (race.h), SLOW=.9 has the player's seat hold
- * back, BRIEF=1 prints only the sums at the end, WHERE=1 every knock. */
+ * back, BRIEF=1 prints only the sums at the end, WHERE=1 every knock, ALONE=1 leaves the rivals at home.
+ * MEDALS=src/medal_table.h works out the times for the medals of every race and writes them there: do that after adding races or changing how
+ * vehicles drive. Every vehicle of the race's tier drives it alone, stock and with each level of parts that keeps it in the tier. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +42,8 @@ static streets_t load(const char *name)
     return plan;
 }
 
+static int by_time(const void *a, const void *b) { const float d = *(const float *)a - *(const float *)b; return (d > 0) - (d < 0); }
+
 /* which: a vehicle, or -1 for every one that can be in the race's tier; from, to: events. Each is driven with the parts of level 0 to 3 that keep it in the tier. */
 #define KNOCK 2.0f         /* m/s: felt, not just a brush */
 enum { BY_WALL, BY_RACER, BY_TRAFFIC, CAUSES };
@@ -52,11 +56,14 @@ int main(int argc, char **argv)
 #ifndef OLD
     if (getenv("SKILL")) race_skill = atoi(getenv("SKILL"));
 #endif
+    if (getenv("ALONE")) race_alone = true;
+    /* gold is a little over the best of them, bronze a little over the slowest, silver between the two */
+    const char *medals = getenv("MEDALS"); static float took[NUM_EVENTS][NUM_VEHICLES * 4]; static int ntook[NUM_EVENTS]; if (medals) race_alone = true;
     int races = 0, won = 0, unfinished = 0; double bots = 0, sum[CAUSES] = { 0 }, stucks = 0, crashes = 0, times = 0, gaps = 0; int timed = 0;
     if (getenv("CHAPTER")) race_boss(atoi(getenv("CHAPTER")), atoi(getenv("CLS")), atoi(getenv("TIER")), false);        /* that boss is event 113 */
     static const int SUITS[NUM_RACE_TYPES] = { P_SPRINT, P_CIRCUIT, P_DRAG, P_DRIFT, P_SPRINT, P_SPRINT, P_DRAG, P_CIRCUIT, P_SPRINT };
     for (int e = from; e <= to; e++) for (int v = 0, first = 1; v < NUM_VEHICLES && e != DUEL && EVENTS[e].cls; v++) for (int up = 0; up <= 3; up++) {
-        const event_t *ev = &EVENTS[e]; if ((which >= 0 && v != which) || vehicle_class(v) != ev->cls) continue;
+        const event_t *ev = &EVENTS[e]; if ((which >= 0 && v != which) || vehicle_class(v) != ev->cls || (medals && race_scored(ev))) continue;
         ride_t ride = { .own = 1 }; for (int k = 0; k < NUM_PARTS; k++) ride.part[k] = up;
         if (ride_tier(v, &ride) != ev->tier) continue;
         streets = (const streets_t[]){ city, track, hills, highway, airport, drift, [AT_RALLY] = rally }[race_venue(e)]; road_net(streets.floors ? NET_DRIFT : streets.airport ? NET_AIRPORT : streets.highway ? NET_HIGHWAY : NET_HILLS); static car_t me; carspec_t spec = tuned_spec(v, &ride, SUITS[ev->type]);
@@ -88,11 +95,21 @@ int main(int argc, char **argv)
         }
         races++; won += race.r[0].place == 1; float best = 1e9f; for (int k = 1; k < race.nr; k++) { bots++; for (int c = 0; c < CAUSES; c++) sum[c] += hits[k][c]; stucks += backs[k]; crashes += wrecks[k]; if (race.r[k].finish) { times += race.r[k].finish; timed++; best = fminf(best, race.r[k].finish); } else unfinished++; }
         if (race.nr > 1 && best < 1e8f && race.r[0].finish) gaps += race.r[0].finish - best;
-        if (brief) continue;
+        if (medals && race.r[0].finish) took[e][ntook[e]++] = race.r[0].finish;
+        if (brief || medals) continue;
         if (first) { first = 0; printf("%d %s: %.0f m, %d points, %d arrows, %d checkpoints\n", e, ev->name, race.end - race.line, race.n, race.nturn, race.ncheck); }
         printf("  %s parts %d/3 perf %d:%s", VEHICLES[v].model, up, score_perf(&spec), race_scored(ev) ? " points" : ""); if (race_scored(ev)) printf(" %.0f of %d", race.score, ev->target[0]);
         for (int k = 0; k < race.nr; k++) printf("  %s %.1fs P%d top %.0f walls %d racers %d traffic %d stuck %d wrecks %d off %.0f |", k ? "rival" : "YOU", race.r[k].finish, race.r[k].place, top[k], hits[k][0], hits[k][1], hits[k][2], backs[k], wrecks[k], worst[k]);
         printf("\n");
+    }
+    if (medals) {
+        FILE *f = fopen(medals, "w"); if (!f) return 1;
+        fprintf(f, "/* made by tools/racesim.c, see its top: tenths of a second for bronze, silver and gold in each race of race_table.h; 0 where points count */\nstatic const uint16_t MEDALS[NUM_EVENTS][3] = {\n");
+        for (int e = 0; e < NUM_EVENTS; e++) {
+            int t[3] = { 0 }; if (ntook[e]) { qsort(took[e], ntook[e], sizeof(float), by_time); t[2] = ceilf(took[e][0] * 10.2f); t[0] = ceilf(took[e][ntook[e] - 1] * 10.2f); t[1] = (t[0] + t[2]) / 2; }
+            fprintf(f, "    { %d, %d, %d },%s%s%s\n", t[0], t[1], t[2], EVENTS[e].name[0] ? "    /* " : "", EVENTS[e].name, EVENTS[e].name[0] ? " */" : "");
+        }
+        fprintf(f, "};\n"); return fclose(f) != 0;
     }
     if (bots) printf("%d races, seat won %d, %.2f s behind the best rival. Per rival and race: %.1f s, walls %.2f, racers %.2f, traffic %.2f, stuck %.3f, wrecks %.3f; not home: %d\n", races, won, gaps / races, times / (timed ? timed : 1), sum[0] / bots, sum[1] / bots, sum[2] / bots, stucks / bots, crashes / bots, unfinished);
 }

@@ -14,6 +14,14 @@ Dates are US Pacific time.
   minutes. It comes only once the hillside is open, and more often while you are there
 - **Speed traps on the highway.** One race for each class and tier, eight in all: alone against four traps, among the traffic, and the speeds they
   show are added up. They are open from the start, and in Quickplay too.
+- **Time trials.** D-pad down at the hologram of a sprint, circuit or drag race drives it alone on empty roads, against times for bronze, silver and gold;
+  in the lists of sponsor races it is Z. That makes 248 races. Drift races and speed traps already have scores to beat, and rivals in the traffic, bosses,
+  derbies and special events have none
+  - The times on the left go dark when they are gone. At the checkpoints you see how far you are ahead of your best run or behind it, if you drove that
+    since switching on. The pause menu starts the run again
+  - A time from the race itself counts as well, so the best times already in your save have their medals
+  - A new medal pays a part of what a win pays: 10, 15 and 25 percent. The map shows the medals and counts them
+  - Two achievements: AGAINST THE CLOCK and GOLD STANDARD
 - NetCart: this version does not meet 0.24.0 online, because the races differ. Saves carry over
 
 ## 0.24.0 (2026-12-26, bf3212d): special events, pink slips, a demolition derby and smarter rivals

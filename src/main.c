@@ -271,6 +271,7 @@ int main(void)
             switch (what) {
             case PAUSE_ROUTE: { float x, z, h; race_point(race.r[0].at, &x, &z, &h); place_car_at(&car, x, race_height(race.r[0].at), z, h); cam_h = h; break; }
             case PAUSE_PHOTO: photo = (typeof(photo)){ .on = true, .x = cam_x, .y = car.y + 1.6f, .z = cam_z, .h = atan2f(car.x - cam_x, car.z - cam_z), .tilt = -.12f }; break;
+            case PAUSE_AGAIN: game_again(); break;
             case PAUSE_LEAVE: game_leave_race(); break;
             case PAUSE_START: if (game.area != WORLD_CITY) { game_arrive(&car); cam_h = car.h; } else start(); break;
             case PAUSE_BENCH: if (game.online) break; from_title = false; view = 0; game_go(WORLD_CITY); bench_start(); break;

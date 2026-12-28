@@ -20,7 +20,7 @@ float front_idle(void);                     /* seconds the title has been left a
 void front_lobby(void);                     /* arrived in the lobby, or left it */
 int  front_race(void), front_vehicle(void);         /* what the lobby has picked */
 
-typedef enum { PAUSE_STAY, PAUSE_RESUME, PAUSE_ROUTE, PAUSE_LEAVE, PAUSE_START, PAUSE_BENCH, PAUSE_TITLE, PAUSE_PHOTO } pause_does_t;
+typedef enum { PAUSE_STAY, PAUSE_RESUME, PAUSE_ROUTE, PAUSE_LEAVE, PAUSE_START, PAUSE_BENCH, PAUSE_TITLE, PAUSE_PHOTO, PAUSE_AGAIN } pause_does_t;
 extern bool front_perf;                     /* the frame counter is shown */
 void pause_open(void);
 pause_does_t pause_step(joypad_buttons_t press, int dx, int dy, bool racing);
