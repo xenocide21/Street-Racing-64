@@ -646,7 +646,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         static int tick, last = -1; const int to = game.mode == G_MAP ? game.cursor : hiding ? NUM_PLACES : game.target; game.hide = hiding;
         if (!hiding) hx = places[to].x, hz = places[to].z;
         if (to != last || tick++ % 8 == 0) nav_route(car->x, car->z, car->h, hx, hz);
-        last = to; nav_ahead(18 + car->speed * .8f, &ax, &az); game.arrow = game.mode == G_FREE;
+        last = to; nav_ahead(18 + car->speed * .8f, &ax, &az); if (hiding) { const float d = hypotf(hx - car->x, hz - car->z); if (d < 45) { ax = hx; az = hz; nav.left = d; } }          /* the streets do not go in there */ game.arrow = game.mode == G_FREE;
     }
     if (game.arrow) aim_at(car, ax, az, dt);
 

@@ -804,7 +804,7 @@ def cut(at):
         for a in range(px):
             for b in range(pz):                 # tubes under the ceiling
                 x, z = X0 + w * (a + .5) / px, Z0 + l * (b + .5) / pz; ch.mesh("flat").quad(V(x - 1.6, HALL - .06, z - .2, c=(220, 240, 255), lit=0), V(x + 1.6, HALL - .06, z - .2, c=(220, 240, 255), lit=0), V(x + 1.6, HALL - .06, z + .2, c=(220, 240, 255), lit=0), V(x - 1.6, HALL - .06, z + .2, c=(220, 240, 255), lit=0))
-                light(x, 3.8, z, (200, 226, 255), 1.15, 9); (a + b) % 2 or ch.glows.append((x, HALL - .3, z, (200, 228, 255), 2.0, 0))
+                light(x, 3.8, z, (200, 226, 255), 1.7, 10); (a + b) % 2 or ch.glows.append((x, HALL - .3, z, (200, 228, 255), 2.0, 0))
         side = [("n", X0, X1), ("s", X0, X1), ("w", Z0, Z1), ("e", Z0, Z1)]
         for s, u0, u1 in side:                  # bays along the walls, but not across a way in
             n = int((u1 - u0) // 2.7); u0 += (u1 - u0 - n * 2.7) / 2; k = 0
