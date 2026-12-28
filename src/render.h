@@ -20,6 +20,7 @@ typedef struct {
     bool dark; float flare;     /* its lights are off; the size of the glare of its headlights */
     bool fowl;                  /* a cockerel in its place */
     float crush_front, crush_rear;      /* the share of each end that is pushed in */
+    uint8_t siren;              /* a light bar on the roof: 1 dark, 2 flashing */
     bool rig; float drum;       /* it stands on the dyno, whose rollers have turned this far */
 } drawcar_t;
 
@@ -48,8 +49,8 @@ void fx_skid(int wheel, float x, float y, float z, float dx, float dz, float str
 void fx_step(float dt);
 
 /* holograms: a column of light with an icon (a place to stop), a gate across the road, arrows at a turn, a tag over a car, a fence across a closed road,
-   a small thing to pick up (half: how far gone it is, 0 to 1) */
-enum { HOLO_PLACE, HOLO_GATE, HOLO_ARROWS, HOLO_TAG, HOLO_FENCE, HOLO_FIND, HOLO_CONE };
+   a small thing to pick up (half: how far gone it is, 0 to 1), a dome to hide in (half: its radius; left: it is bright) */
+enum { HOLO_PLACE, HOLO_GATE, HOLO_ARROWS, HOLO_TAG, HOLO_FENCE, HOLO_FIND, HOLO_CONE, HOLO_DOME };
 enum { ICON_FLAGS, ICON_WRENCH, ICON_CHEVRON, ICON_CHEQUERS, ICON_LOOP, ICON_TREE, ICON_SLIDE, ICON_DUEL, ICON_CAR, ICON_BRUSH, ICON_SPEAKER, ICON_WING, ICON_GAUGE, ICON_CASH, ICON_TIP, ICON_HOME, ICON_CROWN, ICON_DONE, ICON_DEAL, ICON_TROPHY, ICON_CONE, ICON_BAND, ICON_STAR, ICON_CRASH };      /* four to a picture: icons, icons2 to icons6 */
 typedef struct { int kind, icon; float x, z, h, half; bool left; uint8_t r, g, b; float y; bool low; } holo_t;      /* arrows: pointing left; y: how high it stands when that is not on the ground, as on a bridge; low: it stands under a ceiling */
 /* the pit crew: a pose of crew.h (0 kneels with a wheel gun, 1 pours fuel, 2 holds up a sign, 3 carries a wheel), where, facing which way, how far it leans, and whose colours it wears, 0 to 3 */

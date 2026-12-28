@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 #include "streets.h"
+#include "city_yards.h"
 #include "deck_line.h"
 #include "highway_deck.h"
 #include "drift_deck.h"
@@ -44,8 +45,8 @@ float city_height(float x, float z)
 #define STEP_UP 0.8f            /* this little below a roof still counts as up there */
 static float roof_of(int id, float x, float z) { const int t = streets.top ? streets.top[id] : NO_ROOF; return t == NO_ROOF ? 1e6f : t < 0 ? city_height(x, z) - t * (1 / 128.0f) : t * (1 / 128.0f); }
 
-/* the tunnel and the freeway, as in tools/gen_city.py: a road below, and one can be on top as well. Between the two they are solid */
-static const struct { float x0, x1, z, half, room, top; } OVER[] = { { -118, -24, -225, 13, 4.9f, 8.6f }, { -422, 402, 145, 6.4f, 7.2f, 10.7f } };
+/* the tunnel, the freeway and the parking garages, as in tools/gen_city.py: a road below, and one can be on top as well. Between the two they are solid */
+static const struct { float x0, x1, z, half, room, top; } OVER[] = { { -118, -24, -225, 13, 4.9f, 8.6f }, { -422, 402, 145, 6.4f, 7.2f, 10.7f }, GARAGE_ROOFS };
 #define OVERS (int)(sizeof OVER / sizeof OVER[0])
 
 /* The bridge to the hillside and its ramp lie above other roads. Whoever is at height y is up there when their feet are;

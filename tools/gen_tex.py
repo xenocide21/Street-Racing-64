@@ -559,3 +559,7 @@ d.rectangle([12 * K, 9 * K, 52 * K, 22 * K], fill=(182, 182, 182)); text(d, (14 
 d.rectangle([1.5 * K, 33.5 * K, 30.5 * K, 62.5 * K], fill=(190, 190, 190)); d.rectangle([15.5 * K, 33 * K, 16.5 * K, 63 * K], fill=(96, 96, 96))
 for x in (6, 11, 20.5, 25.5): d.rectangle([x * K, 34 * K, (x + .9) * K, 62 * K], fill=(240, 240, 240))
 save("crate.ci4", quant(im.resize((64, 64), Image.BOX), 16))
+
+# ---- over the way into a parking garage: a white P in its blue square, and the word
+K = 8; im = Image.new("RGB", (64 * K, 16 * K), (18, 44, 112)); d = ImageDraw.Draw(im); d.rounded_rectangle([K, K, 15 * K, 15 * K], 2 * K, fill=(40, 120, 255)); text(d, (3 * K, 2 * K, 13 * K, 14 * K), "P", (255, 255, 255), 120); text(d, (17 * K, 3 * K, 63 * K, 13 * K), "PARKING", (225, 240, 255), 100)
+save("parking.ci4", quant(im.resize((64, 16), Image.LANCZOS), 16))

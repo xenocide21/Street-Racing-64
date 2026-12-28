@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mesh import Mesh
-from hill_plan import X0, X1, Z0, Z1, W, M, N, NODE, ROADS, NAMES, PADS, PAD_W, PAD_D, VERGE, edge, room, height, coast, smooth
+from hill_plan import X0, X1, Z0, Z1, W, M, N, NODE, ROADS, NAMES, PADS, HIDES, PAD_W, PAD_D, VERGE, edge, room, height, coast, smooth
 import world
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -65,6 +65,13 @@ for p in PADS:
     q = pad(p); ch = at(p["x"], p["z"]); rows = [[q(a, b) for a in np.linspace(-PAD_W, PAD_W, 7)] for b in np.linspace(PAD_D + 1.2, -PAD_D - .6, 5)]
     if p["name"] == "rally": ch.mesh("dirt", MID).grid(face_up([[V(x, -.03, z, (x - p["x"]) * 4, (z - p["z"]) * 4, (196, 146, 100)) for x, z in r] for r in rows])); continue
     ch.mesh("asph", MID).grid(face_up([[V(x, -.03, z, (x - p["x"]) * 5, (z - p["z"]) * 5, (170, 172, 184)) for x, z in r] for r in rows]))
+
+for p in HIDES:                             # a track into the trees, with a lantern at its mouth
+    q = pad(p); w, d = p["w"], p["d"]
+    for lo, hi in ((d + 1.2, 0), (0, -d - .6)):
+        ch = at(*q(0, (lo + hi) / 2)); ch.mesh("dirt", MID).grid(face_up([[V(x, -.03, z, (x - p["x"]) * 4, (z - p["z"]) * 4, (150, 122, 92)) for x, z in [q(a, b) for a in np.linspace(-w, w, 5)]] for b in np.linspace(lo, hi, 5)]))
+    p["mark"] = q(0, -d + 6.2); x, z = p["mark"]; light(x, 3, z, (130, 220, 190), 1.0, 9); x, z = q(w + .4, d - 2.5); light(x, 2.4, z, LAMP, 1.3, 8); at(x, z).glows.append((x, 2.6, z, LAMP, 1.6, 0)); m = at(x, z).mesh("flat", NEAR)
+    for ax, az in ((.12, 0), (0, .12)): m.quad(V(x - ax, -.3, z - az, c=(70, 54, 40)), V(x + ax, -.3, z + az, c=(70, 54, 40)), V(x + ax, 2.5, z + az, c=(120, 92, 60)), V(x - ax, 2.5, z - az, c=(120, 92, 60)))
 
 # ---------------------------------------------------------------- the land, cut out where the roads are
 def clipped(poly, f):
@@ -373,6 +380,7 @@ if __name__ == "__main__":
     a = np.array(im.resize((Wm, Hm), Image.BOX)); Image.fromarray(np.dstack([np.full_like(a, 235), a]), "LA").save(ROOT + "/assets/gfx/hillmap.ia8.png")
     nodes = list(NODE)
     with open(ROOT + "/src/hill_names.h", "w") as f: f.write("/* made by tools/gen_hills.py: the hillside's roads and junctions */\nenum { " + ", ".join("HS_" + n.upper() for n in NAMES) + ", HILL_SECTIONS };\nenum { " + ", ".join("HN_" + n for n in nodes) + ", HILL_NODES };\n")
+    with open(ROOT + "/src/hill_hides.h", "w") as f: f.write("/* made by tools/gen_hills.py: where one can hide on the hillside */\n#define HILL_HIDES " + ", ".join("{ %.1ff, %.1ff, 0 }" % tuple(p["mark"]) for p in HIDES) + "\n")
     with open(ROOT + "/src/hill_line.h", "w") as f:
         w = lambda s: f.write(s + "\n"); w("/* made by tools/gen_hills.py: the centre line of each road, a point every 4 m or so, in 1/16 m */")
         start = [0]; pts = []

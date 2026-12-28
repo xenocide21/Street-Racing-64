@@ -28,7 +28,7 @@
 #define HILLS_M   320.0f
 #define MID_M     112.0f        /* and beyond this the ground is the simpler one, where a world has that */
 #define MIRROR_M  115.0f
-#define MAX_VIS   160
+#define MAX_VIS   176
 #define MAX_CARS  32
 #define MAX_QUADS 400
 
@@ -63,12 +63,12 @@ static const matdef_t DEF[NUM_MATS] = {
     [M_COTTAGE] = { "cottage", K_SOLID, 1 }, [M_TILES] = { "tiles", K_SHEET, 1 }, [M_STONE] = { "stone", K_SHEET, 1 }, [M_PINE] = { "pine", K_CUT }, [M_PEAK] = { "peak", K_SOLID, 1 }, [M_VISTA] = { "vista", K_SOLID, 1 }, [M_VINE] = { "vine", K_SOLID, 1 },
     [M_LACQUER] = { "lacquer", K_SOLID, 1 }, [M_OWL] = { "owl", K_SOLID, 1 }, [M_BARN] = { "barn", K_SOLID, 1 }, [M_HWAY] = { "hway", K_ROAD }, [M_SIGNS] = { "signs", K_SOLID, 1 }, [M_WAYS] = { "ways", K_SOLID, 1 },
     [M_APRON] = { "apron", K_ROAD }, [M_TERMINAL] = { "terminal", K_SOLID, 1 }, [M_HANGAR] = { "hangar", K_SOLID, 1 }, [M_AIRSIGNS] = { "airsigns", K_SOLID, 1 }, [M_PLANE] = { "plane", K_SOLID, 1 },
-    [M_PARK] = { "park", K_SOLID, 1 }, [M_CRATE] = { "crate", K_SOLID, 1 }, [M_DIRT] = { "dirt", K_SOLID }, [M_RUSTBOWL] = { "rustbowl", K_SOLID, 1 }, [M_RALLY] = { "rally", K_SOLID, 1 }, [M_CUPHALL] = { "cuphall", K_SOLID, 1 },
+    [M_PARK] = { "park", K_SOLID, 1 }, [M_CRATE] = { "crate", K_SOLID, 1 }, [M_DIRT] = { "dirt", K_SOLID }, [M_RUSTBOWL] = { "rustbowl", K_SOLID, 1 }, [M_RALLY] = { "rally", K_SOLID, 1 }, [M_CUPHALL] = { "cuphall", K_SOLID, 1 }, [M_PARKING] = { "parking", K_SOLID, 1 },
     [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
 };
 /* reflective ground first (over the mirrored city), then near-to-far solids */
 static const uint8_t ORDER[] = { M_TRACK, M_KERB, M_WATER, M_HWAY, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_APRON, M_WALK, M_GRASS, M_DIRT, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
-                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_RUSTBOWL, M_RALLY, M_CUPHALL, M_BANNER, M_STONE, M_COTTAGE, M_TILES,
+                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_RUSTBOWL, M_RALLY, M_CUPHALL, M_PARKING, M_BANNER, M_STONE, M_COTTAGE, M_TILES,
                                  M_PEAK, M_VISTA, M_VINE, M_LACQUER, M_OWL, M_BARN, M_SIGNS, M_WAYS, M_TERMINAL, M_HANGAR, M_AIRSIGNS, M_PLANE, M_CRATE, M_PARK, M_TREE, M_PINE };
 
 static sprite_t *tex(const char *name) { char b[48]; sprintf(b, "rom:/gfx/%s.sprite", name); return sprite_load(b); }
@@ -293,20 +293,40 @@ static void draw_holos(const camera_t *cam, float time)
 {
     if (!nholo) return;
     int q0 = nquad; float scroll = fmodf(time * 9, 32);
+    /* only those before the camera, and how high the ground is at them: most of them stay where they are from picture to picture */
+    #define MAX_SEEN 192
+    static struct { float x, z, g; int world; } foot[MAX_SEEN]; static uint8_t seen[MAX_SEEN]; int ns = 0;
+    for (int k = 0; k < nholo && k < MAX_SEEN; k++) {
+        const holo_t *h = &holos[k]; if ((h->x - cam->x) * crz - (h->z - cam->z) * crx < -12 - h->half) continue;
+        if (h->y) foot[k].g = h->y, foot[k].world = -1; else if (foot[k].world != world_now || foot[k].x != h->x || foot[k].z != h->z) { foot[k].world = world_now; foot[k].x = h->x; foot[k].z = h->z; foot[k].g = city_height(h->x, h->z); }
+        seen[ns++] = k;
+    }
     #define DIST2(h) ((h->x - cam->x) * (h->x - cam->x) + (h->z - cam->z) * (h->z - cam->z))
     #define COL(a) rgba(h->r, h->g, h->b, a)
-    for (int k = 0; k < nholo; k++) {
-        const holo_t *h = &holos[k]; float d2 = DIST2(h), rx = cosf(h->h), rz = -sinf(h->h), g = h->y ? h->y : city_height(h->x, h->z), tall = h->low ? .42f : 1;
+    float ring[13][2]; for (int s = 0; s < 13; s++) { const float a = s * .5236f + time * .5f; ring[s][0] = sinf(a); ring[s][1] = cosf(a); }
+    for (int i = 0; i < ns; i++) {
+        const int k = seen[i]; const holo_t *h = &holos[k]; const float d2 = DIST2(h), rx = h->h ? cosf(h->h) : 1, rz = h->h ? -sinf(h->h) : 0, g = foot[k].g, tall = h->low ? .42f : 1;
         if (h->kind == HOLO_PLACE) {
             float thin = CLAMP((sqrtf(d2) - 5) / 13, .16f, 1);          /* standing in it, you want to see out */
             if (d2 < 150 * 150) for (int s = 0; s < 12; s++) {
-                float a = s * 0.5236f + time * 0.5f, b = a + 0.5236f, R = 3.3f;
-                panel(h->x + sinf(a) * R, h->z + cosf(a) * R, h->x + sinf(b) * R, h->z + cosf(b) * R, g + .05f, g + 2.5f, 0, 32, scroll, scroll + 40, COL(.78f * thin), COL(0));
+                const float R = 3.3f, *a = ring[s], *b = ring[s + 1];
+                panel(h->x + a[0] * R, h->z + a[1] * R, h->x + b[0] * R, h->z + b[1] * R, g + .05f, g + 2.5f, 0, 32, scroll, scroll + 40, COL(.78f * thin), COL(0));
             }
             if (d2 > 12 * 12) panel(h->x - crx * .5f, h->z - crz * .5f, h->x + crx * .5f, h->z + crz * .5f, g + 6.4f, g + 46, 0, 8, 0, 8, COL(.42f), COL(0));      /* seen from streets away */
         } else if (h->kind == HOLO_FIND && d2 < 120 * 120) {            /* a small ring at its foot, which spreads when it is picked up */
             float R = 1.1f + 5 * h->half, a = .85f * (1 - h->half);
             for (int s = 0; s < 6; s++) { float p = s * 1.0472f - time, q = p + 1.0472f; panel(h->x + sinf(p) * R, h->z + cosf(p) * R, h->x + sinf(q) * R, h->z + cosf(q) * R, g + .15f, g + .95f, 0, 32, scroll, scroll + 16, COL(a), COL(0)); }
+        } else if (h->kind == HOLO_DOME) {                               /* two rings of panels that lean in, and the light at its foot */
+            const float R = h->half, in = CLAMP((sqrtf(d2) - R) / 9, .22f, 1), a = (h->left ? .62f + .16f * sinf(time * 4) : .34f) * in; const int by = d2 < 70 * 70 ? 1 : 2;
+            const float P[3][2] = { { R, 0 }, { R * .80f, R * .42f }, { R * .30f, R * .66f } }; const uint32_t c[3] = { COL(a), COL(a * .45f), COL(a * .8f) };
+            for (int s = 0; s < 12; s += by) for (int e = 0; e < 2 && nquad < MAX_QUADS; e++) {
+                const float *p = ring[s], *q = ring[s + by]; T3DVertPacked *v = &quads[fb][nquad++ * 2];
+                for (int t = 0; t < 2; t++) {
+                    const float r = P[e + t][0], y = g + P[e + t][1]; qv(v[t].posA, h->x + p[0] * r, y, h->z + p[1] * r); qv(v[t].posB, h->x + q[0] * r, y, h->z + q[1] * r);
+                    v[t].normA = v[t].normB = 0; v[t].rgbaA = v[t].rgbaB = c[e + t]; v[t].stA[0] = 0; v[t].stB[0] = 32 * 32; v[t].stA[1] = v[t].stB[1] = (scroll + (e + t) * 24) * 32;
+                }
+            }
+            if (h->left && d2 > 30 * 30) panel(h->x - crx * .7f, h->z - crz * .7f, h->x + crx * .7f, h->z + crz * .7f, g + R * .7f, g + 40, 0, 8, 0, 8, COL(.42f), COL(0));
         } else if (h->kind == HOLO_FENCE && d2 < 260 * 260) {
             for (int s = 0; s < 2; s++) panel(h->x - rx * h->half, h->z - rz * h->half, h->x + rx * h->half, h->z + rz * h->half, g + .4f + s * 1.1f, g + 1.1f + s * 1.1f, scroll, scroll + 128, 0, 16, COL(.55f), COL(.95f));
         } else if (h->kind == HOLO_GATE && d2 < 260 * 260) {
@@ -321,9 +341,9 @@ static void draw_holos(const camera_t *cam, float time)
     }
     for (int sheet = 0; sheet < 6; sheet++) {
     q0 = nquad;
-    for (int k = 0; k < nholo; k++) {
-        const holo_t *h = &holos[k]; float d2 = DIST2(h), u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1 & 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h), g = h->y ? h->y : city_height(h->x, h->z), tall = h->low ? .42f : 1;
-        if (d2 > 260 * 260 || h->icon >> 2 != sheet) continue;
+    for (int i = 0; i < ns; i++) {
+        const int n = seen[i]; const holo_t *h = &holos[n]; if (h->icon >> 2 != sheet || h->kind == HOLO_DOME) continue; const float d2 = DIST2(h); if (d2 > 260 * 260) continue;
+        const float u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1 & 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h), g = foot[n].g, tall = h->low ? .42f : 1;
         if (h->kind == HOLO_TAG) { float w = .75f, y = g + 2.5f + .10f * sinf(time * 5); panel(h->x - crx * w, h->z - crz * w, h->x + crx * w, h->z + crz * w, y, y + 1.5f, u, u + 31, v, v + 31, COL(1), rgba(255, 255, 255, 1)); continue; }
         if (h->kind == HOLO_CONE) {         /* always turned to the camera; h: how far it has tumbled. First the cone, then its white band */
             const float si = sinf(h->h), co = cosf(h->h), y = g + .02f + .22f * fabsf(si), rise = .74f * co, lean = .74f * si, w = .27f;
@@ -969,7 +989,15 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     for (int k = 0; k < ncars; k++) {
         const drawcar_t *d = &cars[k]; float s = sinf(d->h), c = cosf(d->h), dx = d->x - cam->x, dz = d->z - cam->z, d2 = dx * dx + dz * dz;
         if (d->dark || d2 > 230 * 230) continue;
-        const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; float nose = m->hi[2] + .05f, tail = -m->lo[2] + .08f, hw, head = m->flip[0], rear = m->flip[1], up = rear - .74f;
+        const chunk_t *m = &cars_pack.chunk[d->veh * MODELS];
+        if (d->siren) {         /* the light bar: red on the left, blue on the right, in turns */
+            const float up = d->y + m->hi[1] + .10f + d->lift, on = fmodf(time * 2.6f + k * .37f, 1);
+            for (int side = -1; side <= 1; side += 2) {
+                const bool lit = d->siren > 1 && (side < 0) == (on < .5f) && fmodf(on * 2, 1) < .82f; const float z = lit ? .95f : .34f, x = d->x + c * .36f * side, w = d->z - s * .36f * side;
+                billboard(x, up + tanf(d->troll) * .36f * side, w, z, z, side > 0 ? rgba(255, 30, 36, lit ? 1 : .55f) : rgba(50, 90, 255, lit ? 1 : .6f), 32); if (lit) billboard(x, up, w, .34f, .28f, rgba(255, 235, 245, .9f), 32);
+            }
+        }
+        float nose = m->hi[2] + .05f, tail = -m->lo[2] + .08f, hw, head = m->flip[0], rear = m->flip[1], up = rear - .74f;
         float face = -(dx * s + dz * c) / (sqrtf(d2) + .1f);            /* +1: it is coming at us */
         hw = m->flip[face > 0 ? 2 : 3];
         for (int side = -1; side <= 1; side += 2) {

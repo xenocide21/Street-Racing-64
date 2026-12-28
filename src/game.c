@@ -19,6 +19,7 @@
 #include "track.h"
 #include "sound.h"
 #include "special.h"
+#include "police_show.h"
 #include "streets.h"
 #include "traffic.h"
 #include "tune.h"
@@ -270,6 +271,9 @@ void game_init(void)
 #ifdef RIDE
     me.cur = RIDE; me.ride[RIDE].own = 1;
 #endif
+#ifdef WITH_RADIO  /* for tests: the radio plays */
+    me.ride[me.cur].stereo = 3; me.radio = 1;
+#endif
     sound_levels(1 - me.set.quiet_music * .1f, 1 - me.set.quiet_fx * .1f);
     begin();
 #if !defined(START_AT) && !defined(START_RACE) && !defined(START_DERBY) && !defined(AUTOBENCH) && !defined(SPOT)
@@ -517,12 +521,14 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         if (!extras && game.note_t <= 0 && !game.next_note[0] && awards_step(game.note)) { game.note_t = 5; sound_play(SND_WIN); game.saved = save_store(); }
         game.near = -1;
         for (int k = 0; k < game.places; k++) { float dx = car->x - places[k].x, dz = car->z - places[k].z; if (!places[k].gone && k != BRIDGE && k != WAY_WEST && k != WAY_EAST && car->y < city_height(places[k].x, places[k].z) + 3 && dx * dx + dz * dz < 5.5f * 5.5f) game.near = k; }
-        way_stops(car); if (!fading && special_free(car, dt)) game.saved = save_store();
+        const bool chased = cops_chase(); if (chased) { if (game.near >= 0 && game.note_t <= 0) { strcpy(game.note, "LOSE THE POLICE FIRST"); game.note_t = 2; } game.near = -1; }
+        way_stops(car); if (!fading && !chased && special_free(car, dt)) game.saved = save_store();
         if (!fading && way_at(car) >= 0) { crossing = way_at(car); then(DO_CROSS); }
         float rx, rz; bool out = traffic_find_rival(&rx, &rz); game.duel = game.near < 0 && out && (rx - car->x) * (rx - car->x) + (rz - car->z) * (rz - car->z) < 17 * 17;
 #ifdef DUEL_ANYWHERE
         game.duel = game.near < 0;
 #endif
+        if (chased) game.duel = false;
         if (game_together()) {
             if (netplay.asked.on) {         /* somebody wants company */
                 game.duel = false; if (!netplay.asked.yes && (p.c_right || p.c_left)) { netplay_answer(p.c_right); sound_play(p.c_right ? SND_CHECK : SND_MOVE); }
@@ -630,21 +636,22 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
     }
 
     /* the way to go */
-    game.arrow = false; float ax = 0, az = 0;
+    game.arrow = game.hide = false; float ax = 0, az = 0, hx = 0, hz = 0; const bool hiding = game.mode == G_FREE && cops_hideout(car, &hx, &hz);
     if (game.mode == G_RACE && derby.on) {        /* to the nearest car that still runs */
         float best = 1e9f; for (int k = 1; k < DERBY_CARS; k++) { const car_t *c = derby.car[k].c; const float d = hypotf(c->x - car->x, c->z - car->z); if (!derby.car[k].out && d < best) { best = d; ax = c->x; az = c->z; } } game.arrow = best < 1e8f && best > 14 && !derby.car[0].out;
     } else if (game.mode == G_RACE && EVENTS[race.event].type == RT_OUTRUN) {       /* to the rival; and away from it any way will do */
         ax = race.r[1].c->x; az = race.r[1].c->z; game.arrow = !race.leads;
     } else if (game.mode == G_RACE) { float h; race_point(race.r[0].at + 22 + car->speed * .9f, &ax, &az, &h); pits_aim(&ax, &az); game.arrow = true; }
-    else if ((game.mode == G_FREE && game.target >= 0 && game.near < 0) || game.mode == G_MAP) {
-        static int tick, last = -1; int to = game.mode == G_MAP ? game.cursor : game.target;
-        if (to != last || tick++ % 8 == 0) nav_route(car->x, car->z, car->h, places[to].x, places[to].z);
-        last = to; nav_ahead(18 + car->speed * .8f, &ax, &az); game.arrow = game.mode == G_FREE;
+    else if ((game.mode == G_FREE && game.target >= 0 && game.near < 0) || game.mode == G_MAP || hiding) {
+        static int tick, last = -1; const int to = game.mode == G_MAP ? game.cursor : hiding ? NUM_PLACES : game.target; game.hide = hiding;
+        if (!hiding) hx = places[to].x, hz = places[to].z;
+        if (to != last || tick++ % 8 == 0) nav_route(car->x, car->z, car->h, hx, hz);
+        last = to; nav_ahead(18 + car->speed * .8f, &ax, &az); if (hiding) { const float d = hypotf(hx - car->x, hz - car->z); if (d < 45) { ax = hx; az = hz; nav.left = d; } }          /* the streets do not go in there */ game.arrow = game.mode == G_FREE;
     }
     if (game.arrow) aim_at(car, ax, az, dt);
 
     /* and the holograms */
-    static holo_t h[NUM_PLACES + 100]; int n = 0;
+    static holo_t h[NUM_PLACES + 106]; int n = 0;
     if (game.mode == G_FREE || game.mode == G_MAP)
         for (int k = 0; k < game.places; k++) {
             if (places[k].gone) continue;
@@ -655,7 +662,7 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         h[n++] = (holo_t){ HOLO_GATE, ICON_CHEVRON, g.x, g.z, g.h, g.half, .r = 255, .g = 60, .b = 70, .y = g.at };
         h[n++] = (holo_t){ HOLO_FENCE, 0, g.x, g.z, g.h, g.half, .r = 255, .g = 50, .b = 60, .y = g.at };
     }
-    if (game.mode == G_FREE) { n += finds_holos(car, h + n, 12); n += special_holos(h + n); }
+    if (game.mode == G_FREE) { n += cops_holos(car, h + n); n += finds_holos(car, h + n, 12); n += special_holos(h + n); }
     float tx, tz; if (game.mode == G_FREE && traffic_find_rival(&tx, &tz)) h[n++] = (holo_t){ HOLO_TAG, ICON_DUEL, tx, tz, .r = 255, .g = 70, .b = 70 };
     if (game.mode == G_RACE || game.mode == G_RESULTS) {
         n = game_race_holos(h); n += pits_holos(h + n);

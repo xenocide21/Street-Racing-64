@@ -5,8 +5,8 @@
 #define MAX_TRAFFIC 20
 void traffic_init(int n, float clear);      /* none of them closer than this at first */
 /* everybody else on the road, this console's player first. mine: driven here, so what it hits is worked out here;
-   player: traffic keeps to where these are; racing: nobody waits at red lights */
-typedef struct { car_t *c; const carspec_t *spec; bool mine, player; } meet_t;
+   player: traffic keeps to where these are; siren: they pull over for it; racing: nobody waits at red lights */
+typedef struct { car_t *c; const carspec_t *spec; bool mine, player, siren; } meet_t;
 void traffic_step(const meet_t *who, int n, bool racing, float dt);
 int  traffic_draw(drawcar_t *out);
 /* a rival who drives about in the traffic until challenged; veh -1 for none */

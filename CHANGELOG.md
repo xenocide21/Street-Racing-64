@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## Not released yet
+## 0.25.0 (2026-12-28, 44ad3ab): police, a rally park, endurance races, the Street Cup and time trials
 
 - **Mudhound Rally Park**, on the hillside: the raceway's idea on dirt. Drive in through the timber gate and pick a sponsor's race
   - Twelve sections that open and close: jumps, a quarry, a ridge, switchbacks, a creek crossing and more, with eleven jumps in all. Ten layouts,
@@ -42,6 +42,23 @@ Dates are US Pacific time.
   - **The rivals stop, too,** each on a plan of its own, so who leads changes with the stops. Anyone can be lapped; once the winner is home,
     everybody finishes the lap they are on
   - They are in Quickplay as well, for who plays alone
+- **The police.** Four patrol cars drive about wherever you are, and the maps show them. Speed or hit things where one can see you and the heat bar over the small
+  map fills; when it is red they come after you, with lights and siren
+  - **Getting away.** The heat stays up while anybody sees you. Out of sight it cools slowly, in a hiding spot rapidly, and when the bar is empty you got away
+  - **Hiding spots** under small domes of light: four parking garages and eight alleys in the city, ten tracks into the trees on the hillside, ten places at the
+    airport. The highway has none: get far ahead, take an exit, or fight. A dome only hides you once they lost sight of you, and rests for a while afterwards.
+    During a chase the arrow and both maps show the spots
+  - **Police cars can be knocked out.** It takes several hits. Yours count, and so do the walls and the traffic they are forced into. Your own car takes no damage.
+    Another one comes after a few seconds: that is the time to hide
+  - The longer it lasts, the more of them come, up to three on EASY and five on HARD and EXTREME. A patrol you pass on the way joins in
+  - They make for where you are heading, call in cars ahead of you, and on the highway one in front closes the door
+  - **The traffic makes way** for a siren and slows down
+  - **A scanner** says when they have spotted you, when backup comes, when they lost you and when they see you again
+  - Getting away pays rep, more for a longer chase and most for every police car knocked out. Being caught costs a small fine, never a car
+  - They leave you alone in races, events, Quickplay and a shared city, and until you have driven two races. Shops and races are closed while they are after you
+  - POLICE in the options turns them off
+- The city is quicker to draw where many holograms stand, and so is the airfield away from its roads
+- The stereo's music comes straight from the cartridge, which leaves more memory for the game
 - **Roofs hold.** A car that flies off one of the city's hills onto a house, a shop, the Rust Bowl, the tunnel or the freeway lands on the roof, can drive
   about up there and drop back down to the street. Before, the tunnel's roof let cars through and the houses were invisible walls up to the sky
 - The gaps between the houses are covered with roofs too, so no car can drop into one and be stuck

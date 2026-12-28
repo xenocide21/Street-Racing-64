@@ -62,7 +62,8 @@ play everyone needs the same version.
 ON A REAL N64
 ------------------------------------------------------------------------
 It runs on a real Nintendo 64. A player confirmed version 0.23.1 on a
-European (PAL) console with a SummerCart64. You need:
+European (PAL) console with a SummerCart64. This version has only run in
+emulators so far. You need:
   - a flash cart, with the save type set to SRAM 256 kbit
   - the Expansion Pak
 
