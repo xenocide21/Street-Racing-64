@@ -4,6 +4,7 @@
 #include "render.h"
 #include "traffic.h"
 #include "netplay.h"
+#include "pits_show.h"
 #include "pads.h"
 #include "sound.h"
 #include "hud.h"
@@ -269,7 +270,7 @@ int main(void)
             if (p.d_down || p.d_up) dy = p.d_down ? 1 : -1; if (p.d_left || p.d_right) dx = p.d_right ? 1 : -1; if (dy) dx = 0;
             pause_does_t what = pause_step(p, dx, dy, racing_now); if (what != PAUSE_STAY && what != PAUSE_PHOTO) hi.paused = false;
             switch (what) {
-            case PAUSE_ROUTE: { float x, z, h; race_point(race.r[0].at, &x, &z, &h); place_car_at(&car, x, race_height(race.r[0].at), z, h); cam_h = h; break; }
+            case PAUSE_ROUTE: { float x, z, h; race_point(race.r[0].at, &x, &z, &h); place_car_at(&car, x, race_height(race.r[0].at), z, h); pits.car[0].state = PIT_RACING; cam_h = h; break; }
             case PAUSE_PHOTO: photo = (typeof(photo)){ .on = true, .x = cam_x, .y = car.y + 1.6f, .z = cam_z, .h = atan2f(car.x - cam_x, car.z - cam_z), .tilt = -.12f }; break;
             case PAUSE_AGAIN: game_again(); break;
             case PAUSE_LEAVE: game_leave_race(); break;
@@ -293,13 +294,13 @@ int main(void)
         hi.perf = front_perf;
         if (!menu && p.c_up) view = (view + 1) % 3;
         if (!menu && !hi.paused && p.d_up && !pad && me.ride[me.cur].stereo) { me.radio ^= 1; hi.note = me.radio ? "STEREO ON" : "STEREO OFF"; hi.note_t = 1.4f; }
-        const carspec_t *spec = bench_scene() >= 0 ? &CAR_TUNES[TUNE_STOCK] : derby.on ? &derby.car[0].now : &game.spec;
+        const carspec_t *spec = bench_scene() >= 0 ? &CAR_TUNES[TUNE_STOCK] : derby.on ? &derby.car[0].now : pits.on ? &pits.car[0].now : &game.spec;
         carinput_t in = { .steer = pad && fabsf(pad_steer) > fabsf(stick(j.stick_x)) ? pad_steer : -stick(j.stick_x), .throttle = j.btn.a, .brake = j.btn.b, .handbrake = j.btn.z || (pad && j.btn.l), .nitro = j.btn.r };
         if (pedals) { if (pad && fabsf(pad_steer) > fabsf(own.steer)) own.steer = pad_steer; in = own; }
         if (menu || hi.paused) in = (carinput_t){ 0 };
         /* a city with others in it never stands still: reading the map or a menu, the player pulls up */
         const bool city = game_together() && netplay.on && world_now == game.area;
-        if (city && (game.mode == G_MAP || game.mode == G_RACEWAY || game.mode == G_BOWL || game.mode == G_CUP || game.mode == G_STORY || (hi.paused && game.mode == G_FREE))) {
+        if (city && (game.mode == G_MAP || game.mode == G_RACEWAY || game.mode == G_BOWL || game.mode == G_CUP || game.mode == G_ENDURO || game.mode == G_STORY || (hi.paused && game.mode == G_FREE))) {
             const float v = car.vx * sinf(car.h) + car.vz * cosf(car.h); still = false; in.brake = v > 1 ? 1 : 0; in.throttle = v < -1 ? .4f : 0; in.handbrake = fabsf(v) <= 1;
         }
         const bool racing = race.state != RACE_OFF, drag = racing && race_drag(&EVENTS[race.event]);
@@ -323,7 +324,7 @@ int main(void)
                 if (racing) race_autopilot(&in);
 #endif
                 if (game.mode == G_RESULTS || bench_race()) { race_autopilot(&in); in.nitro = false; }
-                derby_drive_player(&in);
+                derby_drive_player(&in); pits_drive_player(&in, in.throttle > .5f);
                 if (grid) { car.rpm += (900 + (drag ? spec->redline : 5200) * in.throttle - car.rpm) * fminf(1, (drag ? 1.7f : 6) * dt); acc = 0; lined_up = true; }        /* rev all you like */
                 else {
                     if (lined_up && drag) { float t = car.rpm / spec->redline; car_call(&car, t < LAUNCH_LO ? CALL_EARLY : t > LAUNCH_HI ? CALL_LATE : CALL_PERFECT); if (car.call == CALL_LATE) car.shift = .35f; }      /* too much: the wheels spin */
@@ -340,7 +341,7 @@ int main(void)
             if (game_drives() && !game.quick && !extras && bench_scene() < 0) { traffic_positions(others, &nother); awards_drive(&car, dt, (const float (*)[2])others, nother); }
             if (extra_on(EXTRA_NITROUS) && bench_scene() < 0) car.nitro = 1;
             on_the_road(spec, racing, dt);
-            smoke_and_marks(&in, dt); if (derby.on) derby_effects(dt); fx_step(dt);
+            smoke_and_marks(&in, dt); if (derby.on) derby_effects(dt); pits_effects(dt); fx_step(dt);
         } else if (city) on_the_road(spec, false, dt);
         if (still || menu || bench_scene() >= 0) pads_rumble(0, 0);
         else pads_rumble(car.wreck > 0 ? .15f + car.hit * .05f : shake, car.air > .05f ? 0 : fmaxf(car.slip > .25f && car.speed > 3 ? car.slip * .4f : 0, car.nitro_on ? .3f : 0));
@@ -389,6 +390,7 @@ int main(void)
                                          .brake = q->brake > 0 || q->handbrake, .nitro = c->nitro_on, .beam = .45f };
                 car_flipped(c, &cars[n - 1].x, &cars[n - 1].y, &cars[n - 1].z, &cars[n - 1].troll);
             }
+            pits_cars(cars, n);
         }
         if (game.mode == G_HOME) n = home_cars(cars);
         else { n += netplay_cars(cars + n, cam.x, cam.z); { const int k = n; n += traffic_draw(cars + n); if (extra_on(EXTRA_FOWL)) for (int i = k; i < n; i++) cars[i].fowl = cars[i].dark = true; } if (game_together()) n = in_reach(cars, n, &cam); }

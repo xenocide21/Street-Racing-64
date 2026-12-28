@@ -10,7 +10,7 @@ enum { CH_ENGINE, CH_ENGINE_LAST = CH_ENGINE + 3, CH_SKID, CH_WIND, CH_NITRO, CH
 static wav64_t *wav[NUM_CH], *flutter, *pssh;
 static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", "radio", "move", NULL, NULL };        /* the engines are below */
 static wav64_t *ui[NUM_SND];
-static const char *const UI_NAME[NUM_SND] = { "count", "go", "check", "move", "no", "buy", "win", "lose" };
+static const char *const UI_NAME[NUM_SND] = { "count", "go", "check", "move", "no", "buy", "win", "lose", "gun" };
 static float far_vol = 1, far_pitch = 1;
 static float load, skid, nitro, music = 1, effects = 1;
 static int gear = 1; static float hit;

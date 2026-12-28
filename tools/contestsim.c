@@ -1,5 +1,5 @@
 /* Runs the special events on a PC with the computer at the wheel, and prints how they go. As tools/racesim.c, with
- *   cc -O2 -Itools/pc -Isrc -Wl,--wrap=car_bump tools/contestsim.c src/contest.c src/derby.c src/race.c src/traffic.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/contestsim && /tmp/contestsim assets/data/{city,track,hills,highway,airport,drift,derby,rally}.bin [kind] [seeds]
+ *   cc -O2 -Itools/pc -Isrc -Wl,--wrap=car_bump tools/contestsim.c src/contest.c src/derby.c src/pits.c src/race.c src/traffic.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/contestsim && /tmp/contestsim assets/data/{city,track,hills,highway,airport,drift,derby,rally}.bin [kind] [seeds]
  * Kind 1 is the Street Cup: whole cups, with the points. The computer cannot drift, so a drift there counts for nobody. */
 #define main racesim
 #include "racesim.c"

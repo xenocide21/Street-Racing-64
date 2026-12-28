@@ -3,7 +3,7 @@
 #include "car.h"
 void sound_init(void);
 void sound_car(const car_t *c, int vehicle, float throttle, bool paused);
-enum { SND_COUNT, SND_GO, SND_CHECK, SND_MOVE, SND_NO, SND_BUY, SND_WIN, SND_LOSE, NUM_SND };
+enum { SND_COUNT, SND_GO, SND_CHECK, SND_MOVE, SND_NO, SND_BUY, SND_WIN, SND_LOSE, SND_GUN, NUM_SND };
 void sound_play(int which);
 /* music from the cartridge. MUSIC_FILM plays once, MUSIC_TITLE goes round; asking again for the one that plays changes nothing */
 enum { MUSIC_NONE, MUSIC_FILM, MUSIC_TITLE };

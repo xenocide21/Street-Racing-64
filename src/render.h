@@ -52,6 +52,11 @@ void fx_step(float dt);
 enum { HOLO_PLACE, HOLO_GATE, HOLO_ARROWS, HOLO_TAG, HOLO_FENCE, HOLO_FIND, HOLO_CONE };
 enum { ICON_FLAGS, ICON_WRENCH, ICON_CHEVRON, ICON_CHEQUERS, ICON_LOOP, ICON_TREE, ICON_SLIDE, ICON_DUEL, ICON_CAR, ICON_BRUSH, ICON_SPEAKER, ICON_WING, ICON_GAUGE, ICON_CASH, ICON_TIP, ICON_HOME, ICON_CROWN, ICON_DONE, ICON_DEAL, ICON_TROPHY, ICON_CONE, ICON_BAND, ICON_STAR, ICON_CRASH };      /* four to a picture: icons, icons2 to icons6 */
 typedef struct { int kind, icon; float x, z, h, half; bool left; uint8_t r, g, b; float y; bool low; } holo_t;      /* arrows: pointing left; y: how high it stands when that is not on the ground, as on a bridge; low: it stands under a ceiling */
+/* the pit crew: a pose of crew.h (0 kneels with a wheel gun, 1 pours fuel, 2 holds up a sign, 3 carries a wheel), where, facing which way, how far it leans, and whose colours it wears, 0 to 3 */
+typedef struct { float x, y, z, h, lean; uint8_t pose, team; } person_t;
+void render_crew(const person_t *p, int n);     /* what the next frames show; the array must stay put */
+extern const color_t TEAM_COLOR[4];
+
 void render_holos(const holo_t *h, int n);      /* what the next frames show; the array must stay put */
 
 typedef struct { int chunks, meshes, reflected, sprites; float wait_ms, detail; } rstats_t;

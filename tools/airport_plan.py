@@ -49,7 +49,10 @@ SIGNS = [(22, 545, 180, 0), (-458, 322, 90, 1), (408, 322, 270, 2), (24, 485, 0,
 PARKED = [398, 434]                         # rows of parked cars, x from -150 to 150
 DRIVE_THROUGH = 4                           # this hangar is open at both ends, west and east
 PAVED = [("apron", -422, 28, 372, 240), ("apron", -760, 28, -530, 222), ("apron", -640, 200, -438, 302), ("apron", 388, 28, 600, 302), ("apron", 560, 268, 704, 306),       # x, z to x, z, beside the roads
-         ("bays", -165, 370, 165, 460), ("asph", -70, 344, -56, 370), ("asph", 56, 344, 70, 370), ("walk", -260, 296, 260, 326)]
+         ("bays", -165, 370, 165, 460), ("asph", -70, 344, -56, 370), ("asph", 56, 344, 70, 370), ("walk", -260, 296, 260, 326),
+         ("asph", -556, -326, -340, -304.5), ("asph", -606, -319, -556, -298.6), ("asph", -340, -319, -294, -298.6), ("asph", -424.4, -216, -399, -184)]      # the pit lane with its way in and out, and where one signs up for the endurance races
+PIT_WALL, PIT_BOX = (-552, -304, -344, -302.6), [(-410 - 30 * k, -322) for k in range(4)]          # the lane is driven toward +x; src/pits.h has the same numbers
+PIT_GATE = (-395, -200)
 
 # ---------------------------------------------------------------- the roads as a net: cut where they meet
 KINDS = {n: R["kind"] for n, R in ROADS.items()}
@@ -139,7 +142,8 @@ def _solid():
         else: s |= _box(x - w / 2, z - d / 2, x + w / 2, z + d / 2)
     s |= np.hypot(GX - TOWER[0], GZ - TOWER[1]) < 9
     for x, z, h, _ in SIGNS: s |= _box(x - 3.5, z - 2.5, x + 3.5, z + 2.5) if h in (0, 180) else _box(x - 2.5, z - 3.5, x + 2.5, z + 3.5)
-    s |= _box(-374, -334, -366, -326)
+    s |= _box(-374, -342, -366, -334) | _box(*PIT_WALL) | _box(PIT_GATE[0] - 3, PIT_GATE[1] - 8, PIT_GATE[0] + 3, PIT_GATE[1] + 8)
+    for x, _ in PIT_BOX: s |= _box(x - 7, -331, x + 7, -327)
     for z in PARKED: s |= _box(-151, z - 2.8, 151, z + 2.8)
     for x, z, h in PLANES: f, r = plane_axes(h); u, v = (GX - x) * f[0] + (GZ - z) * f[1], (GX - x) * r[0] + (GZ - z) * r[1]; s |= (abs(u) < 17) & (abs(v) < 2.4)
     d = from_oval(GX, GZ); gap = ((abs(GX + 430) < 9) & (GZ > OC[1])) | ((abs(GX - OC[0]) < 9) & (GZ < OC[1])); s |= (d > OVAL + WALL) & (d < OVAL + WALL + 7) & ~gap

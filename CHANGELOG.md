@@ -15,7 +15,7 @@ Dates are US Pacific time.
 - **Speed traps on the highway.** One race for each class and tier, eight in all: alone against four traps, among the traffic, and the speeds they
   show are added up. They are open from the start, and in Quickplay too.
 - **Time trials.** D-pad down at the hologram of a sprint, circuit or drag race drives it alone on empty roads, against times for bronze, silver and gold;
-  in the lists of sponsor races it is Z. That makes 248 races. Drift races and speed traps already have scores to beat, and rivals in the traffic, bosses,
+  in the lists of sponsor races it is Z. That makes 280 races. Drift races and speed traps already have scores to beat, and rivals in the traffic, bosses,
   derbies and special events have none
   - The times on the left go dark when they are gone. At the checkpoints you see how far you are ahead of your best run or behind it, if you drove that
     since switching on. The pause menu starts the run again
@@ -32,6 +32,16 @@ Dates are US Pacific time.
 - The Street Cup no longer turns up as a random special event, which leaves thirteen kinds. Cups won there before still count, and the goal in chapter 8
   is now to win any cup at the hall
 - One more achievement, TROPHY CABINET, for all 24 cups
+- **Endurance races on the airport's banked speedway.** They have a place of their own: a gate next to the track, open at any time. Sixteen
+  sponsored races, a short one of about five minutes and a long one of about ten for every class and tier
+  - **Tires wear and fuel burns.** Two gauges at the bottom of the screen show what is left. Worn tires slide, and an empty tank only crawls.
+    Turns, slides and spinning wheels eat tread; the pedal and nitrous drink fuel
+  - **A pit lane inside the straight, with a crew of your own.** They call you when it is time. Drive in, let go of the gas and the car stops at
+    the gold light. Four new tires take about six seconds, a full tank eight: press the gas to leave early with less fuel. In the lane the
+    car keeps to 80 km/h by itself
+  - **The rivals stop, too,** each on a plan of its own, so who leads changes with the stops. Anyone can be lapped; once the winner is home,
+    everybody finishes the lap they are on
+  - They are in Quickplay as well, for who plays alone
 - NetCart: this version does not meet 0.24.0 online, because the races differ. Saves carry over
 
 ## 0.24.0 (2026-12-26, bf3212d): special events, pink slips, a demolition derby and smarter rivals

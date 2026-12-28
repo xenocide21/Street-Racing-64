@@ -3,6 +3,7 @@
 #include "city.h"
 #include "drift_deck.h"
 #include "render.h"
+#include "crew.h"
 #include "rooster.h"
 #include "garage.h"
 #include "ui.h"
@@ -606,6 +607,32 @@ static void draw_fowl(const drawcar_t *cars, int n, const camera_t *cam)
     }
 }
 
+/* the people at the pits. Their models are made when they are first seen, one for each pose in each team's colours */
+#define CREW_SCALE .25f
+const color_t TEAM_COLOR[4] = { { 255, 206, 70, 255 }, { 90, 220, 255, 255 }, { 255, 90, 190, 255 }, { 120, 235, 130, 255 } };
+static const person_t *people; static int npeople;
+void render_crew(const person_t *p, int n) { people = p; npeople = n; }
+static void draw_crew(const camera_t *cam)
+{
+    static T3DVertPacked *made[4][CREW_POSES]; bool any = false;
+    for (int k = 0; k < npeople; k++) {
+        const person_t *p = &people[k]; const float dx = p->x - cam->x, dz = p->z - cam->z; const T3DVec3 at = { { (p->x - sx) * UNITS, (p->y + 1) * UNITS, (p->z - sz) * UNITS } };
+        if (dx * dx + dz * dz > 75 * 75 || !t3d_frustum_vs_sphere(&vp.viewFrustum, &at, 1.7f * UNITS)) continue;
+        const int first = CREW_AT[p->pose], n = CREW_AT[p->pose + 1] - first; T3DVertPacked **m = &made[p->team & 3][p->pose];
+        if (!*m) {
+            const color_t t = TEAM_COLOR[p->team & 3]; if (!(*m = malloc_uncached(sizeof **m * 2 * n))) return;
+            for (int q = 0; q < n; q++) for (int i = 0; i < 2; i++) {
+                uint32_t c = CREW[first + q].c; if ((c & 255) < 255) { const int b = c & 255; c = (uint32_t)(t.r * b / 200) << 24 | (t.g * b / 200) << 16 | (t.b * b / 200) << 8 | 255; }
+                T3DVertPacked v = { .rgbaA = c, .rgbaB = c }; for (int a = 0; a < 3; a++) { v.posA[a] = CREW[first + q].v[i * 2][a]; v.posB[a] = CREW[first + q].v[i * 2 + 1][a]; } (*m)[q * 2 + i] = v;
+            }
+        }
+        frame_t f; frame(&f, p->h, p->lean, 0); T3DMat4FP *o = car_matrix(p->x, p->y, p->z, &f, CREW_SCALE, CREW_SCALE, NULL); if (!o) break;
+        if (!any) { any = true; rspq_block_run(mat_on[M_FLAT]); }
+        t3d_matrix_set(o, true); for (int q = 0; q < n; q += 16) { const int c = n - q > 16 ? 16 : n - q; t3d_vert_load(*m + q * 2, 0, c * 4); t3d_quad_draw_unindexed(0, c); }
+        t3d_tri_sync();
+    }
+}
+
 /* ---------------------------------------------------------------- sky */
 static void sky(float yaw, float hy, float focal)
 {
@@ -914,7 +941,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     if (nquad > q0) { quads_mode(spr_beam, true, -28); quads_flush(q0); quads_done(); }
 
     /* ---- 5. cars */
-    draw_cars(cars, ncars, cam->x, cam->z, false); draw_fowl(cars, ncars, cam);
+    draw_cars(cars, ncars, cam->x, cam->z, false); draw_fowl(cars, ncars, cam); if (npeople) draw_crew(cam);
 
     /* ---- 6. smoke, then lights */
     q0 = nquad;

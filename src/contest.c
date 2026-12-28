@@ -150,7 +150,7 @@ static int driven(int cls, int tier, int drive, unsigned *s)
 static const event_t *usual(int cls, int tier, unsigned types, unsigned venues, unsigned *s)
 {
     const event_t *pick = NULL; int n = 0;
-    for (int e = 0; e < NUM_EVENTS; e++) if (e != DUEL && e != BOSS && EVENTS[e].cls == cls && EVENTS[e].tier == tier && types >> EVENTS[e].type & 1 && venues >> race_venue(e) & 1 && !EVENTS[e].dist && die(s) * ++n < 1) pick = &EVENTS[e];
+    for (int e = 0; e < NUM_EVENTS; e++) if (e != DUEL && e != BOSS && EVENTS[e].cls == cls && EVENTS[e].tier == tier && !EVENTS[e].pits && types >> EVENTS[e].type & 1 && venues >> race_venue(e) & 1 && !EVENTS[e].dist && die(s) * ++n < 1) pick = &EVENTS[e];
     return pick;
 }
 
@@ -199,7 +199,7 @@ void cup_plan(cup_plan_t *p, int cls, int tier, int cup, unsigned seed_, unsigne
     for (int r = 0; r < p->races; r++) {
         int n = 0; p->race[r] = -1;
         for (int e = 0; e < NUM_EVENTS; e++) {        /* any of those that fit has the same chance, but none is raced twice */
-            if (e == DUEL || e == BOSS || EVENTS[e].cls != cls || EVENTS[e].tier != tier || !(KINDS[cup][r] >> EVENTS[e].type & 1)) continue;
+            if (e == DUEL || e == BOSS || EVENTS[e].cls != cls || EVENTS[e].tier != tier || EVENTS[e].pits || !(KINDS[cup][r] >> EVENTS[e].type & 1)) continue;
             const venue_t at = race_venue(e); bool had = false; for (int q = 0; q < r; q++) had |= p->race[q] == e;
             if (!had && (at == AT_DRIFT || open >> at & 1) && die(&s) * ++n < 1) p->race[r] = e;
         }
