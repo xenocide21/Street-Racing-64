@@ -94,7 +94,7 @@ static const award_t LIST[] = {
 _Static_assert(sizeof LIST / sizeof *LIST <= (sizeof me.awards + sizeof me.awards2) * 2, "no room for more in the save");
 static const int PAYS[4] = { 500, 2000, 6000, 20000 }; static const uint8_t REP_[4] = { 2, 4, 7, 12 };
 
-static bool sponsored(int e) { return (e >= TRACK_EVENT && e < TRACK_EVENT + SETS * SET_SPONSORS) || e >= HILL_SPONSOR; }
+static bool sponsored(int e) { return (e >= TRACK_EVENT && e < TRACK_EVENT + SETS * SET_SPONSORS) || (e >= HILL_SPONSOR && e < AIR_SPONSOR + SETS * SET_SPONSORS) || (e >= RALLY_EVENT && e < RALLY_EVENT + SETS * SET_SPONSORS); }
 static int low_part(const ride_t *r) { int low = MAX_LEVEL; for (int k = 0; k < NUM_PARTS; k++) if (r->part[k] < low) low = r->part[k]; return low; }
 
 /* how far the player is, and how many there are in all */

@@ -76,6 +76,9 @@ AIR_SPONSORS = {
     ("STREET", "A"): "ZENKA SPEED WEEK:CIRCUIT:OVAL:5|SONIC LOUNGE CUP:CIRCUIT:INFIELD:3|RED EYE COFFEE RUN:SPRINT:EAST_SIDE|HALCYON ENDURANCE:CIRCUIT:PERIMETER:2", ("STREET", "S"): "NITRONIX 600:CIRCUIT:OVAL:6|PLATINUM WINGS CUP:CIRCUIT:TAXI_LOOP:4|PRIVATE JET SPRINT:SPRINT:WEST_SIDE|WORLD TERMINAL GRAND PRIX:CIRCUIT:AIR_TOUR:2",
     ("HEAVY", "C"): "FORKLIFT KINGS 300:CIRCUIT:OVAL:3|CARGO CULT CUP:CIRCUIT:TAXI_LOOP:2|CATERING VAN SPRINT:SPRINT:WEST_SIDE|DE-ICER TROPHY:CIRCUIT:INFIELD:2", ("HEAVY", "B"): "OKTANIA TANKER 400:CIRCUIT:OVAL:4|RUNWAY SWEEPERS CUP:CIRCUIT:INFIELD:2|TOW BAR SPRINT:SPRINT:EAST_SIDE|HOSHU LOGISTICS TROPHY:CIRCUIT:PERIMETER:1",
     ("HEAVY", "A"): "MAMMOTH AIR 500:CIRCUIT:OVAL:5|HANGAR DOORS CUP:CIRCUIT:TAXI_LOOP:3|FIRE TRUCK SPRINT:SPRINT:WEST_SIDE|NORDEN FREIGHT TROPHY:CIRCUIT:PERIMETER:2", ("HEAVY", "S"): "IRONSIDE 600:CIRCUIT:OVAL:6|HEAVY WEATHER CUP:CIRCUIT:INFIELD:4|MAXIMUM TAKEOFF WEIGHT:SPRINT:EAST_SIDE|AIRPORT COLOSSUS:CIRCUIT:AIR_TOUR:2"}
+# the speed traps on the highway, one a set, on a course none of the set's other races there takes; HWAY_TARGET as AIR_TARGET, with TRAFFIC=6
+HWAY_SPEED = dict(zip(SETS, "CAUGHT ON CAMERA:NORTHERN|SMILE FOR THE FLASH:EXPRESS|NO SPEED LIMIT:RUSH_HOUR|OFF THE CLOCK:TUNNEL_RUN|OVER THE LIMIT:NORTHERN|RUNAWAY TRUCK:EXPRESS|BRAKES ARE OPTIONAL:TUNNEL_RUN|MASS TIMES VELOCITY:BAY_RUN".split("|")))
+HWAY_TARGET = dict(enumerate((740, 830, 840, 870, 730, 790, 820, 910)))
 # and those at the rally park, which are all races: MUDHOUND OFF-ROAD owns the place, the others put their names on the banks
 RALLY_SPONSORS = {
     ("STREET", "C"): "MUDHOUND PUPPY CUP:CIRCUIT:CUTBANK:1|GRITTY'S GRANOLA CUP:CIRCUIT:CUTBANK_BACK:2|TIMBERLINE TENTS STAGE:SPRINT:RIDGE_STAGE|MUDHOUND ROOKIE TROPHY:CIRCUIT:PINES:2", ("STREET", "B"): "LUGNUT TIRES STAGE:SPRINT:TIMBER_STAGE|PINE TAR SOAP CUP:CIRCUIT:PINES:2|ROOSTERTAIL RADIO CUP:CIRCUIT:QUARRY:2|MUDHOUND TROPHY:CIRCUIT:SWITCHES:2",
@@ -174,16 +177,20 @@ for n, s in enumerate(SETS):
             if kind == "DRIFT": q = TARGET[t] * .8 * (.85 if cls == "HEAVY" else 1); extra = ", .target = { %d, %d, %d }" % tuple(int(round(q * f / 50) * 50) for f in (1, .7, .42))
             ids[name] = 234 + far * 32 + n * 4 + k
             more[far].append('    { "%s", { "%s", "%s", "%s" }, RT_%s, CLASS_%s, TIER_%s, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d, .layout = LAYOUT_%s, .bonus = %d%s%s },' % (name, *w, kind, cls, t, money(pay), d, need, rep, lay, money(pay * .9), "" if kind == "DRIFT" else ", .veh = { %s }" % ", ".join("V_" + (veh * 3)[(k + far + i) % len(veh)] for i in range(3)), extra))
+traps = []
+for n, s in enumerate(SETS):
+    cls, t = s; name, lay = HWAY_SPEED[s].split(":"); assert lay not in HWAY[s]; w = random.Random("traps" + cls + t).sample(BRUTES if cls == "HEAVY" else RIVALS, 3); ids[name] = 298 + n
+    traps.append('    { "%s", { "%s", "%s", "%s" }, RT_SPEED, CLASS_%s, TIER_%s, .prize = %d, .hard = .5f, .rep = %d, .layout = LAYOUT_%s, .target = { %d, %d, %d } },' % (name, *w, cls, t, money(mix(PRIZE[t], .5) * 1.2), round(mix(REP[t], .5) * 1.3), lay, *(int(round(HWAY_TARGET[n] * f / 10) * 10) for f in (1, .92, .82))))
 rally = []
 for n, s in enumerate(SETS):
     cls, t = s; veh = VEH[s].split(); r_ = random.Random("rally" + cls + t)
     for k, (one, d) in enumerate(zip(RALLY_SPONSORS[s].split("|"), SHARD)):
-        name, kind, lay, *laps = one.split(":"); w = r_.sample(BRUTES if cls == "HEAVY" else RIVALS, 3); pay = mix(PRIZE[t], d) * 1.25 * 1.15; rep = round(mix(REP[t], d) * 1.6); need = int(round(mix(NEED[t], d * .9 + .1) / 5) * 5); ids[name] = 298 + n * 4 + k
+        name, kind, lay, *laps = one.split(":"); w = r_.sample(BRUTES if cls == "HEAVY" else RIVALS, 3); pay = mix(PRIZE[t], d) * 1.25 * 1.15; rep = round(mix(REP[t], d) * 1.6); need = int(round(mix(NEED[t], d * .9 + .1) / 5) * 5); ids[name] = 306 + n * 4 + k
         rally.append('    { "%s", { "%s", "%s", "%s" }, RT_%s, CLASS_%s, TIER_%s, .prize = %d, .hard = %.2ff, .need = %d, .rep = %d, .layout = LAYOUT_%s, .bonus = %d, .veh = { %s }%s },' % (name, *w, kind, cls, t, money(pay), d, need, rep, lay, money(pay * .9), ", ".join("V_" + (veh * 3)[(k + 1 + i) % len(veh)] for i in range(3)), ", .laps = " + laps[0] if laps else ""))
-assert len(ids) == 328, "two races share a name"
+assert len(ids) == 336, "two races share a name"
 OLD = ["DOWNTOWN DASH", "RING RUNNER", "NEON ZIGZAG", "MARKET LOOP", "GRAND LOOP", "AVENUE QUARTER", "TOP END", "HARBOUR SLIDE", "NEON SLIDE", "HEAVY HAUL", "BIG RIG RING", "TONNAGE"]
 OLDT = ["BRISKO COLA CUP", "KUROGAI TIRE SLIDE", "OKTANIA TRUCK TROPHY", "ZENKA AUDIO NIGHT", "GRIPWORKS CHALLENGE", "NITRONIX 200", "GALLUCCI TROPHY", "RACEWAY GRAND PRIX"]
 with open(ROOT + "/src/race_table.h", "w") as f:
-    f.write("/* made by tools/gen_races.py */\nevent_t EVENTS[NUM_EVENTS + 1] = {\n    /* street class C, B, A, S, then heavy class; ten each */\n" + "\n".join(rows) + '\n    { "STREET DUEL", { "RIVAL", "", "" }, RT_DUEL, CLASS_ANY },\n    /* the sponsors, four a set */\n' + "\n".join(sponsors) + '\n    { "BOSS", { "", "", "" }, RT_SPRINT },\n    /* the hillside, five a set */\n' + "\n".join(hills) + "\n    /* the highway, five a set */\n" + "\n".join(hway) + "\n    /* and the airport, five a set */\n" + "\n".join(air) + "\n    /* the sponsors of the hillside, four a set, and of the airport */\n" + "\n".join(more[0] + more[1]) + "\n    /* and of the rally park */\n" + "\n".join(rally) + "\n};\n")
+    f.write("/* made by tools/gen_races.py */\nevent_t EVENTS[NUM_EVENTS + 1] = {\n    /* street class C, B, A, S, then heavy class; ten each */\n" + "\n".join(rows) + '\n    { "STREET DUEL", { "RIVAL", "", "" }, RT_DUEL, CLASS_ANY },\n    /* the sponsors, four a set */\n' + "\n".join(sponsors) + '\n    { "BOSS", { "", "", "" }, RT_SPRINT },\n    /* the hillside, five a set */\n' + "\n".join(hills) + "\n    /* the highway, five a set */\n" + "\n".join(hway) + "\n    /* and the airport, five a set */\n" + "\n".join(air) + "\n    /* the sponsors of the hillside, four a set, and of the airport */\n" + "\n".join(more[0] + more[1]) + "\n    /* the speed traps on the highway, one a set */\n" + "\n".join(traps) + "\n    /* and the sponsors of the rally park */\n" + "\n".join(rally) + "\n};\n")
     f.write("/* where the races of saves before version 4 are now: the city's, then the raceway's */\nconst uint8_t OLD_EVENT[20] = { " + ", ".join(str(ids[n]) for n in OLD + OLDT) + " };\n")
 for r in rows: print(r[5:42], r[r.index("CLASS_") + 6:r.index(", .prize")][:110])

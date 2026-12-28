@@ -43,8 +43,12 @@ static bool on_highway(void) { return game.area == WORLD_HIGHWAY; }
 static bool on_airport(void) { return game.area == WORLD_AIRPORT; }
 int game_sponsor(int k) { return (game.mode == G_RACEWAY && game.rally ? RALLY_EVENT : on_hills() ? HILL_SPONSOR : on_airport() ? AIR_SPONSOR : TRACK_EVENT) + game.set * SET_SPONSORS + k; }
 static bool in_city(void) { return game.area == WORLD_CITY; }
-int game_first(void) { return on_airport() ? AIR_EVENT + game.set * SET_AIR : on_highway() ? HWAY_EVENT + game.set * SET_HWAY : on_hills() ? HILL_EVENT + game.set * SET_HILLS : game.set * SET_RACES; }
-int game_races(void) { return on_airport() ? SET_AIR : on_highway() ? SET_HWAY : on_hills() ? SET_HILLS : SET_RACES; }
+int game_races(void) { return on_airport() ? SET_AIR : on_highway() ? SET_HWAY + 1 : on_hills() ? SET_HILLS : SET_RACES; }
+int game_race(int k)
+{
+    if (on_highway() && k == SET_HWAY) return HWAY_SPEED + game.set;           /* the speed traps came later and stand behind the others */
+    return (on_airport() ? AIR_EVENT + game.set * SET_AIR : on_highway() ? HWAY_EVENT + game.set * SET_HWAY : on_hills() ? HILL_EVENT + game.set * SET_HILLS : game.set * SET_RACES) + k;
+}
 /* where a point of the area we are in lies on the picture of the whole map: PLACE and B in tools/world_map.py */
 void game_whole(float x, float z, float *px, float *py)
 {
@@ -69,7 +73,7 @@ static bool gather_races(void)
     static const char *const TYPE[NUM_RACE_TYPES] = { "SPRINT", "CIRCUIT", "DRAG", "DRIFT", "DUEL", "SPEED TRAPS", "DERBY" };
     const int set = race_set(my_class(), my_tier()); if (set == game.set) return false;
     game.set = set; game.pick = 0; if (game.target < SET_RACES) game.target = -1;
-    for (int k = 0; k < SET_RACES; k++) { if (k >= game_races()) { places[k].gone = true; continue; } int e = game_first() + k, t = EVENTS[e].type; places[k] = (place_t){ EVENTS[e].name, TYPE[t], ICON[t], e, -1, .color = C[t] }; race_start_spot(e, &places[k].x, &places[k].z, &places[k].h); }
+    for (int k = 0; k < SET_RACES; k++) { if (k >= game_races()) { places[k].gone = true; continue; } int e = game_race(k), t = EVENTS[e].type; places[k] = (place_t){ EVENTS[e].name, TYPE[t], ICON[t], e, -1, .color = C[t] }; race_start_spot(e, &places[k].x, &places[k].z, &places[k].h); }
     return true;
 }
 
@@ -194,7 +198,7 @@ static void set_up(int type)
 void game_changed(void)
 {
     set_up(-1); rewards();
-    if (gather_races()) sprintf(game.next_note, on_airport() ? "%s: NEW RACES AT THE AIRPORT" : on_highway() ? "%s: NEW RACES ON THE HIGHWAY" : on_hills() ? "%s: NEW RACES ON THE HILL" : "%s: NEW RACES IN THE CITY", race_rule(game_first()));
+    if (gather_races()) sprintf(game.next_note, on_airport() ? "%s: NEW RACES AT THE AIRPORT" : on_highway() ? "%s: NEW RACES ON THE HIGHWAY" : on_hills() ? "%s: NEW RACES ON THE HILL" : "%s: NEW RACES IN THE CITY", race_rule(game_race(0)));
     gather_boss();
     game.saved = save_store();
 }

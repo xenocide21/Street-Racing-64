@@ -12,7 +12,9 @@ Dates are US Pacific time.
   - Loose ground: cars slide more and brake later, wheels throw up dust, and all-wheel drive helps
 - **The Dirt Rally event is held at the park.** When it opens, the arrow leads you there, from the city by way of the bridge, and you have eight
   minutes. It comes only once the hillside is open, and more often while you are there
-- Saves carry over
+- **Speed traps on the highway.** One race for each class and tier, eight in all: alone against four traps, among the traffic, and the speeds they
+  show are added up. They are open from the start, and in Quickplay too.
+- NetCart: this version does not meet 0.24.0 online, because the races differ. Saves carry over
 
 ## 0.24.0 (2026-12-26, bf3212d): special events, pink slips, a demolition derby and smarter rivals
 

@@ -40,11 +40,11 @@ void front_camera(const car_t *car, float time, camera_t *cam)
 /* ---------------------------------------------------------------- the lobby's lists */
 static int lot(int *list) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) if (vehicle_class(v) == pick.cls && VEHICLES[v].tier == pick.tier) list[n++] = v; return n; }
 int front_vehicle(void) { int l[NUM_VEHICLES], n = lot(l); return l[pick.veh % n]; }
-#define QUICK_RACES (SET_RACES + SET_SPONSORS + SET_HILLS + SET_HWAY + SET_AIR + 3 * SET_SPONSORS)        /* and one more, a demolition derby, for who plays alone */
+#define QUICK_RACES SET_ALL        /* and one more, a demolition derby, for who plays alone */
 int front_race(void)
 {
     if (pick.race >= QUICK_RACES) { if (game.online) pick.race = 0; else { derby_event(&EVENTS[DUEL], pick.cls, pick.tier, .5f); return DUEL; } }
-    static const struct { int first, each; } OF[] = { { 0, SET_RACES }, { TRACK_EVENT, SET_SPONSORS }, { HILL_EVENT, SET_HILLS }, { HWAY_EVENT, SET_HWAY }, { AIR_EVENT, SET_AIR }, { HILL_SPONSOR, SET_SPONSORS }, { AIR_SPONSOR, SET_SPONSORS }, { RALLY_EVENT, SET_SPONSORS } };
+    static const struct { int first, each; } OF[] = { { 0, SET_RACES }, { TRACK_EVENT, SET_SPONSORS }, { HILL_EVENT, SET_HILLS }, { HWAY_EVENT, SET_HWAY }, { AIR_EVENT, SET_AIR }, { HILL_SPONSOR, SET_SPONSORS }, { AIR_SPONSOR, SET_SPONSORS }, { HWAY_SPEED, 1 }, { RALLY_EVENT, SET_SPONSORS } };
     int k = 0, r = pick.race; while (r >= OF[k].each) r -= OF[k++].each;
     return OF[k].first + race_set(pick.cls, pick.tier) * OF[k].each + r;
 }
