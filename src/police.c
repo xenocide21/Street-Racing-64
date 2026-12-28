@@ -373,7 +373,7 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
         const float ex = c->x - p->x, ez = c->z - p->z, d = sqrtf(ex * ex + ez * ez); const bool hunts = chased() && q->called;
         if (!q->out && !q->sees && d > (q->rail ? 150 : 175) && !(hunts && q->chasing && d < 240)) { if (q->chasing) find_way(q, hunts, gx, gz); rail(q, hunts, gx, gz, pace, dt); was[k] = 0; continue; }
         if (q->rail) q->rail = false;
-        const float haste = hunts ? clampf((d - 20) / 70, 0, 1) * LEVEL[skill].haste * (streets.highway ? .6f : 1) : 0; q->haste += (haste - q->haste) * fminf(1, 2.5f * dt); if ((turn + k) % 8 == 0) worn(q);
+        const float haste = !hunts ? 0 : LEVEL[skill].haste * (streets.highway ? clampf((d - 10) / 40, 0, 1) * (1 - .5f * clampf((d - 90) / 60, 0, 1)) : clampf((d - 20) / 70, 0, 1)); q->haste += (haste - q->haste) * fminf(1, 2.5f * dt); if ((turn + k) % 8 == 0) worn(q);
         const bool think = (turn + k) & 1; const float dt2 = 2 * dt;        /* its driver decides in every other frame: that is quick enough, and there can be five */
         if (think || q->out) q->in = (carinput_t){ 0 };
         if (q->out) { q->in.handbrake = true; if (c->speed < .05f && fabsf(c->r) < .02f && c->hit <= 0) { c->vx = c->vz = c->r = 0; was[k] = 0; continue; } }
