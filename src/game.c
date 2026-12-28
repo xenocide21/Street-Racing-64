@@ -271,6 +271,9 @@ void game_init(void)
 #ifdef RIDE
     me.cur = RIDE; me.ride[RIDE].own = 1;
 #endif
+#ifdef WITH_RADIO  /* for tests: the radio plays */
+    me.ride[me.cur].stereo = 3; me.radio = 1;
+#endif
     sound_levels(1 - me.set.quiet_music * .1f, 1 - me.set.quiet_fx * .1f);
     begin();
 #if !defined(START_AT) && !defined(START_RACE) && !defined(START_DERBY) && !defined(AUTOBENCH) && !defined(SPOT)

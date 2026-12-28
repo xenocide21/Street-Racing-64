@@ -1,6 +1,7 @@
 #include <libdragon.h>
 #include <malloc.h>
 #include <math.h>
+#include <string.h>
 #include <stdlib.h>
 #include "sound.h"
 #include "city.h"
@@ -8,7 +9,7 @@
 
 enum { CH_ENGINE, CH_ENGINE_LAST = CH_ENGINE + 3, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_WHISTLE, CH_BLOW, CH_RADIO, CH_SIREN, CH_UI, CH_MUSIC, CH_MUSIC_RIGHT, NUM_CH };
 static wav64_t *wav[NUM_CH], *flutter, *pssh;
-static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", "radio", "siren", "move", NULL, NULL };        /* the engines are below */
+static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", NULL, "siren", "move", NULL, NULL };        /* the engines are below */
 static wav64_t *ui[NUM_SND];
 static const char *const UI_NAME[NUM_SND] = { "count", "go", "check", "move", "no", "buy", "win", "lose", "gun", "scan" };
 static float far_vol = 1, far_pitch = 1;
@@ -66,6 +67,32 @@ static void engines_load(void)
     }
 }
 
+/* The radio's music takes half a megabyte, too much to keep: about a second of it is in memory, and each frame a piece follows straight from
+   the cartridge while the game goes on (streaming it as a wav64 took 1 ms of every frame). RING and PART are samples, in whole cache lines */
+enum { RING = 16384, PART = 1024 };
+static struct { waveform_t w; pi_addr_t rom; int16_t *ring; int len, at, on_its_way; uint32_t from, to; } radio;       /* from, to: what is in the ring, counted on and on; at: where in the music `from` is */
+static void radio_arrived(void) { if (radio.on_its_way) { dma_wait(); radio.to += radio.on_its_way; radio.on_its_way = 0; } }
+static void radio_order(void)
+{
+    const int pos = (radio.at + (int)(radio.to - radio.from) + radio.len) % radio.len, slot = radio.to % RING; int n = PART; if (n > radio.len - pos) n = radio.len - pos; if (n > RING - slot) n = RING - slot;
+    data_cache_hit_writeback_invalidate(radio.ring + slot, n * 2); dma_read_async(radio.ring + slot, radio.rom + pos * 2, n * 2); radio.on_its_way = n;
+}
+static void radio_read(void *ctx, samplebuffer_t *sbuf, int wpos, int wlen, bool seeking)
+{
+    if (wpos != radio.at) { radio_arrived(); radio.at = wpos; radio.from = wpos & 7; radio.to = 0; }        /* it starts anew */
+    while (wlen > 0) {
+        while ((int)(radio.to - radio.from) <= 0) { if (!radio.on_its_way) radio_order(); radio_arrived(); }          /* the ring has run dry */
+        const int slot = radio.from % RING; int n = radio.to - radio.from; if (n > wlen) n = wlen; if (n > SAMPLEBUFFER_MARGIN_UNITS) n = SAMPLEBUFFER_MARGIN_UNITS; if (n > RING - slot) n = RING - slot; if (n > radio.len - radio.at) n = radio.len - radio.at;
+        memcpy(samplebuffer_append(sbuf, n), radio.ring + slot, n * 2); radio.from += n; wlen -= n; radio.at += n; if (radio.at == radio.len) radio.at = 0;
+    }
+}
+static void radio_fill(void) { if (!mixer_ch_playing(CH_RADIO)) return; radio_arrived(); if ((int)(radio.to - radio.from) < RING - 2 * PART) radio_order(); }
+static void radio_load(void)
+{
+    const int f = dfs_open("/radio.bin"); assertf(f >= 0, "no radio.bin"); radio.len = dfs_size(f) / 2; dfs_close(f); radio.rom = dfs_rom_addr("/radio.bin"); radio.ring = memalign(16, RING * 2);
+    radio.w = (waveform_t){ .name = "radio", .bits = 16, .channels = 1, .frequency = 14700, .len = radio.len, .loop_len = radio.len, .read = radio_read };
+}
+
 /* how loud each loop is at these revs: they fade into each other between their own, never more than two at a time */
 static void engine_mix(int voice, float rpm, float w[LOOPS])
 {
@@ -88,9 +115,9 @@ void sound_init(void)
     for (int k = 0; k < NUM_CH; k++) {
         mixer_ch_set_limits(k, 0, NAME[k] || k >= CH_MUSIC ? 32000 : 48000, 0); if (!NAME[k]) continue;
         char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = load_ram(b);
-        if (k < CH_HIT || k == CH_WHISTLE || k == CH_RADIO || k == CH_SIREN) wav64_set_loop(wav[k], true);
+        if (k < CH_HIT || k == CH_WHISTLE || k == CH_SIREN) wav64_set_loop(wav[k], true);
     }
-    engines_load(); flutter = load_ram("rom:/audio/flutter.wav64"); pssh = load_ram("rom:/audio/pssh.wav64");
+    engines_load(); radio_load(); flutter = load_ram("rom:/audio/flutter.wav64"); pssh = load_ram("rom:/audio/pssh.wav64");
     for (int k = 0; k < NUM_SND; k++) { char b[40]; sprintf(b, "rom:/audio/%s.wav64", UI_NAME[k]); ui[k] = load_ram(b); }
 }
 
@@ -153,7 +180,7 @@ void sound_turbo(float boost, float psi, float flow)
 }
 
 void sound_siren(float v, float side, float pitch) { loop(CH_SIREN, v, 11025 * pitch); if (v >= .004f) vol(CH_SIREN, v * (1 - .5f * side), v * (1 + .5f * side)); }
-void sound_radio(float v) { loop(CH_RADIO, v, 0); }
+void sound_radio(float v) { radio_fill(); loop_wave(&radio.w, CH_RADIO, v, 0); }
 
 void sound_away(float v, float pitch) { far_vol = v; far_pitch = pitch; }
 void sound_hush(void) { for (int k = 0; k < CH_MUSIC; k++) if (mixer_ch_playing(k)) mixer_ch_stop(k); skid = nitro = load = 0; }

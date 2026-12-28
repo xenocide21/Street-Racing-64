@@ -98,7 +98,7 @@ for bar, (root, chord) in enumerate(CH):
         if q % 4 != 0: put(b0 + q * step, tone(hz(root - 12 + (12 if q in (7, 14) else 0)), step * .95, 420, 5), .36)
         n = chord[(q * 3 + bar) % 4] + (12 if (q + bar) % 5 == 0 else 0); put(b0 + q * step, tone(hz(n + 12), step * 1.8, 1500 + 160 * bar, 9), .085)
     for n in chord: put(b0 + 1.5 * step, tone(hz(n), step * 5, 1300, 3.2), .10); put(b0 + 9.5 * step, tone(hz(n), step * 5, 1300, 3.2), .10)
-F = np.fft.rfft(np.tanh(song * 1.1)); M = N * 2 // 3; M -= M % 2; save("radio", np.fft.irfft(F[:M // 2 + 1], M), .8, SR * 2 // 3)
+F = np.fft.rfft(np.tanh(song * 1.1)); M = N * 2 // 3; M -= M % 8; x = np.fft.irfft(F[:M // 2 + 1], M); (x / np.abs(x).max() * .8 * 32767).astype(">i2").tofile(os.path.join(OUT, "..", "data", "radio.bin"))        # as the console has it in memory: src/sound.c reads it from the cartridge as it plays
 print("sounds:", len(os.listdir(OUT)))
 # ---- the pit crew: a wheel gun takes a nut, the hammering slows as it bites. With dice of its own, so that the others stay as they are
 def gun(seed=9):
