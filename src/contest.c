@@ -31,15 +31,6 @@ static void gates(void)
     }
 }
 
-/* along both sides of a rally course, closer together where it bends */
-static void posts(const event_t *e)
-{
-    const float half = layout_half(e->layout, LAYOUTS[e->layout].part[0] - 1);
-    for (float at = race.line; at < race.line + race.lap_len - 6;) {
-        const int k = at / PATH_STEP; const float bend = fabsf(side(race.h[k + 3] - race.h[k > 3 ? k - 3 : 0])); cone_at(at, half, .6f); cone_at(at, -half, .6f); at += bend > .3f ? 9 : 14;
-    }
-}
-
 float contest_lane(float at)
 {
     float was = race.line, from = 0;
@@ -61,7 +52,6 @@ void contest_begin(const event_t *e)
         gates(); const carspec_t ref = level_spec(race_vehicle(e->cls, e->tier, 1), e->tier == TIER_C ? .25f : e->tier == TIER_B ? .45f : .6f, 0); const float par = race_par(&ref, NULL);
         for (int k = 0; k < 3; k++) EVENTS[race.event].target[k] = -100 * par * (CONES_EASE + .10f * k);
     }
-    if (e->layout && LAYOUTS[e->layout].dirt) posts(e);
     race.limit = !streets.nx && !streets.highway && !streets.airport ? 220 : streets.nx ? 240 : streets.highway ? 380 : 320;
     if (e->type == RT_TEST) race.clock = -3.6f - 2.4f * rnd();          /* nobody knows when it turns green */
 }
@@ -197,7 +187,9 @@ bool special_make(int kind, int cls, int tier, unsigned seed_, int round, int dr
         static const short PTS[5] = { 0, 1500, 1900, 2300, 2700 }; const float len = .8f;
         for (int k = 0; k < 3; k++) e->target[k] = (int)(PTS[tier] * len * (cls == CLASS_HEAVY ? .85f : 1) * (1 - .3f * k) / 50) * 50;
         return true; }
-    case SP_RALLY: *e = was; e->type = RT_CIRCUIT; e->name = "DIRT RALLY"; e->layout = LAYOUT_BOWL + (int)(luck * 3); e->laps = 3; names(e, cls, &s); for (int k = 0; k < 3; k++) e->veh[k] = driven(cls, tier, cls == CLASS_HEAVY ? DRIVE_ANY : DRIVE_ALL, &s); e->hard = .55f; return true;
+    case SP_RALLY: {
+        static const uint8_t WHERE[] = { LAYOUT_CUTBANK, LAYOUT_CUTBANK_BACK, LAYOUT_PINES, LAYOUT_QUARRY, LAYOUT_SWITCHES, LAYOUT_SWITCHES_BACK };
+        *e = was; e->type = RT_CIRCUIT; e->name = "DIRT RALLY"; e->layout = WHERE[(int)(luck * sizeof WHERE)]; e->laps = 2; names(e, cls, &s); for (int k = 0; k < 3; k++) e->veh[k] = driven(cls, tier, cls == CLASS_HEAVY ? DRIVE_ANY : DRIVE_ALL, &s); e->hard = .55f; return true; }
     case SP_DERBY: derby_event(e, cls, tier, .5f); e->name = "DEMOLITION DERBY"; return true;
     default: return false;
     }

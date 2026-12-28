@@ -11,7 +11,7 @@
 /* The races come in sets: one for each class and tier, street C to S and then heavy C to S. */
 #define SETS        8
 #define SET_RACES   10                  /* in the city */
-#define SET_SPONSORS 4                  /* at the raceway, and as many on the hillside and at the airport */
+#define SET_SPONSORS 4                  /* at the raceway, and as many on the hillside, at the airport and at the rally park */
 #define CITY_EVENTS (SETS * SET_RACES)
 #define DUEL        CITY_EVENTS         /* the event made up when a rival is challenged in traffic */
 #define TRACK_EVENT (DUEL + 1)          /* the first of the sponsors' races at the raceway */
@@ -25,10 +25,12 @@
 #define SET_AIR     5
 #define HILL_SPONSOR (AIR_EVENT + SETS * SET_AIR)       /* the first of the sponsors' races on the hillside, */
 #define AIR_SPONSOR (HILL_SPONSOR + SETS * SET_SPONSORS)        /* and of those at the airport */
-#define NUM_EVENTS  (AIR_SPONSOR + SETS * SET_SPONSORS)
+#define RALLY_EVENT (AIR_SPONSOR + SETS * SET_SPONSORS)         /* those at the rally park, up on the hillside */
+#define NUM_EVENTS  (RALLY_EVENT + SETS * SET_SPONSORS)
 #define SPECIAL     NUM_EVENTS          /* made up for the special events, see special.h. Behind all the others, and never in the save */
 #define CLUB_X (-31.4f)         /* where the sponsors wait on the hillside, */
 #define CLUB_Z 213.7f
+#define RALLY_BESIDE 6.0f       /* at the rally park: this far beside the middle of its gate the sponsors wait, and as far on the other side the special event */
 #define LOUNGE_X 3.2f           /* and in front of the terminal */
 #define LOUNGE_Z 607.3f
 #define PATH_MAX_  2760
@@ -52,7 +54,7 @@ typedef struct {
 extern event_t EVENTS[NUM_EVENTS + 1];
 extern const uint8_t OLD_EVENT[20];     /* the numbers races had in older saves */
 int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...], EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] EVENTS[HILL_EVENT + set * SET_HILLS ...] and EVENTS[HWAY_EVENT + set * SET_HWAY ...] */
-typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT, AT_DRIFT, AT_DERBY } venue_t;
+typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT, AT_DRIFT, AT_DERBY, AT_RALLY } venue_t;
 bool race_scored(const event_t *e);     /* alone, against scores to beat: a drift event, speed traps; and by the clock, see race_timed */
 bool race_timed(const event_t *e);      /* the score is a time: minus so many hundredths of a second, so that more is better here, too */
 venue_t race_venue(int event);

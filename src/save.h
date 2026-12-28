@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include "garage.h"
 
-#define MAX_EVENTS 320           /* room for the races of race.h */
+#define MAX_EVENTS 368           /* room for the races of race.h */
 #define MAX_RIDES  40            /* room for a garage that grows */
 
 /* where the player is in the campaign; all zero at the start. See campaign.h */
@@ -43,7 +43,7 @@ typedef struct {
     uint8_t spare[12];                                          /* for later steps; zero */
     uint32_t sum;
 } profile_t;
-_Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 3708, "the save's layout changed: raise SAVE_VERSION");
+_Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 3948, "the save's layout changed: raise SAVE_VERSION");
 extern profile_t me;
 static inline float *best_of(int event) { return &me.best[event]; }
 static inline uint8_t *place_of(int event) { return &me.place[event]; }

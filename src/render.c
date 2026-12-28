@@ -61,12 +61,12 @@ static const matdef_t DEF[NUM_MATS] = {
     [M_COTTAGE] = { "cottage", K_SOLID, 1 }, [M_TILES] = { "tiles", K_SHEET, 1 }, [M_STONE] = { "stone", K_SHEET, 1 }, [M_PINE] = { "pine", K_CUT }, [M_PEAK] = { "peak", K_SOLID, 1 }, [M_VISTA] = { "vista", K_SOLID, 1 }, [M_VINE] = { "vine", K_SOLID, 1 },
     [M_LACQUER] = { "lacquer", K_SOLID, 1 }, [M_OWL] = { "owl", K_SOLID, 1 }, [M_BARN] = { "barn", K_SOLID, 1 }, [M_HWAY] = { "hway", K_ROAD }, [M_SIGNS] = { "signs", K_SOLID, 1 }, [M_WAYS] = { "ways", K_SOLID, 1 },
     [M_APRON] = { "apron", K_ROAD }, [M_TERMINAL] = { "terminal", K_SOLID, 1 }, [M_HANGAR] = { "hangar", K_SOLID, 1 }, [M_AIRSIGNS] = { "airsigns", K_SOLID, 1 }, [M_PLANE] = { "plane", K_SOLID, 1 },
-    [M_PARK] = { "park", K_SOLID, 1 }, [M_CRATE] = { "crate", K_SOLID, 1 }, [M_DIRT] = { "dirt", K_SOLID }, [M_RUSTBOWL] = { "rustbowl", K_SOLID, 1 },
+    [M_PARK] = { "park", K_SOLID, 1 }, [M_CRATE] = { "crate", K_SOLID, 1 }, [M_DIRT] = { "dirt", K_SOLID }, [M_RUSTBOWL] = { "rustbowl", K_SOLID, 1 }, [M_RALLY] = { "rally", K_SOLID, 1 },
     [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
 };
 /* reflective ground first (over the mirrored city), then near-to-far solids */
 static const uint8_t ORDER[] = { M_TRACK, M_KERB, M_WATER, M_HWAY, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_APRON, M_WALK, M_GRASS, M_DIRT, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
-                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_RUSTBOWL, M_BANNER, M_STONE, M_COTTAGE, M_TILES,
+                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_RUSTBOWL, M_RALLY, M_BANNER, M_STONE, M_COTTAGE, M_TILES,
                                  M_PEAK, M_VISTA, M_VINE, M_LACQUER, M_OWL, M_BARN, M_SIGNS, M_WAYS, M_TERMINAL, M_HANGAR, M_AIRSIGNS, M_PLANE, M_CRATE, M_PARK, M_TREE, M_PINE };
 
 static sprite_t *tex(const char *name) { char b[48]; sprintf(b, "rom:/gfx/%s.sprite", name); return sprite_load(b); }
@@ -765,7 +765,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out */
     float gpu = render_gpu_ms();
     detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
-    const bool dry = world_now == WORLD_TRACK;
+    const bool dry = world_now == WORLD_TRACK || world_now == WORLD_RALLY;
     const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */
     const float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach * (dry ? .5f + .5f * detail : .8f + .2f * detail);

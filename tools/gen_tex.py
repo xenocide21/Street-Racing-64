@@ -176,6 +176,10 @@ def t_bowl(d, B, car):
     car(9, 20, (60, 40, 50)); car(33, 20, (70, 34, 30)); d.polygon([(q * 12, r * 12) for q, r in ((28, 25), (30, 19), (32, 23), (35, 17), (35, 23), (38, 22), (34, 27))], fill=(255, 250, 210))       # and two cars that have just met
     for x in (4, 58): [d.rectangle(B(x, y, x + 2, y + 3), fill=(250, 190, 30) if y % 2 else (24, 22, 26)) for y in range(13, 31, 3)]
 shopfront("rustbowl", "RUST BOWL", (112, 36, 14), (255, 226, 150), (255, 140, 40), (40, 26, 26), t_bowl)
+def t_rally(d, B, car):
+    d.rectangle(B(4, 13, 60, 31), fill=(44, 62, 58)); [d.polygon([(q * 12, r * 12) for q, r in ((x, 27), (x + 5, y), (x + 10, 27))], fill=(26, 78, 54)) for x, y in ((3, 16), (11, 14), (40, 15), (50, 17))]
+    d.polygon([(q * 12, r * 12) for q, r in ((4, 31), (4, 28), (22, 23), (36, 26), (60, 24), (60, 31))], fill=(176, 116, 70)); car(20, 15.5, (240, 120, 30)); [d.ellipse(B(x, y, x + w, y + w * .7), fill=(206, 154, 106)) for x, y, w in ((14, 21, 7), (9, 19, 8), (5, 21, 6))]       # one of them in the air, dust behind it
+shopfront("rally", "MUDHOUND", (58, 34, 18), (255, 206, 110), (232, 112, 30), (44, 62, 58), t_rally)
 shopfront("bassline", "BASSLINE", (60, 20, 140), (150, 255, 250), (170, 110, 255), (120, 104, 168), t_audio)
 
 # ---------------------------------------------------------------- neon signs: 4 rows of 64x16

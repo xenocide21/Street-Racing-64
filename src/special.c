@@ -29,7 +29,7 @@ static const struct { const char *name, *rules[4]; uint8_t icon, pays, weight, m
     [SP_CONES] = { "AUTOCROSS", { "ONE CAR, ONE LAP, AND CONES ALL THE WAY.", "DRIVE THROUGH EVERY GATE, AS FAST AS YOU CAN.", "A CONE COSTS A SECOND, A MISSED GATE TWO.", "" }, ICON_CONE, 11, 4, 5, { 255, 150, 50, 255 } },
     [SP_OUTRUN] = { "OUTRUN", { "NO ROUTE AND NO FINISH LINE.", "GET IN FRONT OF YOUR RIVAL, THEN GET AWAY.", "GO WHEREVER YOU LIKE. STAY CLOSE IF YOU ARE BEHIND.", "" }, ICON_DUEL, 13, 4, 5, { 255, 70, 70, 255 } },
     [SP_DOWNHILL] = { "DRIFT OR DIE", { "DOWN THE HILLSIDE, SIDEWAYS, FOR POINTS.", "THE RAILS WILL NOT HOLD YOU TONIGHT:", "HIT ONE HARD AND YOU GO OVER THE EDGE.", "OVER THE EDGE IS OUT, AT ONCE." }, ICON_SLIDE, 15, 4, 5, { 255, 90, 220, 255 } },
-    [SP_RALLY] = { "DIRT RALLY", { "THREE LAPS OF THE ARENA, FOUR CARS, ALL DIRT.", "LOOSE GROUND: BRAKE EARLY AND LET IT SLIDE.", "KEEP BETWEEN THE CONES, OR IT DOES NOT COUNT.", "" }, ICON_LOOP, 14, 4, 5, { 210, 150, 90, 255 } },
+    [SP_RALLY] = { "DIRT RALLY", { "TWO LAPS OF THE RALLY PARK, FOUR CARS, ALL DIRT.", "LOOSE GROUND: BRAKE EARLY AND LET IT SLIDE.", "LAND STRAIGHT AFTER THE JUMPS.", "" }, ICON_LOOP, 14, 4, 8, { 210, 150, 90, 255 } },
     [SP_SHOW] = { "CAR SHOW", { "THREE JUDGES, FOUR CARS, NO DRIVING.", "THEY LOOK AT THE STYLE, AT TONIGHT'S THEME,", "AND AT HOW WELL THE CROWD KNOWS YOU.", "" }, ICON_BRUSH, 8, 3, 5, { 190, 150, 255, 255 } },
     [SP_DYNO] = { "DYNO CONTEST", { "WHO MAKES THE MOST POWER ON THE ROLLERS?", "THE REVS CLIMB. PRESS A WHERE THE POWER PEAKS:", "TOO EARLY AND SOME IS LEFT, TOO LATE AND IT DROPS.", "ONE PULL EACH." }, ICON_WRENCH, 7, 3, 5, { 90, 200, 255, 255 } },
     [SP_COURIER] = { "COURIER RUN", { "A PARCEL HAS TO CROSS TOWN, NOW.", "FOLLOW THE ARROW AND BEAT THE CLOCK.", "IT IS FRAGILE: EVERY KNOCK COSTS A PART OF THE PAY.", "" }, ICON_FLAGS, 8, 3, 4, { 110, 220, 255, 255 } },
@@ -83,7 +83,8 @@ static int pick_kind(void)
         w[k] = KIND[k].weight * 4; if (k == last_kind) w[k] = 0;
         if (k == SP_SHOWDOWN) { bool any = false; for (int v = 0; v < NUM_VEHICLES; v++) any |= can_enter(v); if (!any) w[k] = 0; }
         if (k == SP_DOWNHILL && !campaign_open(ON_HILLS)) w[k] = 0;
-        if (k == SP_DOWNHILL && game.area == WORLD_HILLS) w[k] *= 3;
+        if (k == SP_RALLY && !campaign_open(AT_RALLY)) w[k] = 0;
+        if ((k == SP_DOWNHILL || k == SP_RALLY) && game.area == WORLD_HILLS) w[k] *= 3;
         if ((k == SP_SPEED || k == SP_NEEDLE) && game.area == WORLD_HIGHWAY) w[k] *= 3;
         if (k == SP_CUP && rep < 30) w[k] = 0;
         if (k == SP_NEEDLE && (extras || game.area == WORLD_AIRPORT)) w[k] = 0;
@@ -118,6 +119,8 @@ void special_place(void)
     if (places[SPECIAL_PLACE].gone && game.target == SPECIAL_PLACE) game.target = -1;
 }
 
+int special_way(void) { return special.area == game.area ? SPECIAL_PLACE : game.area == WORLD_HIGHWAY ? WAY_EAST : BRIDGE; }        /* only the hillside has events one has to travel to: out of the city by the bridge */
+
 static void end_it(void) { special.on = false; wait_t = NEXT_AFTER * (1 + rnd()); last_kind = special.kind; if (campaign_wants()) wait_t *= .4f; special_place(); }
 
 static void arrive(const car_t *car)
@@ -128,14 +131,17 @@ static void arrive(const car_t *car)
 #else
     special.kind = pick_kind();
 #endif
-    if (!pick_spot(car)) { wait_t = 10; return; }
-#ifdef SPECIAL_AT
+    const bool park = special.kind == SP_RALLY;          /* always at the rally park, wherever the player is */
+    if (park) { road_pad(PAD_RALLY, &special.x, &special.z, &special.h); special.x += RALLY_BESIDE * cosf(special.h); special.z -= RALLY_BESIDE * sinf(special.h); } else if (!pick_spot(car)) { wait_t = 10; return; }
+    special.area = park ? WORLD_HILLS : game.area;
+#if defined(SPECIAL_AT) && !defined(SPECIAL_THERE)       /* SPECIAL_THERE: where it belongs after all */
+    special.area = game.area;
     special.x = car->x; special.z = car->z; special.h = car->h;
 #endif
-    special.on = true; special.left = KIND[special.kind].mins * 60; special.area = game.area; special.seed = dice >> 4; special.round = 0; memset(special.points, 0, sizeof special.points); special.drive = 0;
+    special.on = true; special.left = KIND[special.kind].mins * 60; special.seed = dice >> 4; special.round = 0; memset(special.points, 0, sizeof special.points); special.drive = 0;
     if (special.kind == SP_CUP && rnd() < .4f) special.drive = vehicle_drive(me.cur);
-    special_place(); if (game.target < 0) game.target = SPECIAL_PLACE;
-    sprintf(game.next_note, "%s IS ON", KIND[special.kind].name);
+    special_place(); if (game.target < 0) game.target = special_way();
+    sprintf(game.next_note, park ? "%s IS ON AT THE RALLY PARK" : "%s IS ON", KIND[special.kind].name);
 }
 
 /* what a win pays the vehicle at hand */
@@ -262,7 +268,10 @@ bool special_free(car_t *car, float dt)
     if (game.online || game.quick) { if (special.on || special.run) { special.run = RUN_NONE; end_it(); } return false; }
     if (special.run) return running(car, dt);
     if (special.on) {
-        if (special.area != game.area) { if ((special.left -= dt) <= 0) end_it(); return false; }
+        if (special.area != game.area) {
+            const bool aim = game.target == special_way(); if ((special.left -= dt) > 0) return false;
+            if (special.kind == SP_RALLY) { sprintf(game.next_note, "%s IS OVER", KIND[special.kind].name); if (aim) game.target = -1; } end_it(); return false;
+        }
         if (game.near != SPECIAL_PLACE && (special.left -= dt) <= 0) { sprintf(game.next_note, "%s IS OVER", KIND[special.kind].name); end_it(); }
         return false;
     }

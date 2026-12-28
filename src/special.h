@@ -27,6 +27,7 @@ bool special_suits(void);                   /* the player's vehicle may enter */
 void special_forget(void);                  /* a new game, or into the menus */
 /* once a frame while driving about: brings events, takes them away, watches over what is under way. True: something to save */
 bool special_free(car_t *car, float dt);
+int  special_way(void);                      /* the place that leads to the event: itself, or the way towards its area */
 void special_place(void);                   /* puts the marker on the map, or takes it off */
 int  special_holos(holo_t *h);              /* what a run shows on the road, one at most */
 

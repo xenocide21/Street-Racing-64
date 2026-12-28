@@ -14,12 +14,13 @@ float city_half_z(int j) { return j == 0 || j == streets.nz - 1 || j == 3 ? 11.0
 bool city_corner(int i, int j) { return (i == 0 || i == streets.nx - 1) && (j == 0 || j == streets.nz - 1); }
 
 float ground_grip(int kind) { return kind == 2 ? .74f : kind == 3 ? .80f : 1; }
+bool on_road(int kind) { return kind == 0 || (kind == 3 && streets.rally); }
 int city_ground(float x, float z)
 {
     if (streets.dirt) return 3;
     int a = (int)((x - streets.x0) * 0.5f), b = (int)((z - streets.z0) * 0.5f);
     if (a < 0 || b < 0 || a >= streets.gw || b >= streets.gh) return 0;
-    const int k = b * streets.gw + a; if (streets.wall) return streets.raised[k >> 3] >> (7 - (k & 7)) & 1 ? 2 : 0;
+    const int k = b * streets.gw + a; if (streets.wall) return streets.raised[k >> 3] >> (7 - (k & 7)) & 1 ? 2 : streets.rally ? 3 : 0;
     return streets.raised[k];
 }
 
@@ -108,7 +109,7 @@ bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, fl
 {
     deck_t on;
     if (streets.highway && on_deck(x, y, z, &on)) { *nx = on.nx; *nz = on.nz; *depth = rad > on.in ? rad - on.in : 0; return rad > on.in; }
-    if (streets.wall && edge_gone && !streets.nx && !streets.highway && !streets.airport && !streets.dirt) { *depth = 0; return false; }
+    if (streets.wall && edge_gone && !streets.nx && !streets.highway && !streets.airport && !streets.dirt && !streets.rally) { *depth = 0; return false; }
     if (streets.wall) {
         float a = (x - streets.x0) * 0.25f, b = (z - streets.z0) * 0.25f;
         a = a < 0 ? 0 : a > streets.ww - 1.01f ? streets.ww - 1.01f : a; b = b < 0 ? 0 : b > streets.wh - 1.01f ? streets.wh - 1.01f : b;

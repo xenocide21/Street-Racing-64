@@ -63,6 +63,7 @@ def pad(p):
     t = np.radians(p["h"]); r = np.array([np.cos(t), -np.sin(t)]); f = np.array([np.sin(t), np.cos(t)]); return lambda a, b: np.array([p["x"], p["z"]]) + r * a + f * b        # along the road, and towards it
 for p in PADS:
     q = pad(p); ch = at(p["x"], p["z"]); rows = [[q(a, b) for a in np.linspace(-PAD_W, PAD_W, 7)] for b in np.linspace(PAD_D + 1.2, -PAD_D - .6, 5)]
+    if p["name"] == "rally": ch.mesh("dirt", MID).grid(face_up([[V(x, -.03, z, (x - p["x"]) * 4, (z - p["z"]) * 4, (196, 146, 100)) for x, z in r] for r in rows])); continue
     ch.mesh("asph", MID).grid(face_up([[V(x, -.03, z, (x - p["x"]) * 5, (z - p["z"]) * 5, (170, 172, 184)) for x, z in r] for r in rows]))
 
 # ---------------------------------------------------------------- the land, cut out where the roads are
@@ -210,8 +211,26 @@ def house(mid, f, w, deep, h, wash, roof, front="cottage", detail=False, sign=No
         m = m + (p + q - 2 * m) / 2; ch.mesh("flat").add([A(*np.insert(p, 1, y), c=wash, lit=.62), A(*np.insert(q, 1, y), c=wash, lit=.62), A(*np.insert(m, 1, y + peak - .15), c=tuple(int(v * .8) for v in wash), lit=.62)], [[0, 1, 2]])
     solid(inside(mid, r, f, w / 2, deep / 2), h + peak * .5 + hi - float(g.min())); return hi
 def fits(q, gap): return (q[:, 0] > X0 + 4).all() and (abs(q[:, 1]) < 396).all() and not used[cells(q)].any() and (room(q[:, 0], q[:, 1]) < -gap).all() and (q[:, 0] > coast(q[:, 1]) + 26).all()
+def gate(p):
+    """the way into the rally park: a timber arch with its name, and a dirt track that goes off into the trees behind it"""
+    q = pad(p); ch = at(p["x"], p["z"]); m = ch.mesh("flat"); b = -PAD_D + .6; g = float(height(*q(0, b))); wood, dark = (134, 94, 62), (96, 66, 44)
+    def beam(a0, a1, b0, b1, y0, y1, c):
+        k = [q(a0, b1), q(a1, b1), q(a1, b0), q(a0, b0)]
+        for i in range(4): u, v = k[i], k[(i + 1) % 4]; cc = c if i % 2 == 0 else tuple(int(w * .75) for w in c); m.quad(A(u[0], y0, u[1], c=cc, lit=.6), A(v[0], y0, v[1], c=cc, lit=.6), A(v[0], y1, v[1], c=cc, lit=.4), A(u[0], y1, u[1], c=cc, lit=.4))
+        m.quad(*[A(u[0], y1, u[1], c=c, lit=.4) for u in k])
+    for s in (-1, 1): beam(s * 7 - .45, s * 7 + .45, b - .45, b + .45, g - 1, g + 8.6, wood); beam(s * 9.8 - .3, s * 9.8 + .3, b - .3, b + .3, g - 1, g + 3.2, dark)
+    beam(-8.6, 8.6, b - .3, b + .3, g + 7.7, g + 8.5, dark)
+    for s, o in ((1, .5), (-1, -.5)):
+        u, v = q(-6 * s, b + o), q(6 * s, b + o); ch.mesh("rally").quad(A(u[0], g + 3.9 + .4, u[1], .5, 31.5, c=(255, 255, 255), lit=0), A(v[0], g + 3.9 + .4, v[1], 63.5, 31.5, c=(255, 255, 255), lit=0), A(v[0], g + 9.9, v[1], 63.5, .5, c=(255, 255, 255), lit=0), A(u[0], g + 9.9, u[1], .5, .5, c=(255, 255, 255), lit=0))
+    r = np.array([q(0, b - d) for d in range(0, 21, 4)]); side = q(1, 0) - q(0, 0); w = np.linspace(3.6, 1.6, len(r))
+    ch.mesh("dirt", MID).grid(face_up([[A(*np.insert(r[i] + side * o * w[i], 1, float(height(*(r[i] + side * o * w[i]))) + .06), (r[i] @ side + o * w[i] - p["x"]) * 4, i * 16, c=tuple(int(v * (1 - i * .1)) for v in (196, 146, 100)), lit=.7) for o in (-1, 0, 1)] for i in range(len(r))]))
+    for a in (-5.6, 0, 5.6): x, z = q(a, b + .9); ch.glows.append((x, g + 4.1, z, (255, 196, 120), 2.6, 0))
+    for a in (-7, 7): x, z = q(a, b + 2.5); light(x, g + 3, z, (255, 206, 140), 1.6, 11)
+    for a in (-7, 7): solid(inside(q(a, b), q(1, 0) - q(0, 0), q(0, 1) - q(0, 0), .8, .8), 8)
+    solid(inside(q(0, -PAD_D - 9), q(1, 0) - q(0, 0), q(0, 1) - q(0, 0), 6, 9), 0)
 SHOP_H = 8.0
 for p in PADS:                              # the shops, at the back of their forecourts
+    if p["name"] == "rally": p["mark"] = pad(p)(0, 1.5); gate(p); continue
     q = pad(p); t = np.radians(p["h"]); f = np.array([np.sin(t), np.cos(t)]); mid = q(0, -PAD_D - 6.2); wash = {"barn": (190, 90, 70), "vista": (214, 200, 190), "owl": (150, 150, 196)}.get(p["name"], (206, 198, 190)); y = house(mid, f, 16, 11, SHOP_H, wash, ROOFS[len(p["name"]) % 5], front="conc", sign=p["name"])
     ch = at(p["x"], p["z"]); p["mark"] = q(0, 1.5)
     for a in (-6, 0, 6): x, z = q(a, -PAD_D + 1.5); light(x, 2.6, z, (255, 236, 205), 1.5, 9)

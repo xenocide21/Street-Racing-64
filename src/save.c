@@ -9,7 +9,7 @@
 
 /* Two copies, written in turn: if the power goes during one, the other still loads. */
 #define MAGIC 0x53523634
-#define SAVE_VERSION 6
+#define SAVE_VERSION 7
 #define SLOT(k) (4096 + (k) * 4096)
 #define OLD_SLOT(k) ((k) * 512)         /* where versions 1 and 2 were */
 
@@ -43,6 +43,13 @@ typedef struct {
     uint32_t magic; uint16_t version, size; uint32_t turn; int32_t cash, rep; uint16_t races, wins; uint8_t cur, radio; uint16_t rewards; float rank;
     ride_t ride[MAX_RIDES]; float best[240]; uint8_t place[240], cash_found[8], tips_found[4]; campaign_t story; settings_t set; uint8_t hill_cash[4], spare[37]; uint32_t sum;
 } old5_t;
+/* version 6: before the rally park, with room for 320 races. What follows them has not changed */
+#define REST (offsetof(profile_t, sum) - offsetof(profile_t, cash_found))
+typedef struct {
+    uint32_t magic; uint16_t version, size; uint32_t turn; int32_t cash, rep; uint16_t races, wins; uint8_t cur, radio; uint16_t rewards; float rank;
+    ride_t ride[MAX_RIDES]; float best[320]; uint8_t place[320], rest[REST]; uint32_t sum;
+} old6_t;
+_Static_assert(sizeof(old6_t) == 3708, "nor does version 6 change");
 _Static_assert(sizeof(old5_t) == 3220, "and version 5 stays, too");
 _Static_assert(sizeof(old4_t) == 2660 && sizeof(profile_t) <= 4096, "nor does version 4 change, and a save fits its slot");
 _Static_assert(sizeof(old3_t) == 2140 && NUM_EVENTS <= MAX_EVENTS, "nor does version 3 change");
@@ -69,6 +76,11 @@ static void results(profile_t *p, const float *best, const uint8_t *place, const
 /* an older save becomes one of today's; a version 1 save's car and parts are the first of the garage */
 static bool convert(profile_t *p)
 {
+    static old6_t x; memcpy(&x, p, sizeof x);
+    if (x.version == 6 && x.size == sizeof x && x.sum == checksum(&x, offsetof(old6_t, sum))) {
+        *p = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof *p, .turn = x.turn, .cash = x.cash, .rep = x.rep, .races = x.races, .wins = x.wins, .cur = x.cur, .radio = x.radio, .rewards = x.rewards, .rank = x.rank };
+        memcpy(p->ride, x.ride, sizeof x.ride); memcpy(p->best, x.best, sizeof x.best); memcpy(p->place, x.place, sizeof x.place); memcpy(p->cash_found, x.rest, REST); return true;
+    }
     static old5_t w; memcpy(&w, p, sizeof w);
     if (w.version == 5 && w.size == sizeof w && w.sum == checksum(&w, offsetof(old5_t, sum))) {
         *p = (profile_t){ .magic = MAGIC, .version = SAVE_VERSION, .size = sizeof *p, .turn = w.turn, .cash = w.cash, .rep = w.rep, .races = w.races, .wins = w.wins, .cur = w.cur, .radio = w.radio, .rewards = w.rewards, .rank = w.rank, .story = w.story, .set = w.set };

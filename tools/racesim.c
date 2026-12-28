@@ -1,5 +1,5 @@
 /* Runs whole races on a PC, with a rival's brain in the player's seat, and prints how they go.
- *   cc -O2 -Itools/pc -Isrc -Wl,--wrap=car_bump tools/racesim.c src/contest.c src/derby.c src/race.c src/traffic.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin assets/data/hills.bin assets/data/highway.bin assets/data/airport.bin assets/data/drift.bin
+ *   cc -O2 -Itools/pc -Isrc -Wl,--wrap=car_bump tools/racesim.c src/contest.c src/derby.c src/race.c src/traffic.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/racesim && /tmp/racesim assets/data/city.bin assets/data/track.bin assets/data/hills.bin assets/data/highway.bin assets/data/airport.bin assets/data/drift.bin assets/data/rally.bin
  * TRAFFIC=6 puts that many cars on the road where a race has traffic, SKILL=0..3 is the difficulty (race.h), SLOW=.9 has the player's seat hold
  * back, BRIEF=1 prints only the sums at the end, WHERE=1 every knock. */
 #include <stdio.h>
@@ -45,8 +45,8 @@ static streets_t load(const char *name)
 enum { BY_WALL, BY_RACER, BY_TRAFFIC, CAUSES };
 int main(int argc, char **argv)
 {
-    const streets_t city = load(argv[1]), track = load(argv[2]), hills = load(argv[3]); streets_t highway = load(argv[4]); highway.highway = true; streets_t airport = load(argv[5]); airport.airport = true; streets_t drift = load(argv[6]); drift.floors = true;
-    int which = argc > 7 ? atoi(argv[7]) : -1, from = argc > 8 ? atoi(argv[8]) : 0, to = argc > 9 ? atoi(argv[9]) : NUM_EVENTS - 1; const bool wheres = getenv("WHERE") != NULL, brief = getenv("BRIEF") != NULL;
+    const streets_t city = load(argv[1]), track = load(argv[2]), hills = load(argv[3]); streets_t highway = load(argv[4]); highway.highway = true; streets_t airport = load(argv[5]); airport.airport = true; streets_t drift = load(argv[6]); drift.floors = true; streets_t rally = load(argv[7]); rally.rally = true;
+    int which = argc > 8 ? atoi(argv[8]) : -1, from = argc > 9 ? atoi(argv[9]) : 0, to = argc > 10 ? atoi(argv[10]) : NUM_EVENTS - 1; const bool wheres = getenv("WHERE") != NULL, brief = getenv("BRIEF") != NULL;
     const int cars = getenv("TRAFFIC") ? atoi(getenv("TRAFFIC")) : 0; const float slow = getenv("SLOW") ? atof(getenv("SLOW")) : 1;
     if (getenv("STAGE")) race_stage = atoi(getenv("STAGE"));        /* chapters won */
 #ifndef OLD
@@ -59,9 +59,9 @@ int main(int argc, char **argv)
         const event_t *ev = &EVENTS[e]; if ((which >= 0 && v != which) || vehicle_class(v) != ev->cls) continue;
         ride_t ride = { .own = 1 }; for (int k = 0; k < NUM_PARTS; k++) ride.part[k] = up;
         if (ride_tier(v, &ride) != ev->tier) continue;
-        streets = (const streets_t[]){ city, track, hills, highway, airport, drift }[race_venue(e)]; road_net(streets.floors ? NET_DRIFT : streets.airport ? NET_AIRPORT : streets.highway ? NET_HIGHWAY : NET_HILLS); static car_t me; carspec_t spec = tuned_spec(v, &ride, SUITS[ev->type]);
+        streets = (const streets_t[]){ city, track, hills, highway, airport, drift, [AT_RALLY] = rally }[race_venue(e)]; road_net(streets.floors ? NET_DRIFT : streets.airport ? NET_AIRPORT : streets.highway ? NET_HIGHWAY : NET_HILLS); static car_t me; carspec_t spec = tuned_spec(v, &ride, SUITS[ev->type]);
         race_begin(e, &me, &spec); int hits[RACERS][CAUSES] = { 0 }, backs[RACERS] = { 0 }, wrecks[RACERS] = { 0 }; float worst[RACERS] = { 0 }, top[RACERS] = { 0 }, was[RACERS][CAUSES] = { 0 }; bool backing[RACERS] = { 0 }, wrecked[RACERS] = { 0 }; const float dt = 1 / 30.0f;
-        const venue_t at = race_venue(e); const int about = at == AT_RACEWAY || at == AT_DRIFT || at == AT_AIRPORT || ev->type == RT_DRAG ? 0 : cars; signal_time = 0; traffic_rival(-1, NULL); traffic_init(about, 70);
+        const venue_t at = race_venue(e); const int about = at == AT_RACEWAY || at == AT_RALLY || at == AT_DRIFT || at == AT_AIRPORT || ev->type == RT_DRAG ? 0 : cars; signal_time = 0; traffic_rival(-1, NULL); traffic_init(about, 70);
         for (float t = 0; t < 600; t += dt) {
             static obstacle_t ob[MAX_TRAFFIC]; int nob = 0; float hit[RACERS]; memset(met, 0, sizeof met);
             #define NEW(k) (race.r[k].c->hit - fmaxf(0, hit[k] - 40 * dt) > .01f ? race.r[k].c->hit : 0)

@@ -76,9 +76,9 @@ static float stick(int v) { float f = v / 78.0f, a = fabsf(f); a = a < 0.09f ? 0
 
 static void smoke_and_marks(const carinput_t *in, float dt)
 {
-    if (car.land > 1.5f) { sound_land(car.land); shake = fmaxf(shake, fminf(1, car.land * .16f)); for (int k = 0; k < 6; k++) { float a = k * 1.047f; fx_smoke(car.x + sinf(a), car.y + .1f, car.z + cosf(a), car.vx * .5f + sinf(a) * 2, .4f, car.vz * .5f + cosf(a) * 2, .4f, .5f, streets.dirt ? RGBA32(172, 132, 94, 140) : RGBA32(176, 172, 190, 120)); } }
+    if (car.land > 1.5f) { sound_land(car.land); shake = fmaxf(shake, fminf(1, car.land * .16f)); for (int k = 0; k < 6; k++) { float a = k * 1.047f; fx_smoke(car.x + sinf(a), car.y + .1f, car.z + cosf(a), car.vx * .5f + sinf(a) * 2, .4f, car.vz * .5f + cosf(a) * 2, .4f, .5f, streets.dirt || streets.rally ? RGBA32(172, 132, 94, 140) : RGBA32(176, 172, 190, 120)); } }
     car.land = 0;
-    static float acc; const bool dirt = streets.dirt; const color_t dust = dirt ? RGBA32(172, 132, 94, 170) : RGBA32(176, 172, 190, 150); float s = sinf(car.h), c = cosf(car.h); int g = city_surface(car.x, car.y, car.z).kind;
+    static float acc; const bool dirt = streets.dirt || streets.rally; const color_t dust = dirt ? RGBA32(172, 132, 94, 170) : RGBA32(176, 172, 190, 150); float s = sinf(car.h), c = cosf(car.h); int g = city_surface(car.x, car.y, car.z).kind;
     for (int w = 0; w < 2; w++) {
         float o = w ? -.72f : .72f, x = car.x - s * 1.24f + c * o, z = car.z - c * 1.24f - s * o, m = car.air < .05f && (car.slip > .25f || (in->handbrake && car.speed > 4)) ? fmaxf(car.slip, .6f) : 0;
         fx_skid(w, x, car.y, z, c, -s, g == 2 ? 0 : m);
@@ -402,7 +402,7 @@ int main(void)
         if (bench_scene() >= 0) game.fade = 0;
         ui_fade();
         if (game.online) race.r[0].in = in;
-        netplay.where = !game.online || game.mode == G_FRONT || world_now == WORLD_HALL ? AT_NOWHERE : world_now == WORLD_CITY ? AT_CITY : world_now == WORLD_HILLS ? AT_HILLS : world_now == WORLD_HIGHWAY ? AT_HIGHWAY : world_now == WORLD_AIRPORT ? AT_AIR : world_now == WORLD_DRIFT ? AT_GROUNDS : AT_TRACK;
+        netplay.where = !game.online || game.mode == G_FRONT || world_now == WORLD_HALL ? AT_NOWHERE : world_now == WORLD_CITY ? AT_CITY : world_now == WORLD_HILLS ? AT_HILLS : world_now == WORLD_HIGHWAY ? AT_HIGHWAY : world_now == WORLD_AIRPORT ? AT_AIR : world_now == WORLD_DRIFT ? AT_GROUNDS : world_now == WORLD_RALLY ? AT_PARK : AT_TRACK;
         netplay.free = game_together() && game.mode == G_FREE && !hi.paused && game.fade < .1f;
         netplay_send(dt, &car, &in, time);
         render_end();

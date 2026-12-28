@@ -110,7 +110,7 @@ def _site(name, road, lo, hi):
             if best is None or g < best[0]: m = at(0, PAD_D - .5); best = (g, dict(name=name, x=float(m[0]), z=float(m[1]), h=float(np.degrees(np.arctan2(-n[0], -n[1]))), road=road))
     assert best, "no room for " + name
     return best[1]
-for _n, _r, _lo, _hi in (("peak", "high_e", .1, .9), ("vista", "vale_w", .1, .9), ("vine", "shore_n", .1, .4), ("lacquer", "high_w", .1, .9), ("owl", "vale_e", .1, .9), ("barn", "canyon", .05, .9), ("home", "high_m", .02, .98)): PADS.append(_site(_n, _r, _lo, _hi))
+for _n, _r, _lo, _hi in (("peak", "high_e", .1, .9), ("vista", "vale_w", .1, .9), ("vine", "shore_n", .1, .4), ("lacquer", "high_w", .1, .9), ("owl", "vale_e", .1, .9), ("barn", "canyon", .05, .9), ("home", "high_m", .02, .98), ("rally", "woods_e", .1, .9)): PADS.append(_site(_n, _r, _lo, _hi))
 # they are as high as the road beside them
 for p in PADS:
     t = np.radians(p["h"]); q = np.array([(p["x"] + a * np.cos(t) + b * np.sin(t), p["z"] - a * np.sin(t) + b * np.cos(t)) for a in np.arange(-10, 11, 2.5) for b in np.arange(-10, 6, 2.5)]); L = ROADS[p["road"]]; i = np.hypot(q[:, None, 0] - L["line"][None, :, 0], q[:, None, 1] - L["line"][None, :, 1]).argmin(1); p["pts"] = (q, L["h"][i])
