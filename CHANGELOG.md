@@ -3,6 +3,12 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## Next version
+
+- **Speed traps on the highway.** One race for each class and tier, eight in all: alone against four traps, among the traffic, and the speeds they
+  show are added up. They are open from the start, and in Quickplay too. That makes 304 races
+- NetCart: this version does not meet 0.24.0 online, because the races differ. Saves carry over
+
 ## 0.24.0 (2026-12-26, bf3212d): special events, pink slips, a demolition derby and smarter rivals
 
 - **Special events.** Every few minutes something is going on somewhere: a marker, an icon on the map, and a few minutes to get there. The first comes

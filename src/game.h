@@ -70,7 +70,7 @@ void game_init(void);
 bool game_step(car_t *car, joypad_buttons_t press, bool nitrous, int sx, int sy, float dt);
 bool game_drives(void);         /* the player has the wheel */
 void game_leave_race(void);
-int game_first(void), game_races(void); /* the races on offer in this area: the first event, how many */
+int game_races(void), game_race(int k);  /* the races on offer in this area: how many, and the k-th one's event */
 int game_race_holos(holo_t *h);     /* the race under way: what stands on its route. Room for 40 */
 void game_race_aim(const car_t *car, float dt);     /* and turns the arrow */
 void game_title(void);          /* back to the title screen */

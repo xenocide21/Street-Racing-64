@@ -36,8 +36,8 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
   drift events of the city are held there, on 17 routes.
 - **Races**: what you drive decides which are there. The street class (cars, light trucks and exotics) and the heavy class
   (SUVs and medium trucks) each have a set for tiers C, B, A and S: ten races in the city (three sprints, three circuits, two
-  drag races with manual gears, two drift runs against scores), five on the hillside, five on the
-  highway, five at the airport and four sponsor races each at the raceway, on the hillside and at the airport. That makes 296. At the airport there are speed traps too: alone against
+  drag races with manual gears, two drift runs against scores), five on the hillside, six on the
+  highway, five at the airport and four sponsor races each at the raceway, on the hillside and at the airport. That makes 304. At the airport and on the highway there are speed traps too: alone against
   the clocks, and the speeds are added up. The rivals, also those in the traffic, are of the same class and tier. One of each kind is open from the start, the rest ask for rep.
   With every chapter you win, the rivals bring more upgrades.
 - **Difficulty**: EASY, NORMAL, HARD or EXTREME, in the options. It sets how rivals drive (how close they pass, whether they block or

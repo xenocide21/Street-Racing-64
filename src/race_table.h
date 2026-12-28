@@ -304,6 +304,15 @@ event_t EVENTS[NUM_EVENTS + 1] = {
     { "HEAVY WEATHER CUP", { "BOULDER", "ANVIL", "STONE" }, RT_CIRCUIT, CLASS_HEAVY, TIER_S, .prize = 49000, .hard = 0.45f, .need = 1255, .rep = 86, .layout = LAYOUT_INFIELD, .bonus = 44000, .veh = { V_IRONSIDE, V_MASTINO, V_IRONSIDE }, .laps = 4 },
     { "MAXIMUM TAKEOFF WEIGHT", { "BRUNO", "STONE", "RHINO" }, RT_SPRINT, CLASS_HEAVY, TIER_S, .prize = 57500, .hard = 0.65f, .need = 1380, .rep = 93, .layout = LAYOUT_EAST_SIDE, .bonus = 51500, .veh = { V_MASTINO, V_IRONSIDE, V_MASTINO } },
     { "AIRPORT COLOSSUS", { "DIESEL", "ANVIL", "DOZER" }, RT_CIRCUIT, CLASS_HEAVY, TIER_S, .prize = 72000, .hard = 1.00f, .need = 1600, .rep = 104, .layout = LAYOUT_AIR_TOUR, .bonus = 65000, .veh = { V_IRONSIDE, V_MASTINO, V_IRONSIDE }, .laps = 2 },
+    /* the speed traps on the highway, one a set */
+    { "CAUGHT ON CAMERA", { "RUSH", "WREN", "HEX" }, RT_SPEED, CLASS_STREET, TIER_C, .prize = 2800, .hard = .5f, .rep = 21, .layout = LAYOUT_NORTHERN, .target = { 740, 680, 610 } },
+    { "SMILE FOR THE FLASH", { "ACE", "DUKE", "ROOK" }, RT_SPEED, CLASS_STREET, TIER_B, .prize = 6600, .hard = .5f, .rep = 34, .layout = LAYOUT_EXPRESS, .target = { 830, 760, 680 } },
+    { "NO SPEED LIMIT", { "DUKE", "OTTO", "REMY" }, RT_SPEED, CLASS_STREET, TIER_A, .prize = 15500, .hard = .5f, .rep = 49, .layout = LAYOUT_RUSH_HOUR, .target = { 840, 770, 690 } },
+    { "OFF THE CLOCK", { "VAPOR", "DASH", "ONYX" }, RT_SPEED, CLASS_STREET, TIER_S, .prize = 41000, .hard = .5f, .rep = 72, .layout = LAYOUT_TUNNEL_RUN, .target = { 870, 800, 710 } },
+    { "OVER THE LIMIT", { "BERTHA", "BRICK", "HILDA" }, RT_SPEED, CLASS_HEAVY, TIER_C, .prize = 2800, .hard = .5f, .rep = 21, .layout = LAYOUT_NORTHERN, .target = { 730, 670, 600 } },
+    { "RUNAWAY TRUCK", { "MASON", "TITAN", "HILDA" }, RT_SPEED, CLASS_HEAVY, TIER_B, .prize = 6600, .hard = .5f, .rep = 34, .layout = LAYOUT_EXPRESS, .target = { 790, 730, 650 } },
+    { "BRAKES ARE OPTIONAL", { "RHINO", "GRIT", "STONE" }, RT_SPEED, CLASS_HEAVY, TIER_A, .prize = 15500, .hard = .5f, .rep = 49, .layout = LAYOUT_TUNNEL_RUN, .target = { 820, 750, 670 } },
+    { "MASS TIMES VELOCITY", { "HILDA", "CRANE", "MAMMOTH" }, RT_SPEED, CLASS_HEAVY, TIER_S, .prize = 41000, .hard = .5f, .rep = 72, .layout = LAYOUT_BAY_RUN, .target = { 910, 840, 750 } },
 };
 /* where the races of saves before version 4 are now: the city's, then the raceway's */
 const uint8_t OLD_EVENT[20] = { 0, 1, 12, 3, 24, 6, 26, 8, 19, 40, 53, 46, 81, 82, 101, 85, 87, 89, 92, 96 };

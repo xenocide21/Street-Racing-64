@@ -25,7 +25,9 @@
 #define SET_AIR     5
 #define HILL_SPONSOR (AIR_EVENT + SETS * SET_AIR)       /* the first of the sponsors' races on the hillside, */
 #define AIR_SPONSOR (HILL_SPONSOR + SETS * SET_SPONSORS)        /* and of those at the airport */
-#define NUM_EVENTS  (AIR_SPONSOR + SETS * SET_SPONSORS)
+#define HWAY_SPEED  (AIR_SPONSOR + SETS * SET_SPONSORS) /* the speed traps on the highway, one a set */
+#define NUM_EVENTS  (HWAY_SPEED + SETS)
+#define SET_ALL     (SET_RACES + SET_SPONSORS + SET_HILLS + SET_HWAY + SET_AIR + 2 * SET_SPONSORS + 1)    /* the races of a set, everywhere */
 #define SPECIAL     NUM_EVENTS          /* made up for the special events, see special.h. Behind all the others, and never in the save */
 #define CLUB_X (-31.4f)         /* where the sponsors wait on the hillside, */
 #define CLUB_Z 213.7f
@@ -51,7 +53,7 @@ typedef struct {
 } event_t;
 extern event_t EVENTS[NUM_EVENTS + 1];
 extern const uint8_t OLD_EVENT[20];     /* the numbers races had in older saves */
-int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...], EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] EVENTS[HILL_EVENT + set * SET_HILLS ...] and EVENTS[HWAY_EVENT + set * SET_HWAY ...] */
+int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...], EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] EVENTS[HILL_EVENT + set * SET_HILLS ...], EVENTS[HWAY_EVENT + set * SET_HWAY ...] and EVENTS[HWAY_SPEED + set] */
 typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT, AT_DRIFT, AT_DERBY } venue_t;
 bool race_scored(const event_t *e);     /* alone, against scores to beat: a drift event, speed traps; and by the clock, see race_timed */
 bool race_timed(const event_t *e);      /* the score is a time: minus so many hundredths of a second, so that more is better here, too */

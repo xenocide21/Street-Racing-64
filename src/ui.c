@@ -170,7 +170,7 @@ static void whole_map(const car_t *c)
     for (int k = 0; k < 5; k++) if (SEEN(AREA[k].y)) {
         hud_text(F_HEAD, (k == 2 && game_closed(WORLD_HILLS)) || (k == 4 && game_closed(WORLD_AIRPORT)) ? S_DIM : AREA[k].style, ALIGN_CENTER, AREA[k].x, AREA[k].y - top, AREA[k].name);
         const int ch = k == 2 ? game_closed(WORLD_HILLS) : k == 4 ? game_closed(WORLD_AIRPORT) : 0;
-        if (ch) sprintf(b, "BEAT %s TO OPEN", CHAPTER[ch - 1].boss); else { const int more = k == 2 ? HILL_SPONSOR : k == 4 ? AIR_SPONSOR : 0, n = more ? SET_SPONSORS : 0; sprintf(b, "WON %d/%d", game_won(from[k], of[k]) + game_won(more + game.set * SET_SPONSORS, n), of[k] + n); }
+        if (ch) sprintf(b, "BEAT %s TO OPEN", CHAPTER[ch - 1].boss); else { const int n = k == 2 || k == 4 ? SET_SPONSORS : k == 3, more = (k == 2 ? HILL_SPONSOR : k == 4 ? AIR_SPONSOR : HWAY_SPEED) + game.set * n; sprintf(b, "WON %d/%d", game_won(from[k], of[k]) + game_won(more, n), of[k] + n); }
         if (SEEN(AREA[k].y + 10)) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, AREA[k].x, AREA[k].y + 10 - top, b);
     }
     float x, y; hud_flat();
@@ -206,7 +206,7 @@ static void map_screen(const car_t *c)
     if (!way) sprintf(b, "CASH %d/%d", hills ? finds_hill_cash() : finds_cash(), hills ? NUM_HILL_CASH : NUM_CASH);
     if (!way) hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 8, 40, b);
     if (!hills && !way) { sprintf(b, "TIPS %d/%d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 8, 50, b); }
-    hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 66, game_tier()); sprintf(b, "WON %d/%d", game_won(game_first(), game_races()), game_races()); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 76, b);
+    hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 66, game_tier()); int won = 0; for (int k = 0; k < game_races(); k++) won += *place_of(game_race(k)) == 1; sprintf(b, "WON %d/%d", won, game_races()); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 76, b);
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 231, pads_text(pads_on() ? game.target == game.cursor ? "A: ARROW OFF   Z: ALL   R: CAMPAIGN   B: BACK" : "A: SHOW WAY   Z: ALL   R: CAMPAIGN   B: BACK"
         : game.target == game.cursor ? "A: ARROW OFF   Z: WHOLE MAP   R: CAMPAIGN   B: BACK" : "A: SHOW WAY   Z: WHOLE MAP   R: CAMPAIGN   B: BACK", false));
 }
