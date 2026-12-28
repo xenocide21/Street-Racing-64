@@ -19,7 +19,7 @@ typedef struct {
     int veh, look; bool rival;
     int next, fi, fj;                       /* the way it will take at the junction ahead: on, right or left; where it came from */
     int road, was; float from, to;          /* the hillside: its road, which it follows from here to there, and the road before */
-    float yield, over;                      /* seconds for which it makes way for a siren; how far over it has pulled, 0 to 1 */
+    float yield, over; int8_t wait;                      /* seconds for which it makes way for a siren; how far over it has pulled, 0 to 1 */
     float ex, ez, hold;                     /* NetCart: shown this far off, less and less; hit here, and the news from the others waits */
 } tcar_t;
 static tcar_t cars[MAX_TRAFFIC];
@@ -166,7 +166,7 @@ static void spawn(tcar_t *c, const meet_t *who, int nwho, int at, float lo)
         if (c->rival) { c->veh = rival_veh; c->cruise = HIGHWAY ? 26 : streets.airport ? 21 : 15.5f; c->lane = HIGHWAY; }
         return;
     }
-    c->on = false;
+    c->on = false; c->wait = 8;         /* no road in reach, as out on the airfield: looking for one is slow, so not in every frame */
 }
 
 void traffic_rival(int veh, const look_t *look) { rival_veh = veh; if (look) rival_look = *look; cars[0].on = false; }
@@ -192,6 +192,7 @@ void traffic_step(const meet_t *who, int nwho, bool racing, float dt)
         tcar_t *c = &cars[k];
         const bool run = runs || !k; float dx, dz, d2 = 1e9f; int players = 0;
         for (int o = 0; o < nwho; o++) if (who[o].player && (k || !o)) { players++; dx = c->x - who[o].c->x; dz = c->z - who[o].c->z; d2 = fminf(d2, dx * dx + dz * dz); }
+        if (run && !c->on && c->wait > 0) { c->wait--; continue; }
         if (run && (!c->on || d2 > (reach + 30) * (reach + 30) || (c->loose && c->still > 3 && d2 > 70 * 70))) {
             int nth = players > 1 ? k % players : 0, at = 0; while (!who[at].player || nth--) at++;
             spawn(c, who, nwho, at, c->on || me->speed > 0.1f || players > 1 ? 150 : room); continue;

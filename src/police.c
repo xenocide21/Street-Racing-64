@@ -373,7 +373,7 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
         const float ex = c->x - p->x, ez = c->z - p->z, d = sqrtf(ex * ex + ez * ez); const bool hunts = chased() && q->called;
         if (!q->out && !q->sees && d > (q->rail ? 150 : 175) && !(hunts && q->chasing && d < 240)) { if (q->chasing) find_way(q, hunts, gx, gz); rail(q, hunts, gx, gz, pace, dt); was[k] = 0; continue; }
         if (q->rail) q->rail = false;
-        const float haste = !hunts ? 0 : LEVEL[skill].haste * (streets.highway ? clampf((d - 10) / 40, 0, 1) * (1 - .5f * clampf((d - 90) / 60, 0, 1)) : clampf((d - 20) / 70, 0, 1)); q->haste += (haste - q->haste) * fminf(1, 2.5f * dt); if ((turn + k) % 8 == 0) worn(q);
+        const float haste = !hunts ? 0 : LEVEL[skill].haste * (streets.highway ? clampf((d - 10) / 40, 0, 1) * (1 - .5f * clampf((d - 140) / 80, 0, 1)) : clampf((d - 20) / 70, 0, 1)); q->haste += (haste - q->haste) * fminf(1, 2.5f * dt); if ((turn + k) % 8 == 0) worn(q);
         const bool think = (turn + k) & 1; const float dt2 = 2 * dt;        /* its driver decides in every other frame: that is quick enough, and there can be five */
         if (think || q->out) q->in = (carinput_t){ 0 };
         if (q->out) { q->in.handbrake = true; if (c->speed < .05f && fabsf(c->r) < .02f && c->hit <= 0) { c->vx = c->vz = c->r = 0; was[k] = 0; continue; } }
@@ -384,6 +384,8 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
                 float x, z, h; way_at(q->way, q->way.along, &x, &z, &h); if (front < 60) q->block = clampf((x - p->x) * cosf(h) - (z - p->z) * sinf(h), -5, 5);
                 cruise(q, true, gx, gz, fmaxf(12, p->speed + clampf((13 - front) * .5f, -16, 6)), dt2);
             }
+            /* and one far behind there goes flat out along the road: in the player's trail it would slow down wherever the player did */
+            else if (hunts && streets.highway && front < 0 && d > (q->chasing ? 75 : 55)) { if (q->chasing) find_way(q, true, gx, gz); cruise(q, true, gx, gz, seen ? p->speed + 10 + 16 * q->haste : pace, dt2); }
             /* after the player as far as anybody has seen where it went; then they look round there */
             else if (hunts && (q->sees || (q->at >= 0 && q->at < known + 3) || (q->at < 0 && seen && trail_near(c, 16) >= 0))) { q->chasing = true; chase(k, p, dt2); }
             else {
