@@ -61,6 +61,8 @@ int game_sponsor(int k);                /* the event of the k-th sponsor race on
 #define WHOLE_H 439                     /* lines of that picture, 10 m each */
 void game_whole(float x, float z, float *px, float *py);
 int game_won(int first, int n);         /* how many of these events were won */
+void game_back(car_t *car);              /* onto the nearest road, or in a race where it left the route */
+bool game_stuck(const car_t *car, const carinput_t *in, float dt);       /* it is off the map; and says how to get back when it pushes against something for long */
 void game_arrive(car_t *car);            /* puts the car where one comes into the area */
 void game_go(int area);                 /* at once: for the benchmark, and tests */
 const char *game_tier(void);            /* "STREET B+": what the player is driving */

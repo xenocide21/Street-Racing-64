@@ -138,6 +138,27 @@ static void way_stops(car_t *c)
 }
 void game_arrive(car_t *car) { for (int k = 0; k < NUM_WAYS; k++) if (WAYS[k].to == game.area) { place_car_at(car, WAYS[k].x, WAYS[k].y, WAYS[k].z, WAYS[k].h); return; } }
 
+/* back on the nearest road, or in a race where it left the route */
+void game_back(car_t *car)
+{
+    float x, z, h, y = ON_GROUND; const float n = car->nitro;
+    if (race.state != RACE_OFF) { race_point(race.r[0].at, &x, &z, &h); y = race_height(race.r[0].at); }
+    else if (!isfinite(car->x + car->z)) { game_arrive(car); return; }
+    else if (in_city()) street_near(car->x, car->z, &x, &z, &h);
+    else { int r = 0; float along = 0; road_snap(car->x, car->z, &r, &along); road_at(r, along, road_half(r) * .45f, &x, &z, &h); }
+    place_car_at(car, x, y, z, h); car->nitro = isfinite(n) ? n : 1;
+}
+/* true when a car has got out of the world, which nothing should let it do. And whoever pushes against something for a while is told of the way out */
+bool game_stuck(const car_t *c, const carinput_t *in, float dt)
+{
+    static float still; if (!isfinite(c->x + c->y + c->z)) return true;
+    if (game.fade > .05f) return false;                 /* on the way to another area */
+    const float w = (streets.gw - 1) * 2, d = (streets.gh - 1) * 2; if (c->x < streets.x0 + 2 || c->z < streets.z0 + 2 || c->x > streets.x0 + w || c->z > streets.z0 + d || c->y < city_surface(c->x, c->y, c->z).y - 6) return true;
+    still = (in->throttle > .5f || in->brake > .5f) && !in->handbrake && c->speed < 1 && c->wreck <= 0 ? still + dt : 0;
+    if (still > 4 && game.note_t <= 0) { strcpy(game.note, race.state != RACE_OFF ? "STUCK? START: BACK ON THE ROUTE" : "STUCK? START: BACK ON THE ROAD"); game.note_t = 4; still = -8; }
+    return false;
+}
+
 /* the chapter's boss takes a place in the city, and nowhere else, once every goal is met, and drives something of the player's tier */
 static void gather_boss(void)
 {

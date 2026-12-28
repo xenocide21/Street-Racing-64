@@ -3,6 +3,17 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## Next version: roofs
+
+- **Roofs hold.** A car that flies off one of the city's hills onto a house, a shop, the Rust Bowl, the tunnel or the freeway lands on the roof, can drive
+  about up there and drop back down to the street. Before, the tunnel's roof let cars through and the houses were invisible walls up to the sky
+- The gaps between the houses are covered with roofs too, so no car can drop into one and be stuck
+- **BACK ON THE ROAD in the pause menu**: puts you on the nearest road, at no cost. Whoever leaves the map gets there without asking, and whoever keeps
+  pushing without moving is told about it
+- The parking garage of the drift grounds: a fast car no longer gets through its outer walls or the wall of the spiral
+- A sudden step in the ground no longer throws a car hundreds of metres up
+- Players of this version and of older ones can't race each other over NetCart
+
 ## 0.24.0 (2026-12-26, bf3212d): special events, pink slips, a demolition derby and smarter rivals
 
 - **Special events.** Every few minutes something is going on somewhere: a marker, an icon on the map, and a few minutes to get there. The first comes

@@ -21,6 +21,7 @@
 
 #define BUFFERS   3
 #define FAR_M     370.0f
+#define ALOFT_M   300.0f
 #define NEAR_M    0.8f
 #define DETAIL_M  105.0f        /* lamps, trees and signals beyond this are left out */
 #define HILLS_M   320.0f
@@ -660,6 +661,7 @@ void render_rain(float amount) { rain.amount = amount; }
 /* the chunks that can be seen from there */
 static const uint32_t *seen_from(float x, float y, float z)
 {
+    if (city.above && city_aloft(x, y, z)) { const int w = (city.cw + 1) / 2; return city.above + (CLAMP((int)((z - streets.z0) / 48.0f), 0, (city.ch + 1) / 2 - 1) * w + CLAMP((int)((x - streets.x0) / 48.0f), 0, w - 1)) * city.nw; }
     const int rows = streets.floors ? city.ch / DRIFT_LEVELS : city.ch, up = streets.floors ? rows * (int)(city_floor(y) / DRIFT_STOREY) : 0;          /* the garage has a table a floor */
     const int cx = CLAMP((int)((x - streets.x0) / 24.0f), 0, city.cw - 1), cz = CLAMP((int)((z - streets.z0) / 24.0f), 0, rows - 1);
     return city.see + ((up + cz) * city.cw + cx) * city.nw;
@@ -768,7 +770,8 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     const bool dry = world_now == WORLD_TRACK;
     const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */
-    const float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach * (dry ? .5f + .5f * detail : .8f + .2f * detail);
+    float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach * (dry ? .5f + .5f * detail : .8f + .2f * detail);
+    if (city.above && city_aloft(cam->x, cam->y - .2f, cam->z)) far_m = fminf(far_m, ALOFT_M * (.7f + .3f * detail));       /* there is much more to see from a roof */
     eye_y = cam->y; sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
     float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
     cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;

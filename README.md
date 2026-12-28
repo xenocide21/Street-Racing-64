@@ -86,7 +86,7 @@ to SRAM 256 kbit. Up to 0.23.0 the opening film froze it; 0.23.1 fixed that. Rep
 | L | Frame counter. With the D-PAD layout: in the pause menu's options |
 | C left | City map: pick a race or a shop and an arrow shows the way. R there opens the campaign |
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
-| Start | Pause: save game, photo mode, controls, options (with the difficulty and the benchmark), back to the start, title screen; in a race, back on the route or leave it |
+| Start | Pause: save game, photo mode, controls, options (with the difficulty and the benchmark), back on the road (from wherever you are), back to the start, title screen; in a race, back on the route or leave it |
 
 With an [OPX](https://github.com/xenocide21/Orion-Peripheral-Expansion) (so far the virtual one in NetCart Desktop 0.4.0 and later) a
 modern controller has a layout of its own. Without an OPX it is always the one above. The code is in `src/pads.c`.
@@ -124,6 +124,14 @@ It is in the options, on the title screen and in the pause menu.
 `make clean && make BENCH=1` builds a ROM that starts with the benchmark; one is in `builds/`.
 
 What is still planned is in [TODO.md](TODO.md).
+
+## Roofs, and places without a way out
+
+A car can come down on every roof in the city that is low enough to reach, drive about there and drive off again. `TOPS` in `tools/gen_city.py` has the
+height of each box's roof; a box that is not in it is a wall without end. `yards()` puts a flat roof over whatever is closed in between the houses.
+`OVER` in `src/streets.c` has the tunnel and the freeway, which are not boxes. After any change to a map, its walls or its roofs run
+`tools/check_stuck.c` (the command is at its top): it looks for places without a way back to the road, then sends thousands of cars through the map
+at full throttle. It must say "0 spots without" and "0 went wrong".
 
 ## Building
 
