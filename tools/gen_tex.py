@@ -176,6 +176,14 @@ def t_bowl(d, B, car):
     car(9, 20, (60, 40, 50)); car(33, 20, (70, 34, 30)); d.polygon([(q * 12, r * 12) for q, r in ((28, 25), (30, 19), (32, 23), (35, 17), (35, 23), (38, 22), (34, 27))], fill=(255, 250, 210))       # and two cars that have just met
     for x in (4, 58): [d.rectangle(B(x, y, x + 2, y + 3), fill=(250, 190, 30) if y % 2 else (24, 22, 26)) for y in range(13, 31, 3)]
 shopfront("rustbowl", "RUST BOWL", (112, 36, 14), (255, 226, 150), (255, 140, 40), (40, 26, 26), t_bowl)
+def t_cup(d, B, car):
+    d.rectangle(B(4, 13, 60, 31), fill=(120, 74, 24)); d.pieslice(B(12, 10, 52, 50), 180, 360, fill=(214, 150, 54)); d.pieslice(B(19, 15, 45, 41), 180, 360, fill=(255, 226, 150))        # a lit hall,
+    G, H = (255, 196, 40), (255, 244, 190)          # and in it the cup
+    for x in (23, 35): d.ellipse(B(x, 15, x + 6, 22), outline=(196, 130, 10), width=14)
+    d.pieslice(B(25, 6, 39, 26), 0, 180, fill=(224, 150, 14)); d.rectangle(B(25, 14.5, 39, 16.5), fill=H); d.rectangle(B(27, 17, 29, 22), fill=H); d.rectangle(B(31, 25, 33, 28), fill=G); d.rectangle(B(28, 28, 36, 31), fill=(70, 40, 20)); d.rectangle(B(28, 28, 36, 28.8), fill=G)
+    for x in (4, 56): d.rectangle(B(x, 13, x + 4, 31), fill=(236, 230, 214)); d.rectangle(B(x + 3, 13, x + 4, 31), fill=(170, 160, 150))
+    for x in range(8, 56, 4): d.rectangle(B(x, 13, x + 2, 15), fill=(20, 20, 26)); d.rectangle(B(x + 2, 13, x + 4, 15), fill=(250, 250, 250))
+shopfront("cuphall", "STREET CUP", (20, 24, 58), (255, 220, 110), (255, 206, 70), (120, 74, 24), t_cup)
 shopfront("bassline", "BASSLINE", (60, 20, 140), (150, 255, 250), (170, 110, 255), (120, 104, 168), t_audio)
 
 # ---------------------------------------------------------------- neon signs: 4 rows of 64x16

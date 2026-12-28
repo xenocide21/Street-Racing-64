@@ -3,6 +3,19 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## Next version
+
+- **The Street Cup has a home of its own**: a hall with a golden cup as big as a house on its roof, one block north of YOUR GARAGE, and always open. Go in,
+  pick which of your vehicles to enter, and one of three cups for its class and tier: bronze with three races, silver with four, gold with five.
+  All of them against the same three rivals, all over the map, and each cup harder than the last
+  - Points for every race: 10 for first and 5 for second, but **third costs 2 and fourth costs 5**. If two are level, the last race decides
+  - First or second place in a cup opens the next one. Prizes go to the first three; the first win of each cup pays a bonus. A cup you have won has other
+    races the next time
+  - Giving up on the way ends the cup without a prize
+- The Street Cup no longer turns up as a random special event, which leaves thirteen kinds. Cups won there before still count, and the goal in chapter 8
+  is now to win any cup at the hall
+- One more achievement, TROPHY CABINET, for all 24 cups
+
 ## 0.24.0 (2026-12-26, bf3212d): special events, pink slips, a demolition derby and smarter rivals
 
 - **Special events.** Every few minutes something is going on somewhere: a marker, an icon on the map, and a few minutes to get there. The first comes

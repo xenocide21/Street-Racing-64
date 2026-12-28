@@ -40,7 +40,8 @@ typedef struct {
     uint16_t strip[5];                                          /* the best of the quarter mile test: reaction, 0-60, 0-100, an eighth, a quarter; hundredths of a second, 0 for none */
     uint8_t pinks_won, pinks_lost;                              /* vehicles */
     uint8_t derby[8];                                           /* kept for the demolition derby */
-    uint8_t spare[12];                                          /* for later steps; zero */
+    uint8_t cups[8];                                            /* the Street Cup, by class and tier: two bits a cup, see cup.h */
+    uint8_t spare[4];                                           /* for later steps; zero */
     uint32_t sum;
 } profile_t;
 _Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 3708, "the save's layout changed: raise SAVE_VERSION");

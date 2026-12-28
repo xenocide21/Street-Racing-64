@@ -298,7 +298,7 @@ int main(void)
         if (menu || hi.paused) in = (carinput_t){ 0 };
         /* a city with others in it never stands still: reading the map or a menu, the player pulls up */
         const bool city = game_together() && netplay.on && world_now == game.area;
-        if (city && (game.mode == G_MAP || game.mode == G_RACEWAY || game.mode == G_BOWL || game.mode == G_STORY || (hi.paused && game.mode == G_FREE))) {
+        if (city && (game.mode == G_MAP || game.mode == G_RACEWAY || game.mode == G_BOWL || game.mode == G_CUP || game.mode == G_STORY || (hi.paused && game.mode == G_FREE))) {
             const float v = car.vx * sinf(car.h) + car.vz * cosf(car.h); still = false; in.brake = v > 1 ? 1 : 0; in.throttle = v < -1 ? .4f : 0; in.handbrake = fabsf(v) <= 1;
         }
         const bool racing = race.state != RACE_OFF, drag = racing && race_drag(&EVENTS[race.event]);
