@@ -6,11 +6,11 @@
 #include "city.h"
 #include "garage.h"
 
-enum { CH_ENGINE, CH_ENGINE_LAST = CH_ENGINE + 3, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_WHISTLE, CH_BLOW, CH_RADIO, CH_UI, CH_MUSIC, CH_MUSIC_RIGHT, NUM_CH };
+enum { CH_ENGINE, CH_ENGINE_LAST = CH_ENGINE + 3, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_WHISTLE, CH_BLOW, CH_RADIO, CH_SIREN, CH_UI, CH_MUSIC, CH_MUSIC_RIGHT, NUM_CH };
 static wav64_t *wav[NUM_CH], *flutter, *pssh;
-static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", "radio", "move", NULL, NULL };        /* the engines are below */
+static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", "radio", "siren", "move", NULL, NULL };        /* the engines are below */
 static wav64_t *ui[NUM_SND];
-static const char *const UI_NAME[NUM_SND] = { "count", "go", "check", "move", "no", "buy", "win", "lose", "gun" };
+static const char *const UI_NAME[NUM_SND] = { "count", "go", "check", "move", "no", "buy", "win", "lose", "gun", "scan" };
 static float far_vol = 1, far_pitch = 1;
 static float load, skid, nitro, music = 1, effects = 1;
 static int gear = 1; static float hit;
@@ -88,7 +88,7 @@ void sound_init(void)
     for (int k = 0; k < NUM_CH; k++) {
         mixer_ch_set_limits(k, 0, NAME[k] || k >= CH_MUSIC ? 32000 : 48000, 0); if (!NAME[k]) continue;
         char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = load_ram(b);
-        if (k < CH_HIT || k == CH_WHISTLE || k == CH_RADIO) wav64_set_loop(wav[k], true);
+        if (k < CH_HIT || k == CH_WHISTLE || k == CH_RADIO || k == CH_SIREN) wav64_set_loop(wav[k], true);
     }
     engines_load(); flutter = load_ram("rom:/audio/flutter.wav64"); pssh = load_ram("rom:/audio/pssh.wav64");
     for (int k = 0; k < NUM_SND; k++) { char b[40]; sprintf(b, "rom:/audio/%s.wav64", UI_NAME[k]); ui[k] = load_ram(b); }
@@ -152,6 +152,7 @@ void sound_turbo(float boost, float psi, float flow)
     }
 }
 
+void sound_siren(float v, float side, float pitch) { loop(CH_SIREN, v, 11025 * pitch); if (v >= .004f) vol(CH_SIREN, v * (1 - .5f * side), v * (1 + .5f * side)); }
 void sound_radio(float v) { loop(CH_RADIO, v, 0); }
 
 void sound_away(float v, float pitch) { far_vol = v; far_pitch = pitch; }

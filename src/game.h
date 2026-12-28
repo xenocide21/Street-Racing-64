@@ -53,6 +53,7 @@ typedef struct {
     float split, split_t;       /* a time trial, at the last checkpoint: seconds behind the best run; how long that stays up */
     int prize, bonus, deal, rep, place; bool best; float shown;                /* results; seconds they have been up */
     bool arrow; float aim;      /* the way to go: an angle from the car's nose, left is positive */
+    bool hide;                  /* it shows the way to a hiding spot */
     bool saved;                 /* the last save worked */
     bool whole; float whole_y;          /* the map shows the whole game's world, from this line of its picture on */
     char note[56]; float note_t;        /* news for the player, and how long it stays */

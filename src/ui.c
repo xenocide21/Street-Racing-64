@@ -18,6 +18,7 @@
 #include "netplay.h"
 #include "render.h"
 #include "special.h"
+#include "police_show.h"
 #include "track.h"
 #include "traffic.h"
 #include "ui.h"
@@ -126,6 +127,14 @@ static void draw_place(const mapview_t *m, int k, float size, bool keep)
     hud_flat(); hud_box(x - size / 2, y - size / 2, x + size / 2, y + size / 2, RGBA32(6, 8, 20, 230)); icon(places[k].icon, x, y, size, places[k].event >= 0 && !game_may_enter(places[k].event) ? RGBA32(150, 156, 184, 255) : k == BRIDGE && game_closed(way_to()) ? RGBA32(255, 80, 90, 255) : places[k].color);
 }
 
+/* where one can hide, and in a chase where they are */
+static void cops_on_map(const mapview_t *m, float half, float size)
+{
+    if (!cops_about()) return; float x, y; hud_flat(); const spot_t *s; const int n = police_spots(&s);
+    if (cops_chase() || game.mode == G_MAP) for (int k = 0; k < n; k++) if (on_map(m, s[k].x, s[k].z, &x, &y, 3)) { const color_t c = police_spot_rest(k) > 0 ? RGBA32(130, 90, 100, 255) : RGBA32(70, 255, 190, 255); hud_box(x - size / 2 - 1, y - size / 2 - 1, x + size / 2 + 1, y + size / 2 + 1, RGBA32(6, 8, 20, 230)); hud_box(x - size / 2, y - size / 2, x + size / 2, y + size / 2, c); hud_box(x - size / 2 + 1, y - size / 2 + 2, x + size / 2 - 1, y + size / 2, RGBA32(10, 30, 40, 255)); }
+    if (cops_chase()) for (int k = 0; k < MAX_COPS; k++) { const cop_t *q = &police.cop[k]; if (q->on && on_map(m, q->c.x, q->c.z, &x, &y, 2)) hud_box(x - half, y - half, x + half, y + half, q->out ? RGBA32(110, 110, 120, 255) : (get_ticks_ms() / 180 + k) & 1 ? RGBA32(255, 50, 60, 255) : RGBA32(70, 120, 255, 255)); }
+}
+
 void ui_minimap(int x, int y, int size, int s0, int t0)
 {
     load_icons();
@@ -142,6 +151,7 @@ void ui_minimap(int x, int y, int size, int s0, int t0)
     if (game.mode != G_FREE) return;
     if (game.arrow) draw_route(&m, false);
     for (int k = 0; k < game.places; k++) draw_place(&m, k, 10, k == game.target);
+    cops_on_map(&m, 2, 5);
     others_on_map(&m, 2);
     float a, b, rx, rz; if (traffic_find_rival(&rx, &rz) && on_map(&m, rx, rz, &a, &b, 2)) { hud_flat(); hud_box(a - 3, b - 3, a + 3, b + 3, RGBA32(255, 60, 60, 255)); }
 }
@@ -460,7 +470,9 @@ bool ui_draw(const car_t *c, bool paused, const char *hint)
         if (bench_scene() >= 0 || bench_done()) break;
         hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 28, ui_money(b, me.cash));
         name_tags(); special_hud();
-        if (company()) { }
+        cops_hud();
+        if (scanner.t > 0) { say(scanner.good ? S_GREEN : S_RED, scanner.text); say_card(scanner.good ? RGBA32(90, 230, 110, 255) : (get_ticks_ms() / 200) & 1 ? RGBA32(255, 50, 60, 255) : RGBA32(70, 120, 255, 255)); }
+        else if (company()) { }
         else if (game.near >= 0) {
             const place_t *p = &places[game.near];
             say(S_WHITE, p->name); const int style = place_facts(game.near, b); say(style == S_WHITE ? S_BLUE : style, b); sprintf(b, pads_text(game.near == SPECIAL_PLACE ? "%s   C RIGHT: HAVE A LOOK" : p->event < 0 ? "C RIGHT: GO IN" : game_may_enter(p->event) ? p->event != BOSS && netplay_beside(c) ? "%s   C RIGHT: RACE TOGETHER" : "%s   C RIGHT: RACE" : "%s", true), p->what);
@@ -471,6 +483,7 @@ bool ui_draw(const car_t *c, bool paused, const char *hint)
             const bool pinks = me.set.pinks && me.cur != V_TENSHI && !game.online && !extras; if (pinks) strcpy(b, pads_text("FOR PINK SLIPS   C RIGHT: RACE", true)); else sprintf(b, pads_text("WIN %s   C RIGHT: RACE", true), ui_money(t, EVENTS[DUEL].prize)); say(S_GOLD, b); say_card(RGBA32(255, 70, 70, 255));
         } else if (game.online && netplay.say_t > 0) { say(S_BLUE, netplay.say); say_card(RGBA32(90, 200, 255, 255)); }
         else if (game.note_t > 0) { say(S_GOLD, game.note); say_card(GOLD); }
+        else if (cops_chase()) { }
         else if (game.tip_t > 0) {
             sprintf(b, "TIP %d OF %d", finds_tips(), NUM_TIPS); say(S_GOLD, b); sprintf(b, "%s ", pads_text(TIPS[game.tip][0], true)); strncat(b, pads_text(TIPS[game.tip][1], true), sizeof b - strlen(b) - 1); say(S_WHITE, b); say_card(GOLD);
         } else if (hint) { say(S_BLUE, pads_text(hint, false)); say_card(RGBA32(90, 200, 255, 255)); }
@@ -481,7 +494,7 @@ bool ui_draw(const car_t *c, bool paused, const char *hint)
     (void)t;
     if (game.arrow) {
         arrow(game.aim, 160, 27);
-        if (game.mode == G_FREE) { int far = nav.left; sprintf(b, "%d M", far - far % 10); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 46, b); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 302, 58, places[game.target].name); }
+        if (game.mode == G_FREE) { int far = nav.left; sprintf(b, "%d M", far - far % 10); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 46, b); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 302, 58, game.hide ? "HIDING SPOT" : places[game.target].name); }
     }
     return false;
 }

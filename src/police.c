@@ -302,7 +302,8 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
     }
     /* the heat */
     if (!chased()) {
-        const float over = p->speed - limit(); if (seen && over > 0) police.heat += (.22f + over * .028f) * dt; else police.heat -= (seen ? .10f : .16f) * dt;
+        const float over = p->speed - limit(); if (police.rest > 0) seen = false;
+        if (seen && over > 0) police.heat += (.22f + over * .028f) * dt; else police.heat -= (seen ? .10f : .16f) * dt;
         if (seen && p->hit > 6) police.heat += 1.1f * dt;
         if (before < .3f && police.heat >= .3f && police.heat < 1) police.scan = SCAN_WARN;
         if (police.heat >= 1) { police.mode = POLICE_CHASE; police.time = police.hidden = police.caught = 0; police.most = 1; police.down = 0; police.scan = SCAN_CHASE; seen = true; known = trail_n; for (int k = 0; k < MAX_COPS; k++) if (police.cop[k].on && !police.cop[k].out) { police.cop[k].siren = true; police.cop[k].lost = 0; } }
@@ -316,7 +317,7 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
         if (police.heat <= 0) { police.mode = POLICE_CALM; police.scan = SCAN_AWAY; if (police.spot >= 0) rests[police.spot] = SPOT_REST; police.rest = 45; police.caught = 0; for (int k = 0; k < MAX_COPS; k++) police.cop[k].siren = false; }
         bool held = false; for (int k = 0; k < MAX_COPS; k++) { const cop_t *q = &police.cop[k]; if (q->on && !q->out && q->sees && hypotf(q->c.x - p->x, q->c.z - p->z) < 9.5f) held = true; }
         police.caught = held && p->speed < 3.2f && p->wreck <= 0 ? police.caught + dt / LEVEL[skill].stop : fmaxf(0, police.caught - .6f * dt);
-        if (police.caught >= 1) { police.scan = SCAN_CAUGHT; }
+        if (police.caught >= 1) { police.mode = POLICE_CALM; police.scan = SCAN_CAUGHT; police.heat = police.caught = 0; police.rest = 60; for (int k = 0; k < MAX_COPS; k++) police.cop[k].siren = false; }
     }
     police.heat = clampf(police.heat, 0, 1); police.seen = seen;
 

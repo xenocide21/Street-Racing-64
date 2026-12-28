@@ -106,3 +106,12 @@ def gun(seed=9):
     whine=.5*np.sin(TAU*np.cumsum(900+700*np.minimum(t/.08,1)-500*np.clip((t-.15)/.4,0,1))/SR); metal=sum(np.sin(TAU*q*t+q) for q in (1710,2630,3890))/3
     return one(fade((one(spec(r.standard_normal(len(t)),lambda q:res(2100,.9)(q)+.4*hp(4000)(q)))*(.25+hit)+metal*hit*.7+whine)*np.minimum(t/.01,1),d))
 save("gun", gun(), .7)
+# ---- the police: a siren that wails up and down in one seamless loop, at half the rate to save memory; and the scanner's call, two tones behind a click of static
+def siren(d=2.4):
+    n = int(round(SR // 2 * d / 16)) * 16; t = np.arange(n) / (SR / 2); u = t / (n / (SR / 2)); f = 640 + 560 * (.5 - .5 * np.cos(TAU * u ** .8)); ph = np.cumsum(f) / (SR / 2); ph *= round(ph[-1]) / ph[-1]
+    return sum(g * np.sin(TAU * k * ph) for k, g in ((1, 1), (2, .45), (3, .30), (5, .10)))
+save("siren", siren(), .8, SR // 2)
+def scan(seed=11):
+    r = np.random.default_rng(seed); n = int(SR * .46); t = np.arange(n) / SR; hiss = spec(r.standard_normal(n), lambda f: res(1700, .8)(f)) * (np.exp(-t * 30) + .7 * np.exp(-((t - .40) / .02) ** 2) + .10)
+    return hiss / np.abs(hiss).max() * .5 + mix([(.05, note(1150, .13, k=3, h=(1, .5, .3))), (.19, note(860, .18, k=4, h=(1, .5, .3)))], .46)[:n]
+save("scan", scan(), .6)

@@ -307,6 +307,19 @@ static void draw_holos(const camera_t *cam, float time)
         } else if (h->kind == HOLO_FIND && d2 < 120 * 120) {            /* a small ring at its foot, which spreads when it is picked up */
             float R = 1.1f + 5 * h->half, a = .85f * (1 - h->half);
             for (int s = 0; s < 6; s++) { float p = s * 1.0472f - time, q = p + 1.0472f; panel(h->x + sinf(p) * R, h->z + cosf(p) * R, h->x + sinf(q) * R, h->z + cosf(q) * R, g + .15f, g + .95f, 0, 32, scroll, scroll + 16, COL(a), COL(0)); }
+        } else if (h->kind == HOLO_DOME) {                               /* two rings of panels that lean in, and the light at its foot */
+            const float R = h->half, in = CLAMP((sqrtf(d2) - R) / 9, .22f, 1), a = (h->left ? .62f + .16f * sinf(time * 4) : .34f) * in; const int n = d2 < 70 * 70 ? 10 : 6; const float w = 6.2832f / n;
+            for (int s = 0; s < n; s++) {
+                const float p = s * w + time * .25f, q = p + w, r1 = R * .80f; T3DVertPacked *v; const float P[3][2] = { { R, 0 }, { r1, R * .42f }, { R * .30f, R * .66f } };
+                for (int e = 0; e < 2 && nquad < MAX_QUADS; e++) {
+                    v = &quads[fb][nquad++ * 2];
+                    for (int t = 0; t < 2; t++) {
+                        const float r = P[e + t][0], y = g + P[e + t][1]; qv(v[t].posA, h->x + sinf(p) * r, y, h->z + cosf(p) * r); qv(v[t].posB, h->x + sinf(q) * r, y, h->z + cosf(q) * r);
+                        v[t].normA = v[t].normB = 0; v[t].rgbaA = v[t].rgbaB = COL(e + t == 0 ? a : e + t == 1 ? a * .45f : a * .8f); v[t].stA[0] = 0; v[t].stB[0] = 32 * 32; v[t].stA[1] = v[t].stB[1] = (scroll + (e + t) * 24) * 32;
+                    }
+                }
+            }
+            if (h->left && d2 > 30 * 30) panel(h->x - crx * .7f, h->z - crz * .7f, h->x + crx * .7f, h->z + crz * .7f, g + R * .7f, g + 40, 0, 8, 0, 8, COL(.42f), COL(0));
         } else if (h->kind == HOLO_FENCE && d2 < 260 * 260) {
             for (int s = 0; s < 2; s++) panel(h->x - rx * h->half, h->z - rz * h->half, h->x + rx * h->half, h->z + rz * h->half, g + .4f + s * 1.1f, g + 1.1f + s * 1.1f, scroll, scroll + 128, 0, 16, COL(.55f), COL(.95f));
         } else if (h->kind == HOLO_GATE && d2 < 260 * 260) {
@@ -323,7 +336,7 @@ static void draw_holos(const camera_t *cam, float time)
     q0 = nquad;
     for (int k = 0; k < nholo; k++) {
         const holo_t *h = &holos[k]; float d2 = DIST2(h), u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1 & 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h), g = h->y ? h->y : city_height(h->x, h->z), tall = h->low ? .42f : 1;
-        if (d2 > 260 * 260 || h->icon >> 2 != sheet) continue;
+        if (d2 > 260 * 260 || h->icon >> 2 != sheet || h->kind == HOLO_DOME) continue;
         if (h->kind == HOLO_TAG) { float w = .75f, y = g + 2.5f + .10f * sinf(time * 5); panel(h->x - crx * w, h->z - crz * w, h->x + crx * w, h->z + crz * w, y, y + 1.5f, u, u + 31, v, v + 31, COL(1), rgba(255, 255, 255, 1)); continue; }
         if (h->kind == HOLO_CONE) {         /* always turned to the camera; h: how far it has tumbled. First the cone, then its white band */
             const float si = sinf(h->h), co = cosf(h->h), y = g + .02f + .22f * fabsf(si), rise = .74f * co, lean = .74f * si, w = .27f;
@@ -969,7 +982,15 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     for (int k = 0; k < ncars; k++) {
         const drawcar_t *d = &cars[k]; float s = sinf(d->h), c = cosf(d->h), dx = d->x - cam->x, dz = d->z - cam->z, d2 = dx * dx + dz * dz;
         if (d->dark || d2 > 230 * 230) continue;
-        const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; float nose = m->hi[2] + .05f, tail = -m->lo[2] + .08f, hw, head = m->flip[0], rear = m->flip[1], up = rear - .74f;
+        const chunk_t *m = &cars_pack.chunk[d->veh * MODELS];
+        if (d->siren) {         /* the light bar: red on the left, blue on the right, in turns */
+            const float up = d->y + m->hi[1] + .10f + d->lift, on = fmodf(time * 2.6f + k * .37f, 1);
+            for (int side = -1; side <= 1; side += 2) {
+                const bool lit = d->siren > 1 && (side < 0) == (on < .5f) && fmodf(on * 2, 1) < .82f; const float z = lit ? .95f : .34f, x = d->x + c * .36f * side, w = d->z - s * .36f * side;
+                billboard(x, up + tanf(d->troll) * .36f * side, w, z, z, side > 0 ? rgba(255, 30, 36, lit ? 1 : .55f) : rgba(50, 90, 255, lit ? 1 : .6f), 32); if (lit) billboard(x, up, w, .34f, .28f, rgba(255, 235, 245, .9f), 32);
+            }
+        }
+        float nose = m->hi[2] + .05f, tail = -m->lo[2] + .08f, hw, head = m->flip[0], rear = m->flip[1], up = rear - .74f;
         float face = -(dx * s + dz * c) / (sqrtf(d2) + .1f);            /* +1: it is coming at us */
         hw = m->flip[face > 0 ? 2 : 3];
         for (int side = -1; side <= 1; side += 2) {
