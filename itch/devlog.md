@@ -18,7 +18,7 @@
 
 **There is a Mac download now, and it is untested.** It needs an Intel Mac with macOS 12 Monterey or newer, and graphics with Metal for full speed. We have not tried this download on a real Mac yet, so tell us how it runs. macOS blocks the first start until you allow the app; the README in the download says how.
 
-**New in NetCart Desktop 0.5.1,** which comes with the downloads: it recognizes your controller by its model, and PCs where the fast core cannot run need about 18% less time per frame in our test.
+**New in NetCart Desktop 0.5.1,** which comes with the downloads: it recognizes your controller by its model, and says why when a game does not load. Its fast core, ares, needs a graphics card with Vulkan.
 
 **Your save carries on.** A vehicle's tier can change with the new upgrade steps. Online, everybody needs 0.24.0: it does not meet earlier versions. Special events and derbies are for one player.
 
