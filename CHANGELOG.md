@@ -42,6 +42,13 @@ Dates are US Pacific time.
   - **The rivals stop, too,** each on a plan of its own, so who leads changes with the stops. Anyone can be lapped; once the winner is home,
     everybody finishes the lap they are on
   - They are in Quickplay as well, for who plays alone
+- **Roofs hold.** A car that flies off one of the city's hills onto a house, a shop, the Rust Bowl, the tunnel or the freeway lands on the roof, can drive
+  about up there and drop back down to the street. Before, the tunnel's roof let cars through and the houses were invisible walls up to the sky
+- The gaps between the houses are covered with roofs too, so no car can drop into one and be stuck
+- **BACK ON THE ROAD in the pause menu**: puts you on the nearest road, at no cost. Whoever leaves the map gets there without asking, and whoever keeps
+  pushing without moving is told about it
+- The parking garage of the drift grounds: a fast car no longer gets through its outer walls or the wall of the spiral
+- A sudden step in the ground no longer throws a car hundreds of metres up
 - NetCart: this version does not meet 0.24.0 online, because the races differ. Saves carry over
 
 ## 0.24.0 (2026-12-26, bf3212d): special events, pink slips, a demolition derby and smarter rivals

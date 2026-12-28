@@ -38,9 +38,19 @@ float city_height(float x, float z)
     return ((h[0] * (1 - u) + h[1] * u) * (1 - v) + (h[w] * (1 - u) + h[w + 1] * u) * v) * (1 / 128.0f);
 }
 
+/* ---- roofs. A box ends at its roof, and whoever is above it can land there, drive about and drop off the edge.
+   A roof is this high (1/128 m); below 0 it follows the ground, so many above it; NO_ROOF goes on for ever: the walls round the city, and towers nobody gets up to. */
+#define NO_ROOF 32767
+#define STEP_UP 0.8f            /* this little below a roof still counts as up there */
+static float roof_of(int id, float x, float z) { const int t = streets.top ? streets.top[id] : NO_ROOF; return t == NO_ROOF ? 1e6f : t < 0 ? city_height(x, z) - t * (1 / 128.0f) : t * (1 / 128.0f); }
+
+/* the tunnel and the freeway, as in tools/gen_city.py: a road below, and one can be on top as well. Between the two they are solid */
+static const struct { float x0, x1, z, half, room, top; } OVER[] = { { -118, -24, -225, 13, 4.9f, 8.6f }, { -422, 402, 145, 6.4f, 7.2f, 10.7f } };
+#define OVERS (int)(sizeof OVER / sizeof OVER[0])
+
 /* The bridge to the hillside and its ramp lie above other roads. Whoever is at height y is up there when their feet are;
    says how far inside the edge (x, z) is (then *nx, *nz point away from it), and the height and slope. */
-typedef struct { float in, y, nx, nz, gx, gz; } deck_t;
+typedef struct { float in, y, nx, nz, gx, gz, room; } deck_t;
 static void deck_piece(const float (*s)[4], int n, int k, float x, float z, deck_t *d)
 {
     const float *a = s[k], *b = s[k + 1], vx = b[0] - a[0], vz = b[1] - a[1], l = vx * vx + vz * vz; float t = ((x - a[0]) * vx + (z - a[1]) * vz) / l;
@@ -54,19 +64,23 @@ static bool on_ramp(float x, float y, float z, deck_t *d)
 {
     if (x > DRIFT_EAST || y < -50) return false;
     for (int k = 0; k < DRIFT_LEVELS - 1; k++) {
-        const float f = DRIFT_RAMP[k][0], h = DRIFT_RAMP[k][1], up = DRIFT_STOREY / (h - f), at = k * DRIFT_STOREY + (x - f) * up; if (x < f || x > h || fabsf(z) >= DRIFT_RAMP_W || fabsf(at - y) > 1.8f) continue;
+        const float f = DRIFT_RAMP[k][0], h = DRIFT_RAMP[k][1], up = DRIFT_STOREY / (h - f), at = k * DRIFT_STOREY + (x - f) * up; if (x < f || x > h || fabsf(z) >= DRIFT_RAMP_W || y < at - 1.8f || y > (k + 2) * DRIFT_STOREY - 1.5f) continue;      /* the floor above it is open: who flies over its fence comes down on it */
         *d = (deck_t){ DRIFT_RAMP_W - fabsf(z), at, 0, z > 0 ? -1 : 1, up, 0 }; return true;
     }
-    const float vx = DRIFT_COIL_X - x, r = sqrtf(vx * vx + z * z), in = DRIFT_COIL_W - fabsf(r - DRIFT_COIL_R); if (in <= 0) return false;
+    const float vx = DRIFT_COIL_X - x, r = sqrtf(vx * vx + z * z), in = DRIFT_COIL_W - fabsf(r - DRIFT_COIL_R); if (in <= -3) return false;       /* its walls are 3 m thick: a fast car must not get past them */
     float a = atan2f(-z, vx); if (a < 0) a += 6.2831853f;           /* from the west by the north */
     const float all = 6.2831853f - 2 * DRIFT_COIL_OPEN, t = (a - DRIFT_COIL_OPEN) / all; if (t < 0 || t > 1) return false;
-    int k = floorf(y / DRIFT_STOREY - t + .5f); k = k < 0 ? 0 : k > DRIFT_LEVELS - 2 ? DRIFT_LEVELS - 2 : k; const float at = (k + t) * DRIFT_STOREY; if (fabsf(at - y) > 1.8f) return false;
-    const float side = r > DRIFT_COIL_R ? 1 : -1, up = DRIFT_STOREY / (all * r * r); *d = (deck_t){ in, at, vx / r * side, -z / r * side, -z * up, -vx * up }; return true;
+    int k = floorf(y / DRIFT_STOREY - t + .5f); k = k < 0 ? 0 : k > DRIFT_LEVELS - 2 ? DRIFT_LEVELS - 2 : k; const float at = (k + t) * DRIFT_STOREY; const bool last = k == DRIFT_LEVELS - 2; if (y < at - 2.05f || (y > at + 2.05f && !last)) return false;
+    const float side = r > DRIFT_COIL_R ? 1 : -1, up = DRIFT_STOREY / (all * r * r); *d = (deck_t){ in, at, vx / r * side, -z / r * side, -z * up, -vx * up, last ? 0 : 1.8f }; return true;
 }
 static int storey(float x, float y) { const int k = (y + 1.5f) / DRIFT_STOREY; return x > DRIFT_EAST || y < 0 ? 0 : k > DRIFT_LEVELS - 1 ? DRIFT_LEVELS - 1 : k; }
-ground_t drift_surface(float x, float y, float z) { deck_t on; if (on_ramp(x, y, z, &on)) return (ground_t){ on.y, on.gx, on.gz, 0 }; return (ground_t){ storey(x, y) * DRIFT_STOREY, 0, 0, 0 }; }
+ground_t drift_surface(float x, float y, float z) { deck_t on; if (on_ramp(x, y, z, &on)) return (ground_t){ on.y, on.gx, on.gz, 0, false, on.room }; const int k = storey(x, y); return (ground_t){ k * DRIFT_STOREY, 0, 0, 0, false, x > DRIFT_EAST || k == DRIFT_LEVELS - 1 ? 0 : DRIFT_ROOM - 1.5f }; }
 float city_floor(float y) { return !streets.floors || y < 0 ? 0 : fminf(floorf(y / DRIFT_STOREY), DRIFT_LEVELS - 1) * DRIFT_STOREY; }
-float city_ceiling(float x, float y, float z) { return !streets.floors || x > DRIFT_EAST || y > (DRIFT_LEVELS - 1) * DRIFT_STOREY - .4f ? 1e6f : drift_surface(x, y, z).y + DRIFT_ROOM; }
+float city_ceiling(float x, float y, float z)
+{
+    if (streets.top) { for (int k = 0; k < OVERS; k++) if (x > OVER[k].x0 && x < OVER[k].x1 && fabsf(z - OVER[k].z) < OVER[k].half) { const float up = y - city_height(x, z); if (up < OVER[k].top - STEP_UP) return y - up + OVER[k].room + 1.5f; } return 1e6f; }
+    return !streets.floors || x > DRIFT_EAST || y > (DRIFT_LEVELS - 1) * DRIFT_STOREY - .4f ? 1e6f : drift_surface(x, y, z).y + DRIFT_ROOM;
+}
 
 static bool on_deck(float x, float y, float z, deck_t *d)
 {
@@ -81,7 +95,37 @@ static bool on_deck(float x, float y, float z, deck_t *d)
     if (k < COUNT(DECK_MAIN) - 1) deck_piece(DECK_MAIN, COUNT(DECK_MAIN), k, x, z, d);
     if (z > 262 && z < 356) for (k = 0; k < COUNT(DECK_LOOP) - 1; k++) deck_piece(DECK_LOOP, COUNT(DECK_LOOP), k, x, z, d);
     if (d->in <= -2.5f || y < d->y - 2.5f) return false;
-    return d->in > 0 || y > city_height(x, z) + 1;                      /* beside it, only those who are up there */
+    return d->in > 0 || (y > city_height(x, z) + 1 && y < d->y + 4);    /* beside it, only those who are up there, and not on a roof next to it */
+}
+
+/* what is under a car over a street or a lot at height y, whose ground is g: the highest roof below it, or the ground, and the room above */
+static void roofs(float x, float y, float z, ground_t *g)
+{
+    const float road = g->y;
+    for (int k = 0; k < OVERS; k++) {
+        if (x < OVER[k].x0 || x > OVER[k].x1 || fabsf(z - OVER[k].z) > OVER[k].half) continue;
+        if (y > road + OVER[k].top - STEP_UP) { g->y = road + OVER[k].top; g->kind = 0; } else g->room = OVER[k].room;
+    }
+    if (y < road + .5f) return;                 /* on the road: no roof is that low */
+    const int a = (int)((x - streets.x0) / 32.0f), b = (int)((z - streets.z0) / 32.0f); if (a < 0 || b < 0 || a >= streets.qw || b >= streets.qh) return;
+    for (int q = b * streets.qw + a, k = streets.qstart[q]; k < streets.qstart[q + 1]; k++) {
+        const int id = streets.qlist[k]; if (id >= streets.nrect || streets.top[id] == NO_ROOF) continue;
+        const float *t = streets.rect + id * 4; if (x < t[0] || x > t[2] || z < t[1] || z > t[3]) continue;
+        const float top = roof_of(id, x, z); if (y <= top - STEP_UP || top <= g->y) continue;
+        g->y = top; g->kind = 0; g->room = 0; if (streets.top[id] >= 0) g->gx = g->gz = 0;
+    }
+}
+bool city_aloft(float x, float y, float z) { deck_t on; return streets.top && y > city_height(x, z) + 7.5f && !on_deck(x, y, z, &on); }
+
+void street_near(float x, float z, float *sx, float *sz, float *h)
+{
+    float best = 1e9f;
+    for (int alongx = 0; alongx < 2; alongx++) for (int k = 0; k < (alongx ? streets.nz : streets.nx); k++) {
+        /* between two crossings, clear of the ring road's round corners */
+        const float *at = alongx ? streets.xs : streets.zs, u = alongx ? x : z, c = alongx ? streets.zs[k] : streets.xs[k], half = alongx ? city_half_z(k) : city_half_x(k); const int n = alongx ? streets.nx : streets.nz;
+        const bool ring = k == 0 || k == (alongx ? streets.nz : streets.nx) - 1; const float in = ring ? CITY_R + 4 : 0, p = fminf(fmaxf(u, at[0] + in), at[n - 1] - in), d = hypotf(u - p, (alongx ? z : x) - c) - half; if (d >= best) continue;
+        best = d; const float side = half * .45f; if (alongx) { *sx = p; *sz = c + side; *h = 1.5707963f; } else { *sx = c + side; *sz = p; *h = 3.1415927f; }
+    }
 }
 
 ground_t city_surface(float x, float y, float z)
@@ -93,9 +137,11 @@ ground_t city_surface(float x, float y, float z)
     #define GX(p) ((p)[1] - (p)[-1])
     #define GZ(p) ((p)[w] - (p)[-w])
     const int kind = city_ground(x, z);
-    return (ground_t){ (h[0] * a + h[1] * b + h[w] * c + h[w + 1] * d) * (1 / 128.0f) + (!streets.wall && kind ? 0.125f : 0),
+    ground_t g = { (h[0] * a + h[1] * b + h[w] * c + h[w + 1] * d) * (1 / 128.0f) + (!streets.wall && kind ? 0.125f : 0),
                        (GX(h) * a + GX(h + 1) * b + GX(h + w) * c + GX(h + w + 1) * d) * (streets.fine * (1 / 256.0f)),
                        (GZ(h) * a + GZ(h + 1) * b + GZ(h + w) * c + GZ(h + w + 1) * d) * (streets.fine * (1 / 256.0f)), kind, streets.airport };
+    if (streets.top && y > g.y - 50) roofs(x, y, z, &g);
+    return g;
 }
 
 void place_car(car_t *c, float x, float z, float h) { place_car_at(c, x, ON_GROUND, z, h); }
@@ -127,6 +173,15 @@ bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, fl
         float dx = x - (x < cx0 ? cx0 : cx1), dz = z - (z < cz0 ? cz0 : cz1), r = sqrtf(dx * dx + dz * dz), lim = CITY_R + 14.0f - rad;
         if (r > lim) { best = r - lim; *nx = -dx / r; *nz = -dz / r; }
     }
+    if (streets.top) {              /* into the edge of the tunnel's roof or the freeway */
+        for (int k = 0; k < OVERS; k++) {
+            if (x < OVER[k].x0 - rad || x > OVER[k].x1 + rad || fabsf(z - OVER[k].z) > OVER[k].half + rad) continue;
+            const float up = y - city_height(x, z);
+            if (up < OVER[k].room + .1f || up > OVER[k].top - STEP_UP) continue;
+            const float l = x - OVER[k].x0, r = OVER[k].x1 - x, n = OVER[k].half - fabsf(z - OVER[k].z), m = fminf(fminf(l, r), n) + rad; if (m <= best) continue;
+            best = m; *nx = n + rad == m ? 0 : l + rad == m ? -1 : 1; *nz = *nx != 0 ? 0 : z > OVER[k].z ? 1 : -1;
+        }
+    }
     }
 lists:;
     int a = (int)((x - streets.x0) / 32.0f), b = (int)((z - streets.z0) / 32.0f);
@@ -139,6 +194,7 @@ lists:;
                 const float *t = streets.rect + id * 4;
                 float px = x < t[0] ? t[0] : x > t[2] ? t[2] : x, pz = z < t[1] ? t[1] : z > t[3] ? t[3] : z;
                 dx = x - px; dz = z - pz;
+                if (dx * dx + dz * dz >= r * r || (streets.top && y > roof_of(id, x, z) - STEP_UP)) continue;      /* or it is above the roof */
                 if (dx == 0 && dz == 0) {           /* centre inside: leave by the nearest side */
                     float l = x - t[0], rr = t[2] - x, u = z - t[1], d = t[3] - z, m = fminf(fminf(l, rr), fminf(u, d));
                     if (m + rad > best) { best = m + rad; *nx = m == l ? -1 : m == rr ? 1 : 0; *nz = *nx != 0 ? 0 : m == u ? -1 : 1; }
@@ -149,7 +205,7 @@ lists:;
                 dx = x - t[0]; dz = z - t[1]; r += t[2];
             }
             float d2 = dx * dx + dz * dz;
-            if (d2 >= r * r) continue;
+            if (d2 >= r * r || (streets.top && id >= streets.nrect && r - rad < 1 && y > city_height(x, z) + 9)) continue;     /* or it is over a lamp or a tree */
             float d = sqrtf(d2) + 1e-5f;
             if (r - d > best) { best = r - d; *nx = dx / d; *nz = dz / d; }
         }

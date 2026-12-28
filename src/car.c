@@ -132,6 +132,9 @@ static void collide(car_t *c, const carspec_t *s, car_collide_fn hit)
     }
 }
 
+static void head_room(car_t *c, const ground_t *g);
+/* how fast the ground lifts it. The steepest banks would throw the fastest cars 250 m up; 30 m/s is enough to clear a house */
+static float climb(const car_t *c, const ground_t *g) { return fminf(30, c->vx * g->gx + c->vz * g->gz); }
 /* thrown about: it spins, rolls over and bounces, slides to a stop, and is on its wheels again at the end */
 static void wreck_step(car_t *c, const carspec_t *s, const ground_t *ground, car_collide_fn hit, float dt)
 {
@@ -142,8 +145,9 @@ static void wreck_step(car_t *c, const carspec_t *s, const ground_t *ground, car
     const bool down = c->y <= ground->y + 0.02f; const float slow = expf(-(down ? 1.5f : 0.5f) * dt);
     c->vx *= slow; c->vz *= slow; c->speed = sqrtf(c->vx * c->vx + c->vz * c->vz); if (down && c->speed > 0.1f) { const float k = fmaxf(0, 1 - 5 * dt / c->speed); c->vx *= k; c->vz *= k; }
     c->x += c->vx * dt; c->z += c->vz * dt;
-    const float up = c->vx * ground->gx + c->vz * ground->gz; c->vy -= G * dt; c->y += c->vy * dt;
+    const float up = climb(c, ground); c->vy -= G * dt; c->y += c->vy * dt;
     if (c->y < ground->y) { const float v = up - c->vy; c->y = ground->y; if (v > 1.5f) { c->land = fmaxf(c->land, v); c->vy = up + v * 0.4f; } else c->vy = up; }
+    head_room(c, ground);
     c->air = c->y > ground->y + 0.05f ? c->air + dt : 0; c->load = c->air > 0 ? 0 : 1;
     c->pitch = 0.13f * sinf(p * 19) * left; c->roll = c->vpitch = c->vroll = 0; c->steer = 0.4f * sinf(p * 9) * left; c->beta = c->drift = 0; c->slip = down ? clampf(c->speed * 0.08f, 0, 1) : 0; c->gear = 1;
     c->rpm += (900 - c->rpm) * fminf(1, 3 * dt); c->spin_f = fmodf(c->spin_f + c->speed * dt / WHEEL_R, 2 * PI); c->spin_r = c->spin_f;
@@ -153,6 +157,9 @@ static void wreck_step(car_t *c, const carspec_t *s, const ground_t *ground, car
     c->r = 0;
     if (c->wreck <= 0) { c->wreck = c->flip = c->slip = 0; c->calm = 1.5f; const float sh = sinf(c->h), ch = cosf(c->h), u = fmaxf(0, c->vx * sh + c->vz * ch); c->vx = u * sh; c->vz = u * ch; }
 }
+
+/* a car that leaps in a tunnel or a garage stays under the roof */
+static void head_room(car_t *c, const ground_t *g) { if (g->room > 0 && c->y > g->y + g->room) { c->y = g->y + g->room; c->vy = fminf(c->vy, 0); } }
 
 void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, const ground_t *ground, car_collide_fn hit, float dt)
 {
@@ -285,9 +292,10 @@ void car_step(car_t *c, const carspec_t *s, const carinput_t *in, float grip, co
     c->vroll += ((tr - c->roll) * 130 - c->vroll * 11) * dt; c->roll += c->vroll * dt;
 
     /* ---- up and down: springs hold the wheels to the ground, but nothing pulls down harder than gravity, so it leaps off a crest */
-    float up = c->vx * ground->gx + c->vz * ground->gz, gap = c->y - ground->y;
+    float up = climb(c, ground), gap = c->y - ground->y;
     c->vy += fmaxf(-G * 1.25f * car_gravity, -420 * gap - 26 * (c->vy - up)) * dt; c->y += c->vy * dt;
     if (c->y < ground->y - 0.09f) { c->y = ground->y - 0.09f; c->vy = fmaxf(c->vy, up); }
+    head_room(c, ground);
     if (gap < 0.05f) { if (c->air > 0.18f) c->land = fmaxf(c->land, up - c->vy); c->air = 0; } else c->air += dt;
     c->load += (clampf(1 - (gap - 0.13f) * 6, 0, 1) + clampf(-gap * 3, 0, 0.25f) - c->load) * fminf(1, 18 * dt);
     float gp, gr; car_tilt(ground, c->h, &gp, &gr);
