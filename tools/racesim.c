@@ -28,7 +28,7 @@ static uint16_t *shorts(size_t o, int n) { uint16_t *v = malloc(n * 2); for (int
 
 static streets_t load(const char *name)
 {
-    streets_t plan, *s = &plan; FILE *f = fopen(name, "rb"); if (!f) exit(1);
+    streets_t plan = { 0 }, *s = &plan; FILE *f = fopen(name, "rb"); if (!f) exit(1);
     file = malloc(4 << 20); if (!fread(file, 1, 4 << 20, f)) exit(1); fclose(f);
     for (int k = 0; k < 40; k++) head[k] = u32(k * 4);
     const uint32_t *h = head, *off = head + 24;
