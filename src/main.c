@@ -270,7 +270,7 @@ int main(void)
             if (p.d_down || p.d_up) dy = p.d_down ? 1 : -1; if (p.d_left || p.d_right) dx = p.d_right ? 1 : -1; if (dy) dx = 0;
             pause_does_t what = pause_step(p, dx, dy, racing_now); if (what != PAUSE_STAY && what != PAUSE_PHOTO) hi.paused = false;
             switch (what) {
-            case PAUSE_ROUTE: { float x, z, h; race_point(race.r[0].at, &x, &z, &h); place_car_at(&car, x, race_height(race.r[0].at), z, h); pits.car[0].state = PIT_RACING; cam_h = h; break; }
+            case PAUSE_ROUTE: case PAUSE_ROAD: game_back(&car); pits.car[0].state = PIT_RACING; cam_h = car.h; break;
             case PAUSE_PHOTO: photo = (typeof(photo)){ .on = true, .x = cam_x, .y = car.y + 1.6f, .z = cam_z, .h = atan2f(car.x - cam_x, car.z - cam_z), .tilt = -.12f }; break;
             case PAUSE_AGAIN: game_again(); break;
             case PAUSE_LEAVE: game_leave_race(); break;
@@ -336,6 +336,7 @@ int main(void)
                     in.up = false;
                 }
             }
+            if (!menu && bench_scene() < 0 && !grid && game_stuck(&car, &in, dt)) { game_back(&car); cam_h = car.h; }
             static float others[MAX_TRAFFIC][2]; int nother = 0;
             if (racing) { static obstacle_t road[MAX_TRAFFIC]; int n; traffic_obstacles(road, &n); race_step(dt, road, n); }
             if (game_drives() && !game.quick && !extras && bench_scene() < 0) { traffic_positions(others, &nother); awards_drive(&car, dt, (const float (*)[2])others, nother); }
@@ -397,7 +398,7 @@ int main(void)
         {   /* showers: a minute or so of rain, then a few dry ones; the benchmark stays dry so that its numbers compare */
             static float sky; if (!netplay.on || netplay.host) sky = 0; else if (fabsf(time + sky - netplay.sky) > 1.5f) sky = netplay.sky - time;      /* the host's weather */
             static float wet; const bool dry = bench_scene() >= 0 || (world_now != WORLD_CITY && world_now != WORLD_HILLS && world_now != WORLD_HIGHWAY && world_now != WORLD_AIRPORT) || (menu && game.mode != G_RESULTS);
-            float want = dry || city_roofed(cam.x, cam.z) ? 0 : CLAMP(sinf((time + sky) * .021f + SHOWER) * 2.4f - 1.3f, 0, .8f); wet = dry ? 0 : wet + (want - wet) * fminf(1, 4 * dt); render_rain(wet);
+            float want = dry || city_roofed(cam.x, cam.y, cam.z) ? 0 : CLAMP(sinf((time + sky) * .021f + SHOWER) * 2.4f - 1.3f, 0, .8f); wet = dry ? 0 : wet + (want - wet) * fminf(1, 4 * dt); render_rain(wet);
         }
         render_scene(&cam, cars, n, time, blur);
         if (racing && race.lost) car.lost = true;

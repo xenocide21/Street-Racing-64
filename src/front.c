@@ -334,19 +334,19 @@ void front_draw(void)
 /* ---------------------------------------------------------------- pause */
 static enum { P_MENU, P_CONTROLS, P_OPTIONS, P_AWARDS } leaf; static bool set_changed; static int stored;       /* 1: saved by hand just now, 2: no chip to save to */
 /* driving about, in a race, and in a time trial */
-static const char *const PAUSED[3][8] = { { "RESUME", "SAVE GAME", "PHOTO MODE", "ACHIEVEMENTS", "CONTROLS", "OPTIONS", "BACK TO THE START", "TITLE SCREEN" }, { "RESUME", "BACK ON THE ROUTE", "PHOTO MODE", "CONTROLS", "OPTIONS", "LEAVE THE RACE" }, { "RESUME", "START AGAIN", "PHOTO MODE", "CONTROLS", "OPTIONS", "LEAVE THE TIME TRIAL" } };
-static const uint8_t DOES[3][8] = { { PAUSE_RESUME, 102, PAUSE_PHOTO, 103, 100, 101, PAUSE_START, PAUSE_TITLE }, { PAUSE_RESUME, PAUSE_ROUTE, PAUSE_PHOTO, 100, 101, PAUSE_LEAVE }, { PAUSE_RESUME, PAUSE_AGAIN, PAUSE_PHOTO, 100, 101, PAUSE_LEAVE } };
+static const char *const PAUSED[3][9] = { { "RESUME", "BACK ON THE ROAD", "SAVE GAME", "PHOTO MODE", "ACHIEVEMENTS", "CONTROLS", "OPTIONS", "BACK TO THE START", "TITLE SCREEN" }, { "RESUME", "BACK ON THE ROUTE", "PHOTO MODE", "CONTROLS", "OPTIONS", "LEAVE THE RACE" }, { "RESUME", "START AGAIN", "PHOTO MODE", "CONTROLS", "OPTIONS", "LEAVE THE TIME TRIAL" } };
+static const uint8_t DOES[3][9] = { { PAUSE_RESUME, PAUSE_ROAD, 102, PAUSE_PHOTO, 103, 100, 101, PAUSE_START, PAUSE_TITLE }, { PAUSE_RESUME, PAUSE_ROUTE, PAUSE_PHOTO, 100, 101, PAUSE_LEAVE }, { PAUSE_RESUME, PAUSE_AGAIN, PAUSE_PHOTO, 100, 101, PAUSE_LEAVE } };
 
 void pause_open(void) { leaf = P_MENU; row = 0; set_changed = false; stored = 0; }
 
 pause_does_t pause_step(joypad_buttons_t p, int dx, int dy, bool racing)
 {
     if (p.start) { if (set_changed) save_store(); return PAUSE_RESUME; }
-    if (leaf == P_AWARDS) { awards_move(dx, dy); if (p.a || p.b) { leaf = P_MENU; row = 3; sound_play(SND_CHECK); } return PAUSE_STAY; }
+    if (leaf == P_AWARDS) { awards_move(dx, dy); if (p.a || p.b) { leaf = P_MENU; row = 4; sound_play(SND_CHECK); } return PAUSE_STAY; }
     in_pause = true; in_race = racing;
     if (leaf == P_CONTROLS) { if (dx) { me.set.dpad ^= 1; set_changed = true; sound_play(SND_MOVE); } if (p.a || p.b) { leaf = P_MENU; sound_play(SND_MOVE); } return PAUSE_STAY; }
     if (leaf == P_OPTIONS) { set_changed |= step_options(dx, dy); if (p.a && option_on() == O_BENCH) { if (set_changed) game.saved = save_store(); sound_play(SND_CHECK); return PAUSE_BENCH; } if (p.a || p.b) { leaf = P_MENU; row = 0; sound_play(SND_MOVE); } return PAUSE_STAY; }
-    if (dy) { row = turn(row, dy, racing ? 6 : 8); stored = 0; sound_play(SND_MOVE); }
+    if (dy) { row = turn(row, dy, racing ? 6 : 9); stored = 0; sound_play(SND_MOVE); }
     if (!p.a && !p.b) return PAUSE_STAY;
     int d = p.b ? PAUSE_RESUME : DOES[racing ? 1 + game.trial : 0][row]; if (d != 102) sound_play(SND_CHECK);
     if (d == 102) { game.saved = save_store(); stored = extras ? 3 : game.saved ? 1 : 2; set_changed = false; sound_play(game.saved ? SND_WIN : SND_NO); return PAUSE_STAY; }
@@ -391,6 +391,6 @@ void pause_draw(bool racing)
         options(60, 284, 77, in_race ? 14.5f : 13.5f); if (option_on() == O_SKILL) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, in_race ? "COUNTS FROM THE NEXT RACE" : SKILL_SAYS[set_skill(&me.set)]); else if (option_on() == O_PINKS) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, "BEAT A RIVAL, KEEP THE CAR. OR LOSE YOURS");
         return;
     }
-    for (int k = 0; k < (racing ? 6 : 8); k++) line(64, racing ? 86 + k * 19 : 83 + k * 15.6f, racing && k == 5 && special_stakes(race.event) ? "LEAVE AND LOSE YOUR CAR" : racing && k == 5 && cup.on ? "GIVE UP THE CUP" : PAUSED[racing ? 1 + game.trial : 0][k], k == row);
-    if (stored) hud_text(F_SMALL, stored == 1 ? S_GOLD : S_RED, ALIGN_RIGHT, 298, 100, stored == 1 ? "GAME SAVED" : stored == 3 ? "NOT WITH THESE ON" : "NO SAVE CHIP");
+    for (int k = 0; k < (racing ? 6 : 9); k++) line(64, racing ? 86 + k * 19 : 80 + k * 14.2f, racing && k == 5 && special_stakes(race.event) ? "LEAVE AND LOSE YOUR CAR" : racing && k == 5 && cup.on ? "GIVE UP THE CUP" : PAUSED[racing ? 1 + game.trial : 0][k], k == row);
+    if (stored) hud_text(F_SMALL, stored == 1 ? S_GOLD : S_RED, ALIGN_RIGHT, 298, 108, stored == 1 ? "GAME SAVED" : stored == 3 ? "NOT WITH THESE ON" : "NO SAVE CHIP");
 }

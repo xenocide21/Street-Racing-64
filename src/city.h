@@ -24,6 +24,7 @@ typedef struct {
     pack_t p; glow_t *glow; float *foot;        /* the ground under each glow */
     int cw, ch, nw;             /* squares of 24 m, and words per square: */
     uint32_t *see;              /* the chunks visible from each */
+    uint32_t *above;            /* the city has this too: the same from its roofs, a row of words for each 48 m */
     T3DMat4FP *mat[2][3];       /* a matrix per chunk, as it is and mirrored, for each picture under way */
 } city_t;
 extern city_t city;             /* the world in use */
@@ -39,7 +40,7 @@ enum { AREA_CITY, AREA_HILLS, AREA_HIGHWAY, AREA_AIRPORT, AREA_DRIFT, AREA_DERBY
 extern int world_now; extern sprite_t *world_map;
 bool city_here(int which);      /* is it in memory? */
 void city_fetch(int which);     /* brings it in, in place of the other area */
-bool city_roofed(float x, float z);    /* in the tunnel or under the freeway: no rain falls there */
+bool city_roofed(float x, float y, float z);    /* in the tunnel or under the freeway: no rain falls there */
 void world_use(int which);      /* swaps `city` and `streets`; the renderer has render_world for its part */
 void pack_load(pack_t *p, const uint32_t *file, const uint32_t *off);
 #endif

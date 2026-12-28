@@ -58,9 +58,9 @@ static void world_load(int which)
     const uint32_t *off = f + 24;
     streets = (streets_t){ .x0 = corner[0], .z0 = corner[1], .nrect = f[10], .ncirc = f[11], .qw = f[12], .qh = f[13], .gw = f[14], .gh = f[15], .nx = f[16], .nz = f[17], .hw = f[18], .hh = f[19], .ww = f[20], .wh = f[21], .fine = STREETS_FINE(f), .highway = which == WORLD_HIGHWAY, .airport = which == WORLD_AIRPORT, .floors = which == WORLD_DRIFT, .dirt = which == WORLD_DERBY, .rally = which == WORLD_RALLY,
         .rect = (float *)(base + off[7]), .circ = (float *)(base + off[8]), .qstart = (uint16_t *)(base + off[9]), .qlist = (uint16_t *)(base + off[10]), .raised = (uint8_t *)(base + off[11]),
-        .xs = (float *)(base + off[12]), .zs = (float *)(base + off[12]) + f[16], .ht = (int16_t *)(base + off[13]), .wall = f[20] ? (int8_t *)(base + off[14]) : NULL };
+        .xs = (float *)(base + off[12]), .zs = (float *)(base + off[12]) + f[16], .ht = (int16_t *)(base + off[13]), .top = off[15] ? (int16_t *)(base + off[15]) : NULL, .wall = f[20] ? (int8_t *)(base + off[14]) : NULL };
     const int feet = f[6] * sizeof(float);
-    city = (city_t){ .cw = f[7], .ch = f[8], .nw = f[9], .see = (uint32_t *)(base + off[6]), .glow = (glow_t *)(base + off[5]), .foot = stays ? malloc(feet) : take(feet) };
+    city = (city_t){ .cw = f[7], .ch = f[8], .nw = f[9], .see = (uint32_t *)(base + off[6]), .above = off[15] ? (uint32_t *)(base + off[16]) : NULL, .glow = (glow_t *)(base + off[5]), .foot = stays ? malloc(feet) : take(feet) };
     for (unsigned k = 0; k < f[6]; k++) city.foot[k] = streets.floors ? city_floor(city.glow[k].y) : city_height(city.glow[k].x, city.glow[k].z);
     pack_load(&city.p, f, off);
     for (int b = 0, n = city.p.nchunk * 64; b < 6; b++) { void *m = stays ? memalign(16, round_up(n)) : take(n); data_cache_hit_writeback_invalidate(m, round_up(n)); city.mat[b / 3][b % 3] = UncachedAddr(m); }
@@ -91,4 +91,4 @@ void city_load(void)
 }
 
 /* the places of TUNNEL and FREEWAY in tools/gen_city.py */
-bool city_roofed(float x, float z) { return world_now == WORLD_HALL || (world_now == WORLD_CITY && ((x > -118 && x < -24 && fabsf(z + 225) < 10) || fabsf(z - 145) < 7)); }
+bool city_roofed(float x, float y, float z) { return world_now == WORLD_HALL || (world_now == WORLD_CITY && y < city_height(x, z) + 8.5f && ((x > -118 && x < -24 && fabsf(z + 225) < 10) || fabsf(z - 145) < 7)); }
