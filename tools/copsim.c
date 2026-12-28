@@ -31,6 +31,9 @@ int main(int argc, char **argv)
     static const char *const SAYS[] = { "", "speeding car reported", "chase", "backup", "lost", "found", "unit down", "got away", "caught" };
     load(argv[1], argv[2]); const char *how = argv[3]; road_net(!strcmp(argv[2], "highway") ? NET_HIGHWAY : !strcmp(argv[2], "airport") ? NET_AIRPORT : NET_HILLS);
     const int level = getenv("SKILL") ? atoi(getenv("SKILL")) : 1, c = getenv("CLS") ? atoi(getenv("CLS")) : CLASS_STREET, t = getenv("TIER") ? atoi(getenv("TIER")) : TIER_B, rounds = getenv("ROUNDS") ? atoi(getenv("ROUNDS")) : 40; const bool talk = getenv("TALK"), ram = !strcmp(how, "ram"), hide = !strcmp(how, "hide"), stop = !strcmp(how, "stop"), drive = !strcmp(how, "drive");
+    if (!strcmp(how, "spots")) {        /* is there room for a car in each, and a wall nowhere near */
+        const spot_t *q; const int n = police_spots(&q); for (int k = 0; k < n; k++) { float nx, nz, in = 0, free = 0; for (float r = .5f; r < 12 && !solid_collide(q[k].x, city_height(q[k].x, q[k].z) + .2f, q[k].z, r, &nx, &nz, &in); r += .25f) free = r; printf("%s spot %d at %.0f %.0f: %.1f m to the nearest wall%s\n", argv[2], k, q[k].x, q[k].z, free, free < 3 ? "   TOO NARROW" : ""); } return 0;
+    }
     const float dt = 1 / 30.0f; float all = 0, seen = 0, idle = 0, cars = 0, knocks = 0, lost = 0, first = 0; int away = 0, caught = 0, over = 0, down = 0, most = 0, chases = 0, warns = 0, off = 0; long steps = 0;
     for (int r = 0; r < rounds; r++) {
         static car_t me; const carspec_t spec = race_rival_spec(race_vehicle(c, t, r), t, .5f, 0); police.seed = r * 7919 + 3; police_reset(); police.rest = drive ? 5 : 0; police_enter(c, t, level); cop_t d = { .own = spec, .now = spec }; float x, z, h;
