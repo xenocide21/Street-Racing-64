@@ -167,8 +167,8 @@ bool game_stuck(const car_t *c, const carinput_t *in, float dt)
     static float still; if (!isfinite(c->x + c->y + c->z)) return true;
     if (game.fade > .05f) return false;                 /* on the way to another area */
     const float w = (streets.gw - 1) * 2, d = (streets.gh - 1) * 2; if (c->x < streets.x0 + 2 || c->z < streets.z0 + 2 || c->x > streets.x0 + w || c->z > streets.z0 + d || c->y < city_surface(c->x, c->y, c->z).y - 6) return true;
-    still = (in->throttle > .5f || in->brake > .5f) && !in->handbrake && c->speed < 1 && c->wreck <= 0 ? still + dt : 0;
-    if (still > 4 && game.note_t <= 0) { strcpy(game.note, race.state != RACE_OFF ? "STUCK? START: BACK ON THE ROUTE" : "STUCK? START: BACK ON THE ROAD"); game.note_t = 4; still = -8; }
+    still = (in->throttle > .5f || in->brake > .5f) && !in->handbrake && c->speed < 1 && c->wreck <= 0 && !(pits.on && pits.car[0].state > PIT_CALLED) ? still + dt : 0;
+    if (still > 4 && game.note_t <= 0) { strcpy(game.note, game.trial ? "STUCK? START: START AGAIN" : race.state != RACE_OFF ? "STUCK? START: BACK ON THE ROUTE" : "STUCK? START: BACK ON THE ROAD"); game.note_t = 4; still = -8; }
     return false;
 }
 
