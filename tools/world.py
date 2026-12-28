@@ -11,7 +11,8 @@ GROUND = ("road4", "road2", "asph", "xwalk", "bays", "walk", "grass", "track", "
 
 class World:
     """chunks: objects with name, m {(material, detail): Mesh}, glows. lights: (x, y, z, r, g, b, power, radius)
-    HM: how tall what stands on each 2 m square is; OPEN: squares a player can be on; CM: chunk there, or -1"""
+    HM: how tall what stands on each 2 m square is; OPEN: squares a player can be on; CM: chunk there, or -1
+    tops: a dict from a box of rects to how high its roof is above the sea; as a negative number, above the ground under it. Without it every box is endless"""
     def __init__(self, **k): self.rects, self.circles, self.wall, self.xs, self.zs, self.always, self.shown, self.lift, self.ambient = [], [], None, [], [], (), (), None, (46, 50, 92.0); self.lit = None; self.__dict__.update(k)
 
 def holes(chunks, inside, x0, z0, x1, z1, skip=()):
@@ -68,19 +69,36 @@ def plane_under(P, H):
     s = np.linalg.lstsq(np.stack([np.ones_like(X), X - ox, Z - oz], 1), h, rcond=None)[0]; r = s[0] + s[1] * (X - ox) + s[2] * (Z - oz) - h
     return s[0] - max(0, np.percentile(r, 97)), s[1], s[2], ox, oz
 
+def above(cz):
+    """the same from the roofs, and from the air as high above the streets, for squares of 48 m"""
+    W = _W; GH, GW = W.HM.shape; res = []; o = np.arange(2, 48, 8.8)
+    for cx in range((W.CW + 1) // 2):
+        X, Z = [a.ravel() for a in np.meshgrid(W.x0 + 48 * cx + o, W.z0 + 48 * cz + o)]; ok = (X < W.x0 + (GW - 1) * GS) & (Z < W.z0 + (GH - 1) * GS); X, Z = X[ok], Z[ok]; g = W.height(X, Z); y = np.where(W.OPEN[((Z - W.z0) / GS).astype(int), ((X - W.x0) / GS).astype(int)], g + 12, -99.0)
+        for (a, b, c, d), t in W.tops.items(): m = (X > a) & (X < c) & (Z > b) & (Z < d); y[m] = np.maximum(y[m], (t if t > 0 else g[m] - t) + 3.6)
+        m = y > -99; res.append(look(X[m, None].astype(np.float32), Z[m, None].astype(np.float32), y[m, None].astype(np.float32), 330))
+    return np.array(res)
+
 def see(cz):
-    W = _W; NC = len(W.chunks); GH, GW = W.HM.shape; res = np.zeros((W.CW, NC), bool); A = np.linspace(0, 2 * np.pi, 640, endpoint=False); ca, sa = np.cos(A).astype(np.float32), np.sin(A).astype(np.float32); steps = np.concatenate([np.arange(1, 60, 1.5), np.arange(60, FAR, 2.0)])
+    W = _W; NC = len(W.chunks); GH, GW = W.HM.shape; res = np.zeros((W.CW, NC), bool)
     for cx in range(W.CW):
         pts = [(W.x0 + (cx + a) * CELL, W.z0 + (cz + b) * CELL) for a in (0, .25, .5, .75, 1) for b in (0, .25, .5, .75, 1)]
         pts = [p for p in pts if 0 <= (p[0] - W.x0) / GS < GW - 1 and 0 <= (p[1] - W.z0) / GS < GH - 1 and W.OPEN[int((p[1] - W.z0) / GS), int((p[0] - W.x0) / GS)]]
         if not pts: continue
-        P = np.array(pts, np.float32); X, Z = P[:, :1], P[:, 1:]; top = np.full((len(pts), len(A)), -9.0, np.float32); eye = W.height(X, Z).astype(np.float32) + 3.6
+        P = np.array(pts, np.float32); X, Z = P[:, :1], P[:, 1:]; eye = W.height(X, Z).astype(np.float32) + 3.6
         if W.lift is not None: eye = eye + W.lift[((Z - W.z0) / GS).astype(np.int32), ((X - W.x0) / GS).astype(np.int32)]          # up on a bridge
-        for d in steps:
-            xi = ((X + ca * d - W.x0) / GS).astype(np.int32); zi = ((Z + sa * d - W.z0) / GS).astype(np.int32); ok = (xi >= 0) & (zi >= 0) & (xi < GW) & (zi < GH)
-            xi = np.clip(xi, 0, GW - 1); zi = np.clip(zi, 0, GH - 1); vis = ok & ((W.PA[zi, xi] - eye) / d > top); ids = W.CM[zi, xi][vis]
-            if len(ids): res[cx, ids[ids >= 0]] = True
-            top = np.where(ok, np.maximum(top, (W.HA[zi, xi] - eye) / d), top)
+        res[cx] = look(X, Z, eye)
+    return res
+
+def look(X, Z, eye, far=FAR):
+    """the chunks that are seen all round from these eyes"""
+    W = _W; NC = len(W.chunks); GH, GW = W.HM.shape; res = np.zeros(NC, bool); A = np.linspace(0, 2 * np.pi, 640, endpoint=False); ca, sa = np.cos(A).astype(np.float32), np.sin(A).astype(np.float32); steps = np.concatenate([np.arange(1, 60, 1.5), np.arange(60, far, 2.0)])
+    if not len(X): return res
+    top = np.full((len(X), len(A)), -9.0, np.float32)
+    for d in steps:
+        xi = ((X + ca * d - W.x0) / GS).astype(np.int32); zi = ((Z + sa * d - W.z0) / GS).astype(np.int32); ok = (xi >= 0) & (zi >= 0) & (xi < GW) & (zi < GH)
+        xi = np.clip(xi, 0, GW - 1); zi = np.clip(zi, 0, GH - 1); vis = ok & ((W.PA[zi, xi] - eye) / d > top); ids = W.CM[zi, xi][vis]
+        if len(ids): res[ids[ids >= 0]] = True
+        top = np.where(ok, np.maximum(top, (W.HA[zi, xi] - eye) / d), top)
     return res
 
 def write(W, path):
@@ -127,6 +145,12 @@ def write(W, path):
     bits = np.zeros((CH_, W.CW, NW), np.uint32)
     for k in range(NC): bits[..., k // 32] |= S[..., k].astype(np.uint32) << np.uint32(k % 32)
 
+    if hasattr(W, "tops"):
+        with mp.Pool(4) as p: S = np.array(p.map(above, range((CH_ + 1) // 2), chunksize=1))
+        for c in W.chunks:
+            if c.name in W.always or c.name in W.shown or c.name in W.aloft: S[..., c.id] = True
+        W.above = np.zeros((*S.shape[:2], NW), np.uint32); cnt = S.sum(2); print("from the roofs: mean %.0f, max %d" % (cnt.mean(), cnt.max()))
+        for k in range(NC): W.above[..., k // 32] |= S[..., k].astype(np.uint32) << np.uint32(k % 32)
     pack(W, path, pk, chunk_rec, mesh_rec, glow_rec, bits, raised)
 
 def pack(W, path, pk, chunk_rec, mesh_rec, glow_rec, bits, raised):
@@ -154,6 +178,8 @@ def pack(W, path, pk, chunk_rec, mesh_rec, glow_rec, bits, raised):
     sec.append(bits.astype(">u4").tobytes()); sec.append(b"".join(struct.pack(">4f", *r) for r in rects)); sec.append(b"".join(struct.pack(">3f", *c) for c in circles))
     sec.append(struct.pack(">%dH" % len(start), *start)); sec.append(struct.pack(">%dH" % len(flat), *flat)); sec.append(raised.tobytes() if W.wall is None else np.packbits(raised > 0).tobytes())        # with a wall there is only road and grass: a bit each
     sec.append(struct.pack(">%df" % (len(W.xs) + len(W.zs)), *W.xs, *W.zs)); sec.append(hs.tobytes()); sec.append(wall)
+    if hasattr(W, "tops"):                  # 32767: no roof
+        t = [W.tops.get(tuple(r)) for r in rects]; sec.append(struct.pack(">%dh" % len(t), *[32767 if v is None else round(v * 128) for v in t])); sec.append(W.above.astype(">u4").tobytes())
     head = [0x53523144, NC, len(mesh_rec), len(pk.batches), len(pk.verts) // 32, len(pk.idx), len(glow_rec), CW, CH_, NW, len(rects), len(circles), QW, QH, GW, GH, len(W.xs), len(W.zs), HW, HH, WW, WH]
     off = 4 * (len(head) + 2 + len(sec)); off = (off + 15) & ~15; offs = []; body = b""
     for s in sec: offs.append(off + len(body)); body += s + bytes(-len(s) % 16)

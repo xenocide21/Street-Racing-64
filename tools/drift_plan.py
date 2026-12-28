@@ -30,7 +30,8 @@ DECKS = [[(ramp(k)[0], 0.0, STOREY * k, RAMP_W), (ramp(k)[1], 0.0, STOREY * (k +
 
 for k in range(LEVELS):
     R = rects[k]; W = 1.0
-    R += [(GX - HX - W, -HZ - W, GX + HX + W, -HZ), (GX - HX - W, HZ, GX + HX + W, HZ + W), (GX - HX - W, -HZ, GX - HX, HZ), (GX + HX, -HZ, GX + HX + W, -GAP), (GX + HX, GAP, GX + HX + W, HZ)]
+    D = 5.0                                                    # deeper than they look, or a parked car could push a fast one out through them
+    R += [(GX - HX - D, -HZ - D, GX + HX + D, -HZ), (GX - HX - D, HZ, GX + HX + D, HZ + D), (GX - HX - D, -HZ, GX - HX, HZ), (GX + HX, -HZ, GX + HX + D, -GAP), (GX + HX, GAP, GX + HX + D, HZ)]
     circles[k] += [(CX, 0.0, CORE)]
     if k == LEVELS - 1:                                        # at the top nothing leads on up, and at the bottom nothing on down
         a = OPEN + .10; circles[k] += [(CX - r * math.cos(a), -r * math.sin(a), 1.2) for r in (10.5, 12.5, 14.5, 16.5, 18.5)]

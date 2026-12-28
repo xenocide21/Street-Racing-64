@@ -152,6 +152,7 @@ NEON = {"neona": [(255, 60, 100), (60, 210, 255), (255, 130, 40), (200, 80, 255)
 SHOPGLOW = {"shopa": (255, 190, 130), "shopb": (240, 130, 210), "shopc": (190, 170, 255)}
 SIDES = {"s": (0, 1), "e": (1, 0), "n": (0, -1), "w": (-1, 0)}
 buildings = []
+TOPS = {}                                                 # how high the roofs are that a car can stand on, by their boxes in rects
 
 def district(x, z):
     if x > -30 and z < 60 and x < 300 and z > -260: return "down"
@@ -177,6 +178,11 @@ def height_at(x, z, skip=None):
         if b is not skip and q[0] <= x <= q[2] and q[1] <= z <= q[3]: h = max(h, b["h"])
     return h
 
+ROOF = (104, 100, 122)
+def roof(ch, x0, z0, x1, z1, y):
+    """level, y above the sea; cars land on it"""
+    ch.mesh("conc").quad(*[V(x, y - float(ground_at(x, z)), z, (x - x0) * 4, (z - z0) * 4, ROOF, 0) for x, z in ((x0, z1), (x1, z1), (x1, z0), (x0, z0))])
+
 def finish_building(b):
     if b.get("done"): return
     if b.get("ghost"): n = len(lights); draw_building({**b, "ch": Chunk("")}); chunks.pop(); del lights[n:]; return       # torn down for the bridge: the dice still fall for it
@@ -186,7 +192,7 @@ def draw_building(b):
     x0, z0, x1, z1 = b["r"]; h, ch, tint = b["h"], b["ch"], b["tint"]
     ends = {"s": ((x0, z1), (x1, z1)), "e": ((x1, z1), (x1, z0)), "n": ((x1, z0), (x0, z0)), "w": ((x0, z0), (x0, z1))}
     level = float(ground_at((x0 + x1) / 2, (z0 + z1) / 2))
-    if h < 40: ch.mesh("flat").quad(*[V(x, h + level - float(ground_at(x, z)), z, c=(26, 25, 38), lit=0) for x, z in ((x0, z1), (x1, z1), (x1, z0), (x0, z0))])        # seen from the hills
+    if h < 40: roof(ch, x0, z0, x1, z1, h + level); TOPS[b["r"]] = h + level         # seen from the hills, and now and then a car comes down on it
     shop = b["dist"] in ("neon", "down") or rng.random() < .25
     uoff = int(rng.integers(0, 4)) * 16
     for s, (p, q) in ends.items():
@@ -255,6 +261,7 @@ def garage(ch, xm, zm, tex, col):
         for dx, dz in ((0, 0), (1.0, .3)):
             for ax, az in ((.42, 0), (0, .42)): ch.mesh("flat", True).quad(V(x - ax + dx, 0, z0 - az + dz, c=(26, 26, 30)), V(x + ax + dx, 0, z0 + az + dz, c=(26, 26, 30)), V(x + ax + dx, 1.3, z0 + az + dz, c=(54, 54, 60)), V(x - ax + dx, 1.3, z0 - az + dz, c=(54, 54, 60)))
         circles.append((x + .5, z0 + .15, .9))
+    y = h + float(ground_at(xm, z0 + 9)); roof(ch, x0, z0, x1, z1, y); TOPS[x0, z0, x1, z1] = y
     rects.append((x0, z0, x1, z1)); buildings.append(dict(ch=ch, r=(x0, z0, x1, z1), h=h, done=True))
 
 def bowl(ch, xm, zm):
@@ -266,7 +273,7 @@ def bowl(ch, xm, zm):
         m = xm + s * 21; wall(ch, "boarda" if s > 0 else "boardb", (m + 7, z0 - .3), (m - 7, z0 - .3), 2.4, 9.4, (.5, 63.5, .5, 31.5), W3, W3, (0, 0)); light(m, 4, z0 - 5, FIRE, .8, 10)
     for p, q in (((x0, z0), (x0, z1)), ((x0, z1), (x1, z1)), ((x1, z1), (x1, z0))): wall(ch, "conc", p, q, 0, h, (0, round((abs(p[0] - q[0]) + abs(p[1] - q[1])) / 4) * 16, 20, 62), T, D, (1, .3), n=2)
     u0, u1, w0 = x0 + 3, x1 - 3, z0 + 7                     # the upper stands, further in, and the ledge in front of them
-    ch.mesh("flat").quad(V(x1, h, z0, c=S, lit=.4), V(x0, h, z0, c=S, lit=.4), V(u0, h + 1.5, w0, c=S, lit=.4), V(u1, h + 1.5, w0, c=S, lit=.4))
+    ch.mesh("flat").quad(V(x1, h, z0, c=S, lit=.4), V(x0, h, z0, c=S, lit=.4), V(x0, h, z1, c=S, lit=.4), V(x1, h, z1, c=S, lit=.4)); y = float(ground_at(xm, z0 + 9)); roof(ch, u0, w0, u1, z1, top + y); TOPS[x0, z0, x1, z1] = h + y; TOPS[u0, w0, u1, z1] = top + y
     for p, q in (((u1, w0), (u0, w0)), ((u0, w0), (u0, z1)), ((u0, z1), (u1, z1)), ((u1, z1), (u1, w0))): wall(ch, "conc", p, q, h, top, (0, round((abs(p[0] - q[0]) + abs(p[1] - q[1])) / 4) * 16, 0, 26), D, S, (.4, .2)); wall(ch, "flat", p, q, top, top + .5, (0, 0, 0, 0), FIRE, FIRE, (0, 0))
     for x in np.linspace(u0 + 4, u1 - 4, 5): ch.glows.append((x, top + .7, w0, AMBER, 2.2, 1))
     for s in (1, -1):                                         # floodlights that look into the ring, and two over the gate
@@ -281,7 +288,7 @@ def bowl(ch, xm, zm):
         for k in range(3):
             for q in range(int(dice.integers(2, 4))): scrap.wreck(ch.mesh("flat", True), V, dice.uniform(-.12, .12, 6), x + dice.uniform(-.3, .3), z0 - 5 - 4.2 * k, np.pi / 2 + dice.uniform(-.1, .1) + np.pi * dice.integers(2), int(dice.integers(99)), q * 1.05, .84)
         rects.append((x - 2.2, z0 - 14.6, x + 2.2, z0 - 3.8))
-    rects.extend([(x0, z0, x1, z1), (xm - 10, z0 - .6, xm + 10, z0)]); buildings.append(dict(ch=ch, r=(x0, z0, x1, z1), h=h, done=True))
+    rects.extend([(x0, z0, x1, z1), (u0, w0, u1, z1), (xm - 10, z0 - .6, xm + 10, z0)]); buildings.append(dict(ch=ch, r=(x0, z0, x1, z1), h=h, done=True))
 
 def lot(ch, L):
     """the ground of a shop's lot: bays along the streets, asphalt, and grass where a bank is too steep to park on"""
@@ -457,7 +464,7 @@ def gate(side):
     for s in (1, -1): wall(ch, "conc", *[(at(50), g + s * v) for v in ((9, 12) if s * k > 0 else (12, 9))], -.5, 5.4, (0, 12, 0, 24), (130, 128, 140), (130, 128, 140))
     for v in (-34, -12, 12, 34): ch.glows.append((at(51), 14.5, g + v, SODIUM, 2.6, 1))
 
-SHOWN = []
+SHOWN, APPROACH = [], []
 def way_out():
     """the bridge to the hillside (deck_plan.py): two blocks of the city, the deck and the loop"""
     global OLD, LIFT
@@ -538,7 +545,7 @@ def way_out():
         ch.mesh("conc").grid([[A(p[0] + (q[0] - p[0]) * t, h, z, t * H * 8, (dh(z) - h) * 4, c=Face) for t in (0, .5, 1)] for h in (y - .4, dh(z) - 1.4)])
         ch.mesh("flat").grid([[A(p[0] + (q[0] - p[0]) * t, h, z + s * .06, c=(255, 190, 80), lit=0) for t in (0, 1)] for h in (dh(z) - 1.4, dh(z) - 1.0)])
         light(X, 4, z + s * 3, (255, 200, 130), 1.3, 8); rects.append((X - H - W, min(z, z - s * 6), X + H, max(z, z - s * 6)))
-    rects.append((X - H, za + 5.5, X + H, zb - 1)); rects.append((X + H - 3, zb - 1 - 80, X + H + 2, zb - 6))
+    rects.append((X - H, za + 5.5, X + H, zb - 1)); rects.append((X + H - 3, zb - 1 - 80, X + H + 2, zb - 6)); APPROACH.extend((r, dh(zb) + 1) for r in rects[-2:])
     pier = Chunk("piers"); SHOWN.append("piers")
     for z in (376, 416):
         for s in (1, -1):
@@ -649,7 +656,7 @@ def tunnel():
         A = [[V(x, y, z - a * s, -a * 4 * s, -y * 4, (176, 170, 176)) for a, y in e] for e in (arch, rim_)]; m.grid(A)
         wall(ch, "flat", (x + s * .15, z + 13 * s), (x + s * .15, z - 13 * s), 9.0, 9.4, (0, 0, 0, 0), (255, 170, 70), (255, 200, 110), (0, 0))
         light(x + s * 4, 6, z, (255, 180, 100), 1.2, 9)
-    for s in (1, -1): rects.append((x0, min(z + s * 9.5, z + s * 13), x1, max(z + s * 9.5, z + s * 13)))
+    for s in (1, -1): rects.append((x0, min(z + s * 9.5, z + s * 13), x1, max(z + s * 9.5, z + s * 13))); TOPS[rects[-1]] = -8.6        # as high as OVER in src/streets.c
 
 def freeway():
     j = FREEWAY; z = ZS[j]; x0, x1 = XS[0] - 21.5, XS[-1] + 21.5; U, F, R_ = (120, 118, 132), (196, 192, 204), (150, 150, 160)
@@ -722,6 +729,42 @@ for b in buildings: enter(b)
 rng = np.random.default_rng(64)
 for b in buildings[OLD:]: finish_building(b)
 
+def yards():
+    """between the houses of a block there is nothing, not even a floor: a car that comes over the roofs finds a flat roof there too, as high as the lowest
+    house round it. So it can always get out over that one"""
+    for r in set(TOPS) - {tuple(r) for r in rects}: del TOPS[r]                    # houses that made way for the bridge
+    ch = Chunk("yards"); x0, z0, x1, z1 = XS[0], ZS[0], XS[-1], ZS[-1]; n = 0; X, Z = np.meshgrid(np.arange(x0, x1) + .5, np.arange(z0, z1) + .5); solid = np.zeros(X.shape, bool)
+    for a, b, c, d in rects: solid |= (X > a) & (X < c) & (Z > b) & (Z < d)
+    cells = (np.floor((Z - GZ0) / GS).astype(int), np.floor((X - GX0) / GS).astype(int)); todo = ~solid & ~OPEN[cells]; near = OPEN[cells] & ~solid
+    for _ in range(2): q = near.copy(); q[1:] |= near[:-1]; q[:-1] |= near[1:]; q[:, 1:] |= near[:, :-1]; q[:, :-1] |= near[:, 1:]; near = q
+    todo &= ~near; yard = todo.copy()
+    for j, i in zip(*np.nonzero(todo)):
+        if not todo[j, i]: continue
+        P = np.zeros(todo.shape, bool); P[j, i] = True; stack = [(j, i)]; todo[j, i] = False
+        while stack:
+            a, b = stack.pop()
+            for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                if 0 <= c < todo.shape[0] and 0 <= d < todo.shape[1] and todo[c, d]: todo[c, d] = False; P[c, d] = True; stack.append((c, d))
+        if P.sum() < 6: continue
+        wide = P.copy()                                                             # where there is room for a car, not the slits between the houses
+        for grow in (0, 1):
+            for k in (0, 1): wide = np.all([np.roll(wide, s, k) for s in range(-2, 3)], 0) if not grow else np.any([np.roll(wide, s, k) for s in range(-2, 3)], 0)
+        side = [(np.roll(wide, 2 * s, k), k) for k in (0, 1) for s in (1, -1)]; within = lambda q: (X > q[0]) & (X < q[2]) & (Z > q[1]) & (Z < q[3])
+        low = [t for q, t in TOPS.items() if t > 0 and max((e & within(q)).any(k).sum() for e, k in side) >= 5]        # those it shares a wall of five metres with, wide enough for a car
+        if not low: print("no way out of the yard at", X[j, i], Z[j, i]); y = None
+        else: y = min(low)
+        a, b, c, d = np.nonzero(P.any(1))[0][[0, -1]].tolist() + np.nonzero(P.any(0))[0][[0, -1]].tolist(); box = np.s_[a:b + 1, c:d + 1]
+        if not (~solid & ~P & ~yard)[box].any() and y is not None and all(t >= y or not within(q)[box].any() for q, t in TOPS.items() if t > 0): P[box] = True         # one box, under the houses, where none is lower
+        while P.any():                                                              # in boxes, which reach a little into the houses
+            a, b = np.argwhere(P)[0]; c = b
+            while c < P.shape[1] and P[a, c]: c += 1
+            d = a
+            while d < P.shape[0] and P[d, b:c].all(): P[d, b:c] = False; d += 1
+            r = (float(x0 + b - .6), float(z0 + a - .6), float(x0 + c + .6), float(z0 + d + .6)); rects.append(r); n += 1
+            if y is not None: roof(ch, *r, y); TOPS[r] = y
+    print(n, "roofs over yards")
+yards(); TOPS.update(APPROACH)                            # from a roof beside the bridge one drops onto it
+
 # ================================================================ pack it
 if __name__ == "__main__":
     for b in buildings: q = b["r"]; b["cells"] = np.s_[max(0, cell(q[1], GZ0)):cell(q[3], GZ0), max(0, cell(q[0], GX0)):cell(q[2], GX0)]
@@ -733,7 +776,7 @@ if __name__ == "__main__":
     for sg, X, g in ((-1, XS[0] - O, GATES["w"]), (1, XS[-1] + O, GATES["e"])):      # with a gap for the street that goes on, and an end to that
         for z0, z1 in ((ZS[0] - 60, g - GATE_HALF), (g + GATE_HALF, ZS[-1] + 60)): rects.append((min(X, X + sg * 62), z0, max(X, X + sg * 62), z1))
         rects.append((min(X + sg * 58, X + sg * 78), g - 20, max(X + sg * 58, X + sg * 78), g + 20))
-    world.write(world.World(chunks=chunks, lights=lights, rects=rects, circles=circles, HM=HM, OPEN=OPEN | (LIFT > 0), CM=CM, x0=GX0, z0=GZ0, xs=XS, zs=ZS, height=ground_at, always=("sea", "span"), shown=SHOWN, lift=LIFT), ROOT + "/assets/data/city.bin")
+    world.write(world.World(chunks=chunks, lights=lights, rects=rects, circles=circles, HM=HM, OPEN=OPEN | (LIFT > 0), CM=CM, x0=GX0, z0=GZ0, xs=XS, zs=ZS, height=ground_at, always=("sea", "span"), shown=SHOWN, lift=LIFT, tops=TOPS, aloft=("yards",)), ROOT + "/assets/data/city.bin")
 
     # the minimap: 1 px = 3 m, transparent off the streets
     mpx = 3.0; W, H = 320, 288; assert (XS[-1] - GX0 + 20) / mpx < W and (ZS[-1] - GZ0 + 20) / mpx < H, "the map picture is too small for the city"; im = Image.new("LA", (W, H), (0, 0)); d = ImageDraw.Draw(im); T = lambda x, z: ((x - GX0) / mpx, (z - GZ0) / mpx)
