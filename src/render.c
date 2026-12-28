@@ -293,30 +293,37 @@ static void draw_holos(const camera_t *cam, float time)
 {
     if (!nholo) return;
     int q0 = nquad; float scroll = fmodf(time * 9, 32);
+    /* only those before the camera, and how high the ground is at them: most of them stay where they are from picture to picture */
+    #define MAX_SEEN 192
+    static struct { float x, z, g; int world; } foot[MAX_SEEN]; static uint8_t seen[MAX_SEEN]; int ns = 0;
+    for (int k = 0; k < nholo && k < MAX_SEEN; k++) {
+        const holo_t *h = &holos[k]; if ((h->x - cam->x) * crz - (h->z - cam->z) * crx < -12 - h->half) continue;
+        if (h->y) foot[k].g = h->y, foot[k].world = -1; else if (foot[k].world != world_now || foot[k].x != h->x || foot[k].z != h->z) { foot[k].world = world_now; foot[k].x = h->x; foot[k].z = h->z; foot[k].g = city_height(h->x, h->z); }
+        seen[ns++] = k;
+    }
     #define DIST2(h) ((h->x - cam->x) * (h->x - cam->x) + (h->z - cam->z) * (h->z - cam->z))
     #define COL(a) rgba(h->r, h->g, h->b, a)
-    for (int k = 0; k < nholo; k++) {
-        const holo_t *h = &holos[k]; float d2 = DIST2(h), rx = cosf(h->h), rz = -sinf(h->h), g = h->y ? h->y : city_height(h->x, h->z), tall = h->low ? .42f : 1;
+    float ring[13][2]; for (int s = 0; s < 13; s++) { const float a = s * .5236f + time * .5f; ring[s][0] = sinf(a); ring[s][1] = cosf(a); }
+    for (int i = 0; i < ns; i++) {
+        const int k = seen[i]; const holo_t *h = &holos[k]; const float d2 = DIST2(h), rx = h->h ? cosf(h->h) : 1, rz = h->h ? -sinf(h->h) : 0, g = foot[k].g, tall = h->low ? .42f : 1;
         if (h->kind == HOLO_PLACE) {
             float thin = CLAMP((sqrtf(d2) - 5) / 13, .16f, 1);          /* standing in it, you want to see out */
             if (d2 < 150 * 150) for (int s = 0; s < 12; s++) {
-                float a = s * 0.5236f + time * 0.5f, b = a + 0.5236f, R = 3.3f;
-                panel(h->x + sinf(a) * R, h->z + cosf(a) * R, h->x + sinf(b) * R, h->z + cosf(b) * R, g + .05f, g + 2.5f, 0, 32, scroll, scroll + 40, COL(.78f * thin), COL(0));
+                const float R = 3.3f, *a = ring[s], *b = ring[s + 1];
+                panel(h->x + a[0] * R, h->z + a[1] * R, h->x + b[0] * R, h->z + b[1] * R, g + .05f, g + 2.5f, 0, 32, scroll, scroll + 40, COL(.78f * thin), COL(0));
             }
             if (d2 > 12 * 12) panel(h->x - crx * .5f, h->z - crz * .5f, h->x + crx * .5f, h->z + crz * .5f, g + 6.4f, g + 46, 0, 8, 0, 8, COL(.42f), COL(0));      /* seen from streets away */
         } else if (h->kind == HOLO_FIND && d2 < 120 * 120) {            /* a small ring at its foot, which spreads when it is picked up */
             float R = 1.1f + 5 * h->half, a = .85f * (1 - h->half);
             for (int s = 0; s < 6; s++) { float p = s * 1.0472f - time, q = p + 1.0472f; panel(h->x + sinf(p) * R, h->z + cosf(p) * R, h->x + sinf(q) * R, h->z + cosf(q) * R, g + .15f, g + .95f, 0, 32, scroll, scroll + 16, COL(a), COL(0)); }
         } else if (h->kind == HOLO_DOME) {                               /* two rings of panels that lean in, and the light at its foot */
-            const float R = h->half, in = CLAMP((sqrtf(d2) - R) / 9, .22f, 1), a = (h->left ? .62f + .16f * sinf(time * 4) : .34f) * in; const int n = d2 < 70 * 70 ? 10 : 6; const float w = 6.2832f / n;
-            for (int s = 0; s < n; s++) {
-                const float p = s * w + time * .25f, q = p + w, r1 = R * .80f; T3DVertPacked *v; const float P[3][2] = { { R, 0 }, { r1, R * .42f }, { R * .30f, R * .66f } };
-                for (int e = 0; e < 2 && nquad < MAX_QUADS; e++) {
-                    v = &quads[fb][nquad++ * 2];
-                    for (int t = 0; t < 2; t++) {
-                        const float r = P[e + t][0], y = g + P[e + t][1]; qv(v[t].posA, h->x + sinf(p) * r, y, h->z + cosf(p) * r); qv(v[t].posB, h->x + sinf(q) * r, y, h->z + cosf(q) * r);
-                        v[t].normA = v[t].normB = 0; v[t].rgbaA = v[t].rgbaB = COL(e + t == 0 ? a : e + t == 1 ? a * .45f : a * .8f); v[t].stA[0] = 0; v[t].stB[0] = 32 * 32; v[t].stA[1] = v[t].stB[1] = (scroll + (e + t) * 24) * 32;
-                    }
+            const float R = h->half, in = CLAMP((sqrtf(d2) - R) / 9, .22f, 1), a = (h->left ? .62f + .16f * sinf(time * 4) : .34f) * in; const int by = d2 < 70 * 70 ? 1 : 2;
+            const float P[3][2] = { { R, 0 }, { R * .80f, R * .42f }, { R * .30f, R * .66f } }; const uint32_t c[3] = { COL(a), COL(a * .45f), COL(a * .8f) };
+            for (int s = 0; s < 12; s += by) for (int e = 0; e < 2 && nquad < MAX_QUADS; e++) {
+                const float *p = ring[s], *q = ring[s + by]; T3DVertPacked *v = &quads[fb][nquad++ * 2];
+                for (int t = 0; t < 2; t++) {
+                    const float r = P[e + t][0], y = g + P[e + t][1]; qv(v[t].posA, h->x + p[0] * r, y, h->z + p[1] * r); qv(v[t].posB, h->x + q[0] * r, y, h->z + q[1] * r);
+                    v[t].normA = v[t].normB = 0; v[t].rgbaA = v[t].rgbaB = c[e + t]; v[t].stA[0] = 0; v[t].stB[0] = 32 * 32; v[t].stA[1] = v[t].stB[1] = (scroll + (e + t) * 24) * 32;
                 }
             }
             if (h->left && d2 > 30 * 30) panel(h->x - crx * .7f, h->z - crz * .7f, h->x + crx * .7f, h->z + crz * .7f, g + R * .7f, g + 40, 0, 8, 0, 8, COL(.42f), COL(0));
@@ -334,9 +341,9 @@ static void draw_holos(const camera_t *cam, float time)
     }
     for (int sheet = 0; sheet < 6; sheet++) {
     q0 = nquad;
-    for (int k = 0; k < nholo; k++) {
-        const holo_t *h = &holos[k]; float d2 = DIST2(h), u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1 & 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h), g = h->y ? h->y : city_height(h->x, h->z), tall = h->low ? .42f : 1;
-        if (d2 > 260 * 260 || h->icon >> 2 != sheet || h->kind == HOLO_DOME) continue;
+    for (int i = 0; i < ns; i++) {
+        const int n = seen[i]; const holo_t *h = &holos[n]; if (h->icon >> 2 != sheet || h->kind == HOLO_DOME) continue; const float d2 = DIST2(h); if (d2 > 260 * 260) continue;
+        const float u = (h->icon & 1) * 32 + .5f, v = (h->icon >> 1 & 1) * 32 + .5f, rx = -cosf(h->h), rz = sinf(h->h), g = foot[n].g, tall = h->low ? .42f : 1;
         if (h->kind == HOLO_TAG) { float w = .75f, y = g + 2.5f + .10f * sinf(time * 5); panel(h->x - crx * w, h->z - crz * w, h->x + crx * w, h->z + crz * w, y, y + 1.5f, u, u + 31, v, v + 31, COL(1), rgba(255, 255, 255, 1)); continue; }
         if (h->kind == HOLO_CONE) {         /* always turned to the camera; h: how far it has tumbled. First the cone, then its white band */
             const float si = sinf(h->h), co = cosf(h->h), y = g + .02f + .22f * fabsf(si), rise = .74f * co, lean = .74f * si, w = .27f;

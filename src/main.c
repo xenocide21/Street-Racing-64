@@ -22,6 +22,7 @@
 #include "front.h"
 #include "cine.h"
 #include "hang.h"
+#include "police.h"
 
 #ifndef TRAFFIC
 #define TRAFFIC 14
@@ -192,6 +193,9 @@ static void report(const car_t *car, hudinfo_t *hi, float cpu, float time)
     const float v[24] = { hi->fps, hi->cpu_ms, hi->frame_ms, hi->gpu_ms, rstats.chunks + rstats.reflected, rstats.meshes, rstats.sprites, car->x, car->z, car->h, car->speed * 3.6f, car->beta * 57.3f, car->rpm, car->gear, rstats.detail, me.cash, game.mode, race.state, race.r[0].place, race.r[0].at, race.clock, game.aim * 57.3f, game.near, time };
 #ifdef HEAP
     heap_stats_t hs; sys_get_heap_stats(&hs); ((float *)v)[14] = hs.used / 1024.0f; ((float *)v)[21] = hs.total / 1024.0f;
+#ifdef COPS_NOW
+    ((float *)v)[17] = police.heat; ((float *)v)[18] = police.most; ((float *)v)[19] = police.down;
+#endif
 #endif
     for (int k = 0; k < 24; k++) tele.v[k] = v[k];
     data_cache_hit_writeback((void *)&tele, sizeof tele);
@@ -323,6 +327,12 @@ int main(void)
                 if (bench_race()) bench_step(&car, &in, dt);
 #ifdef AUTOPILOT
                 if (racing) race_autopilot(&in);
+#ifdef COPS_NOW
+#ifndef COPS_RAM
+#define COPS_RAM 0
+#endif
+                if (cops_chase()) police_robot(&car, spec, COPS_RAM, &in, dt);
+#endif
 #endif
                 if (game.mode == G_RESULTS || bench_race()) { race_autopilot(&in); in.nitro = false; }
                 derby_drive_player(&in); pits_drive_player(&in, in.throttle > .5f);

@@ -327,11 +327,12 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
         cop_t *q = &police.cop[k]; if (!q->on) continue; car_t *c = &q->c;
         /* a wall or a car in the traffic that the player led it into, between the last frame and this one */
         if (c->hit > was[k] + .3f && c->hit > 5 && chased() && !q->out && (q->touched > 0 || hypotf(c->x - p->x, c->z - p->z) < 60)) { hurt(k, 1.7f * (c->hit - 4), c->hx, c->hz); note_hit(c->hx, c->y + .5f, c->hz, c->hit * .7f, k); }
-        q->in = (carinput_t){ 0 };
+        const bool think = (turn + k) & 1; const float dt2 = 2 * dt;        /* its driver decides in every other frame: that is quick enough, and there can be five */
+        if (think || q->out) q->in = (carinput_t){ 0 };
         if (q->out) { q->in.handbrake = true; if (c->speed < .05f && fabsf(c->r) < .02f && c->hit <= 0) { c->vx = c->vz = c->r = 0; was[k] = 0; continue; } }
-        else {
+        else if (think) {
             /* after the player as far as anybody has seen where it went; then they look round there */
-            if (chased() && (q->sees || (q->at >= 0 && q->at < known + 3) || (q->at < 0 && seen && trail_near(c, 16) >= 0))) { q->chasing = true; chase(k, p, dt); }
+            if (chased() && (q->sees || (q->at >= 0 && q->at < known + 3) || (q->at < 0 && seen && trail_near(c, 16) >= 0))) { q->chasing = true; chase(k, p, dt2); }
             else {
                 if (q->chasing) {        /* back onto the streets */
                     q->chasing = false; q->at = -1; float bd = 1e9f;
@@ -342,13 +343,34 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
                     }
                     q->next = way_next(q->way, true, gx, gz);
                 }
-                const bool there = hypotf(gx - c->x, gz - c->z) < 60; cruise(q, chased() && !there, gx, gz, chased() ? there ? 17 : fminf(limit() * 1.25f, 38) : limit() * (streets.highway ? .62f : .48f), dt);
+                const bool there = hypotf(gx - c->x, gz - c->z) < 60; cruise(q, chased() && !there, gx, gz, chased() ? there ? 17 : fminf(limit() * 1.25f, 38) : limit() * (streets.highway ? .62f : .48f), dt2);
             }
         }
-        int n = dt * 60 + .5f; if (n < 1) n = 1;
+        int n = dt * 60 + .5f; if (n > 1 && hypotf(c->x - p->x, c->z - p->z) > 80) n = (n + 1) / 2; if (n < 1) n = 1;      /* less finely where nobody sees it */
         for (int s = 0; s < n; s++) { const ground_t g = city_surface(c->x, c->y, c->z); car_step(c, &q->now, &q->in, ground_grip(g.kind), &g, solid_collide, dt / n); }
         was[k] = c->hit; clash(k, p, spec); was[k] = fmaxf(was[k], c->hit);
         c->land = 0; c->lost = false;
     }
     for (int a = 0; a < MAX_COPS; a++) for (int b = a + 1; b < MAX_COPS; b++) if (police.cop[a].on && police.cop[b].on) { car_t *c = &police.cop[a].c, *d = &police.cop[b].c; const float x = c->hit, y = d->hit; car_bump(c, &police.cop[a].now, d, &police.cop[b].now); c->hit = x; d->hit = y; }        /* among themselves they only shove */
 }
+
+#ifdef AUTOPILOT                /* for tests: drives the player's car, at the police while it sees one near (COPS_RAM), or away along the streets */
+void police_robot(const car_t *p, const carspec_t *spec, bool ram, carinput_t *in, float dt)
+{
+    static cop_t d; static float look; look -= dt; d.c = *p; d.own = d.now = *spec; d.on = true; float x, z, h, best = 1e9f; const cop_t *q = NULL;
+    way_at(d.way, d.way.along, &x, &z, &h);
+    if ((d.way.a == d.way.b || hypotf(x - p->x, z - p->z) > 30) && look <= 0) {         /* finds itself on the streets */
+        if (!CITY) { int r; float a; road_snap(p->x, p->z, &r, &a); road_at(r, a, 0, &x, &z, &h); const bool on = road_oneway(r) || cosf(h - p->h) > 0; d.way = (way_t){ r, on ? 1 : -1, on ? a : road_length(r) - a }; }
+        else for (int a = 0; a < streets.nx * streets.nz; a++) for (int o = 0; o < 4; o++) {
+            const int i = JI(a) + (o == 0) - (o == 1), j = JJ(a) + (o == 2) - (o == 3); if (i < 0 || j < 0 || i >= streets.nx || j >= streets.nz) continue;
+            way_t w = { a, j * streets.nx + i, 0 }; float dx, dz; way_dir(a, w.b, &dx, &dz); w.along = clampf((p->x - JX(a)) * dx + (p->z - JZ(a)) * dz, 0, way_len(w));
+            const float far = hypotf(JX(a) + dx * w.along - p->x, JZ(a) + dz * w.along - p->z) + 5 * (1 - sinf(p->h) * dx - cosf(p->h) * dz); if (far < best) { best = far; d.way = w; }
+        }
+        d.next = way_next(d.way, false, 0, 0); best = 1e9f; look = 2;
+    }
+    if (ram) for (int k = 0; k < MAX_COPS; k++) { const cop_t *o = &police.cop[k]; const float a = hypotf(o->c.x - p->x, o->c.z - p->z); if (o->on && !o->out && a < best) { best = a; q = o; } }
+    if (q && best < 40 && police_line(p->x, p->y + 1, p->z, q->c.x, q->c.y + 1, q->c.z)) { const float lead = clampf(best / 18, 0, .8f); steer(&d, q->c.x + q->c.vx * lead, q->c.z + q->c.vz * lead, best < 9 && q->c.speed < 6 ? 14 : 27, dt); }
+    else cruise(&d, false, 0, 0, 60, dt);
+    *in = d.in;
+}
+#endif

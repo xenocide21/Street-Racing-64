@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "ui.h"
 #include "police_show.h"
 #include "bench.h"
 #include "game.h"
@@ -43,14 +44,18 @@ static void news(void)
     case SCAN_FOUND: say(false, 3, "SCANNER: THEY SEE YOU AGAIN"); break;
     case SCAN_DOWN: { const int in = police_window(); if (in) sprintf(b, "SCANNER: UNIT DOWN.  NEXT ONE IN %d SECONDS", in); else sprintf(b, "SCANNER: UNIT DOWN.  %d OUT SO FAR", police.down); say(true, 4, b); break; }
     case SCAN_AWAY: { const int rep = police_rep(); me.rep += rep; sprintf(b, police.down ? "YOU GOT AWAY!  +%d REP, %d KNOCKED OUT" : "YOU GOT AWAY!  +%d REP", rep, police.down); say(true, 6, b); sound_play(SND_WIN); game.saved = save_store(); break; }
-    case SCAN_CAUGHT: { const int fine = police_fine(me.cash); me.cash -= fine; if (fine) { snprintf(m, sizeof m, "$%d", fine); sprintf(b, "BUSTED!  THE FINE IS %s", m); } else strcpy(b, "BUSTED!  THEY LET YOU OFF WITH A WARNING"); say(false, 6, b); sound_play(SND_LOSE); game.saved = save_store(); break; }
+    case SCAN_CAUGHT: { const int fine = police_fine(me.cash); me.cash -= fine; if (fine) { sprintf(b, "BUSTED!  THE FINE IS %s", ui_money(m, fine)); } else strcpy(b, "BUSTED!  THEY LET YOU OFF WITH A WARNING"); say(false, 6, b); sound_play(SND_LOSE); game.saved = save_store(); break; }
     default: break;
     }
 }
 
 void cops_step(car_t *car, const carspec_t *spec, bool still, float dt)
 {
-    static int area; static bool raced; if (game.mode == G_RACE && !EVENTS[race.event].layout && !derby.on) raced = true;
+    static int area; static bool raced;
+#ifdef COPS_NOW
+    static bool begun;
+#endif
+    if (game.mode == G_RACE && !EVENTS[race.event].layout && !derby.on) raced = true;
     if (scanner.t > 0 && !still) scanner.t -= dt;
     if (game.mode != G_FREE || !wanted()) {
         const bool stop = game.mode != G_MAP && game.mode != G_CARD && game.mode != G_STORY && game.mode != G_RACEWAY && game.mode != G_BOWL && game.mode != G_CUP && game.mode != G_ENDURO && game.mode != G_SHOP && game.mode != G_HOME;
@@ -60,9 +65,13 @@ void cops_step(car_t *car, const carspec_t *spec, bool still, float dt)
     if (still || game.fade > .9f) return;
     if (!here) { police_reset(); here = true; area = game.area; if (raced) police.rest = 4; raced = false;       /* a race in the streets gets about */
 #ifdef COPS_NOW          /* for tests: they are after the player from the start */
-        police.rest = 0; police.heat = 1.2f;
+        police.rest = 0; begun = false;
 #endif
          for (int k = 0; k < MAX_COPS; k++) looks[k] = (look_t){ .paint = RGBA32(26, 28, 38, 255), .paint2 = RGBA32(40, 48, 72, 255), .decal = 3, .decal_col = RGBA32(236, 238, 244, 255), .rims = RGBA32(40, 42, 50, 255), .tint = RGBA32(20, 24, 34, 255) }; }
+#ifdef COPS_NOW
+    if (!begun && police.cop[0].on) { police.heat = 1.2f; begun = true; }
+    if (COPS_NOW > 1 && police.mode == POLICE_CHASE) police.most = COPS_NOW;
+#endif
     if (area != game.area) { area = game.area; if (police.mode == POLICE_CHASE) police_area(); else police_reset(); }
     static obstacle_t road[MAX_TRAFFIC]; int n; traffic_obstacles(road, &n);
     police_enter(vehicle_class(me.cur), ride_tier(me.cur, &me.ride[me.cur]), game_skill()); police_step(car, spec, road, n, dt); news();

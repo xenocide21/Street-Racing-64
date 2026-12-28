@@ -66,4 +66,5 @@ int  police_window(void);       /* seconds until the next car comes, while all o
 int  police_rep(void);          /* what getting away now would bring */
 int  police_fine(int cash);     /* what being caught now costs, never more than there is */
 bool police_line(float ax, float ay, float az, float bx, float by, float bz);  /* one can see the other */
+void police_robot(const car_t *p, const carspec_t *spec, bool ram, carinput_t *in, float dt);     /* with AUTOPILOT: drives the player's car in a chase */
 #endif
