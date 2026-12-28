@@ -5,6 +5,7 @@
 #include "race.h"
 #include "contest.h"
 #include "derby.h"
+#include "pits.h"
 #include "streets.h"
 #include "track.h"
 
@@ -13,13 +14,23 @@
 
 #include "race_table.h"
 
-venue_t race_venue(int e) { const int l = EVENTS[e].layout; if (EVENTS[e].type == RT_DERBY) return AT_DERBY; return !l ? IN_CITY : LAYOUTS[l].hills ? ON_HILLS : LAYOUTS[l].highway ? ON_HIGHWAY : LAYOUTS[l].airport ? AT_AIRPORT : LAYOUTS[l].drift ? AT_DRIFT : LAYOUTS[l].dirt ? AT_DERBY : AT_RACEWAY; }
+venue_t race_venue(int e) { const int l = EVENTS[e].layout; if (EVENTS[e].type == RT_DERBY) return AT_DERBY; return !l ? IN_CITY : LAYOUTS[l].hills ? ON_HILLS : LAYOUTS[l].highway ? ON_HIGHWAY : LAYOUTS[l].airport ? AT_AIRPORT : LAYOUTS[l].drift ? AT_DRIFT : LAYOUTS[l].rally ? AT_RALLY : AT_RACEWAY; }
 float race_time(const event_t *e) { return !e->layout ? 80 : LAYOUTS[e->layout].drift ? 120 : 150; }
 bool race_scored(const event_t *e) { return e->type == RT_DRIFT || e->type == RT_SPEED || race_timed(e); }
 bool race_timed(const event_t *e) { return e->type == RT_TEST || e->type == RT_CONES; }
 bool race_drag(const event_t *e) { return e->type == RT_DRAG || e->type == RT_TEST; }
 int race_set(int cls, int tier) { return (cls == CLASS_HEAVY ? 4 : 0) + tier - TIER_C; }
-race_t race; race_field_t race_field; void (*race_remote)(int k, float dt);
+
+#include "medal_table.h"
+const char *const MEDAL_NAME[NUM_MEDALS] = { "NO MEDAL", "BRONZE", "SILVER", "GOLD" };
+bool race_trial(int e) { return e >= 0 && e < NUM_EVENTS && e != DUEL && e != BOSS && !race_scored(&EVENTS[e]) && MEDALS[e][0]; }
+float race_medal_time(int e, medal_t m) { return MEDALS[e][m - 1] * .1f; }
+medal_t race_medal(int e, float t)
+{
+    int m = MEDAL_NONE; if (t > 0 && race_trial(e)) while (m < MEDAL_GOLD && t < race_medal_time(e, m + 1) + .005f) m++;          /* as it reads on the screen */
+    return m;
+}
+race_t race; bool race_alone; race_field_t race_field; void (*race_remote)(int k, float dt);
 static car_t rival[RACERS - 1];
 static carspec_t rival_spec[RACERS - 1];
 static float want_v[RACERS][PATH_MAX_];         /* the speed each racer's tyres allow, point by point */
@@ -44,14 +55,14 @@ void race_start_spot(int event, float *x, float *z, float *h)
         road_at(s, back ? road_length(s) - l->line + 8 : l->line - 8, 0, x, z, h); if (back) *h = wrap(*h + PI);
         road_net(was); return;
     }
-    if (EVENTS[event].layout && !LAYOUTS[EVENTS[event].layout].drift) { float s = LAYOUTS[EVENTS[event].layout].part[0] < 0 ? -1 : 1; *x = TRACK_LINE_X - s * 8; *z = TRACK_LINE_Z; *h = s * PI / 2; return; }
+    if (EVENTS[event].layout && !LAYOUTS[EVENTS[event].layout].drift) { const float s = LAYOUTS[EVENTS[event].layout].part[0] < 0 ? -1 : 1; layout_line(EVENTS[event].layout, x, z); *x -= s * 8; *h = s * PI / 2; return; }
     float ax, az, dx, dz; ends(&EVENTS[event], &ax, &az, &dx, &dz);
     *x = ax + dx * (LINE_AT - 8); *z = az + dz * (LINE_AT - 8); *h = atan2f(dx, dz);
 }
 
 static bool open_road(float x, float y, float z)
 {
-    float nx, nz, d; return city_ground(x, z) == 0 && !city_collide(x, y, z, 2.3f, &nx, &nz, &d);
+    float nx, nz, d; return on_road(city_ground(x, z)) && !city_collide(x, y, z, 2.3f, &nx, &nz, &d);
 }
 
 static void add(float x, float z) { if (race.n < PATH_MAX_) { race.x[race.n] = x; race.z[race.n++] = z; } }
@@ -107,11 +118,13 @@ static void build(const event_t *e)
 }
 
 /* the raceway, the hillside and the highway: sections one after another, once a lap, and then the shortest way through them that stays on the road */
+/* An endurance race is far longer than a route can be. Two laps are laid, and everybody goes round the first until the last two, see rounds() */
+static int lay_laps(const event_t *e) { return e->pits ? 2 : e->laps ? e->laps : 1; }
 static int smooth = 36;        /* how often the line is pulled straight */
 static void lay_track(const event_t *e)
 {
     static float mx[PATH_MAX_], mz[PATH_MAX_]; static uint8_t slack[PATH_MAX_];          /* the middle of the road, and how far from it the way may be, in 1/16 m */
-    const layout_t *way = &LAYOUTS[e->layout]; const signed char *part = way->part; const bool net = layout_net(e->layout) >= 0, fast = way->highway || way->airport; const int laps = e->laps ? e->laps : 1;
+    const layout_t *way = &LAYOUTS[e->layout]; const signed char *part = way->part; const bool net = layout_net(e->layout) >= 0, fast = way->highway || way->airport; const int laps = lay_laps(e);
     race.n = race.nturn = race.nfence = 0; left = 0;
     float px = 0, pz = 0, skip = 0, lap = 0, last = 0, line = way->line; bool first = true;
     for (int l = 0; l <= laps; l++) for (int s = 0; s < 14 && part[s]; s++) {
@@ -119,7 +132,7 @@ static void lay_track(const event_t *e)
         if (l == laps && (s || way->open)) break;           /* and on past the line */
         for (int k = 0; k < n; k++) {
             float x, z; layout_point(e->layout, id, part[s] < 0 ? n - 1 - k : k, &x, &z);
-            if (first) { px = x; pz = z; first = false; if (way->dirt) line = LINE_AT; else if (!net) line = fabsf(TRACK_LINE_X - x); skip = line - LINE_AT; continue; }
+            if (first) { px = x; pz = z; first = false; if (!net && !way->drift) { float lx, lz; layout_line(e->layout, &lx, &lz); line = fabsf(lx - x); } skip = line - LINE_AT; continue; }
             float d = sqrtf((x - px) * (x - px) + (z - pz) * (z - pz)); if (l == 0) lap += d;
             if (skip > 0) { if (d < skip) { skip -= d; px = x; pz = z; continue; } px += (x - px) * skip / d; pz += (z - pz) * skip / d; skip = 0; }
             if (l == laps) { last += d; if (last > line + (fast ? 380 : 130)) break; }
@@ -150,7 +163,7 @@ static void lay_track(const event_t *e)
         int m = (a + k) / 2; race.turn[race.nturn].x = mx[m]; race.turn[race.nturn].z = mz[m]; race.turn[race.nturn].in = race.h[a] + sum * .25f; race.turn[race.nturn].out = race.h[k]; race.turn[race.nturn].half = slack[m] * .0625f + 2.7f; race.turn[race.nturn].y = race.y[m]; race.turn[race.nturn++].at = k * PATH_STEP;
     }
     /* closed sections: a fence at each end, as soon as it is clear of the road in use. On the hillside most roads never come near */
-    if (!way->drift && !way->dirt && e->type != RT_OUTRUN) {
+    if (!way->drift && e->type != RT_OUTRUN) {
     const int cap = sizeof race.fence / sizeof *race.fence;
     for (int s = 0; s < layout_sections(e->layout); s++) if (!track_uses(e->layout, s)) for (int end = 0; end < 2; end++) {
         const int n = layout_points(e->layout, s); const float half = layout_half(e->layout, s), clear = net ? half + 9 : 14.5f; bool met = !net;
@@ -168,23 +181,24 @@ static void lay_track(const event_t *e)
 
 static void gates(const event_t *e)
 {
-    static const int EACH[NUM_RACE_TYPES] = { 5, 4, 1, 4, 4, 4, 1, 4, 1, 1 }; int want = EACH[e->type] * (e->type == RT_CIRCUIT ? e->laps : 1); if (want > CHECKS) want = CHECKS;
+    static const int EACH[NUM_RACE_TYPES] = { 5, 4, 1, 4, 4, 4, 1, 4, 1, 1 }; int want = EACH[e->type] * (e->type == RT_CIRCUIT ? e->laps : 1); if (e->pits) want = 1; if (want > CHECKS) want = CHECKS;
     race.ncheck = 0;            /* some on the way, moved on to where the road is straight, and the finish */
     for (int c = 1; c <= want; c++) {
         int k = (race.line + (race.end - race.line) * c / want) / PATH_STEP;
         while (c < want && k < race.n - 20 && (e->layout ? fabsf(wrap(race.h[k + 4] - race.h[k - 2])) > 0.16f : fabsf(sinf(2 * race.h[k])) > 0.12f || fabsf(sinf(2 * race.h[k + 4])) > 0.12f)) k++;
         gate_t *g = &race.check[race.ncheck++]; float qx = cosf(race.h[k]), qz = -sinf(race.h[k]), a = 0, b = 0; const float most = !e->layout ? 13 : LAYOUTS[e->layout].airport ? 20 : 9;
-        while (a < most && city_ground(race.x[k] + qx * a, race.z[k] + qz * a) == 0) a += 0.5f;
-        while (b < most && city_ground(race.x[k] - qx * b, race.z[k] - qz * b) == 0) b += 0.5f;
-        const layout_t *way = &LAYOUTS[e->layout]; if (way->drift || way->dirt) { *g = (gate_t){ k * PATH_STEP, race.x[k], race.z[k], race.h[k], layout_half(e->layout, way->part[0] - 1), way->drift ? race.y[k] : 0 }; continue; }
+        while (a < most && on_road(city_ground(race.x[k] + qx * a, race.z[k] + qz * a))) a += 0.5f;
+        while (b < most && on_road(city_ground(race.x[k] - qx * b, race.z[k] - qz * b))) b += 0.5f;
+        const layout_t *way = &LAYOUTS[e->layout]; if (way->drift) { *g = (gate_t){ k * PATH_STEP, race.x[k], race.z[k], race.h[k], layout_half(e->layout, way->part[0] - 1), race.y[k] }; continue; }
         *g = (gate_t){ k * PATH_STEP, race.x[k] + qx * (a - b) / 2, race.z[k] + qz * (a - b) / 2, race.h[k], (a + b) / 2 };
     }
 }
 
 static bool drag(void) { return race_drag(&EVENTS[race.event]); }
 
-/* the grip a car takes through a corner, with its suspension set up */
-static float hold(const carspec_t *s) { return s->mu * (1 + .035f * s->camber) * (1 + .020f * s->low + .012f * s->firm); }
+/* the grip a car takes through a corner, with its suspension set up, on what the road is made of */
+static float footing(void) { return streets.rally ? ground_grip(3) : 1; }
+static float hold(const carspec_t *s) { return s->mu * footing() * (1 + .035f * s->camber) * (1 + .020f * s->low + .012f * s->firm); }
 
 /* corner speeds from the route's bends, then backwards so there is room to brake */
 static void speeds(int who)
@@ -208,12 +222,17 @@ void race_point(float at, float *x, float *z, float *h)
 
 float race_height(float at) { const int l = EVENTS[race.event].layout; return l && LAYOUTS[l].drift ? race.y[(int)clampf(at / PATH_STEP, 0, race.n - 1)] : ON_GROUND; }
 
+float race_total(int k) { return race.r[k].base + race.r[k].at; }
+float race_to_go(int k) { return fmaxf(0, race.end - race.r[k].at + (pits.on ? (EVENTS[race.event].laps - 2) * race.lap_len - race.r[k].base : 0)); }
+/* how far b is ahead of a on the track, however many laps are between them */
+static float apart(const racer_t *a, const racer_t *b) { const float d = b->at - a->at; return !pits.on ? d : d > race.lap_len / 2 ? d - race.lap_len : d < -race.lap_len / 2 ? d + race.lap_len : d; }
+
 /* follows a racer along the route; it cannot be skipped, because only the stretch near the last position is searched */
 static void locate(racer_t *r)
 {
     int at = r->at / PATH_STEP, lo = at - 6 < 0 ? 0 : at - 6, hi = at + 14 > race.n - 2 ? race.n - 2 : at + 14, best = lo; float bd = 1e9f; const float ahead = race_venue(race.event) == AT_DRIFT ? .5f : 0;         /* tight rings cross themselves: nobody skips one there */
     for (int k = lo; k <= hi; k++) { float dx = r->c->x - race.x[k], dz = r->c->z - race.z[k], d = dx * dx + dz * dz + ahead * (k - at) * (k - at); if (d < bd) { bd = d; best = k; } }
-    if (bd > 34 * 34 || (streets.dirt && bd > 13 * 13)) return;         /* on the dirt nothing but the course itself keeps anybody from cutting it */
+    if (bd > 34 * 34) return;
     float s = sinf(race.h[best]), c = cosf(race.h[best]), dx = r->c->x - race.x[best], dz = r->c->z - race.z[best];
     r->at = best * PATH_STEP + clampf(dx * s + dz * c, -PATH_STEP, PATH_STEP); r->off = dx * c - dz * s;
 }
@@ -260,7 +279,6 @@ static width_t road_beside(float at)
 {
     const int k = at / PATH_STEP; float left_ = 99, right = 99;             /* there, a little before and a little after: a corner is not to be cut */
     for (int q = -2; q <= 2; q += 2) { float l, r; look_beside(k + q < 0 ? 0 : k + q >= race.n ? race.n - 1 : k + q, &l, &r); if (l < left_) left_ = l; if (r < right) right = r; }
-    if (streets.dirt) { if (left_ > 4.5f) left_ = 4.5f; if (right > 4.5f) right = 4.5f; }          /* the cones beside the course are easily run over */
     return (width_t){ -right, left_ };
 }
 static float keep_on_road(float at, float d) { if (fabsf(d) < .01f) return d; const width_t w = road_beside(at); return clampf(d, w.lo, w.hi); }
@@ -298,8 +316,9 @@ static void plan(int who, const obstacle_t *ob, int nob)
     for (int o = 0; o < nob && n < 56; o++) if (fabsf(ob[o].x - c->x) + fabsf(ob[o].z - c->z) < far * 1.4f && along_route(&thing[n], r, ob[o].x, ob[o].z, ob[o].vx, ob[o].vz, ob[o].h, ob[o].half, ob[o].len) && thing[n].s > r->at - 12) n++;
     float want = r->lane * nice;
     for (int o = 0; o < race.nr; o++) {
-        const racer_t *q = &race.r[o]; if (o == who || fabsf(q->at - r->at) > far) continue;
+        const racer_t *q = &race.r[o]; const float ahead = apart(r, q); if (o == who || fabsf(ahead) > far) continue;
         const body_t b = car_body(q->c, q->spec); thing_t *t = &thing[n]; if (!along_route(t, q, q->c->x, q->c->z, q->c->vx, q->c->vz, q->c->h, b.half, (b.nose + b.tail) * .5f)) continue;
+        if (pits.on) t->s += r->at + ahead - q->at;
         t->who = q; n++;
         /* a player who comes up from behind finds the door shut */
         const float behind = r->at - t->s; if (who && !r->human && q->human && !r->finish && behind > 5 && behind < 32 && t->vs > now - 2) want += (t->d - want) * SKILL[skill].block * nice;
@@ -351,13 +370,16 @@ static float way_round(const car_t *c, float a, float far)
     return a;
 }
 
+/* how far everybody is, for the rubber band. Metres lost at the pits do not count: who stops early is not behind, and who stops late not in front */
+static float standing(int k) { return race_total(k) + (pits.on ? pits.car[k].lost : 0); }
+
 static const obstacle_t *around; static int naround;            /* what the last race_step was told */
 static void drive(int who, float dt)
 {
     racer_t *r = &race.r[who]; car_t *c = r->c; carinput_t *in = &r->in; *in = (carinput_t){ 0 }; const int skill = who && !r->human ? race_skill : SKILL_NORMAL;
     if (race.state == RACE_GRID) { in->throttle = race.clock > -0.9f ? 0.4f : 0; in->handbrake = true; return; }
     if (r->parked) { in->handbrake = true; return; }
-    float fast = want_v[who][(int)clampf(r->at / PATH_STEP, 0, race.n - 1)];
+    float fast = want_v[who][(int)clampf(r->at / PATH_STEP, 0, race.n - 1)]; if (pits.on) { fast *= sqrtf(pit_grip(pits.car[who].tread)); if (pits_steer(who, in, &fast, dt)) return; }
 
     /* they think in turns, ten times a second; and move over gently */
     static uint8_t turn[RACERS]; if (drag()) { r->goal = r->line = r->lane; r->cap = 999; } else if (turn[who]++ % 3 == who % 3) plan(who, around, naround);
@@ -377,12 +399,12 @@ static void drive(int who, float dt)
     float err = wrap(to - (c->speed > 5 ? c->h + c->beta * .6f : c->h));
     /* and what the bend itself asks for, or it runs wide */
     float bend = 0; if (c->speed > 12 && !drag()) { const int k = clampf(r->at / PATH_STEP + 1 + c->speed * .03f, 2, race.n - 3); bend = wrap(race.h[k + 2] - race.h[k - 2]) / (4 * PATH_STEP); }
-    const float grip = r->spec->mu * 1.3f * G, vv = c->speed * c->speed, lock = fminf(.62f, atanf(2.54f * grip / fmaxf(vv, 1)) + .125f), lean = clampf(vv * bend / grip, -1, 1);
+    const float grip = r->spec->mu * footing() * 1.3f * G, vv = c->speed * c->speed, lock = fminf(.62f, atanf(2.54f * grip / fmaxf(vv, 1)) + .125f), lean = clampf(vv * bend / grip, -1, 1);
     in->steer = clampf(err * 3.4f + open_ * ((2.54f * bend + .075f * lean) / lock - 1.7f * bend * (5.5f + c->speed * .42f)), -1, 1);
 
     /* a little faster when behind the player, a little slower in front, so it stays a race */
-    float lead = race.r[0].at; for (int k = 1; k < race.nr; k++) if (race.r[k].human) lead = fmaxf(lead, race.r[k].at);
-    float ease = EVENTS[race.event].type == RT_OUTRUN ? who && !race.leads && race.gap > 60 ? -fminf(SKILL[skill].wait * 1.6f, (race.gap - 60) * .0016f) : 0 : who && !r->human ? clampf((lead - r->at) * 0.0012f, -SKILL[skill].wait, SKILL[skill].chase) : 0;
+    float lead = standing(0); for (int k = 1; k < race.nr; k++) if (race.r[k].human) lead = fmaxf(lead, standing(k));
+    float ease = EVENTS[race.event].type == RT_OUTRUN ? who && !race.leads && race.gap > 60 ? -fminf(SKILL[skill].wait * 1.6f, (race.gap - 60) * .0016f) : 0 : who && !r->human ? clampf((lead - standing(who)) * 0.0012f, -SKILL[skill].wait, SKILL[skill].chase) : 0;
     fast *= 1 + ease; if (who && !r->human) fast *= sqrtf(1 + SKILL[skill].grip / (.71f + .21f * EVENTS[race.event].hard));
     fast = fminf(fast, r->cap); if (fabsf(err) > .35f) fast = fminf(fast, 14 + 6 / fabsf(err));          /* knocked aside: there is a wall over there */
     if (ease < 0 && fast > 30) fast = fminf(fast, 90 * (1 + 3.2f * ease));
@@ -457,7 +479,7 @@ carspec_t race_rival_spec(int v, int tier, float hard, float bias)
 /* laying out a race at the raceway takes a fifth of a second, so the last one is kept */
 static void build_track(const event_t *e)
 {
-    static race_t kept; static int kept_for = -1; const int which = (e->layout * 16 + (e->laps ? e->laps : 1)) * NUM_RACE_TYPES + e->type + e->dist * 65536, event = race.event;
+    static race_t kept; static int kept_for = -1; const int which = (e->layout * 16 + lay_laps(e)) * NUM_RACE_TYPES + e->type + e->dist * 65536 + e->pits * 0x40000000, event = race.event;
     if (which == kept_for && e->layout != LAYOUT_WANDER) { race = kept; race.event = event; } else { lay_track(e); kept = race; kept_for = which; }
 }
 
@@ -544,10 +566,10 @@ static void begin_derby(int event, car_t *player, const carspec_t *spec)
 
 void race_begin(int event, car_t *player, const carspec_t *spec)
 {
-    ring_use(false); derby.on = false; if (EVENTS[event].type == RT_DERBY) { begin_derby(event, player, spec); return; }
+    ring_use(false); derby.on = pits.on = false; if (EVENTS[event].type == RT_DERBY) { begin_derby(event, player, spec); return; }
     const event_t *e = &EVENTS[event]; race.event = event; race.nfence = 0; course_use(layout_course(e->layout)); if (e->layout) build_track(e); else build(e);
     const race_field_t *f = &race_field; const int players = f->on ? f->players : 1;
-    race.nr = race_scored(e) ? players : !e->rival[1][0] ? 2 : RACERS;
+    race.nr = race_scored(e) || race_alone ? players : !e->rival[1][0] ? 2 : RACERS;
     memset(room, -1, sizeof room); around = NULL; naround = 0; race.lap = 1; race.score = race.banked = race.chain = race.trap = 0; race.lost = false;
     static const float LANE[RACERS] = { -2.6f, 2.4f, -2.2f, 2.8f }, STRIP[RACERS] = { -2.7f, 2.7f, -7.6f, 7.6f };
     for (int k = 0; k < race.nr; k++) {
@@ -569,6 +591,7 @@ void race_begin(int event, car_t *player, const carspec_t *spec)
         speeds(k);
     }
     race.state = RACE_GRID; race.clock = -4.2f; race.wrong_way = false; race.passed = 0; race.hold = f->on; race.score = 0; contest_begin(e);
+    pits_begin();
     if (e->type == RT_OUTRUN) { race.leads = race.apart = false; race.gap = 0; way_seed += 977; race.nturn = race.ncheck = race.nfence = 0; }
 }
 
@@ -582,7 +605,7 @@ void race_skip(float by)
     race.clock = -0.05f;
 }
 
-void race_quit(void) { race.state = RACE_OFF; edge_open(false); contest.ncone = 0; ring_use(derby.on = false); }
+void race_quit(void) { race.state = RACE_OFF; race_alone = false; edge_open(false); contest.ncone = 0; pits.on = false; ring_use(derby.on = false); }
 
 int race_board(board_t *o)
 {
@@ -597,6 +620,19 @@ int race_board(board_t *o)
     return n;
 }
 
+/* Laps of an endurance race. The route is two of them, and whoever is halfway round the second is put back by one until the last two are
+   left. When the winner is home, everybody else stops at the line, too, however many laps short. */
+static void rounds(int k)
+{
+    racer_t *r = &race.r[k]; const float lap = race.lap_len; const int laps = EVENTS[race.event].laps; if (r->finish || race.state == RACE_GRID) return;
+    const int full = (race_total(k) - race.line) / lap;
+    if (full > r->full) {
+        r->full = full; pits_lap(k);
+        if (full >= laps || pits.over) { r->finish = race.clock; pits.over = true; if (r->at < race.line + 1.5f * lap) { r->at += lap; r->base -= lap; } return; }        /* there is room to stop behind the second lap */
+    }
+    if (r->at > race.line + 1.5f * lap && r->base < (laps - 2.5f) * lap) { r->at -= lap; r->base += lap; }
+}
+
 void race_step(float dt, const obstacle_t *ob, int nob)
 {
     around = ob; naround = nob; if (race.state == RACE_OFF) return;
@@ -609,7 +645,7 @@ void race_step(float dt, const obstacle_t *ob, int nob)
         return;
     }
     for (int k = 0; k < race.nr; k++) {
-        racer_t *r = &race.r[k]; locate(r);
+        racer_t *r = &race.r[k]; locate(r); if (pits.on) { rounds(k); continue; }
         if (!r->finish && !r->remote && race.state != RACE_GRID && r->at >= race.end && e->type != RT_OUTRUN && !contest.over) r->finish = race.clock;
     }
     for (int k = 0; k < race.nr; k++) {
@@ -617,12 +653,13 @@ void race_step(float dt, const obstacle_t *ob, int nob)
         for (int o = 0; o < race.nr; o++) {
             const racer_t *b = &race.r[o]; if (o == k) continue;
             bool ahead = b->finish && a->finish ? b->finish < a->finish || (b->finish == a->finish && b->id < a->id) : b->finish || a->finish ? b->finish > 0 : b->at > a->at || (b->at == a->at && b->id < a->id);
+            if (pits.on) { const float x = a->finish ? race.line + a->full * race.lap_len : race_total(k), y = b->finish ? race.line + b->full * race.lap_len : race_total(o); ahead = a->finish && b->finish && a->full == b->full ? b->finish < a->finish || (b->finish == a->finish && o < k) : y > x || (y == x && o < k); }
             a->place += ahead;
         }
     }
     if (e->type == RT_OUTRUN) outrun(dt);
     racer_t *p = &race.r[0];
-    race.lap = e->type == RT_CIRCUIT && race.lap_len > 0 ? clampf(1 + (p->at - race.line) / race.lap_len, 1, e->laps) : 1;
+    race.lap = e->type == RT_CIRCUIT && race.lap_len > 0 ? clampf(1 + (race_total(0) - race.line) / race.lap_len, 1, e->laps) : 1;
     if (e->type == RT_DRIFT && race.state == RACE_ON) {
         /* a slide counts once it has ended well; a wall takes it away */
         float now = p->c->drift_score; race.lost = p->c->lost; p->c->lost = false; if (race.lost) race.chain = 0;
@@ -640,6 +677,7 @@ void race_step(float dt, const obstacle_t *ob, int nob)
     if (race_scored(e)) { board_t b[RACERS]; int n = race_board(b); for (int k = 0; k < n; k++) if (b[k].k >= 0) race.r[b[k].k].place = k + 1; }
     if (p->finish && race.state == RACE_ON) race.state = RACE_DONE;
     int k = clampf(p->at / PATH_STEP, 0, race.n - 1);
+    pits_step(dt);
     race.wrong_way = race.state == RACE_ON && e->type != RT_OUTRUN && p->c->wreck <= 0 && p->c->speed > 6 && cosf(p->c->h - race.h[k]) < -0.3f && fabsf(p->c->beta) < 1;
     for (int k = 1; k < race.nr; k++) {
         racer_t *r = &race.r[k]; if (r->remote) { if (race.state != RACE_GRID) race_remote(k, dt); continue; }
@@ -648,7 +686,7 @@ void race_step(float dt, const obstacle_t *ob, int nob)
         int n = dt * 60 + 0.5f;        /* half as often as the player's car: nobody can tell */ if (n < 1) n = 1;
         for (int s = 0; s < n; s++) { ground_t g = city_surface(r->c->x, r->c->y, r->c->z); car_step(r->c, r->spec, &r->in, ground_grip(g.kind), &g, solid_collide, dt / n); }
         /* badly lost, and out of the player's sight: put it back on the route */
-        if (r->stuck > 0 || fabsf(r->off) > 16) {
+        if ((r->stuck > 0 || fabsf(r->off) > 16) && !(pits.on && pits.car[k].state > PIT_CALLED)) {
             float dx = r->c->x - p->c->x, dz = r->c->z - p->c->z;
             static float lost[RACERS]; lost[k] += dt;
             if (lost[k] > 6 && e->type != RT_OUTRUN && dx * dx + dz * dz > 90 * 90) { float x, z, h, n = r->c->nitro; race_point(r->at, &x, &z, &h); place_car(r->c, x, z, h); r->c->nitro = n; r->stuck = r->back = lost[k] = 0; }

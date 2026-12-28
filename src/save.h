@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include "garage.h"
 
-#define MAX_EVENTS 320           /* room for the races of race.h */
+#define MAX_EVENTS 368           /* room for the races of race.h */
 #define MAX_RIDES  40            /* room for a garage that grows */
 
 /* where the player is in the campaign; all zero at the start. See campaign.h */
@@ -18,7 +18,7 @@ typedef struct {
 } campaign_t;
 
 /* zero is how the game comes: full volume, km/h, the stick, normal difficulty, rivals race for money (skill counts from there: normal, hard, extreme, easy; see set_skill). The bits are placed so that mph is where it was as a whole byte */
-typedef struct { uint8_t quiet_music, quiet_fx, : 3, pinks : 1, skill : 2, dpad : 1, mph : 1; } settings_t;      /* the first two: steps of ten turned down */
+typedef struct { uint8_t quiet_music, quiet_fx, : 2, no_police : 1, pinks : 1, skill : 2, dpad : 1, mph : 1; } settings_t;      /* the first two: steps of ten turned down */
 
 static inline int set_skill(const settings_t *s) { return (s->skill + 1) & 3; }      /* the difficulty as race.h counts it, easy first */
 
@@ -40,10 +40,11 @@ typedef struct {
     uint16_t strip[5];                                          /* the best of the quarter mile test: reaction, 0-60, 0-100, an eighth, a quarter; hundredths of a second, 0 for none */
     uint8_t pinks_won, pinks_lost;                              /* vehicles */
     uint8_t derby[8];                                           /* kept for the demolition derby */
-    uint8_t spare[12];                                          /* for later steps; zero */
+    uint8_t cups[8];                                            /* the Street Cup, by class and tier: two bits a cup, see cup.h */
+    uint8_t spare[4];                                           /* for later steps; zero */
     uint32_t sum;
 } profile_t;
-_Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 3708, "the save's layout changed: raise SAVE_VERSION");
+_Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 3948, "the save's layout changed: raise SAVE_VERSION");
 extern profile_t me;
 static inline float *best_of(int event) { return &me.best[event]; }
 static inline uint8_t *place_of(int event) { return &me.place[event]; }

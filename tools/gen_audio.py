@@ -98,5 +98,20 @@ for bar, (root, chord) in enumerate(CH):
         if q % 4 != 0: put(b0 + q * step, tone(hz(root - 12 + (12 if q in (7, 14) else 0)), step * .95, 420, 5), .36)
         n = chord[(q * 3 + bar) % 4] + (12 if (q + bar) % 5 == 0 else 0); put(b0 + q * step, tone(hz(n + 12), step * 1.8, 1500 + 160 * bar, 9), .085)
     for n in chord: put(b0 + 1.5 * step, tone(hz(n), step * 5, 1300, 3.2), .10); put(b0 + 9.5 * step, tone(hz(n), step * 5, 1300, 3.2), .10)
-F = np.fft.rfft(np.tanh(song * 1.1)); M = N * 2 // 3; M -= M % 2; save("radio", np.fft.irfft(F[:M // 2 + 1], M), .8, SR * 2 // 3)
+F = np.fft.rfft(np.tanh(song * 1.1)); M = N * 2 // 3; M -= M % 8; x = np.fft.irfft(F[:M // 2 + 1], M); (x / np.abs(x).max() * .8 * 32767).astype(">i2").tofile(os.path.join(OUT, "..", "data", "radio.bin"))        # as the console has it in memory: src/sound.c reads it from the cartridge as it plays
 print("sounds:", len(os.listdir(OUT)))
+# ---- the pit crew: a wheel gun takes a nut, the hammering slows as it bites. With dice of its own, so that the others stay as they are
+def gun(seed=9):
+    r=np.random.default_rng(seed); d=.62; t=np.arange(int(SR*d))/SR; f=62-20*np.clip((t-.12)/.4,0,1); hit=np.exp(-np.mod(np.cumsum(f)/SR,1)*7)
+    whine=.5*np.sin(TAU*np.cumsum(900+700*np.minimum(t/.08,1)-500*np.clip((t-.15)/.4,0,1))/SR); metal=sum(np.sin(TAU*q*t+q) for q in (1710,2630,3890))/3
+    return one(fade((one(spec(r.standard_normal(len(t)),lambda q:res(2100,.9)(q)+.4*hp(4000)(q)))*(.25+hit)+metal*hit*.7+whine)*np.minimum(t/.01,1),d))
+save("gun", gun(), .7)
+# ---- the police: a siren that wails up and down in one seamless loop, at half the rate to save memory; and the scanner's call, two tones behind a click of static
+def siren(d=2.4):
+    n = int(round(SR // 2 * d / 16)) * 16; t = np.arange(n) / (SR / 2); u = t / (n / (SR / 2)); f = 640 + 560 * (.5 - .5 * np.cos(TAU * u ** .8)); ph = np.cumsum(f) / (SR / 2); ph *= round(ph[-1]) / ph[-1]
+    return sum(g * np.sin(TAU * k * ph) for k, g in ((1, 1), (2, .45), (3, .30), (5, .10)))
+save("siren", siren(), .8, SR // 2)
+def scan(seed=11):
+    r = np.random.default_rng(seed); n = int(SR * .46); t = np.arange(n) / SR; hiss = spec(r.standard_normal(n), lambda f: res(1700, .8)(f)) * (np.exp(-t * 30) + .7 * np.exp(-((t - .40) / .02) ** 2) + .10)
+    return hiss / np.abs(hiss).max() * .5 + mix([(.05, note(1150, .13, k=3, h=(1, .5, .3))), (.19, note(860, .18, k=4, h=(1, .5, .3)))], .46)[:n]
+save("scan", scan(), .6)

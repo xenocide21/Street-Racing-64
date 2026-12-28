@@ -10,7 +10,7 @@
 #include "tune.h"
 
 #define GAME_ID  0x53523634u    /* "SR64" */
-#define GAME_VER 13             /* raise it with any change to the packets, the races or how vehicles drive */
+#define GAME_VER 16             /* raise it with any change to the packets, the races or how vehicles drive */
 #define RATE     (1 / 15.0f)
 #define SILENCE  2.0f           /* seconds without a word in a race until others drive that player's car on. It is given back when they are heard again */
 #define PATIENCE 12.0f          /* seconds the start waits for a console that does not answer */
@@ -139,7 +139,7 @@ static void packet(int src, const uint8_t *b, int n)
         if (netplay.asking.on && p.to_lead == netplay.seat && p.to_ask == ask_id && (netplay.asking.with >> src & 1)) { if (p.yes) netplay.asking.yes |= 1 << src; else netplay.asking.no |= 1 << src; }
     } else if (b[0] == PK_ROOM && n >= (int)sizeof(pk_room_t) && !netplay.host && src == net_host()) {
         pk_room_t p; memcpy(&p, b, sizeof p); netplay.mode = p.mode == NM_CITY ? NM_CITY : NM_RACES; netplay.chapters = p.chapters; netplay.room_skill = p.skill & 3; if (isfinite(p.weather)) netplay.sky = p.weather;
-        if (p.pick.race < SET_RACES + SET_SPONSORS + SET_HILLS + SET_HWAY + SET_AIR + 2 * SET_SPONSORS && p.pick.tier >= TIER_C && p.pick.tier <= TIER_S && (p.pick.cls == CLASS_STREET || p.pick.cls == CLASS_HEAVY)) netplay.pick = p.pick;
+        if (p.pick.race < SET_ALL && p.pick.tier >= TIER_C && p.pick.tier <= TIER_S && (p.pick.cls == CLASS_STREET || p.pick.cls == CLASS_HEAVY)) netplay.pick = p.pick;
     } else if (b[0] == PK_RACE && n >= (int)sizeof(pk_race_t)) {
         pk_race_t p; memcpy(&p, b, sizeof p); if (p.event >= NUM_EVENTS || p.n > RACERS) return;
         bool listed = false; for (int k = 0; k < p.n; k++) listed |= p.seat[k] == netplay.seat;

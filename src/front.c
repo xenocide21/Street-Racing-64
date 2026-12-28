@@ -12,6 +12,7 @@
 #include "pads.h"
 #include "sound.h"
 #include "special.h"
+#include "cup.h"
 #include "track.h"
 #include "ui.h"
 
@@ -40,11 +41,12 @@ void front_camera(const car_t *car, float time, camera_t *cam)
 /* ---------------------------------------------------------------- the lobby's lists */
 static int lot(int *list) { int n = 0; for (int v = 0; v < NUM_VEHICLES; v++) if (vehicle_class(v) == pick.cls && VEHICLES[v].tier == pick.tier) list[n++] = v; return n; }
 int front_vehicle(void) { int l[NUM_VEHICLES], n = lot(l); return l[pick.veh % n]; }
-#define QUICK_RACES (SET_RACES + SET_SPONSORS + SET_HILLS + SET_HWAY + SET_AIR + 2 * SET_SPONSORS)        /* and one more, a demolition derby, for who plays alone */
+#define QUICK_RACES SET_ALL        /* and one more, a demolition derby and the endurance races, for who plays alone */
+#define QUICK_ALONE (1 + SET_ENDURO)
 int front_race(void)
 {
-    if (pick.race >= QUICK_RACES) { if (game.online) pick.race = 0; else { derby_event(&EVENTS[DUEL], pick.cls, pick.tier, .5f); return DUEL; } }
-    static const struct { int first, each; } OF[] = { { 0, SET_RACES }, { TRACK_EVENT, SET_SPONSORS }, { HILL_EVENT, SET_HILLS }, { HWAY_EVENT, SET_HWAY }, { AIR_EVENT, SET_AIR }, { HILL_SPONSOR, SET_SPONSORS }, { AIR_SPONSOR, SET_SPONSORS } };
+    if (pick.race >= QUICK_RACES) { if (game.online) pick.race = 0; else if (pick.race > QUICK_RACES) return ENDURO_EVENT + race_set(pick.cls, pick.tier) * SET_ENDURO + pick.race - QUICK_RACES - 1; else { derby_event(&EVENTS[DUEL], pick.cls, pick.tier, .5f); return DUEL; } }
+    static const struct { int first, each; } OF[] = { { 0, SET_RACES }, { TRACK_EVENT, SET_SPONSORS }, { HILL_EVENT, SET_HILLS }, { HWAY_EVENT, SET_HWAY }, { AIR_EVENT, SET_AIR }, { HILL_SPONSOR, SET_SPONSORS }, { AIR_SPONSOR, SET_SPONSORS }, { HWAY_SPEED, 1 }, { RALLY_EVENT, SET_SPONSORS } };
     int k = 0, r = pick.race; while (r >= OF[k].each) r -= OF[k++].each;
     return OF[k].first + race_set(pick.cls, pick.tier) * OF[k].each + r;
 }
@@ -61,12 +63,12 @@ static int row_of(int what) { int item[M_ITEMS], n = menu_items(item); for (int 
 static void go(int page, int at) { game.page = page; row = at; idle = 0; sound_play(SND_CHECK); }
 
 /* the options, also those of the pause menu, which has two more: what L and D-pad up do is there for the layout that steers with them */
-enum { O_MUSIC, O_FX, O_SPEED, O_PAD, O_SKILL, O_PINKS, O_STEREO, O_PERF, O_BENCH, O_ITEMS };
+enum { O_MUSIC, O_FX, O_SPEED, O_PAD, O_SKILL, O_PINKS, O_POLICE, O_STEREO, O_PERF, O_BENCH, O_ITEMS };
 static const char *const SKILL_SAYS[NUM_SKILLS] = { "RIVALS GIVE YOU ROOM", "A FAIR FIGHT", "FASTER, AND THEY BLOCK", "FLAT OUT, AND THEY SHOVE" };
 bool front_perf; static bool in_pause, in_race;
 static int option_items(int *item)
 {
-    int n = 0; for (int k = O_MUSIC; k <= O_PINKS; k++) item[n++] = k;
+    int n = 0; for (int k = O_MUSIC; k <= O_POLICE; k++) item[n++] = k;
     if (in_pause) { if (me.ride[me.cur].stereo) item[n++] = O_STEREO; item[n++] = O_PERF; }
     if (!in_race) item[n++] = O_BENCH;
     return n;
@@ -81,6 +83,7 @@ static bool step_options(int dx, int dy)         /* true: something to save was 
     case O_SPEED: me.set.mph ^= 1; break;
     case O_PAD: me.set.dpad ^= 1; break;
     case O_PINKS: me.set.pinks ^= 1; break;
+    case O_POLICE: me.set.no_police ^= 1; break;
     case O_SKILL: me.set.skill += dx; break;
     case O_STEREO: me.radio ^= 1; break;
     case O_PERF: front_perf = !front_perf; sound_play(SND_MOVE); return false;
@@ -164,7 +167,7 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
         if (dx && row < 4) {
             sound_play(SND_MOVE);
             if (row == 0) { pick.cls = pick.cls == CLASS_HEAVY ? CLASS_STREET : CLASS_HEAVY; pick.veh = 0; } else if (row == 1) { pick.tier = TIER_C + turn(pick.tier - TIER_C, dx, 4); pick.veh = 0; }
-            else if (row == 2) pick.race = turn(pick.race, dx, QUICK_RACES + !game.online); else pick.veh = turn(pick.veh, dx, lot(l));
+            else if (row == 2) pick.race = turn(pick.race, dx, QUICK_RACES + (game.online ? 0 : QUICK_ALONE)); else pick.veh = turn(pick.veh, dx, lot(l));
         }
         if (game.online) {
             netplay.pick = (netpick_t){ pick.cls, pick.tier, pick.race };
@@ -201,12 +204,12 @@ static void line(float x, float y, const char *s, bool on)
 
 static void options(float x0, float x1, float y, float each)
 {
-    static const char *const N[] = { "MUSIC", "EFFECTS", "SPEED IN", "CONTROLS", "DIFFICULTY", "RIVAL PINK SLIPS", "STEREO", "FRAME COUNTER", "BENCHMARK" }; int item[O_ITEMS]; const int n = option_items(item);
+    static const char *const N[] = { "MUSIC", "EFFECTS", "SPEED IN", "CONTROLS", "DIFFICULTY", "RIVAL PINK SLIPS", "POLICE", "STEREO", "FRAME COUNTER", "BENCHMARK" }; int item[O_ITEMS]; const int n = option_items(item);
     for (int k = 0; k < n; k++) {
         const bool on = k == row; const int what = item[k]; const float v = y + k * each; hud_flat(); hud_box(x0, v - each / 2 + 2, x1, v + each / 2 - 1, on ? LIT : RGBA32(30, 36, 62, 170));
         if (what <= O_FX) { const int full = 10 - (what == O_FX ? me.set.quiet_fx : me.set.quiet_music); for (int b = 0; b < 10; b++) hud_box(x1 - 68 + b * 6, v - 3 - b * .4f, x1 - 64 + b * 6, v + 4, b < full ? GOLD : RGBA32(74, 84, 122, 255)); }
         else if (what == O_BENCH) hud_text(F_SMALL, on ? S_GOLD : S_DIM, ALIGN_RIGHT, x1 - 8, v + 3, "A: START");
-        else hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, x1 - 8, v + 3, what == O_SPEED ? me.set.mph ? "MPH" : "KM/H" : what == O_PAD ? me.set.dpad ? "D-PAD" : "STANDARD" : what == O_SKILL ? SKILL_NAME[set_skill(&me.set)] : (what == O_PINKS ? me.set.pinks : what == O_STEREO ? me.radio : front_perf) ? "ON" : "OFF");
+        else hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, x1 - 8, v + 3, what == O_SPEED ? me.set.mph ? "MPH" : "KM/H" : what == O_PAD ? me.set.dpad ? "D-PAD" : "STANDARD" : what == O_SKILL ? SKILL_NAME[set_skill(&me.set)] : (what == O_PINKS ? me.set.pinks : what == O_POLICE ? !me.set.no_police : what == O_STEREO ? me.radio : front_perf) ? "ON" : "OFF");
         hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, x0 + 6, v + 3, N[what]);
     }
 }
@@ -285,8 +288,8 @@ static void lobby(void)
         const bool on = k == row; const float y = 62 + k * 28; hud_flat(); hud_box(16, y - 8, 156, y + 16, on ? LIT : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 8, 18, y + 16, GOLD);
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 24, y, N[k]); hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, 24, y + 11, now[k]); if (on) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 152, y, "<  >"); else if (game.online && !netplay.host && k < 3) hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 152, y, "HOST");
     }
-    if (e->type == RT_DERBY) strcpy(b, "8 CARS, ONE WINNER"); else if (e->type == RT_DRIFT) sprintf(b, "DRIFT, %d TO WIN", race_target(e, 0, game_skill())); else if (e->type == RT_CIRCUIT) sprintf(b, "CIRCUIT, %d %s", e->laps, e->laps == 1 ? "LAP" : "LAPS"); else if (e->type == RT_DRAG) sprintf(b, "DRAG, %s MILE", e->dist > 402 ? "HALF" : e->dist ? "EIGHTH" : "QUARTER"); else if (e->type == RT_SPEED) sprintf(b, "SPEED TRAPS, %d TO WIN", race_target(e, 0, game_skill())); else sprintf(b, "%s", TYPE[e->type]);
-    hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 180, b); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 190, (const char *[]){ [IN_CITY] = "IN THE CITY", [AT_RACEWAY] = "AT THE RACEWAY", [ON_HILLS] = "ON THE HILLSIDE", [ON_HIGHWAY] = "ON THE HIGHWAY", [AT_AIRPORT] = "AT THE AIRPORT", [AT_DERBY] = "AT THE RUST BOWL", [AT_DRIFT] = EVENTS[front_race()].layout ? drift_place(EVENTS[front_race()].layout) : "" }[race_venue(front_race())]);
+    if (e->type == RT_DERBY) strcpy(b, "8 CARS, ONE WINNER"); else if (e->type == RT_DRIFT) sprintf(b, "DRIFT, %d TO WIN", race_target(e, 0, game_skill())); else if (e->type == RT_CIRCUIT) sprintf(b, e->pits ? "ENDURANCE, %d %s" : "CIRCUIT, %d %s", e->laps, e->laps == 1 ? "LAP" : "LAPS"); else if (e->type == RT_DRAG) sprintf(b, "DRAG, %s MILE", e->dist > 402 ? "HALF" : e->dist ? "EIGHTH" : "QUARTER"); else if (e->type == RT_SPEED) sprintf(b, "SPEED TRAPS, %d TO WIN", race_target(e, 0, game_skill())); else sprintf(b, "%s", TYPE[e->type]);
+    hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 180, b); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 190, (const char *[]){ [IN_CITY] = "IN THE CITY", [AT_RACEWAY] = "AT THE RACEWAY", [ON_HILLS] = "ON THE HILLSIDE", [ON_HIGHWAY] = "ON THE HIGHWAY", [AT_AIRPORT] = "AT THE AIRPORT", [AT_DERBY] = "AT THE RUST BOWL", [AT_RALLY] = "AT THE RALLY PARK", [AT_DRIFT] = EVENTS[front_race()].layout ? drift_place(EVENTS[front_race()].layout) : "" }[race_venue(front_race())]);
     route(e, 267, 54, 36);
     if (game.online) {
         const bool all = netplay_all_ready(); line(28, 212, !netplay.host ? netplay.ready ? "READY!" : "READY?" : all ? "START RACE" : "WAITING", row == 4); players(186, 142, 308);
@@ -326,13 +329,14 @@ void front_draw(void)
     } else if (game.page == FRONT_ERASE) {
         hud_text(F_HEAD, S_RED, ALIGN_LEFT, 22, 96, "NEW GAME?"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 112, "IT REPLACES YOUR SAVE:"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 123, "VEHICLES, MONEY, REP"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 134, "AND CAMPAIGN ARE GONE.");
         line(28, 164, "KEEP MY SAVE", row == 0); line(28, 188, "START AGAIN", row == 1);
-    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 106, 14.5f); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 208, option_on() == O_SKILL ? SKILL_SAYS[set_skill(&me.set)] : option_on() == O_PINKS ? me.set.pinks ? "RIVALS RACE FOR CARS" : "RIVALS RACE FOR CASH" : option_on() != O_PAD ? "" : me.set.dpad ? pads_on() ? "THE D-PAD STEERS TOO" : "D-PAD STEERS, L DRIFTS" : "THE STICK STEERS"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
+    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 104, 13.2f); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 208, option_on() == O_SKILL ? SKILL_SAYS[set_skill(&me.set)] : option_on() == O_POLICE ? me.set.no_police ? "NOBODY STOPS YOU" : "SPEED, AND THEY CHASE YOU" : option_on() == O_PINKS ? me.set.pinks ? "RIVALS RACE FOR CARS" : "RIVALS RACE FOR CASH" : option_on() != O_PAD ? "" : me.set.dpad ? pads_on() ? "THE D-PAD STEERS TOO" : "D-PAD STEERS, L DRIFTS" : "THE STICK STEERS"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
 }
 
 /* ---------------------------------------------------------------- pause */
 static enum { P_MENU, P_CONTROLS, P_OPTIONS, P_AWARDS } leaf; static bool set_changed; static int stored;       /* 1: saved by hand just now, 2: no chip to save to */
-static const char *const PAUSED[2][9] = { { "RESUME", "BACK ON THE ROAD", "SAVE GAME", "PHOTO MODE", "ACHIEVEMENTS", "CONTROLS", "OPTIONS", "BACK TO THE START", "TITLE SCREEN" }, { "RESUME", "BACK ON THE ROUTE", "PHOTO MODE", "CONTROLS", "OPTIONS", "LEAVE THE RACE" } };
-static const uint8_t DOES[2][9] = { { PAUSE_RESUME, PAUSE_ROAD, 102, PAUSE_PHOTO, 103, 100, 101, PAUSE_START, PAUSE_TITLE }, { PAUSE_RESUME, PAUSE_ROUTE, PAUSE_PHOTO, 100, 101, PAUSE_LEAVE } };
+/* driving about, in a race, and in a time trial */
+static const char *const PAUSED[3][9] = { { "RESUME", "BACK ON THE ROAD", "SAVE GAME", "PHOTO MODE", "ACHIEVEMENTS", "CONTROLS", "OPTIONS", "BACK TO THE START", "TITLE SCREEN" }, { "RESUME", "BACK ON THE ROUTE", "PHOTO MODE", "CONTROLS", "OPTIONS", "LEAVE THE RACE" }, { "RESUME", "START AGAIN", "PHOTO MODE", "CONTROLS", "OPTIONS", "LEAVE THE TIME TRIAL" } };
+static const uint8_t DOES[3][9] = { { PAUSE_RESUME, PAUSE_ROAD, 102, PAUSE_PHOTO, 103, 100, 101, PAUSE_START, PAUSE_TITLE }, { PAUSE_RESUME, PAUSE_ROUTE, PAUSE_PHOTO, 100, 101, PAUSE_LEAVE }, { PAUSE_RESUME, PAUSE_AGAIN, PAUSE_PHOTO, 100, 101, PAUSE_LEAVE } };
 
 void pause_open(void) { leaf = P_MENU; row = 0; set_changed = false; stored = 0; }
 
@@ -345,7 +349,7 @@ pause_does_t pause_step(joypad_buttons_t p, int dx, int dy, bool racing)
     if (leaf == P_OPTIONS) { set_changed |= step_options(dx, dy); if (p.a && option_on() == O_BENCH) { if (set_changed) game.saved = save_store(); sound_play(SND_CHECK); return PAUSE_BENCH; } if (p.a || p.b) { leaf = P_MENU; row = 0; sound_play(SND_MOVE); } return PAUSE_STAY; }
     if (dy) { row = turn(row, dy, racing ? 6 : 9); stored = 0; sound_play(SND_MOVE); }
     if (!p.a && !p.b) return PAUSE_STAY;
-    int d = p.b ? PAUSE_RESUME : DOES[racing][row]; if (d != 102) sound_play(SND_CHECK);
+    int d = p.b ? PAUSE_RESUME : DOES[racing ? 1 + game.trial : 0][row]; if (d != 102) sound_play(SND_CHECK);
     if (d == 102) { game.saved = save_store(); stored = extras ? 3 : game.saved ? 1 : 2; set_changed = false; sound_play(game.saved ? SND_WIN : SND_NO); return PAUSE_STAY; }
     if (d == 103) { leaf = P_AWARDS; awards_open(); return PAUSE_STAY; }
     if (d >= 100) { leaf = d == 100 ? P_CONTROLS : P_OPTIONS; row = 0; return PAUSE_STAY; }
@@ -385,9 +389,9 @@ void pause_draw(bool racing)
         return;
     }
     if (leaf == P_OPTIONS) {
-        options(60, 284, 77, in_race ? 14.5f : 13.5f); if (option_on() == O_SKILL) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, in_race ? "COUNTS FROM THE NEXT RACE" : SKILL_SAYS[set_skill(&me.set)]); else if (option_on() == O_PINKS) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, "BEAT A RIVAL, KEEP THE CAR. OR LOSE YOURS");
+        options(60, 284, 74, 12.4f); if (option_on() == O_SKILL) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, in_race ? "COUNTS FROM THE NEXT RACE" : SKILL_SAYS[set_skill(&me.set)]); else if (option_on() == O_POLICE) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, me.set.no_police ? "NOBODY STOPS YOU" : "SPEED WHERE THEY SEE IT, AND THEY CHASE YOU"); else if (option_on() == O_PINKS) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, "BEAT A RIVAL, KEEP THE CAR. OR LOSE YOURS");
         return;
     }
-    for (int k = 0; k < (racing ? 6 : 9); k++) line(64, racing ? 86 + k * 19 : 80 + k * 14.2f, racing && k == 5 && special_stakes(race.event) ? "LEAVE AND LOSE YOUR CAR" : PAUSED[racing][k], k == row);
+    for (int k = 0; k < (racing ? 6 : 9); k++) line(64, racing ? 86 + k * 19 : 80 + k * 14.2f, racing && k == 5 && special_stakes(race.event) ? "LEAVE AND LOSE YOUR CAR" : racing && k == 5 && cup.on ? "GIVE UP THE CUP" : PAUSED[racing ? 1 + game.trial : 0][k], k == row);
     if (stored) hud_text(F_SMALL, stored == 1 ? S_GOLD : S_RED, ALIGN_RIGHT, 298, 108, stored == 1 ? "GAME SAVED" : stored == 3 ? "NOT WITH THESE ON" : "NO SAVE CHIP");
 }

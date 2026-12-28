@@ -31,15 +31,6 @@ static void gates(void)
     }
 }
 
-/* along both sides of a rally course, closer together where it bends */
-static void posts(const event_t *e)
-{
-    const float half = layout_half(e->layout, LAYOUTS[e->layout].part[0] - 1);
-    for (float at = race.line; at < race.line + race.lap_len - 6;) {
-        const int k = at / PATH_STEP; const float bend = fabsf(side(race.h[k + 3] - race.h[k > 3 ? k - 3 : 0])); cone_at(at, half, .6f); cone_at(at, -half, .6f); at += bend > .3f ? 9 : 14;
-    }
-}
-
 float contest_lane(float at)
 {
     float was = race.line, from = 0;
@@ -61,7 +52,6 @@ void contest_begin(const event_t *e)
         gates(); const carspec_t ref = level_spec(race_vehicle(e->cls, e->tier, 1), e->tier == TIER_C ? .25f : e->tier == TIER_B ? .45f : .6f, 0); const float par = race_par(&ref, NULL);
         for (int k = 0; k < 3; k++) EVENTS[race.event].target[k] = -100 * par * (CONES_EASE + .10f * k);
     }
-    if (e->layout && LAYOUTS[e->layout].dirt) posts(e);
     race.limit = !streets.nx && !streets.highway && !streets.airport ? 220 : streets.nx ? 240 : streets.highway ? 380 : 320;
     if (e->type == RT_TEST) race.clock = -3.6f - 2.4f * rnd();          /* nobody knows when it turns green */
 }
@@ -160,11 +150,11 @@ static int driven(int cls, int tier, int drive, unsigned *s)
 static const event_t *usual(int cls, int tier, unsigned types, unsigned venues, unsigned *s)
 {
     const event_t *pick = NULL; int n = 0;
-    for (int e = 0; e < NUM_EVENTS; e++) if (e != DUEL && e != BOSS && EVENTS[e].cls == cls && EVENTS[e].tier == tier && types >> EVENTS[e].type & 1 && venues >> race_venue(e) & 1 && !EVENTS[e].dist && die(s) * ++n < 1) pick = &EVENTS[e];
+    for (int e = 0; e < NUM_EVENTS; e++) if (e != DUEL && e != BOSS && EVENTS[e].cls == cls && EVENTS[e].tier == tier && !EVENTS[e].pits && types >> EVENTS[e].type & 1 && venues >> race_venue(e) & 1 && !EVENTS[e].dist && die(s) * ++n < 1) pick = &EVENTS[e];
     return pick;
 }
 
-bool special_make(int kind, int cls, int tier, unsigned seed_, int round, int drive, unsigned open)
+bool special_make(int kind, int cls, int tier, unsigned seed_)
 {
     unsigned s = seed_ * 2654435761u + 12345; event_t *e = &EVENTS[SPECIAL]; const event_t *u; event_t was = { .rival = { "", "", "" }, .cls = cls, .tier = tier, .hard = .6f }; const float luck = die(&s);
     switch (kind) {
@@ -174,12 +164,6 @@ bool special_make(int kind, int cls, int tier, unsigned seed_, int round, int dr
         for (int k = 0; k < 3; k++) e->veh[k] = tier == TIER_B ? B[(from + k) % 3] : A[(from + k * 2) % 5];
         if (tier == TIER_S || luck < .125f) e->veh[(int)(die(&s) * 3) % 3] = V_IMPERATORE;         /* the one everybody has come for */
         return true; }
-    case SP_CUP: {
-        /* the same three all evening */
-        names(&was, cls, &s); for (int k = 0; k < 3; k++) was.veh[k] = driven(cls, tier, drive, &s);
-        static const uint8_t TYPES[3] = { 1 << RT_SPRINT, 1 << RT_CIRCUIT, 1 << RT_SPRINT | 1 << RT_CIRCUIT }; for (int k = 0; k <= round; k++) die(&s);
-        s += round * 7717; u = usual(cls, tier, TYPES[round % 3], open, &s); if (!u) u = usual(cls, tier, 1 << RT_SPRINT, ~0u, &s);
-        *e = *u; memcpy(e->rival, was.rival, sizeof e->rival); memcpy(e->veh, was.veh, sizeof e->veh); e->hard = .40f + .20f * round; e->bonus = 0; return true; }
     case SP_SPEED: {
         static const uint8_t WHERE[] = { LAYOUT_BAY_RUN, LAYOUT_TUNNEL_RUN, LAYOUT_EXPRESS, LAYOUT_NORTHERN, LAYOUT_RUSH_HOUR };
         *e = was; e->type = RT_SPEED; e->name = "FASTEST ON THE EXPRESS WAY"; e->layout = WHERE[(int)(luck * sizeof WHERE)]; e->traffic = 18; names(e, cls, &s); return true; }
@@ -197,8 +181,36 @@ bool special_make(int kind, int cls, int tier, unsigned seed_, int round, int dr
         static const short PTS[5] = { 0, 1500, 1900, 2300, 2700 }; const float len = .8f;
         for (int k = 0; k < 3; k++) e->target[k] = (int)(PTS[tier] * len * (cls == CLASS_HEAVY ? .85f : 1) * (1 - .3f * k) / 50) * 50;
         return true; }
-    case SP_RALLY: *e = was; e->type = RT_CIRCUIT; e->name = "DIRT RALLY"; e->layout = LAYOUT_BOWL + (int)(luck * 3); e->laps = 3; names(e, cls, &s); for (int k = 0; k < 3; k++) e->veh[k] = driven(cls, tier, cls == CLASS_HEAVY ? DRIVE_ANY : DRIVE_ALL, &s); e->hard = .55f; return true;
+    case SP_RALLY: {
+        static const uint8_t WHERE[] = { LAYOUT_CUTBANK, LAYOUT_CUTBANK_BACK, LAYOUT_PINES, LAYOUT_QUARRY, LAYOUT_SWITCHES, LAYOUT_SWITCHES_BACK };
+        *e = was; e->type = RT_CIRCUIT; e->name = "DIRT RALLY"; e->layout = WHERE[(int)(luck * sizeof WHERE)]; e->laps = 2; names(e, cls, &s); for (int k = 0; k < 3; k++) e->veh[k] = driven(cls, tier, cls == CLASS_HEAVY ? DRIVE_ANY : DRIVE_ALL, &s); e->hard = .55f; return true; }
     case SP_DERBY: derby_event(e, cls, tier, .5f); e->name = "DEMOLITION DERBY"; return true;
     default: return false;
     }
+}
+
+void cup_plan(cup_plan_t *p, int cls, int tier, int cup, unsigned seed_, unsigned open)
+{
+    enum { SPR = 1 << RT_SPRINT, CIR = 1 << RT_CIRCUIT, DRG = 1 << RT_DRAG, DRF = 1 << RT_DRIFT };
+    static const uint8_t RACES[CUP_CUPS] = { 3, 4, 5 }, KINDS[CUP_CUPS][CUP_RACES] = { { SPR, CIR, SPR | CIR }, { CIR, DRG, SPR, CIR }, { SPR, DRF, CIR, DRG, CIR } };
+    unsigned s = seed_ * 2654435761u + 12345; event_t who = { 0 }; die(&s); names(&who, cls, &s); const int from = die(&s) * 5;
+    *p = (cup_plan_t){ .cls = cls, .tier = tier, .cup = cup, .races = RACES[cup], .seed = seed_ };
+    for (int k = 0; k < RACERS - 1; k++) { p->rival[k] = who.rival[k]; p->veh[k] = race_vehicle(cls, tier, from + k); }
+    for (int r = 0; r < p->races; r++) {
+        int n = 0; p->race[r] = -1;
+        for (int e = 0; e < NUM_EVENTS; e++) {        /* any of those that fit has the same chance, but none is raced twice */
+            if (e == DUEL || e == BOSS || EVENTS[e].cls != cls || EVENTS[e].tier != tier || EVENTS[e].pits || !(KINDS[cup][r] >> EVENTS[e].type & 1)) continue;
+            const venue_t at = race_venue(e); bool had = false; for (int q = 0; q < r; q++) had |= p->race[q] == e;
+            if (!had && (at == AT_DRIFT || open >> at & 1) && die(&s) * ++n < 1) p->race[r] = e;
+        }
+        if (p->race[r] < 0) p->race[r] = race_set(cls, tier) * SET_RACES;       /* cannot happen: the city has some of each kind */
+    }
+}
+
+void cup_race(const cup_plan_t *p, int round)
+{
+    static const float HARD[CUP_CUPS] = { .20f, .50f, .80f }; event_t *e = &EVENTS[SPECIAL]; *e = EVENTS[p->race[round]]; e->bonus = e->prize = e->rep = 0; e->hard = HARD[p->cup] + .05f * round;
+    /* the scores to beat at a drift come best first, so somebody else is best there every time */
+    const int first = e->type == RT_DRIFT ? (p->seed + round) % (RACERS - 1) : 0;
+    for (int k = 0; k < RACERS - 1; k++) { e->rival[k] = p->rival[(first + k) % (RACERS - 1)]; e->veh[k] = p->veh[(first + k) % (RACERS - 1)]; }
 }

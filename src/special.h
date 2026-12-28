@@ -11,8 +11,7 @@ typedef struct {
     int kind;                   /* SP_...; only counts while there is one: on */
     bool on; float left;        /* it waits at places[SPECIAL_PLACE], seconds */
     int area; float x, z, h; unsigned seed;
-    int cls, tier, drive, prize, rep;           /* who may enter: a class and tier, 0 for any, a drive; and what a win pays */
-    int round, points[4];       /* of a cup */
+    int cls, tier, prize, rep;  /* of the vehicle that enters; and what a win pays */
     bool pinks;                 /* the race under way is for the vehicles themselves */
     bool lost;                  /* and the player's is gone */
     int won;                    /* the vehicle just won, or -1 */
@@ -27,6 +26,7 @@ bool special_suits(void);                   /* the player's vehicle may enter */
 void special_forget(void);                  /* a new game, or into the menus */
 /* once a frame while driving about: brings events, takes them away, watches over what is under way. True: something to save */
 bool special_free(car_t *car, float dt);
+int  special_way(void);                      /* the place that leads to the event: itself, or the way towards its area */
 void special_place(void);                   /* puts the marker on the map, or takes it off */
 int  special_holos(holo_t *h);              /* what a run shows on the road, one at most */
 
@@ -41,7 +41,6 @@ float special_revs(void);                   /* what the engine does on the dyno;
 /* races */
 void special_begin(int event);              /* a race is about to start, of any kind */
 void special_finish(int place);             /* it is over: sets game.prize and game.rep, and pays all but those */
-bool special_goes_on(void);                 /* another round follows; makes it up */
 bool special_stakes(int event);             /* whoever loses or leaves this one is without a car */
 void special_left(int event);               /* the player gave up */
 bool special_keep(void);                    /* saves, with the lost vehicle gone; it is still seen until special_settle */

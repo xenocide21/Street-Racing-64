@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Looks for see-through walls, floors and gaps in the areas, as tools/check_car.py does for the vehicles. From thousands of points on
 the roads it looks round and lists the surfaces that are seen from behind (the game does not draw those) and holes in the ground.
-  tools/check_world.py [city track hills highway airport drift hall] [-n eyes] [-r rays]
+  tools/check_world.py [city track hills highway airport drift rally hall] [-n eyes] [-r rays]
 Needs numpy and gcc. Finds are grouped by material and by the 16 m square they are in, the most often seen first."""
 import argparse, os, struct, subprocess, sys, tempfile
 import numpy as np
@@ -55,7 +55,7 @@ def check(name, eyes, rays, tool, tmp):
 
 
 if __name__ == "__main__":
-    a = argparse.ArgumentParser(); a.add_argument("areas", nargs="*", default=["city", "track", "hills", "highway", "airport", "hall"]); a.add_argument("-n", type=int, default=12000); a.add_argument("-r", type=int, default=300); a.add_argument("-l", type=int, default=25); a = a.parse_args()
+    a = argparse.ArgumentParser(); a.add_argument("areas", nargs="*", default=["city", "track", "hills", "highway", "airport", "rally", "hall"]); a.add_argument("-n", type=int, default=12000); a.add_argument("-r", type=int, default=300); a.add_argument("-l", type=int, default=25); a = a.parse_args()
     with tempfile.TemporaryDirectory() as d:
         subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math", "-fopenmp", "-o", d + "/rays", HERE + "/see_through.c", "-lm"], check=True)
         for area in a.areas or ["city"]:

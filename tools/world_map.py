@@ -10,11 +10,11 @@ import airport_plan as A, highway_plan as W, hill_plan as H
 from deck_plan import LOOP_X, LOOP_R, LOOP_TOP
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-AIR = 1436.0; COAST = 1010.0; RACE = np.array([1520.0, 20.0])       # how far north the airport lies; where the bridge meets the hillside; the middle of the raceway
-PLACE = dict(city=lambda p: p, highway=lambda p: p, airport=lambda p: p - (0, AIR), hills=lambda p: np.stack([214 - (p[:, 1] - 150), COAST + p[:, 0] + 505], 1), track=lambda p: p + RACE)
+AIR = 1436.0; COAST = 1010.0; RACE = np.array([1520.0, 20.0]); RALLY = np.array([-390.0, 1850.0])       # how far north the airport lies; where the bridge meets the hillside; the middle of the raceway, and of the rally park
+PLACE = dict(city=lambda p: p, highway=lambda p: p, airport=lambda p: p - (0, AIR), hills=lambda p: np.stack([214 - (p[:, 1] - 150), COAST + p[:, 0] + 505], 1), track=lambda p: p + RACE, rally=lambda p: p + RALLY)
 XS = [-400, -285, -140, 0, 120, 255, 380]; ZS = [-340, -225, -110, 20, 145, 250, 350]; BIG = {0, 3, 6}
-def track():
-    s = open(ROOT + "/src/track_line.h").read(); at = [int(v) for v in re.search(r"TRACK_FROM\[\] = \{([^}]*)\}", s)[1].split(",") if v.strip()]; p = np.array([(int(a), int(b)) for a, b in re.findall(r"\{ (-?\d+), (-?\d+) \}", s[s.index("TRACK_LINE["):])], float) / 16
+def track(name="TRACK"):
+    s = open(ROOT + "/src/%s_line.h" % name.lower()).read(); at = [int(v) for v in re.search(name + r"_FROM\[\] = \{([^}]*)\}", s)[1].split(",") if v.strip()]; p = np.array([(int(a), int(b)) for a, b in re.findall(r"\{ (-?\d+), (-?\d+) \}", s[s.index(name + "_LINE["):])], float) / 16
     return [p[a:b] for a, b in zip(at, at[1:])]
 B = (-1070.0, 2130.0, -2210.0, 2180.0)       # what the picture shows
 
@@ -35,10 +35,11 @@ def draw(S, least=0):       # least: no road narrower than this, in metres
     for p in A.PAVED: box(((p[1] + p[3]) / 2, (p[2] + p[4]) / 2, p[3] - p[1], p[4] - p[2]), (52, 58, 74))
     for q in A.TERMINAL + A.HANGARS + A.CARGO: box(q, (132, 156, 190))
     for q in A.STANDS: box(q, (190, 84, 150))
-    c = np.stack([np.cos(np.linspace(0, 2 * np.pi, 60)) * 520, np.sin(np.linspace(0, 2 * np.pi, 60)) * 375], 1); d.polygon(T(c + RACE), fill=PARK)
+    c = np.stack([np.cos(np.linspace(0, 2 * np.pi, 60)) * 520, np.sin(np.linspace(0, 2 * np.pi, 60)) * 375], 1); d.polygon(T(c + RACE), fill=PARK); d.polygon(T(c * (.76, .78) + RALLY), fill=PARK)
     # roads, the lower ones first
     roads = []
     for L in track(): roads.append((PLACE["track"](L), 14, (255, 116, 96)))
+    for L in track("RALLY"): roads.append((PLACE["rally"](L), 14, (255, 116, 96)))
     for k, a in enumerate(XS): roads.append(([(a, -340 + (62 if k in (0, 6) else 0)), (a, 350 - (62 if k in (0, 6) else 0))], 20 if k in BIG else 13, (120, 176, 255)))
     for k, a in enumerate(ZS): roads.append(([(-400 + (62 if k in (0, 6) else 0), a), (380 - (62 if k in (0, 6) else 0), a)], 20 if k in BIG else 13, (120, 176, 255)))
     for cx, cz, a0 in ((-338, -278, 180), (318, -278, 270), (318, 288, 0), (-338, 288, 90)): t = np.radians(np.linspace(a0, a0 + 90, 20)); roads.append((np.stack([cx + 62 * np.cos(t), cz + 62 * np.sin(t)], 1), 20, (120, 176, 255)))
@@ -52,6 +53,8 @@ def draw(S, least=0):       # least: no road narrower than this, in metres
     roads = [(L, max(w, least), c) for L, w, c in roads]
     for L, w, c in roads: blob(L, w + 9, (8, 11, 22))
     for k in range(0, 40): a, b = (np.array([np.interp(q, np.linspace(0, 1, 4), way[:, m]) for m in (0, 1)]) for q in (k / 40, (k + .5) / 40)); blob([a, b], 13, (255, 206, 90))
+    a, b = PLACE["hills"](np.array([next((p["x"], p["z"]) for p in H.PADS if p["name"] == "rally")]))[0], RALLY + (318, -130)
+    for k in range(0, 14): blob([a + (b - a) * k / 14, a + (b - a) * (k + .5) / 14], 13, (255, 206, 90))        # the way from its gate
     for L, w, c in roads: blob(L, w, c); g.line(T(L), fill=tuple(v // 3 for v in c), width=int((w + 14) * S), joint="curve")
     im = Image.fromarray(np.clip(np.array(im, np.int16) + np.array(glow.filter(ImageFilter.GaussianBlur(9 * S)), np.int16) // (99 if least else 2), 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
     P = PLACE["airport"](np.array([(q, -110.0) for q in np.arange(-800, 800, 60)])); [d.line(T([p, p + (30, 0)]), fill=(60, 66, 84), width=max(1, int(3 * S))) for p in P]
@@ -66,8 +69,8 @@ elif __name__ == "__main__":
     S = float(sys.argv[2]) if len(sys.argv) > 2 else .5; Q = S * 2; im, d, T, gate = draw(Q); t = lambda *a: label(d, T, *a[:5], Q)
     small = lambda x, z, s, c=(214, 226, 245), size=38: label(d, T, x, z, s, size, c, Q)
     t(1450, -2060, "STREET RACER 64", 116, (255, 206, 90)); t(1450, -1950, "THE WHOLE MAP", 72, (240, 244, 255))
-    t(-10, -455, "THE CITY", 96, (200, 224, 255)); t(60, -1628, "THE AIRPORT", 84, (228, 210, 255)); t(-420, 1560, "THE HILLSIDE", 96, (200, 255, 220)); t(1520, -430, "SR64 RACEWAY", 84, (255, 200, 186)); t(-560, 720, "THE HIGHWAY", 80, (255, 224, 150))
-    small(214 + 230, 800, "THE RED BRIDGE", (255, 170, 150)); small(-370, -1436 - 440, "SPEEDWAY", (255, 170, 150)); small(560, -1436 - 330, "DRAG STRIP"); small(-60 - 420, -1436 - 62, "MAIN RUNWAY"); small(0, -1436 + 268, "TERMINAL"); small(860, -300, "TUNNEL", (255, 224, 150)); small(0, 640, "BAY STRAIGHT", (255, 224, 150))
+    t(-10, -455, "THE CITY", 96, (200, 224, 255)); t(60, -1628, "THE AIRPORT", 84, (228, 210, 255)); t(-420, 1420, "THE HILLSIDE", 96, (200, 255, 220)); t(1520, -430, "SR64 RACEWAY", 84, (255, 200, 186)); t(-560, 720, "THE HIGHWAY", 80, (255, 224, 150))
+    small(214 + 230, 800, "THE RED BRIDGE", (255, 170, 150)); small(-370, -1436 - 440, "SPEEDWAY", (255, 170, 150)); small(560, -1436 - 330, "DRAG STRIP"); small(RALLY[0], RALLY[1] - 20, "RALLY PARK", (255, 170, 150)); small(-60 - 420, -1436 - 62, "MAIN RUNWAY"); small(0, -1436 + 268, "TERMINAL"); small(860, -300, "TUNNEL", (255, 224, 150)); small(0, 640, "BAY STRAIGHT", (255, 224, 150))
     for (x, z), s, dx, dz in ((gate["AIRPORT"], "AIRPORT GATE", 250, 0), (gate["DOWNTOWN"], "DOWNTOWN GATE", 10, -56), (gate["BRIDGE"], "BRIDGE GATE", -20, 62), ((214, 400), "BRIDGE", 130, 0), ((214, COAST), "HILLSIDE GATE", 250, 0), ((380, 82), "RACEWAY GATE", 160, -48)):
         p = T([(x, z)])[0]; r = 20 * Q; d.ellipse([p[0] - r, p[1] - r, p[0] + r, p[1] + r], fill=(255, 255, 255), outline=(240, 60, 90), width=int(9 * Q)); small(x + dx, z + dz, s, (255, 255, 255), 34)
     for k, (s, c) in enumerate((("CITY STREETS", (120, 176, 255)), ("HIGHWAY", (255, 200, 80)), ("HILL ROADS", (120, 230, 160)), ("RACE TRACKS", (255, 116, 96)), ("RUNWAYS", (214, 220, 236)), ("AIRPORT ROADS", (190, 140, 255)))):

@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 #include "streets.h"
+#include "city_yards.h"
 #include "deck_line.h"
 #include "highway_deck.h"
 #include "drift_deck.h"
@@ -14,12 +15,13 @@ float city_half_z(int j) { return j == 0 || j == streets.nz - 1 || j == 3 ? 11.0
 bool city_corner(int i, int j) { return (i == 0 || i == streets.nx - 1) && (j == 0 || j == streets.nz - 1); }
 
 float ground_grip(int kind) { return kind == 2 ? .74f : kind == 3 ? .80f : 1; }
+bool on_road(int kind) { return kind == 0 || (kind == 3 && streets.rally); }
 int city_ground(float x, float z)
 {
     if (streets.dirt) return 3;
     int a = (int)((x - streets.x0) * 0.5f), b = (int)((z - streets.z0) * 0.5f);
     if (a < 0 || b < 0 || a >= streets.gw || b >= streets.gh) return 0;
-    const int k = b * streets.gw + a; if (streets.wall) return streets.raised[k >> 3] >> (7 - (k & 7)) & 1 ? 2 : 0;
+    const int k = b * streets.gw + a; if (streets.wall) return streets.raised[k >> 3] >> (7 - (k & 7)) & 1 ? 2 : streets.rally ? 3 : 0;
     return streets.raised[k];
 }
 
@@ -43,8 +45,8 @@ float city_height(float x, float z)
 #define STEP_UP 0.8f            /* this little below a roof still counts as up there */
 static float roof_of(int id, float x, float z) { const int t = streets.top ? streets.top[id] : NO_ROOF; return t == NO_ROOF ? 1e6f : t < 0 ? city_height(x, z) - t * (1 / 128.0f) : t * (1 / 128.0f); }
 
-/* the tunnel and the freeway, as in tools/gen_city.py: a road below, and one can be on top as well. Between the two they are solid */
-static const struct { float x0, x1, z, half, room, top; } OVER[] = { { -118, -24, -225, 13, 4.9f, 8.6f }, { -422, 402, 145, 6.4f, 7.2f, 10.7f } };
+/* the tunnel, the freeway and the parking garages, as in tools/gen_city.py: a road below, and one can be on top as well. Between the two they are solid */
+static const struct { float x0, x1, z, half, room, top; } OVER[] = { { -118, -24, -225, 13, 4.9f, 8.6f }, { -422, 402, 145, 6.4f, 7.2f, 10.7f }, GARAGE_ROOFS };
 #define OVERS (int)(sizeof OVER / sizeof OVER[0])
 
 /* The bridge to the hillside and its ramp lie above other roads. Whoever is at height y is up there when their feet are;
@@ -154,7 +156,7 @@ bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, fl
 {
     deck_t on;
     if (streets.highway && on_deck(x, y, z, &on)) { *nx = on.nx; *nz = on.nz; *depth = rad > on.in ? rad - on.in : 0; return rad > on.in; }
-    if (streets.wall && edge_gone && !streets.nx && !streets.highway && !streets.airport && !streets.dirt) { *depth = 0; return false; }
+    if (streets.wall && edge_gone && !streets.nx && !streets.highway && !streets.airport && !streets.dirt && !streets.rally) { *depth = 0; return false; }
     if (streets.wall) {
         float a = (x - streets.x0) * 0.25f, b = (z - streets.z0) * 0.25f;
         a = a < 0 ? 0 : a > streets.ww - 1.01f ? streets.ww - 1.01f : a; b = b < 0 ? 0 : b > streets.wh - 1.01f ? streets.wh - 1.01f : b;

@@ -79,25 +79,26 @@ def _index():
 _G = defaultdict(list); _index()
 
 # ---------------------------------------------------------------- forecourts: a level place beside a road, with a shop at the back of it
+HIDES = []                                  # like them, but narrow and deep: a track into the trees, where one can hide from the police
 PADS = []                                   # name, middle, the way the shop faces (degrees), its road
 PAD_W, PAD_D = 11.0, 7.0                    # half its width along the road, half its depth
 def pad_box(p, x, z):
     """metres outside a forecourt; below zero in it"""
-    t = np.radians(p["h"]); dx, dz = np.asarray(x) - p["x"], np.asarray(z) - p["z"]; a = np.abs(dx * np.cos(t) - dz * np.sin(t)) - PAD_W; b = np.abs(dx * np.sin(t) + dz * np.cos(t)) - PAD_D
+    t = np.radians(p["h"]); dx, dz = np.asarray(x) - p["x"], np.asarray(z) - p["z"]; a = np.abs(dx * np.cos(t) - dz * np.sin(t)) - p.get("w", PAD_W); b = np.abs(dx * np.sin(t) + dz * np.cos(t)) - p.get("d", PAD_D)
     return np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0)
 def edge(x, z, pads=True):
     """metres beyond the edge of the nearest road; below zero on it"""
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); out = np.full(x.size, 60.0)
     for ids, near, d in _near(x, z): out[ids] = np.minimum(60, (d - PW[near]).min(1))
     out = out.reshape(x.shape)
-    for p in PADS if pads else (): out = np.minimum(out, pad_box(p, x, z))
+    for p in PADS + HIDES if pads else (): out = np.minimum(out, pad_box(p, x, z))
     return out
 def room(x, z):
     """metres to the wall for somebody on a road; below zero behind it"""
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); out = np.full(x.size, -60.0)
     for ids, near, d in _near(x, z): out[ids] = np.maximum(-60, (PW[near] + PV[near] - d).max(1))
     out = out.reshape(x.shape)
-    for p in PADS: out = np.maximum(out, .6 - pad_box(p, x, z))
+    for p in PADS + HIDES: out = np.maximum(out, .6 - pad_box(p, x, z))
     return out
 def _site(name, road, lo, hi):
     """the best spot for a forecourt between two shares of a road: level, and nothing else near"""
@@ -110,13 +111,25 @@ def _site(name, road, lo, hi):
             if best is None or g < best[0]: m = at(0, PAD_D - .5); best = (g, dict(name=name, x=float(m[0]), z=float(m[1]), h=float(np.degrees(np.arctan2(-n[0], -n[1]))), road=road))
     assert best, "no room for " + name
     return best[1]
-for _n, _r, _lo, _hi in (("peak", "high_e", .1, .9), ("vista", "vale_w", .1, .9), ("vine", "shore_n", .1, .4), ("lacquer", "high_w", .1, .9), ("owl", "vale_e", .1, .9), ("barn", "canyon", .05, .9), ("home", "high_m", .02, .98)): PADS.append(_site(_n, _r, _lo, _hi))
-# they are as high as the road beside them
-for p in PADS:
-    t = np.radians(p["h"]); q = np.array([(p["x"] + a * np.cos(t) + b * np.sin(t), p["z"] - a * np.sin(t) + b * np.cos(t)) for a in np.arange(-10, 11, 2.5) for b in np.arange(-10, 6, 2.5)]); L = ROADS[p["road"]]; i = np.hypot(q[:, None, 0] - L["line"][None, :, 0], q[:, None, 1] - L["line"][None, :, 1]).argmin(1); p["pts"] = (q, L["h"][i])
-_n0 = len(P); P = np.concatenate([P] + [p["pts"][0] for p in PADS]); PH = np.concatenate([PH] + [p["pts"][1] for p in PADS]); PW = np.concatenate([PW, np.full(len(P) - _n0, 1.0)]); PV = np.concatenate([PV, np.full(len(P) - _n0, 0.0)]); _index()
-
+for _n, _r, _lo, _hi in (("peak", "high_e", .1, .9), ("vista", "vale_w", .1, .9), ("vine", "shore_n", .1, .4), ("lacquer", "high_w", .1, .9), ("owl", "vale_e", .1, .9), ("barn", "canyon", .05, .9), ("home", "high_m", .02, .98), ("rally", "woods_e", .1, .9)): PADS.append(_site(_n, _r, _lo, _hi))
+HIDE_W, HIDE_D = 6.2, 13.0
+def _hide(road, lo, hi):
+    R = ROADS[road]; L = R["line"]; t = np.gradient(L, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; best = None
+    for i in range(int(lo * len(L)), int(hi * len(L)), 2):
+        for side in (1, -1):
+            n = np.array([t[i, 1], -t[i, 0]]) * side; at = lambda a, b: L[i] + t[i] * a + n * (R["hw"] + b); q = np.array([at(a, b) for a in np.linspace(-10, 10, 6) for b in (7, 13, 19, 25, 31, 36)]); e = edge(q[:, 0], q[:, 1]) - np.tile([5, 7, 7, 7, 7, 7], 6)
+            if e.min() < 0 or abs(q[:, 1]).max() > 390 or abs(q[:, 0]).max() > 550 or (q[:, 0] < coast(q[:, 1]) + 14).any() or any(np.hypot(*(at(0, 13) - (p["x"], p["z"]))) < 45 for p in PADS): continue
+            up = land(q[:, 0], q[:, 1]) - R["h"][i]; g = abs(R["h"][min(i + 12, len(L) - 1)] - R["h"][max(i - 12, 0)]) + 9 * np.linalg.norm(t[min(i + 12, len(L) - 1)] - t[max(i - 12, 0)]) + .25 * abs(up).max()
+            if best is None or g < best[0]: m = at(0, HIDE_D - 1); best = (g, dict(name="hide", x=float(m[0]), z=float(m[1]), h=float(np.degrees(np.arctan2(-n[0], -n[1]))), road=road, w=HIDE_W, d=HIDE_D))
+    assert best, "no room to hide by " + road
+    return best[1]
 def coast(z): return -484 + 7 * np.sin(np.asarray(z) / 47) + 4 * np.sin(np.asarray(z) / 19)
+for _r, _lo, _hi in (("shore_n", .5, .95), ("shore_s", .2, .9), ("north_e", .1, .9), ("ridge", .1, .9), ("canyon", .1, .55), ("canyon", .6, .95), ("woods_w", .1, .9), ("woods_e", .1, .9), ("terrace", .1, .9), ("snake_b", .05, .95)): HIDES.append(_hide(_r, _lo, _hi))
+# they are as high as the road beside them
+for p in PADS + HIDES:
+    t = np.radians(p["h"]); wide, back = (10, 10) if p in PADS else (6, p["d"] + 2); q = np.array([(p["x"] + a * np.cos(t) + b * np.sin(t), p["z"] - a * np.sin(t) + b * np.cos(t)) for a in np.arange(-wide, wide + 1, 2.5) for b in np.arange(-back, back - 4, 2.5)]); L = ROADS[p["road"]]; i = np.hypot(q[:, None, 0] - L["line"][None, :, 0], q[:, None, 1] - L["line"][None, :, 1]).argmin(1); p["pts"] = (q, L["h"][i])
+_n0 = len(P); P = np.concatenate([P] + [p["pts"][0] for p in PADS + HIDES]); PH = np.concatenate([PH] + [p["pts"][1] for p in PADS + HIDES]); PW = np.concatenate([PW, np.full(len(P) - _n0, 1.0)]); PV = np.concatenate([PV, np.full(len(P) - _n0, 0.0)]); _index()
+
 def _height(x, z):
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); h = land(x, z).ravel()
     for ids, near, d in _near(x, z):

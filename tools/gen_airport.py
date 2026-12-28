@@ -379,7 +379,34 @@ def pylon(x, z):                                            # the lap board in t
     for k in range(8):
         for f in (1, -1): a, b = (x - f * 1.4, z + f * 1.6), (x + f * 1.4, z + f * 1.6); wall("flat", a, b, 21.5 - k * 2.4, 23 - k * 2.4, (0, 0, 0, 0), AMBER if k else RED, 0)
     glow(x, 25, z, AMBER, 5, 0)
-pylon(-370.0, -330.0)
+pylon(-370.0, -338.0)
+def pits():
+    """the wall between the pit lane and the track, a box for each of the four, and a roof for their crews"""
+    x0, z0, x1, z1 = PIT_WALL; solid(x0, z0, x1, z1, 1.1); long_wall("barrier", (x0, z1), (x1, z1), -.3, 1.1, 8, 1, 31, (225, 225, 230), .8); long_wall("barrier", (x1, z0), (x0, z0), -.3, 1.1, 8, 1, 31, (225, 225, 230), .8)
+    for x, a, b in ((x0, z0, z1), (x1, z1, z0)): wall("barrier", (x, a), (x, b), -.3, 1.1, (0, 11, 1, 31), (255, 120, 110), .8)
+    flat(x0, z0, x1, z1, 1.1, (150, 152, 164), .7); glow(x0, 1.6, (z0 + z1) / 2, AMBER, 2.2, 2); glow(x1, 1.6, (z0 + z1) / 2, GREEN, 1.8, 1)
+    for x in (x0, x1): paint((x, z0 - .4), (x, -318.6), .5, W3, n=1)                            # the limit counts between these
+    digits((-577, -308.5), (1, 0), "80", 8); paint((x0, -318.6), (x1, -318.6), .2, W3); paint((-600, -312), (x0, z0 - .6), .25, (255, 206, 60)); paint((x1, z0 - .6), (-304, -311), .25, (255, 206, 60))
+    for k, (x, z) in enumerate(PIT_BOX):
+        c = ((255, 206, 70), (90, 220, 255), (255, 90, 190), (120, 235, 130))[k]; d = tuple(int(v * .45) for v in c)
+        for a, b in (((x - 7, -318.8), (x - 7, -325.6)), ((x + 7, -325.6), (x + 7, -318.8)), ((x + 7, -325.6), (x - 7, -325.6))): paint(a, b, .3, c)
+        paint((x + 3.2, z - 1.6), (x + 3.2, z + 1.6), .35, c, detail=NEAR)                       # the nose goes here
+        solid(x - 7, -331, x + 7, -327, 1.1); box(x, -327.6, 11, .9, 1.05, "flat", d, lit=.5, roof=tuple(int(v * .7) for v in c)); wall("flat", (x - 5.5, -327.12), (x + 5.5, -327.12), .72, .92, (0, 0, 0, 0), c, 0)
+        for s_ in (-6, 6): post((x + s_, -327.4), 3.3, w=.1); post((x + s_, -330.6), 3.5, w=.1)
+        flat(x - 6.4, -331, x + 6.4, -326.6, 3.35, c, .55); flat(x - 6.4, -331, x + 6.4, -326.6, 3.3, d, .3, under=True); m, v = ("spona", "sponb", "sponc", "sponb")[k], (.5, 15.5) if k % 2 == 0 else (16.5, 31.5)
+        wall(m, (x - 6, -326.55), (x + 6, -326.55), 3.35, 5.75, (.5, 63.5, *v), W3, 0); wall("flat", (x + 6, -326.65), (x - 6, -326.65), 3.35, 5.75, (0, 0, 0, 0), (40, 42, 52), .3)
+        for q in range(3):                                  # sets of tires, and the churns of fuel
+            t = at(x, -329).mesh("flat", NEAR); a, w = x - 4.4 + q * 1.1, .36; e = corners(a, -326.55 - .05, w * 2, w * 1.4)
+            for i in (0, 1, 3): p_, q_ = e[i], e[(i + 1) % 4]; wall("flat", p_, q_, 0, .9 if q < 2 else .65, (0, 0, 0, 0), (26, 26, 30) if q < 2 else (190, 40, 36), .6, NEAR)
+            flat(a - w, -326.6 - w * .7, a + w, -326.6 + w * .7, .9 if q < 2 else .65, (52, 52, 58) if q < 2 else (230, 80, 60), .6)
+        glow(x, 3.2, -326.9, WHITE, 3.2, 1); light(x, 4, -323, WHITE, 1.9, 13)
+    x, z = PIT_GATE; solid(x - 3, z - 8, x + 3, z + 8, 4)                                      # where one signs up: a hut by the way in
+    box(x, z, 6, 16, 3.6, "conc", (190, 190, 205), per=4, vt=0, vb=24, roof=(40, 42, 56)); w = x - 3.04; wall("glass", (w, z - 6), (w, z + 6), .9, 2.5, (0, 48, 4, 28), W3, 0)
+    wall("airsigns", (x - 2.4, z - 3.2), (x - 2.4, z + 3.2), 3.7, 6.0, (.5, 63.5, 16.5, 31.5), W3, 0); wall("flat", (x - 2.3, z + 3.2), (x - 2.3, z - 3.2), 3.7, 6.0, (0, 0, 0, 0), (40, 42, 52), 0)
+    for y, c in ((2.75, (255, 206, 70)), (3.2, (255, 90, 80))): wall("flat", (w - .02, z - 8), (w - .02, z + 8), y, y + .16, (0, 0, 0, 0), c, 0)
+    for q in (-6, 6): glow(w - .4, 3.1, z + q, SODIUM, 3.0, 1)
+    light(x - 8, 4, z, SODIUM, 1.9, 16); paint((-424, -186), (-401, -186), .25, (255, 206, 60)); paint((-401, -214), (-424, -214), .25, (255, 206, 60))
+pits()
 for x, z, h, row in SIGNS:
     f, r = plane_axes(h); m = np.array([x, z], float); a, b = m - r * 3.2, m + r * 3.2; a, b = (a, b) if cross(b - a, f) > 0 else (b, a)
     wall("airsigns", a + f * .15, b + f * .15, 1.6, 3.9, (.5, 63.5, row * 16 + .5, row * 16 + 15.5), W3, 0); wall("flat", b, a, 1.6, 3.9, (0, 0, 0, 0), (40, 42, 52), 0); post(a * .85 + b * .15, 1.7, w=.2); post(b * .85 + a * .15, 1.7, w=.2); light(*np.insert(m + f * 4, 1, 4), WHITE, .9, 8)

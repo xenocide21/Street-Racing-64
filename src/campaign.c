@@ -38,7 +38,7 @@ static int have(const goal_t *g)
 unsigned campaign_wants(void)
 {
     unsigned want = 0; if (campaign_won() || at->unseen) return 0;
-    for (int k = 0; k < GOALS; k++) { const goal_t *g = &CHAPTER[at->chapter].goal[k]; if (g->kind == GOAL_SPECIAL && !(at->done >> k & 1) && g->types) want |= 1u << (g->types - 1); }
+    for (int k = 0; k < GOALS; k++) { const goal_t *g = &CHAPTER[at->chapter].goal[k]; if (g->kind == GOAL_SPECIAL && !(at->done >> k & 1) && g->types && g->types != SP_CUP + 1) want |= 1u << (g->types - 1); }
     return want;
 }
 
@@ -49,7 +49,7 @@ bool campaign_goal(int k, int *now)
     return done;
 }
 
-int campaign_needs(venue_t v) { return v == ON_HILLS ? 2 : v == AT_AIRPORT ? 5 : 0; }
+int campaign_needs(venue_t v) { return v == ON_HILLS || v == AT_RALLY ? 2 : v == AT_AIRPORT ? 5 : 0; }
 bool campaign_open(venue_t v) { return at->chapter >= campaign_needs(v); }
 
 /* A goal can always be met with what the player drives: while it asks for more wins than there are open races left to win,

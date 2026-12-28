@@ -1,5 +1,5 @@
 /* Looks for places a car can get into and not out of again: in houses, between walls, on roofs, off the map.
- *   cc -O2 -Itools/pc -Isrc tools/check_stuck.c src/streets.c src/roads.c src/car.c -lm -o /tmp/check_stuck && for w in city track hills highway airport drift derby; do /tmp/check_stuck assets/data $w & done; wait
+ *   cc -O2 -Itools/pc -Isrc tools/check_stuck.c src/streets.c src/roads.c src/car.c -lm -o /tmp/check_stuck && for w in city track hills highway airport drift derby rally; do /tmp/check_stuck assets/data $w & done; wait
  * First the map: from every place a car can come down on, is there a way back to the road, driving and dropping off edges? Then RUNS wild drives (3000), full
  * throttle into everything, off every crest and roof: none may end where there is no way back, outside the map or below the ground. */
 #include <math.h>
@@ -20,7 +20,7 @@ static void load(const char *dir, const char *name)
     uint32_t h[41]; for (int k = 0; k < 41; k++) h[k] = u32(k * 4);
     const uint32_t *off = h + 24; streets_t *s = &streets; float at[2]; memcpy(at, h + 22, 8);
     *s = (streets_t){ .x0 = at[0], .z0 = at[1], .nrect = h[10], .ncirc = h[11], .qw = h[12], .qh = h[13], .gw = h[14], .gh = h[15], .nx = h[16], .nz = h[17], .hw = h[18], .hh = h[19], .ww = h[20], .wh = h[21], .fine = STREETS_FINE(h),
-        .highway = !strcmp(name, "highway"), .airport = !strcmp(name, "airport"), .floors = !strcmp(name, "drift"), .dirt = !strcmp(name, "derby") };
+        .highway = !strcmp(name, "highway"), .airport = !strcmp(name, "airport"), .floors = !strcmp(name, "drift"), .dirt = !strcmp(name, "derby"), .rally = !strcmp(name, "rally") };
     s->rect = words(off[7], s->nrect * 4); s->circ = words(off[8], s->ncirc * 3); s->qstart = shorts(off[9], s->qw * s->qh + 1); s->qlist = shorts(off[10], s->qstart[s->qw * s->qh]); s->raised = file + off[11];
     s->xs = words(off[12], s->nx + s->nz); s->zs = s->xs + s->nx; s->ht = shorts(off[13], s->hw * s->hh); s->wall = s->ww ? (int8_t *)file + off[14] : NULL; s->top = off[15] ? shorts(off[15], s->nrect) : NULL;
 }

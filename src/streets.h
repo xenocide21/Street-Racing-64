@@ -21,6 +21,7 @@ typedef struct {
     bool airport;
     bool floors;                                        /* the drift grounds: a garage with storeys, see drift_deck.h */
     bool dirt;                                          /* the arena: ground of kind 3, and the ring of the derby, see derby_ring.h */
+    bool rally;                                         /* the rally park: its roads are dirt */
     int ww, wh; int8_t *wall;                           /* the track has this: metres to the wall, every 4 m, in 1/4 m */
 } streets_t;
 extern streets_t streets;
@@ -34,6 +35,7 @@ extern streets_t streets;
 bool city_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth);
 int  city_ground(float x, float z);                 /* 0 road, 1 pavement, 2 grass, 3 dirt */
 float ground_grip(int kind);                        /* how well tyres hold on it */
+bool on_road(int kind);                             /* that is what the roads are made of here: in the rally park, dirt */
 bool solid_collide(float x, float y, float z, float rad, float *nx, float *nz, float *depth);         /* the same, and the barriers of a course; for cars. A camera looks over them */
 void course_use(int k);                             /* sets the stadium's barriers up for its race k, or puts them away: -1 */
 void ring_use(bool on);                             /* the same for the ring of the derby and the scrap round it */

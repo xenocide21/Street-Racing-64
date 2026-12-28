@@ -3,7 +3,10 @@
 #include "awards.h"
 #include "extras.h"
 #include "bowl.h"
+#include "enduro.h"
+#include "pits_show.h"
 #include "campaign.h"
+#include "cup.h"
 #include "city.h"
 #include "game.h"
 #include "derby_show.h"
@@ -16,6 +19,7 @@
 #include "track.h"
 #include "sound.h"
 #include "special.h"
+#include "police_show.h"
 #include "streets.h"
 #include "traffic.h"
 #include "tune.h"
@@ -32,7 +36,7 @@ place_t places[NUM_PLACES];
 /* what each place pays, as a share of the prize */
 static const float SHARE[DERBY_CARS] = { 1, .5f, .25f, .1f, .05f };     /* fifth and worse only happens in a derby */
 
-static enum { DO_NOTHING, DO_RACE, DO_SHOP, DO_RACEWAY, DO_BOWL, DO_HOME, DO_LEAVE_HOME, DO_LEAVE_SHOP, DO_CITY, DO_CROSS, DO_PLAY, DO_NEW, DO_TITLE, DO_LOBBY, DO_NET } wait_for;       /* happens when the screen is black */
+static enum { DO_NOTHING, DO_RACE, DO_SHOP, DO_RACEWAY, DO_BOWL, DO_CUP, DO_ENDURO, DO_HOME, DO_LEAVE_HOME, DO_LEAVE_SHOP, DO_CITY, DO_CROSS, DO_PLAY, DO_NEW, DO_TITLE, DO_LOBBY, DO_NET } wait_for;       /* happens when the screen is black */
 static int race_event; static bool fading; static void then(int what); static unsigned duel_seed = 7;
 
 static int my_class(void) { return vehicle_class(me.cur); }
@@ -41,10 +45,14 @@ bool game_may_enter(int e) { if (e == BOSS) return campaign_boss_takes(my_class(
 static bool on_hills(void) { return game.area == WORLD_HILLS; }
 static bool on_highway(void) { return game.area == WORLD_HIGHWAY; }
 static bool on_airport(void) { return game.area == WORLD_AIRPORT; }
-int game_sponsor(int k) { return (on_hills() ? HILL_SPONSOR : on_airport() ? AIR_SPONSOR : TRACK_EVENT) + game.set * SET_SPONSORS + k; }
+int game_sponsor(int k) { return (game.mode == G_RACEWAY && game.rally ? RALLY_EVENT : on_hills() ? HILL_SPONSOR : on_airport() ? AIR_SPONSOR : TRACK_EVENT) + game.set * SET_SPONSORS + k; }
 static bool in_city(void) { return game.area == WORLD_CITY; }
-int game_first(void) { return on_airport() ? AIR_EVENT + game.set * SET_AIR : on_highway() ? HWAY_EVENT + game.set * SET_HWAY : on_hills() ? HILL_EVENT + game.set * SET_HILLS : game.set * SET_RACES; }
-int game_races(void) { return on_airport() ? SET_AIR : on_highway() ? SET_HWAY : on_hills() ? SET_HILLS : SET_RACES; }
+int game_races(void) { return on_airport() ? SET_AIR : on_highway() ? SET_HWAY + 1 : on_hills() ? SET_HILLS : SET_RACES; }
+int game_race(int k)
+{
+    if (on_highway() && k == SET_HWAY) return HWAY_SPEED + game.set;           /* the speed traps came later and stand behind the others */
+    return (on_airport() ? AIR_EVENT + game.set * SET_AIR : on_highway() ? HWAY_EVENT + game.set * SET_HWAY : on_hills() ? HILL_EVENT + game.set * SET_HILLS : game.set * SET_RACES) + k;
+}
 /* where a point of the area we are in lies on the picture of the whole map: PLACE and B in tools/world_map.py */
 void game_whole(float x, float z, float *px, float *py)
 {
@@ -52,6 +60,7 @@ void game_whole(float x, float z, float *px, float *py)
     *px = (x + 1070) / 10; *py = (z + 2210) / 10;
 }
 int game_won(int first, int n) { int won = 0; for (int e = first; e < first + n; e++) won += *place_of(e) == 1; return won; }
+int game_medals(int first, int n, int *of) { int got = 0; *of = 0; for (int e = first; e < first + n; e++) if (race_trial(e)) { ++*of; got += race_medal(e, *best_of(e)) > MEDAL_NONE; } return got; }
 const char *race_rule(int e)         /* whose race it is, in words */
 {
     static char b[16]; sprintf(b, "%s %c", EVENTS[e].cls == CLASS_HEAVY ? "HEAVY" : "STREET", " CBAS"[EVENTS[e].tier]); return b;
@@ -69,7 +78,7 @@ static bool gather_races(void)
     static const char *const TYPE[NUM_RACE_TYPES] = { "SPRINT", "CIRCUIT", "DRAG", "DRIFT", "DUEL", "SPEED TRAPS", "DERBY" };
     const int set = race_set(my_class(), my_tier()); if (set == game.set) return false;
     game.set = set; game.pick = 0; if (game.target < SET_RACES) game.target = -1;
-    for (int k = 0; k < SET_RACES; k++) { if (k >= game_races()) { places[k].gone = true; continue; } int e = game_first() + k, t = EVENTS[e].type; places[k] = (place_t){ EVENTS[e].name, TYPE[t], ICON[t], e, -1, .color = C[t] }; race_start_spot(e, &places[k].x, &places[k].z, &places[k].h); }
+    for (int k = 0; k < SET_RACES; k++) { if (k >= game_races()) { places[k].gone = true; continue; } int e = game_race(k), t = EVENTS[e].type; places[k] = (place_t){ EVENTS[e].name, TYPE[t], ICON[t], e, -1, .color = C[t] }; race_start_spot(e, &places[k].x, &places[k].z, &places[k].h); }
     return true;
 }
 
@@ -88,6 +97,10 @@ static void gather_places(void)
     if (hills) { place_t *p = &places[RACEWAY]; p->name = "SUMMIT CLUBHOUSE"; p->x = CLUB_X; p->z = CLUB_Z; }
     if (on_airport()) { place_t *p = &places[RACEWAY]; p->name = "VIP LOUNGE"; p->x = LOUNGE_X; p->z = LOUNGE_Z; }
     places[DERBY_PLACE] = (place_t){ "THE RUST BOWL", "DEMOLITION DERBIES", ICON_CRASH, -1, -1, BOWL_X, BOWL_Z, 3.14159f, { 255, 130, 50, 255 }, .gone = !city };
+    float rx, rz, rh; road_pad(PAD_RALLY, &rx, &rz, &rh);         /* the sponsors on one side of the arch, the special event on the other */
+    places[RALLY_PLACE] = (place_t){ "MUDHOUND RALLY PARK", "SPONSOR RALLIES", ICON_CHEQUERS, -1, -1, rx - RALLY_BESIDE * cosf(rh), rz + RALLY_BESIDE * sinf(rh), rh, { 240, 150, 70, 255 }, .gone = !hills };
+    places[CUP_PLACE] = (place_t){ "THE STREET CUP", "TOURNAMENTS", ICON_TROPHY, -1, -1, CUP_X, CUP_Z, 3.14159f, { 255, 214, 90, 255 }, .gone = !city };
+    places[ENDURO_PLACE] = (place_t){ "THE SPEEDWAY", "ENDURANCE RACES", ICON_WRENCH, -1, -1, ENDURO_X, ENDURO_Z, 3.14159f, { 255, 206, 70, 255 }, .gone = !on_airport() };
     places[HOME] = (place_t){ hills ? "HILLSIDE GARAGE" : "YOUR GARAGE", "ALL YOUR VEHICLES", ICON_HOME, -1, -1, 61.75f, 197, 3.14159f, { 255, 206, 110, 255 }, .gone = on_highway() };
     if (on_airport()) { place_t *p = &places[HOME]; p->name = "HANGAR 5"; p->x = 534; p->z = 240; p->h = 1.5708f; }        /* the one that is open at both ends */
     if (hills) road_pad(PAD_HOME, &places[HOME].x, &places[HOME].z, &places[HOME].h);
@@ -154,8 +167,8 @@ bool game_stuck(const car_t *c, const carinput_t *in, float dt)
     static float still; if (!isfinite(c->x + c->y + c->z)) return true;
     if (game.fade > .05f) return false;                 /* on the way to another area */
     const float w = (streets.gw - 1) * 2, d = (streets.gh - 1) * 2; if (c->x < streets.x0 + 2 || c->z < streets.z0 + 2 || c->x > streets.x0 + w || c->z > streets.z0 + d || c->y < city_surface(c->x, c->y, c->z).y - 6) return true;
-    still = (in->throttle > .5f || in->brake > .5f) && !in->handbrake && c->speed < 1 && c->wreck <= 0 ? still + dt : 0;
-    if (still > 4 && game.note_t <= 0) { strcpy(game.note, race.state != RACE_OFF ? "STUCK? START: BACK ON THE ROUTE" : "STUCK? START: BACK ON THE ROAD"); game.note_t = 4; still = -8; }
+    still = (in->throttle > .5f || in->brake > .5f) && !in->handbrake && c->speed < 1 && c->wreck <= 0 && !(pits.on && pits.car[0].state > PIT_CALLED) ? still + dt : 0;
+    if (still > 4 && game.note_t <= 0) { strcpy(game.note, game.trial ? "STUCK? START: START AGAIN" : race.state != RACE_OFF ? "STUCK? START: BACK ON THE ROUTE" : "STUCK? START: BACK ON THE ROAD"); game.note_t = 4; still = -8; }
     return false;
 }
 
@@ -213,7 +226,7 @@ static void set_up(int type)
 void game_changed(void)
 {
     set_up(-1); rewards();
-    if (gather_races()) sprintf(game.next_note, on_airport() ? "%s: NEW RACES AT THE AIRPORT" : on_highway() ? "%s: NEW RACES ON THE HIGHWAY" : on_hills() ? "%s: NEW RACES ON THE HILL" : "%s: NEW RACES IN THE CITY", race_rule(game_first()));
+    if (gather_races()) sprintf(game.next_note, on_airport() ? "%s: NEW RACES AT THE AIRPORT" : on_highway() ? "%s: NEW RACES ON THE HIGHWAY" : on_hills() ? "%s: NEW RACES ON THE HILL" : "%s: NEW RACES IN THE CITY", race_rule(game_race(0)));
     gather_boss();
     game.saved = save_store();
 }
@@ -258,6 +271,9 @@ void game_init(void)
 #ifdef RIDE
     me.cur = RIDE; me.ride[RIDE].own = 1;
 #endif
+#ifdef WITH_RADIO  /* for tests: the radio plays */
+    me.ride[me.cur].stereo = 3; me.radio = 1;
+#endif
     sound_levels(1 - me.set.quiet_music * .1f, 1 - me.set.quiet_fx * .1f);
     begin();
 #if !defined(START_AT) && !defined(START_RACE) && !defined(START_DERBY) && !defined(AUTOBENCH) && !defined(SPOT)
@@ -285,6 +301,8 @@ bool game_drives(void) { return game.mode == G_FREE || (game.mode == G_RACE && r
 bool game_cut_off(void) { return game.online && !netplay.on; }
 void game_leave_race(void) { if (game.mode == G_RACE && !game.quick) special_left(race.event); fading = true; wait_for = !game.quick ? DO_CITY : game_cut_off() ? DO_NET : DO_LOBBY; }
 static void then(int what) { fading = true; wait_for = what; }
+static void try_alone(int event) { sound_play(SND_CHECK); race_event = event; game.trial = true; then(DO_RACE); }
+void game_again(void) { race_event = race.event; then(DO_RACE); }
 static int entering;        /* the shop DO_SHOP goes into: game.near may be gone by then, the car rolls on while the screen fades */
 
 static bool beaten;            /* the race just won was against the boss: the story goes on after the results */
@@ -300,6 +318,18 @@ static bool all_in(void)
     return true;
 }
 
+/* A better time than ever, in a race or a time trial: it is kept, and pays for each medal that it reaches for the first time. A medal follows from the
+   best time, so nothing else has to be saved */
+static float split[CHECKS], best_split[CHECKS]; static int split_for = -1;          /* the checkpoints of this run, and those of the best one if it was driven since the console was switched on */
+static bool new_time(int id, float t)
+{
+    static const float PART[NUM_MEDALS] = { 0, .10f, .15f, .25f };       /* of what a win pays */
+    float *best = best_of(id); if (*best > 0 && t >= *best) return false;
+    const medal_t had = race_medal(id, *best), now = race_medal(id, t); float part = 0; for (int m = had + 1; m <= now; m++) part += PART[m];
+    *best = t; if (now > had) { game.medal = now; game.medal_pays = EVENTS[id].prize * part + .5f; me.cash += game.medal_pays; me.rep += game.rep_medal = EVENTS[id].rep * part + .5f; }
+    memcpy(best_split, split, sizeof split); split_for = id; return true;
+}
+
 static void finish_race(void)
 {
 #ifdef ALWAYS_WIN        /* for tests */
@@ -307,20 +337,21 @@ static void finish_race(void)
     race.r[0].place = 1;
 #endif
     const racer_t *p = &race.r[0]; int id = race.event; const event_t *e = &EVENTS[id]; bool drift = race_scored(e);
-    game.mode = G_RESULTS; game.shown = 0; game.place = p->place; game.best = false; game.bonus = game.deal = 0;
+    game.mode = G_RESULTS; game.shown = 0; game.place = p->place; game.best = false; game.bonus = game.deal = 0; game.medal = MEDAL_NONE; game.medal_pays = game.rep_medal = 0;
     game.friendly = game.joined && !game.quick && !netplay.paid; if (game.friendly) game.prize = game.rep = 0;
     if (game.quick || game.friendly) { sound_play(p->place == 1 ? SND_WIN : SND_LOSE); return; }
-    const bool pinks = id == DUEL && special.pinks, special_ = id == SPECIAL || pinks;
+    if (game.trial) { game.prize = game.rep = 0; game.best = new_time(id, p->finish); game.saved = !game.best || save_store(); sound_play(game.best ? SND_WIN : SND_CHECK); return; }
+    const bool pinks = id == DUEL && special.pinks, tournament = id == SPECIAL && cup.on, special_ = (id == SPECIAL && !cup.on) || pinks;
     const bool bowl = id == DUEL && game.bowl, duel = (id == DUEL && !bowl) || id == BOSS; float share = duel ? p->place == 1 : SHARE[p->place - 1], mark = drift ? race.score : p->finish;
     game.prize = e->prize * share; game.rep = e->rep * share * (1 + score_looks(&me.ride[me.cur]) / 200.0f) + .5f;
-    if (special_) special_finish(p->place);
+    if (tournament) cup_finish();
+    else if (special_) special_finish(p->place);
     else if (bowl) bowl_finish(game.bowl - 1, p->place);
     else if (id == DUEL) game.rep = (game.rep + 1) / 2;           /* there is always another one round the corner */
-    if (!duel && !special_ && !bowl) {
+    if (!duel && !special_ && !bowl && !tournament) {
         float *best = best_of(id); uint8_t *place = place_of(id);
         if (*place == 1) game.rep = (game.rep + 2) / 4;           /* everybody knows by now that you can win this one */
-        game.best = *best == 0 || (drift ? mark > *best : mark < *best);
-        if (game.best) *best = mark;
+        if (!drift) game.best = new_time(id, mark); else if ((game.best = *best == 0 || mark > *best)) *best = mark;
         if (p->place == 1 && *place != 1) game.bonus = e->bonus;            /* a sponsor pays its bonus once */
         if (!*place || p->place < *place) *place = p->place;
         if (p->place == 1 && e->layout) game.deal = campaign_deal_won(id);
@@ -340,30 +371,34 @@ static void act(car_t *car)
 {
     switch (wait_for) {
     case DO_RACE: {
-        special_begin(race_event); if (game.bowl) bowl_event(game.bowl - 1);
-        const int world = (const uint8_t[]){ [IN_CITY] = WORLD_CITY, [AT_RACEWAY] = WORLD_TRACK, [ON_HILLS] = WORLD_HILLS, [ON_HIGHWAY] = WORLD_HIGHWAY, [AT_AIRPORT] = WORLD_AIRPORT, [AT_DRIFT] = WORLD_DRIFT, [AT_DERBY] = WORLD_DERBY }[race_venue(race_event)]; game.heading = EVENTS[race_event].layout; if (world != world_now) render_world(world);
-        set_up(EVENTS[race_event].type); if (!game.joined) netplay_in_race(false); race_skill = game.joined ? netplay.skill : game_skill(); race_stage = game.joined ? netplay.stage : game.quick ? 0 : me.story.chapter; race.r[0].veh = me.cur; race_begin(race_event, car, &game.spec); if (derby.on) derby_dress_up(); if (game.joined) netplay_in_race(true);
+        if (game.joined) game.trial = false;
+        special_begin(race_event); if (cup.on) cup_next(); if (game.bowl) bowl_event(game.bowl - 1);
+        const int world = (const uint8_t[]){ [IN_CITY] = WORLD_CITY, [AT_RACEWAY] = WORLD_TRACK, [ON_HILLS] = WORLD_HILLS, [ON_HIGHWAY] = WORLD_HIGHWAY, [AT_AIRPORT] = WORLD_AIRPORT, [AT_DRIFT] = WORLD_DRIFT, [AT_DERBY] = WORLD_DERBY, [AT_RALLY] = WORLD_RALLY }[race_venue(race_event)]; game.heading = EVENTS[race_event].layout; if (world != world_now) render_world(world);
+        set_up(EVENTS[race_event].type); if (!game.joined) netplay_in_race(false); race_skill = game.joined ? netplay.skill : game_skill(); race_stage = game.joined ? netplay.stage : game.quick ? 0 : me.story.chapter; race.r[0].veh = me.cur; race_alone = game.trial; game.split_t = 0; race_begin(race_event, car, &game.spec); if (derby.on) derby_dress_up(); if (game.joined) netplay_in_race(true);
 #ifdef SKIP
         race_skip(SKIP);
 #endif
         int t = EVENTS[race_event].type; traffic_rival(-1, NULL);
-        const bool alone = world == WORLD_TRACK || world == WORLD_DRIFT || world == WORLD_DERBY;
-        if (game_together() && !alone) traffic_hide(t == RT_DRAG || world == WORLD_AIRPORT);       /* the others are still out there: the traffic stays, but a drag strip is clear */
-        else traffic_init(game.online || t == RT_DRAG || t == RT_TEST || alone || (world == WORLD_AIRPORT && t != RT_OUTRUN) ? 0 : EVENTS[race_event].traffic && TRAFFIC ? EVENTS[race_event].traffic : t == RT_DRIFT ? 3 : world == WORLD_HILLS ? RACE_TRAFFIC - 2 : RACE_TRAFFIC, 70);
+        const bool alone = world == WORLD_TRACK || world == WORLD_DRIFT || world == WORLD_DERBY || world == WORLD_RALLY;
+        if (game_together() && !alone) traffic_hide(game.trial || t == RT_DRAG || world == WORLD_AIRPORT);       /* the others are still out there: the traffic stays, but a drag strip is clear */
+        else traffic_init(game.online || game.trial || t == RT_DRAG || t == RT_TEST || alone || (world == WORLD_AIRPORT && t != RT_OUTRUN) ? 0 : EVENTS[race_event].traffic && TRAFFIC ? EVENTS[race_event].traffic : t == RT_DRIFT ? 3 : world == WORLD_HILLS ? RACE_TRAFFIC - 2 : RACE_TRAFFIC, 70);
         game.mode = G_RACE; game.near = game.target = -1; game.duel = false; break; }
     case DO_SHOP: { const place_t *p = &places[game.near = entering]; place_car(car, p->x, p->z, p->h); game.mode = G_SHOP; shop_open(p->shop); if (game.target == game.near) game.target = -1; break; }
     case DO_BOWL: game.mode = G_BOWL; game.pick = 0; while (game.pick < BOWL_DERBIES - 1 && bowl_best(game.pick) == BOWL_WON) game.pick++; if (!bowl_open(game.pick)) game.pick--; if (game.target == DERBY_PLACE) game.target = -1; break;
-    case DO_RACEWAY: game.mode = G_RACEWAY; if (game.pick >= SET_SPONSORS) game.pick = 0; if (game.target == RACEWAY) game.target = -1; break;
+    case DO_ENDURO: game.mode = G_ENDURO; game.pick = *place_of(enduro_event(0)) == 1; if (game.target == ENDURO_PLACE) game.target = -1; break;
+    case DO_CUP: cup_open(); game.mode = G_CUP; if (game.target == CUP_PLACE) game.target = -1; break;
+    case DO_RACEWAY: game.mode = G_RACEWAY; if (game.rally != (entering == RALLY_PLACE)) { game.rally = !game.rally; game.pick = 0; } if (game.pick >= SET_SPONSORS) game.pick = 0; if (game.target == entering) game.target = -1; break;
     case DO_HOME: render_world(WORLD_HALL); home_open(); game.mode = G_HOME; if (game.target == HOME) game.target = -1; break;
     case DO_LEAVE_HOME: { const place_t *p = &places[HOME]; render_world(game.area); gather_places(); gather_boss(); place_car(car, p->x, p->z, p->h); set_up(-1); new_rival(car); traffic_init(game_together() ? 1 : TRAFFIC, 50); game.mode = G_FREE; break; }
     case DO_LEAVE_SHOP: game.mode = G_FREE; new_rival(car); break;
     case DO_CITY: {
         const bool same = game_together() && world_now == game.area; netplay_in_race(false); game.joined = game.friendly = false;
-        if (world_now != game.area) {         /* back to the gate of the raceway or the Rust Bowl, or to where the way to the drift grounds began */
-            const bool drift = world_now == WORLD_DRIFT && race.event != SPECIAL; const place_t *gate = &places[game.bowl ? DERBY_PLACE : RACEWAY]; float x = gate->x, z = gate->z, h = gate->h;
-            render_world(game.area); if (drift) race_start_spot(race.event, &x, &z, &h); if (race.event == SPECIAL) { x = special.x; z = special.z; h = special.h; } place_car(car, x, z, h);
-        } else if (contest.over) { float x, z, h; race_start_spot(race.event, &x, &z, &h); place_car(car, x, z, h); }        /* they pulled it out, and up again */
-        special_settle(); game.bowl = 0;
+        if (world_now != game.area) {         /* back to the gate of the raceway, the Rust Bowl, the Street Cup or the rally park, or to where the way to the drift grounds began */
+            const bool drift = world_now == WORLD_DRIFT && race.event != SPECIAL; const place_t *gate = &places[cup.on ? CUP_PLACE : game.bowl ? DERBY_PLACE : world_now == WORLD_RALLY ? RALLY_PLACE : RACEWAY]; float x = gate->x, z = gate->z, h = gate->h;
+            render_world(game.area); if (drift) race_start_spot(race.event, &x, &z, &h); if (race.event == SPECIAL && !cup.on) { x = special.x; z = special.z; h = special.h; } place_car(car, x, z, h);
+        } else if (cup.on) place_car(car, places[CUP_PLACE].x, places[CUP_PLACE].z, places[CUP_PLACE].h);
+        else if (contest.over) { float x, z, h; race_start_spot(race.event, &x, &z, &h); place_car(car, x, z, h); }        /* they pulled it out, and up again */
+        special_settle(); game.bowl = 0; cup.on = game.trial = false;
         const bool lost_boss = game.mode == G_RESULTS && race.event == BOSS && !beaten && !campaign_won();
         set_up(-1); race_quit(); gather_boss(); new_rival(car); if (same) traffic_hide(false); else traffic_init(game_together() ? 1 : TRAFFIC, 50);
         game.mode = G_FREE;
@@ -374,10 +409,11 @@ static void act(car_t *car)
         break; }
     case DO_CROSS: {
         /* on over the bridge or down the road, as fast as before */
-        const float v = car->speed, rpm = car->rpm; const int gear = car->gear; const typeof(WAYS[0]) *w = &WAYS[crossing]; const bool boss = w->to == WORLD_CITY && campaign_boss() && !campaign_won(); go_to(w->to);
+        const float v = car->speed, rpm = car->rpm; const int gear = car->gear; const typeof(WAYS[0]) *w = &WAYS[crossing]; const bool boss = w->to == WORLD_CITY && campaign_boss() && !campaign_won(), event = special.on && special.area != game.area && game.target == special_way(); go_to(w->to);
         place_car_at(car, w->x, w->y, w->z, w->h);
         car->speed = v; car->vx = sinf(car->h) * v; car->vz = cosf(car->h) * v; car->gear = gear; car->rpm = rpm;
         gather_boss(); if (boss) game.target = BOSS_PLACE;
+        if (event) game.target = special_way();          /* on to where it is */
         new_rival(car); traffic_init(game_together() ? 1 : TRAFFIC, 70);
         break; }
     case DO_PLAY: case DO_NEW:
@@ -406,7 +442,7 @@ static void act(car_t *car)
         }
         break;
     case DO_TITLE: case DO_LOBBY: case DO_NET: {
-        const bool lobby = wait_for == DO_LOBBY, net = wait_for == DO_NET, back = game.mode == G_FRONT; game.bowl = 0; race_quit(); netplay_in_race(false); go_to(WORLD_CITY);
+        const bool lobby = wait_for == DO_LOBBY, net = wait_for == DO_NET, back = game.mode == G_FRONT; game.bowl = 0; cup.on = false; game.trial = false; race_quit(); netplay_in_race(false); go_to(WORLD_CITY);
         save_quick(lobby); if (lobby != game.quick) { begin(); game.quick = lobby; }
         game.online = lobby && netplay.on; game.joined = false; front_lobby();
         traffic_rival(-1, NULL); front_place(car); traffic_init(TRAFFIC, 40); game.near = game.target = -1; game.duel = false; game_front(lobby ? FRONT_LOBBY : net ? FRONT_NET : back ? FRONT_MENU : FRONT_TITLE);
@@ -485,12 +521,14 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         if (!extras && game.note_t <= 0 && !game.next_note[0] && awards_step(game.note)) { game.note_t = 5; sound_play(SND_WIN); game.saved = save_store(); }
         game.near = -1;
         for (int k = 0; k < game.places; k++) { float dx = car->x - places[k].x, dz = car->z - places[k].z; if (!places[k].gone && k != BRIDGE && k != WAY_WEST && k != WAY_EAST && car->y < city_height(places[k].x, places[k].z) + 3 && dx * dx + dz * dz < 5.5f * 5.5f) game.near = k; }
-        way_stops(car); if (!fading && special_free(car, dt)) game.saved = save_store();
+        const bool chased = cops_chase(); if (chased) { if (game.near >= 0 && game.note_t <= 0) { strcpy(game.note, "LOSE THE POLICE FIRST"); game.note_t = 2; } game.near = -1; }
+        way_stops(car); if (!fading && !chased && special_free(car, dt)) game.saved = save_store();
         if (!fading && way_at(car) >= 0) { crossing = way_at(car); then(DO_CROSS); }
         float rx, rz; bool out = traffic_find_rival(&rx, &rz); game.duel = game.near < 0 && out && (rx - car->x) * (rx - car->x) + (rz - car->z) * (rz - car->z) < 17 * 17;
 #ifdef DUEL_ANYWHERE
         game.duel = game.near < 0;
 #endif
+        if (chased) game.duel = false;
         if (game_together()) {
             if (netplay.asked.on) {         /* somebody wants company */
                 game.duel = false; if (!netplay.asked.yes && (p.c_right || p.c_left)) { netplay_answer(p.c_right); sound_play(p.c_right ? SND_CHECK : SND_MOVE); }
@@ -506,11 +544,12 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         if (game.near >= 0 && p.c_right) {
             int e = places[game.near].event;
             if (game.near == SPECIAL_PLACE) { sound_play(SND_CHECK); special_wheel(car); special_card(false); game.mode = G_CARD; break; }
-            if (e < 0) { sound_play(SND_CHECK); entering = game.near; then(game.near == RACEWAY ? DO_RACEWAY : game.near == DERBY_PLACE ? DO_BOWL : game.near == HOME ? DO_HOME : DO_SHOP); }
+            if (e < 0) { sound_play(SND_CHECK); entering = game.near; then(game.near == RACEWAY || game.near == RALLY_PLACE ? DO_RACEWAY : game.near == DERBY_PLACE ? DO_BOWL : game.near == CUP_PLACE ? DO_CUP : game.near == ENDURO_PLACE ? DO_ENDURO : game.near == HOME ? DO_HOME : DO_SHOP); }
             else if (!game_may_enter(e)) sound_play(SND_NO);
             else if (beside && e != BOSS) { sound_play(SND_CHECK); netplay_ask(e, beside); }
             else { sound_play(SND_CHECK); race_event = e; then(DO_RACE); }
         }
+        else if (game.near >= 0 && p.d_down && race_trial(places[game.near].event) && !netplay.asking.on) { if (game_may_enter(places[game.near].event)) try_alone(places[game.near].event); else sound_play(SND_NO); }
         else if (game.duel && p.c_right) { sound_play(SND_CHECK); race_duel(car, my_class(), my_tier(), rep_level(), duel_seed); campaign_duel(duel_seed); race_event = DUEL; if (me.set.pinks && me.cur != V_TENSHI && !game.online && !extras) { special_card(true); game.mode = G_CARD; } else then(DO_RACE); }
         else if (p.c_left) { game.mode = G_MAP; game.whole = false; game.cursor = game.target >= 0 ? game.target : 0; sound_play(SND_MOVE); }
         said = 4; passed = 0;
@@ -548,10 +587,20 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         if (p.b || p.start) { sound_play(SND_MOVE); game.mode = G_FREE; }
         else if (p.a) { if (!bowl_open(game.pick)) sound_play(SND_NO); else { sound_play(SND_CHECK); game.bowl = game.pick + 1; race_event = DUEL; then(DO_RACE); } }
         break;
+    case G_CUP:
+        if (fading) break;
+        switch (cup_step(p, mx, my)) { case CUP_LEAVE: game.mode = G_FREE; break; case CUP_ENTER: race_event = SPECIAL; then(DO_RACE); break; default: break; }
+        break;
+    case G_ENDURO:         /* alone, also in a shared city: a race that long is not one to be asked into on the road */
+        if (my) { const int to = game.pick + my; if (to >= 0 && to < SET_ENDURO) { game.pick = to; sound_play(SND_MOVE); } }
+        if (p.b || p.start) { sound_play(SND_MOVE); game.mode = G_FREE; }
+        else if (p.a) { if (!game_may_enter(enduro_event(game.pick))) sound_play(SND_NO); else { sound_play(SND_CHECK); race_event = enduro_event(game.pick); then(DO_RACE); } }
+        break;
     case G_RACEWAY:
         if (my) { int to = game.pick + my; if (to >= 0 && to < SET_SPONSORS) { game.pick = to; sound_play(SND_MOVE); } }
         if (p.b || p.start) { sound_play(SND_MOVE); game.mode = G_FREE; }
         else if (p.r) { bool ok = campaign_sign(game_sponsor(game.pick)); sound_play(ok ? SND_CHECK : SND_NO); if (ok) game.saved = save_store(); }
+        else if (p.z && race_trial(game_sponsor(game.pick))) { if (game_may_enter(game_sponsor(game.pick))) try_alone(game_sponsor(game.pick)); else sound_play(SND_NO); }
         else if (p.a) { if (!game_may_enter(game_sponsor(game.pick))) sound_play(SND_NO); else if (netplay_beside(car)) { sound_play(SND_CHECK); netplay_ask(game_sponsor(game.pick), netplay_beside(car)); game.mode = G_FREE; } else { sound_play(SND_CHECK); race_event = game_sponsor(game.pick); then(DO_RACE); } }
         break;
     case G_FRONT:
@@ -574,32 +623,35 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         if (race.state == RACE_GRID && EVENTS[race.event].type != RT_TEST) { int n = ceilf(-race.clock); if (n < said && n <= 3 && n > 0) { said = n; sound_play(SND_COUNT); } if (n > 3) said = 4; }
         else if (said && race.state != RACE_GRID) { said = 0; sound_play(SND_GO); }
         if (race.passed > passed && race.passed < race.ncheck) sound_play(SND_CHECK);
+        for (int k = passed; k < race.passed; k++) { split[k] = race.clock; if (game.trial && split_for == race.event && k < race.ncheck - 1) { game.split = split[k] - best_split[k]; game.split_t = 3; } }
+        if (game.split_t > 0) game.split_t -= dt;
         passed = race.passed;
         if (race.state == RACE_DONE && all_in() && (!derby.on || race.clock > race.r[0].finish + 2.8f)) finish_race();
         break;
     case G_RESULTS:
         game.shown += dt; said = 4; passed = 0; if (game.quick || game.friendly) game.place = race.r[0].place;      /* news of who was first can come late */
-        if (game.shown > (special.won >= 0 && race.nr > 2 ? 2.8f : 1) && p.a) { if (special_goes_on()) then(DO_RACE); else game_leave_race(); }
-        else if (game.shown > 1 && p.b && !game.joined && race.event != SPECIAL && (race.event != DUEL || derby.on) && !beaten) { race_event = race.event; then(DO_RACE); }
+        if (game.shown > (special.won >= 0 && race.nr > 2 ? 2.8f : 1) && p.a) { if (cup.on && !cup.over) then(DO_RACE); else game_leave_race(); }
+        else if (game.shown > 1 && p.b && !game.joined && race.event != SPECIAL && (race.event != DUEL || derby.on) && !beaten) game_again();
         break;
     }
 
     /* the way to go */
-    game.arrow = false; float ax = 0, az = 0;
+    game.arrow = game.hide = false; float ax = 0, az = 0, hx = 0, hz = 0; const bool hiding = game.mode == G_FREE && cops_hideout(car, &hx, &hz);
     if (game.mode == G_RACE && derby.on) {        /* to the nearest car that still runs */
         float best = 1e9f; for (int k = 1; k < DERBY_CARS; k++) { const car_t *c = derby.car[k].c; const float d = hypotf(c->x - car->x, c->z - car->z); if (!derby.car[k].out && d < best) { best = d; ax = c->x; az = c->z; } } game.arrow = best < 1e8f && best > 14 && !derby.car[0].out;
     } else if (game.mode == G_RACE && EVENTS[race.event].type == RT_OUTRUN) {       /* to the rival; and away from it any way will do */
         ax = race.r[1].c->x; az = race.r[1].c->z; game.arrow = !race.leads;
-    } else if (game.mode == G_RACE) { float h; race_point(race.r[0].at + 22 + car->speed * .9f, &ax, &az, &h); game.arrow = true; }
-    else if ((game.mode == G_FREE && game.target >= 0 && game.near < 0) || game.mode == G_MAP) {
-        static int tick, last = -1; int to = game.mode == G_MAP ? game.cursor : game.target;
-        if (to != last || tick++ % 8 == 0) nav_route(car->x, car->z, car->h, places[to].x, places[to].z);
-        last = to; nav_ahead(18 + car->speed * .8f, &ax, &az); game.arrow = game.mode == G_FREE;
+    } else if (game.mode == G_RACE) { float h; race_point(race.r[0].at + 22 + car->speed * .9f, &ax, &az, &h); pits_aim(&ax, &az); game.arrow = true; }
+    else if ((game.mode == G_FREE && game.target >= 0 && game.near < 0) || game.mode == G_MAP || hiding) {
+        static int tick, last = -1; const int to = game.mode == G_MAP ? game.cursor : hiding ? NUM_PLACES : game.target; game.hide = hiding;
+        if (!hiding) hx = places[to].x, hz = places[to].z;
+        if (to != last || tick++ % 8 == 0) nav_route(car->x, car->z, car->h, hx, hz);
+        last = to; nav_ahead(18 + car->speed * .8f, &ax, &az); if (hiding) { const float d = hypotf(hx - car->x, hz - car->z); if (d < 45) { ax = hx; az = hz; nav.left = d; } }          /* the streets do not go in there */ game.arrow = game.mode == G_FREE;
     }
     if (game.arrow) aim_at(car, ax, az, dt);
 
     /* and the holograms */
-    static holo_t h[NUM_PLACES + 100]; int n = 0;
+    static holo_t h[NUM_PLACES + 106]; int n = 0;
     if (game.mode == G_FREE || game.mode == G_MAP)
         for (int k = 0; k < game.places; k++) {
             if (places[k].gone) continue;
@@ -610,17 +662,17 @@ bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, flo
         h[n++] = (holo_t){ HOLO_GATE, ICON_CHEVRON, g.x, g.z, g.h, g.half, .r = 255, .g = 60, .b = 70, .y = g.at };
         h[n++] = (holo_t){ HOLO_FENCE, 0, g.x, g.z, g.h, g.half, .r = 255, .g = 50, .b = 60, .y = g.at };
     }
-    if (game.mode == G_FREE) { n += finds_holos(car, h + n, 12); n += special_holos(h + n); }
+    if (game.mode == G_FREE) { n += cops_holos(car, h + n); n += finds_holos(car, h + n, 12); n += special_holos(h + n); }
     float tx, tz; if (game.mode == G_FREE && traffic_find_rival(&tx, &tz)) h[n++] = (holo_t){ HOLO_TAG, ICON_DUEL, tx, tz, .r = 255, .g = 70, .b = 70 };
     if (game.mode == G_RACE || game.mode == G_RESULTS) {
-        n = game_race_holos(h);
+        n = game_race_holos(h); n += pits_holos(h + n);
         for (int k = 0, m = 0; k < contest.ncone && m < 48; k++) {        /* the cones near by; those hit lie about */
             const cone_t *q = &contest.cone[k]; const float dx = q->x - car->x, dz = q->z - car->z; if (dx * dx + dz * dz > 75 * 75) continue;
             h[n++] = (holo_t){ HOLO_CONE, ICON_CONE, q->x, q->z, q->down ? q->spin : 0, .y = q->y, .r = 255, .g = 116, .b = 24 }; m++;
         }
     }
     render_holos(h, n);
-    return game.mode == G_MAP || game.mode == G_SHOP || game.mode == G_RACEWAY || game.mode == G_HOME || game.mode == G_STORY || game.mode == G_CARD || game.mode == G_BOWL;
+    return game.mode == G_MAP || game.mode == G_SHOP || game.mode == G_RACEWAY || game.mode == G_HOME || game.mode == G_STORY || game.mode == G_CARD || game.mode == G_BOWL || game.mode == G_CUP || game.mode == G_ENDURO;
 }
 
 bool game_camera(const car_t *car, float time, camera_t *cam)

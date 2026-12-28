@@ -26,17 +26,22 @@ Done things move to `CHANGELOG.md`.
 
 ## Balance (needs players)
 
+- [ ] Endurance races: wear, fuel and the time a stop takes were tuned with the computer driving
 - [ ] Bosses, above all the two drift bosses, whose targets were only worked out, never played
 - [ ] Prizes, prices and rep: does each tier take the right time? Rep comes slower since 0.22.0
 - [ ] Rivals by chapter and the pay of the achievements (0.22.0)
 - [ ] Special events (0.24.0): how often they come, what they pay, and the drift scores to beat in Drift or Die, which nobody has played yet
+- [ ] The rally park's 32 races: prizes, laps, and is the dirt fun with rear-wheel drive?
+- [ ] The Street Cup: do the points (10, 5, -2, -5) keep a cup open until its last race, is each cup a real step, and does the pay fit the four to seven minutes they take?
 - [ ] The Rust Bowl's four derbies (0.24.0): is each a real step, and does the pay fit the two to three minutes they take?
+- [ ] The medal times: worked out by driving every race with the computer at the wheel, not yet by a person
 - [ ] The four difficulty levels: is each a real step, and is EXTREME fair?
 - [ ] Are the chapters' stories and names right?
 
 ## Release
 
 - [x] The manual and the itch.io page for 0.24.0: special events, pink slips, difficulty, the derby
+- [x] The manual and the itch.io page for 0.25.0: police, rally park, endurance races, Street Cup, time trials
 - [ ] Bug reports from the itch.io page
 - [x] Controller layouts: steer with the D-pad, L as a second Z (0.23.0)
 - [x] The itch.io downloads with the newest NetCart Desktop, also for Windows (0.20.0 with NetCart Desktop 0.3.1)

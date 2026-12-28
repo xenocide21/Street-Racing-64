@@ -32,26 +32,39 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
 - **Raceway**: one circuit whose sections open and close (roundabout, hairpins, chicane, esses, hill, straights), so the
   sponsor races run on seven layouts of 1.8 to 2.4 km. Closed roads get a red holographic fence. Each sponsor pays a bonus for
   your first win.
+- **Mudhound Rally Park**: the raceway's idea on dirt, behind a timber gate on the hillside. Twelve sections (jumps, a quarry, a ridge, switchbacks, a
+  creek and more) open and close for ten layouts of circuits and point to point stages, and sponsors run 32 rallies there, four for every class and tier.
 - **Drift grounds**: a parking garage with four levels, ramps and a spiral, a stadium with grandstands and barriers that stand differently for every race, and a container yard. The
   drift events of the city are held there, on 17 routes.
 - **Races**: what you drive decides which are there. The street class (cars, light trucks and exotics) and the heavy class
   (SUVs and medium trucks) each have a set for tiers C, B, A and S: ten races in the city (three sprints, three circuits, two
-  drag races with manual gears, two drift runs against scores), five on the hillside, five on the
-  highway, five at the airport and four sponsor races each at the raceway, on the hillside and at the airport. That makes 296. At the airport there are speed traps too: alone against
+  drag races with manual gears, two drift runs against scores), five on the hillside, six on the
+  highway, five at the airport and four sponsor races each at the raceway, on the hillside, at the airport and at the rally park. With the two endurance races of every set at the speedway, that makes 352. At the airport and on the highway there are speed traps too: alone against
   the clocks, and the speeds are added up. The rivals, also those in the traffic, are of the same class and tier. One of each kind is open from the start, the rest ask for rep.
   With every chapter you win, the rivals bring more upgrades.
+- **The Speedway**: endurance races at any time, behind a gate next to the airport's banked track. A short one of about five minutes and a long one of
+  about ten for every class and tier. Tires wear and fuel runs out, so watch both gauges: worn tires slide, an empty tank crawls. Your pit crew
+  calls you in, changes four tires and fills up; leave early if you dare. The rivals have to stop, too.
 - **Difficulty**: EASY, NORMAL, HARD or EXTREME, in the options. It sets how rivals drive (how close they pass, whether they block or
   shove, how they use nitrous), not what they drive or what a race pays. Rivals look for a way past each other, you and the traffic.
 - **Campaign**: eight chapters. Each has a crew, goals that ask for a bit of everything (races, parts, looks, sound, rank) and a
   boss who turns up in the city once they are met. Sponsors offer one deal a chapter, for two to three times the prize.
   Beating the bosses of chapters 2 and 5 opens the hillside and the airport.
-- **Special events**: every few minutes one of fourteen kinds opens somewhere for a few minutes: the Midnight Highway Showdown for pink slips, cups,
-  autocross, outruns, a downhill where one can fall off the road, dirt rallies, quarter mile tests, car shows, a barn find, a demolition derby and more.
+- **Special events**: every few minutes one of thirteen kinds opens somewhere for a few minutes: the Midnight Highway Showdown for pink slips,
+  autocross, outruns, a downhill where one can fall off the road, dirt rallies at the rally park, quarter mile tests, car shows, a barn find, a demolition derby and more.
+- **The Street Cup**: tournaments at any time, in the hall with the golden cup on its roof, one block north of YOUR GARAGE. Pick one of your vehicles and
+  the bronze, silver or gold cup of its class and tier: three, four or five races against the same three rivals. First place is worth 10 points and
+  second 5, third costs 2 and fourth 5. The most points at the end take the cup.
 - **The Rust Bowl**: demolition derbies at any time, behind a gate in the city between REDLINE and YOUR GARAGE. Eight cars, one keeps rolling;
   four derbies for every class and tier, each harder than the one before.
+- **Police**: speed where one of the four patrols sees it and a chase begins. The traffic makes way for their sirens, and patrols you pass join in. Lose them, then sit under the dome of a hiding spot (parking garages, alleys, forest tracks,
+  hangars) until the heat bar is empty, or wreck their cars: they take damage, yours does not. More come the longer it lasts. Getting away pays rep, being
+  caught costs a fine. It can be turned off in the options.
 - **Pink slips**: at the Showdown, and in races against rivals in the traffic if you turn that on in the options. Lose and the car is gone; your
   first car is never at stake.
-- **Achievements**: 67 in six groups, most in four steps. Every step pays a little cash and rep.
+- **Time trials**: every sprint, circuit and drag race, 280 in all, can be driven alone on empty roads, for a bronze, silver or gold time. A time from
+  the race itself counts too. Each new medal pays, the map shows them, and at the checkpoints you see how far you are off your best run.
+- **Achievements**: 70 in six groups, most in four steps. Every step pays a little cash and rep.
 - **Vehicles**: thirty from ten makers, all invented, sold at MOTOR ROW: cars, light and medium trucks, SUVs and exotics in tiers
   C, B, A and S, with front, rear or all-wheel drive. Fully tuned, a vehicle is about level with one a tier up. S is about status: hardly quicker than A, and very expensive.
   Parts take a C to C+ and B (the first car on to B+), a B to B+, A and A+, an A to A+ and an S to S+.
@@ -86,6 +99,7 @@ to SRAM 256 kbit. Up to 0.23.0 the opening film froze it; 0.23.1 fixed that. Rep
 | L | Frame counter. With the D-PAD layout: in the pause menu's options |
 | C left | City map: pick a race or a shop and an arrow shows the way. R there opens the campaign |
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
+| D-pad down | At a race's hologram: its time trial. In a list of sponsor races it is Z |
 | Start | Pause: save game, photo mode, controls, options (with the difficulty and the benchmark), back on the road (from wherever you are), back to the start, title screen; in a race, back on the route or leave it |
 
 With an [OPX](https://github.com/xenocide21/Orion-Peripheral-Expansion) (so far the virtual one in NetCart Desktop 0.4.0 and later) a
@@ -142,7 +156,7 @@ at full throttle. It must say "0 spots without" and "0 went wrong".
 2. Tiny3D: github.com/HailToDodongo/tiny3d (tested with commit `f81bd5b`), `make clean && make && make install` with the same `$N64_INST`, after libdragon: it has that code built in
 3. `make`
 
-`make TRAFFIC=20` changes the number of cars about. `make assets` rebuilds the city, the hillside, the highway, the airport, the raceway, cars, textures, music and sounds from
+`make TRAFFIC=20` changes the number of cars about. `make assets` rebuilds the city, the hillside, the highway, the airport, the raceway, the rally park, cars, textures, music and sounds from
 the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 
 ## Checking without a console
@@ -152,11 +166,16 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 - `tools/handling.c` measures the driving model on a PC:
   `cc -O2 -Isrc tools/handling.c src/car.c -lm -o handling && ./handling`
 
-- `make DEFS="-DSPECIAL_AT=SP_CUP"` puts that special event (`SP_...` in `src/contest.h`) right at the car, `99` all of them one after the other: leave
-  a card with B for the next. `tools/contestsim.c` runs the events on a PC and prints how they end
+- `make DEFS="-DSPECIAL_AT=SP_RALLY"` puts that special event (`SP_...` in `src/contest.h`) right at the car, `99` all of them one after the other: leave
+  a card with B for the next. With `-DSPECIAL_THERE` it opens where it belongs instead, as the Dirt Rally at the rally park. `tools/contestsim.c` runs the events on a PC and prints how they end
+- `tools/copsim.c` runs whole police chases on a PC, in any area, with a robot that runs, rams, stops or hides, and prints how they end; its `spots` measures the
+  room at every hiding spot. `make DEFS="-DCOPS_NOW"` starts a chase at once, `-DCOPS_NOW=5` with that many cars; with `-DAUTOPILOT` the computer drives
+  away from them, with `-DCOPS_RAM=1` at them. The rules are in `src/police.c`, what one sees and hears in `src/police_show.c`; `CUTS` in `tools/gen_city.py`
+  has the garages and alleys, `HIDES` in `tools/hill_plan.py` the forest tracks, `src/spots.h` the places at the airport
 - `tools/derbysim.c` runs whole demolition derbies on a PC and prints how long they last, who wins and why
 - `tools/racesim.c` runs every race on a PC with every vehicle and level of parts its tier allows and prints times, places
   and knocks into walls, racers and traffic, on any difficulty: run it before and after a change to how rivals drive; the command is at the top of the file. `tools/gen_races.py` makes the races.
+  With `MEDALS=src/medal_table.h` it works out the times for the medals (about ten seconds): do that after adding races or changing how vehicles drive
 - `python3 tools/check_car.py` and `python3 tools/check_world.py` look for see-through places in the vehicles and in the areas; run
   them after a change to a `tools/gen_*.py`
 - `make DEFS="-DCINE_AT=29.5"` begins the opening film there; `-DNO_FILM` goes straight to the title
@@ -164,7 +183,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 - `make DEFS="-DSTART_AT=0 -DCASH=9000 -DREP=300 -DRIDE=4 -DAUTOPILOT"` starts at the first place on the map with that much money and
   rep, in vehicle 4, and lets the computer drive it in races. `-DTEXT_CHECK` notes every text that
   runs into another or off the screen, and `TEXTS=1 node tools/run.js` lists them at the end; `-DSPEED=60` with `-DSPOT` starts
-  at 60 m/s, for crashes. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `-DSTART_AIRPORT`, `-DSTART_HIGHWAY` and `-DSTART_HILLS` start in those areas, and `-DTOUR=60` stops at each of their roads for that many frames. `SRAM=file` makes `run.js` keep the save between runs.
+  at 60 m/s, for crashes. `-DDUEL_ANYWHERE` offers a duel without finding the rival, `-DSTART_RACE=13 -DSKIP=1300` goes straight into a race, that far down the route. `-DSTART_PITS=.3f` starts an endurance race with that much tread and fuel. `-DSTART_PARTS=2` fits every part at level 2, and `-DHEAP` puts the memory in use (KB) in the fifteenth number `run.js` prints. `-DSTART_AIRPORT`, `-DSTART_HIGHWAY` and `-DSTART_HILLS` start in those areas, and `-DTOUR=60` stops at each of their roads for that many frames. `SRAM=file` makes `run.js` keep the save between runs.
 
 ## Release
 
@@ -173,12 +192,12 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 
 ## Where things are
 
-`front.c` is the title, its menus, the Quickplay lobby and the pause menu, `special.c` the special events (when, where, their cards, what is won and lost) and `contest.c` the rules of their races, `derby.c` the demolition derby and its drivers, `derby_show.c` what is seen and heard of it, `bowl.c` the derbies on offer at its gate in the city, `cine.c` the opening film and the demo races: a table of
+`front.c` is the title, its menus, the Quickplay lobby and the pause menu, `special.c` the special events (when, where, their cards, what is won and lost) and `contest.c` the rules of their races, `derby.c` the demolition derby and its drivers, `derby_show.c` what is seen and heard of it, `bowl.c` the derbies on offer at its gate in the city, `cup.c` the Street Cup: its list, points and pay (`contest.c` picks the races), `pits.c` tires, fuel and pit stops, `pits_show.c` the crews and gauges, `enduro.c` the races on offer at the speedway's gate, `crew.py` the figures of the crew, `cine.c` the opening film and the demo races: a table of
 shots with vehicles, cues and camera splines. `game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
 rivals, `chapters.c` the campaign's chapters and bosses, `campaign.c` how far the player is, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
 the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c` is the ground and the walls,
-`track.c` the raceway's sections and layouts, `roads.c` the roads of the hillside, the highway and the airport, `sound.c` every sound, `gen_audio.py` and `gen_engines.py` what they are made of, `gen_hills.py` the hillside, `gen_highway.py` and `highway_plan.py` the highway, `gen_airport.py` and `airport_plan.py` the airport, `gen_drift.py` and `drift_plan.py` the drift grounds, `awards.c` the achievements, `world_map.py` the map of everything, `deck_plan.py` the bridge out of the city, and `tools/world.py` bakes them all. `streets.c`, `track.c`, `car.c`, `garage.c`,
-`race.c`, `chapters.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
+`track.c` the sections and layouts of the raceway and the rally park, `roads.c` the roads of the hillside, the highway and the airport, `sound.c` every sound, `gen_audio.py` and `gen_engines.py` what they are made of, `gen_hills.py` the hillside, `gen_rally.py` the rally park (`python3 tools/gen_rally.py plan.png` draws its plan), `gen_highway.py` and `highway_plan.py` the highway, `gen_airport.py` and `airport_plan.py` the airport, `gen_drift.py` and `drift_plan.py` the drift grounds, `awards.c` the achievements, `world_map.py` the map of everything, `deck_plan.py` the bridge out of the city, and `tools/world.py` bakes them all. `streets.c`, `track.c`, `car.c`, `garage.c`,
+`race.c`, `pits.c`, `chapters.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
 
 ## Notes for whoever changes the renderer
 

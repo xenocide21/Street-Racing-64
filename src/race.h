@@ -11,7 +11,7 @@
 /* The races come in sets: one for each class and tier, street C to S and then heavy C to S. */
 #define SETS        8
 #define SET_RACES   10                  /* in the city */
-#define SET_SPONSORS 4                  /* at the raceway, and as many on the hillside and at the airport */
+#define SET_SPONSORS 4                  /* at the raceway, and as many on the hillside, at the airport and at the rally park */
 #define CITY_EVENTS (SETS * SET_RACES)
 #define DUEL        CITY_EVENTS         /* the event made up when a rival is challenged in traffic */
 #define TRACK_EVENT (DUEL + 1)          /* the first of the sponsors' races at the raceway */
@@ -25,10 +25,16 @@
 #define SET_AIR     5
 #define HILL_SPONSOR (AIR_EVENT + SETS * SET_AIR)       /* the first of the sponsors' races on the hillside, */
 #define AIR_SPONSOR (HILL_SPONSOR + SETS * SET_SPONSORS)        /* and of those at the airport */
-#define NUM_EVENTS  (AIR_SPONSOR + SETS * SET_SPONSORS)
+#define HWAY_SPEED  (AIR_SPONSOR + SETS * SET_SPONSORS) /* the speed traps on the highway, one a set */
+#define RALLY_EVENT (HWAY_SPEED + SETS) /* the sponsors' races at the rally park, up on the hillside */
+#define ENDURO_EVENT (RALLY_EVENT + SETS * SET_SPONSORS)        /* the endurance races on the speedway, see pits.h */
+#define SET_ENDURO  2                   /* a short one and a long one */
+#define NUM_EVENTS  (ENDURO_EVENT + SETS * SET_ENDURO)
+#define SET_ALL     (SET_RACES + SET_SPONSORS + SET_HILLS + SET_HWAY + SET_AIR + 3 * SET_SPONSORS + 1)    /* the races of a set, everywhere but the endurance races */
 #define SPECIAL     NUM_EVENTS          /* made up for the special events, see special.h. Behind all the others, and never in the save */
 #define CLUB_X (-31.4f)         /* where the sponsors wait on the hillside, */
 #define CLUB_Z 213.7f
+#define RALLY_BESIDE 6.0f       /* at the rally park: this far beside the middle of its gate the sponsors wait, and as far on the other side the special event */
 #define LOUNGE_X 3.2f           /* and in front of the terminal */
 #define LOUNGE_Z 607.3f
 #define PATH_MAX_  2760
@@ -48,15 +54,23 @@ typedef struct {
     int dist;                           /* of a drag race, metres; 0: a quarter mile */
     uint8_t traffic;                    /* how many others are on the road; 0: as usual */
     bool edge;                          /* a road down the hill without a rail to hold you: over the edge is the end */
+    bool pits;                          /* an endurance race: tires and tanks do not last, see pits.h */
 } event_t;
 extern event_t EVENTS[NUM_EVENTS + 1];
 extern const uint8_t OLD_EVENT[20];     /* the numbers races had in older saves */
-int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...], EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] EVENTS[HILL_EVENT + set * SET_HILLS ...] and EVENTS[HWAY_EVENT + set * SET_HWAY ...] */
-typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT, AT_DRIFT, AT_DERBY } venue_t;
+int race_set(int cls, int tier);        /* which set; its races are EVENTS[set * SET_RACES ...], EVENTS[TRACK_EVENT + set * SET_SPONSORS ...] EVENTS[HILL_EVENT + set * SET_HILLS ...], EVENTS[HWAY_EVENT + set * SET_HWAY ...] and EVENTS[HWAY_SPEED + set] */
+typedef enum { IN_CITY, AT_RACEWAY, ON_HILLS, ON_HIGHWAY, AT_AIRPORT, AT_DRIFT, AT_DERBY, AT_RALLY } venue_t;
 bool race_scored(const event_t *e);     /* alone, against scores to beat: a drift event, speed traps; and by the clock, see race_timed */
 bool race_timed(const event_t *e);      /* the score is a time: minus so many hundredths of a second, so that more is better here, too */
 venue_t race_venue(int event);
 float race_time(const event_t *e);      /* seconds a drift run may take */
+/* Time trials: every race of the save that is won by coming in first has times for bronze, silver and gold, in src/medal_table.h.
+   tools/racesim.c works them out: run it again after adding races, or changing how vehicles drive. A race without times has no medals and no trial. */
+typedef enum { MEDAL_NONE, MEDAL_BRONZE, MEDAL_SILVER, MEDAL_GOLD, NUM_MEDALS } medal_t;
+extern const char *const MEDAL_NAME[NUM_MEDALS];
+bool race_trial(int event);             /* it has them */
+float race_medal_time(int event, medal_t m);        /* seconds */
+medal_t race_medal(int event, float time);          /* what this time is worth; 0 is no time yet */
 
 #define CHECKS 20
 typedef struct { float at, x, z, h, half, y; } gate_t;       /* a line across the road; half its width */
@@ -74,11 +88,13 @@ typedef struct {
     int place;                  /* 1..4 */
     const char *name; float score;      /* what the board calls it; drift points */
     int id; bool human, remote; /* online: its number in race_field; somebody drives it, but not here: race_remote moves it */
+    float base; int full;       /* an endurance race: the metres of the laps the route has started over for, and how often it came past the line */
 } racer_t;
 
 /* An online race: who is in it, the same on every console. The players come first, bots fill up the rest. */
 typedef struct { bool on; int players, mine, round; uint8_t veh[RACERS]; char name[RACERS][17]; carspec_t spec[RACERS]; } race_field_t;
 extern race_field_t race_field;
+extern bool race_alone;         /* a time trial: nobody else on the grid. Set it before race_begin */
 extern int race_stage;          /* how many chapters are won, 0 to 8: the rivals spend their money, too. Set it before race_begin */
 typedef enum { SKILL_EASY, SKILL_NORMAL, SKILL_HARD, SKILL_EXTREME, NUM_SKILLS } skill_t;
 extern int race_skill;          /* the difficulty: how fast, close and rough the rivals drive, never what they drive. Set it before race_begin, too */
@@ -120,6 +136,8 @@ bool race_drag(const event_t *e);       /* the player changes gear, and the revs
 /* what else is on the road: where, how fast, which way it points, and half its width and length */
 typedef struct { float x, z, vx, vz, h, half, len; } obstacle_t;
 /* one frame: works out places and drives the rivals (the caller moves the player's car). The obstacles have to stay put until the next one. */
+float race_total(int k);                /* metres since the start of the route, all laps of an endurance race included */
+float race_to_go(int k);                /* and to the finish */
 void race_step(float dt, const obstacle_t *obstacle, int nobstacle);
 /* what a rival would do in the player's seat: drives on after the finish, and tests */
 void race_autopilot(carinput_t *in);
