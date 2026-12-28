@@ -57,7 +57,7 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
   second 5, third costs 2 and fourth 5. The most points at the end take the cup.
 - **The Rust Bowl**: demolition derbies at any time, behind a gate in the city between REDLINE and YOUR GARAGE. Eight cars, one keeps rolling;
   four derbies for every class and tier, each harder than the one before.
-- **Police**: speed where a patrol sees it and a chase begins. Lose them, then sit under the dome of a hiding spot (parking garages, alleys, forest tracks,
+- **Police**: speed where one of the four patrols sees it and a chase begins. The traffic makes way for their sirens, and patrols you pass join in. Lose them, then sit under the dome of a hiding spot (parking garages, alleys, forest tracks,
   hangars) until the heat bar is empty, or wreck their cars: they take damage, yours does not. More come the longer it lasts. Getting away pays rep, being
   caught costs a fine. It can be turned off in the options.
 - **Pink slips**: at the Showdown, and in races against rivals in the traffic if you turn that on in the options. Lose and the car is gone; your
