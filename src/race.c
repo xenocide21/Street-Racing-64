@@ -19,7 +19,17 @@ bool race_scored(const event_t *e) { return e->type == RT_DRIFT || e->type == RT
 bool race_timed(const event_t *e) { return e->type == RT_TEST || e->type == RT_CONES; }
 bool race_drag(const event_t *e) { return e->type == RT_DRAG || e->type == RT_TEST; }
 int race_set(int cls, int tier) { return (cls == CLASS_HEAVY ? 4 : 0) + tier - TIER_C; }
-race_t race; race_field_t race_field; void (*race_remote)(int k, float dt);
+
+#include "medal_table.h"
+const char *const MEDAL_NAME[NUM_MEDALS] = { "NO MEDAL", "BRONZE", "SILVER", "GOLD" };
+bool race_trial(int e) { return e >= 0 && e < NUM_EVENTS && e != DUEL && e != BOSS && !race_scored(&EVENTS[e]) && MEDALS[e][0]; }
+float race_medal_time(int e, medal_t m) { return MEDALS[e][m - 1] * .1f; }
+medal_t race_medal(int e, float t)
+{
+    int m = MEDAL_NONE; if (t > 0 && race_trial(e)) while (m < MEDAL_GOLD && t < race_medal_time(e, m + 1) + .005f) m++;          /* as it reads on the screen */
+    return m;
+}
+race_t race; bool race_alone; race_field_t race_field; void (*race_remote)(int k, float dt);
 static car_t rival[RACERS - 1];
 static carspec_t rival_spec[RACERS - 1];
 static float want_v[RACERS][PATH_MAX_];         /* the speed each racer's tyres allow, point by point */
@@ -547,7 +557,7 @@ void race_begin(int event, car_t *player, const carspec_t *spec)
     ring_use(false); derby.on = false; if (EVENTS[event].type == RT_DERBY) { begin_derby(event, player, spec); return; }
     const event_t *e = &EVENTS[event]; race.event = event; race.nfence = 0; course_use(layout_course(e->layout)); if (e->layout) build_track(e); else build(e);
     const race_field_t *f = &race_field; const int players = f->on ? f->players : 1;
-    race.nr = race_scored(e) ? players : !e->rival[1][0] ? 2 : RACERS;
+    race.nr = race_scored(e) || race_alone ? players : !e->rival[1][0] ? 2 : RACERS;
     memset(room, -1, sizeof room); around = NULL; naround = 0; race.lap = 1; race.score = race.banked = race.chain = race.trap = 0; race.lost = false;
     static const float LANE[RACERS] = { -2.6f, 2.4f, -2.2f, 2.8f }, STRIP[RACERS] = { -2.7f, 2.7f, -7.6f, 7.6f };
     for (int k = 0; k < race.nr; k++) {
@@ -582,7 +592,7 @@ void race_skip(float by)
     race.clock = -0.05f;
 }
 
-void race_quit(void) { race.state = RACE_OFF; edge_open(false); contest.ncone = 0; ring_use(derby.on = false); }
+void race_quit(void) { race.state = RACE_OFF; race_alone = false; edge_open(false); contest.ncone = 0; ring_use(derby.on = false); }
 
 int race_board(board_t *o)
 {

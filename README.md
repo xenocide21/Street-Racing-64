@@ -51,7 +51,9 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
   four derbies for every class and tier, each harder than the one before.
 - **Pink slips**: at the Showdown, and in races against rivals in the traffic if you turn that on in the options. Lose and the car is gone; your
   first car is never at stake.
-- **Achievements**: 67 in six groups, most in four steps. Every step pays a little cash and rep.
+- **Time trials**: every sprint, circuit and drag race, 248 in all, can be driven alone on empty roads, for a bronze, silver or gold time. A time from
+  the race itself counts too. Each new medal pays, the map shows them, and at the checkpoints you see how far you are off your best run.
+- **Achievements**: 69 in six groups, most in four steps. Every step pays a little cash and rep.
 - **Vehicles**: thirty from ten makers, all invented, sold at MOTOR ROW: cars, light and medium trucks, SUVs and exotics in tiers
   C, B, A and S, with front, rear or all-wheel drive. Fully tuned, a vehicle is about level with one a tier up. S is about status: hardly quicker than A, and very expensive.
   Parts take a C to C+ and B (the first car on to B+), a B to B+, A and A+, an A to A+ and an S to S+.
@@ -86,6 +88,7 @@ to SRAM 256 kbit. Up to 0.23.0 the opening film froze it; 0.23.1 fixed that. Rep
 | L | Frame counter. With the D-PAD layout: in the pause menu's options |
 | C left | City map: pick a race or a shop and an arrow shows the way. R there opens the campaign |
 | C right | Enter the race or shop you are standing at, or challenge the rival next to you |
+| D-pad down | At a race's hologram: its time trial. In a list of sponsor races it is Z |
 | Start | Pause: save game, photo mode, controls, options (with the difficulty and the benchmark), back to the start, title screen; in a race, back on the route or leave it |
 
 With an [OPX](https://github.com/xenocide21/Orion-Peripheral-Expansion) (so far the virtual one in NetCart Desktop 0.4.0 and later) a
@@ -149,6 +152,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 - `tools/derbysim.c` runs whole demolition derbies on a PC and prints how long they last, who wins and why
 - `tools/racesim.c` runs every race on a PC with every vehicle and level of parts its tier allows and prints times, places
   and knocks into walls, racers and traffic, on any difficulty: run it before and after a change to how rivals drive; the command is at the top of the file. `tools/gen_races.py` makes the races.
+  With `MEDALS=src/medal_table.h` it works out the times for the medals (about ten seconds): do that after adding races or changing how vehicles drive
 - `python3 tools/check_car.py` and `python3 tools/check_world.py` look for see-through places in the vehicles and in the areas; run
   them after a change to a `tools/gen_*.py`
 - `make DEFS="-DCINE_AT=29.5"` begins the opening film there; `-DNO_FILM` goes straight to the title

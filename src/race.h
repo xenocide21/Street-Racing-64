@@ -57,6 +57,13 @@ bool race_scored(const event_t *e);     /* alone, against scores to beat: a drif
 bool race_timed(const event_t *e);      /* the score is a time: minus so many hundredths of a second, so that more is better here, too */
 venue_t race_venue(int event);
 float race_time(const event_t *e);      /* seconds a drift run may take */
+/* Time trials: every race of the save that is won by coming in first has times for bronze, silver and gold, in src/medal_table.h.
+   tools/racesim.c works them out: run it again after adding races, or changing how vehicles drive. A race without times has no medals and no trial. */
+typedef enum { MEDAL_NONE, MEDAL_BRONZE, MEDAL_SILVER, MEDAL_GOLD, NUM_MEDALS } medal_t;
+extern const char *const MEDAL_NAME[NUM_MEDALS];
+bool race_trial(int event);             /* it has them */
+float race_medal_time(int event, medal_t m);        /* seconds */
+medal_t race_medal(int event, float time);          /* what this time is worth; 0 is no time yet */
 
 #define CHECKS 20
 typedef struct { float at, x, z, h, half, y; } gate_t;       /* a line across the road; half its width */
@@ -79,6 +86,7 @@ typedef struct {
 /* An online race: who is in it, the same on every console. The players come first, bots fill up the rest. */
 typedef struct { bool on; int players, mine, round; uint8_t veh[RACERS]; char name[RACERS][17]; carspec_t spec[RACERS]; } race_field_t;
 extern race_field_t race_field;
+extern bool race_alone;         /* a time trial: nobody else on the grid. Set it before race_begin */
 extern int race_stage;          /* how many chapters are won, 0 to 8: the rivals spend their money, too. Set it before race_begin */
 typedef enum { SKILL_EASY, SKILL_NORMAL, SKILL_HARD, SKILL_EXTREME, NUM_SKILLS } skill_t;
 extern int race_skill;          /* the difficulty: how fast, close and rough the rivals drive, never what they drive. Set it before race_begin, too */

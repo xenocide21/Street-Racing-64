@@ -44,6 +44,9 @@ typedef struct {
     int set;                    /* the races on offer: those for the class and tier of the vehicle, see race_set */
     int pick;                   /* in the raceway's list, or the Rust Bowl's */
     int bowl;                   /* which of the Rust Bowl's derbies this one is, from 1; 0: none of them */
+    bool trial;                 /* the race is driven alone, for its medals: see race_trial */
+    medal_t medal; int medal_pays, rep_medal;      /* a better medal than before, with this last run; and what it brought */
+    float split, split_t;       /* a time trial, at the last checkpoint: seconds behind the best run; how long that stays up */
     int prize, bonus, deal, rep, place; bool best; float shown;                /* results; seconds they have been up */
     bool arrow; float aim;      /* the way to go: an angle from the car's nose, left is positive */
     bool saved;                 /* the last save worked */
@@ -61,6 +64,7 @@ int game_sponsor(int k);                /* the event of the k-th sponsor race on
 #define WHOLE_H 439                     /* lines of that picture, 10 m each */
 void game_whole(float x, float z, float *px, float *py);
 int game_won(int first, int n);         /* how many of these events were won */
+int game_medals(int first, int n, int *of);      /* how many have a medal, and how many there are to have */
 void game_arrive(car_t *car);            /* puts the car where one comes into the area */
 void game_go(int area);                 /* at once: for the benchmark, and tests */
 const char *game_tier(void);            /* "STREET B+": what the player is driving */
@@ -70,6 +74,7 @@ void game_init(void);
 bool game_step(car_t *car, joypad_buttons_t press, bool nitrous, int sx, int sy, float dt);
 bool game_drives(void);         /* the player has the wheel */
 void game_leave_race(void);
+void game_again(void);          /* the same race from its start */
 int game_first(void), game_races(void); /* the races on offer in this area: the first event, how many */
 int game_race_holos(holo_t *h);     /* the race under way: what stands on its route. Room for 40 */
 void game_race_aim(const car_t *car, float dt);     /* and turns the arrow */

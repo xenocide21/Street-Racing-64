@@ -3,6 +3,18 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## Next version
+
+- **Time trials.** D-pad down at the hologram of a sprint, circuit or drag race drives it alone on empty roads, against times for bronze, silver and gold;
+  in the lists of sponsor races it is Z. That makes 248 races. Drift races and speed traps already have scores to beat, and rivals in the traffic, bosses,
+  derbies and special events have none
+  - The times on the left go dark when they are gone. At the checkpoints you see how far you are ahead of your best run or behind it, if you drove that
+    since switching on. The pause menu starts the run again
+  - A time from the race itself counts as well, so the best times already in your save have their medals
+  - A new medal pays a part of what a win pays: 10, 15 and 25 percent. The map shows the medals and counts them
+  - Two achievements: AGAINST THE CLOCK and GOLD STANDARD
+- Saves stay as they are: a medal follows from the best time, which was always kept
+
 ## 0.24.0 (2026-12-26, bf3212d): special events, pink slips, a demolition derby and smarter rivals
 
 - **Special events.** Every few minutes something is going on somewhere: a marker, an icon on the map, and a few minutes to get there. The first comes
