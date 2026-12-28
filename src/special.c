@@ -4,6 +4,7 @@
 #include "awards.h"
 #include "campaign.h"
 #include "city.h"
+#include "cup.h"
 #include "derby.h"
 #include "extras.h"
 #include "game.h"
@@ -23,7 +24,7 @@ special_t special = { .won = -1 };
 /* pays: tenths of the tier's base. weight: how often it comes up; 0 for those that are not there yet. mins: how long it waits */
 static const struct { const char *name, *rules[4]; uint8_t icon, pays, weight, mins; color_t color; } KIND[SP_KINDS] = {
     [SP_SHOWDOWN] = { "MIDNIGHT HIGHWAY SHOWDOWN", { "FOUR CARS, ONE SPRINT DOWN THE SR64 EXPRESS WAY,", "IN HEAVY TRAFFIC. EVERYBODY BRINGS A PINK SLIP.", "WIN, AND ONE OF THE OTHER THREE CARS IS YOURS.", "LOSE, AND YOURS IS GONE FOR GOOD." }, ICON_DEAL, 0, 2, 6, { 255, 90, 160, 255 } },
-    [SP_CUP] = { "STREET CUP", { "THREE RACES AGAINST THE SAME THREE RIVALS.", "10 POINTS FOR A WIN, THEN 6, 3 AND 1.", "WHOEVER HAS THE MOST AT THE END TAKES THE CUP.", "" }, ICON_TROPHY, 26, 4, 5, { 255, 206, 70, 255 } },
+    [SP_CUP] = { "STREET CUP", { "", "", "", "" }, ICON_TROPHY, 0, 0, 0, { 255, 206, 70, 255 } },         /* it has a place of its own, at any time: cup.h. Its wins still count here */
     [SP_SPEED] = { "HIGHWAY SPEED RUN", { "FOUR SPEED TRAPS ON THE HIGHWAY, IN HEAVY TRAFFIC.", "WHAT THEY SHOW IS ADDED UP.", "DO NOT LIFT.", "" }, ICON_GAUGE, 13, 4, 5, { 255, 140, 40, 255 } },
     [SP_STRIP] = { "QUARTER MILE TEST", { "HOLD THE REVS IN THE GREEN, LAUNCH WHEN THE LIGHT", "TURNS GREEN, THEN SHIFT. YOUR REACTION COUNTS TOO.", "TOO EARLY IS A RED LIGHT: ONE SECOND ON TOP.", "0-60, 0-100, 1/8 AND 1/4 MILE GO IN YOUR RECORDS." }, ICON_TREE, 10, 4, 5, { 120, 255, 120, 255 } },
     [SP_CONES] = { "AUTOCROSS", { "ONE CAR, ONE LAP, AND CONES ALL THE WAY.", "DRIVE THROUGH EVERY GATE, AS FAST AS YOU CAN.", "A CONE COSTS A SECOND, A MISSED GATE TWO.", "" }, ICON_CONE, 11, 4, 5, { 255, 150, 50, 255 } },
@@ -38,7 +39,7 @@ static const struct { const char *name, *rules[4]; uint8_t icon, pays, weight, m
     [SP_DERBY] = { "DEMOLITION DERBY", { "EIGHT CARS IN A RING. THE LAST ONE ROLLING WINS.", "HIT THE OTHERS WHERE IT HURTS, SAVE YOUR RADIATOR.", "SIZE, BODY KITS AND SUSPENSION PARTS TAKE HITS.", "HIDE FOR 30 SECONDS AND YOU ARE OUT." }, ICON_CRASH, 16, 4, 5, { 255, 120, 60, 255 } },
 };
 static const int BASE[5] = { 0, 1100, 2600, 6000, 14000 };
-static const uint8_t SHARE[4] = { 10, 5, 2, 0 }, CUP_POINTS[4] = { 10, 6, 3, 1 };
+static const uint8_t SHARE[4] = { 10, 5, 2, 0 };
 #define FIRST_AFTER 70.0f       /* seconds of driving about until the first, */
 #define NEXT_AFTER 150.0f       /* and at least this many after the last; up to twice that */
 
@@ -66,19 +67,17 @@ bool special_suits(void)
 {
     if (special.kind == SP_SHOWDOWN) return can_enter(me.cur);
     if (special.kind == SP_RALLY && my_class() != CLASS_HEAVY && vehicle_drive(me.cur) != DRIVE_ALL) return false;
-    return !special.drive || vehicle_drive(me.cur) & special.drive;
+    return true;
 }
 const char *special_what(void)
 {
     static char b[72]; const int m = special.left / 60, s = (int)special.left % 60;
-    sprintf(b, "%s   ENDS IN %d:%02d", special.kind == SP_SHOWDOWN ? "RWD CARS, B+ OR BETTER, FOR PINKS" : special.kind == SP_RALLY ? "AWD CARS AND ANYTHING HEAVY" : special.drive ? special.drive == DRIVE_ALL ? "ONLY AWD" : special.drive == DRIVE_FRONT ? "ONLY FWD" : "ONLY RWD" : "OPEN TO ALL", m, s); return b;
+    sprintf(b, "%s   ENDS IN %d:%02d", special.kind == SP_SHOWDOWN ? "RWD CARS, B+ OR BETTER, FOR PINKS" : special.kind == SP_RALLY ? "AWD CARS AND ANYTHING HEAVY" : "OPEN TO ALL", m, s); return b;
 }
-
-static unsigned open_venues(void) { unsigned v = 1 << IN_CITY | 1 << AT_RACEWAY | 1 << ON_HIGHWAY; if (campaign_open(ON_HILLS)) v |= 1 << ON_HILLS; if (campaign_open(AT_AIRPORT)) v |= 1 << AT_AIRPORT; return v; }
 
 static int pick_kind(void)
 {
-    const unsigned want = campaign_wants(); int all = 0, w[SP_KINDS]; const float rep = me.rep;
+    const unsigned want = campaign_wants(); int all = 0, w[SP_KINDS];
     for (int k = 0; k < SP_KINDS; k++) {
         w[k] = KIND[k].weight * 4; if (k == last_kind) w[k] = 0;
         if (k == SP_SHOWDOWN) { bool any = false; for (int v = 0; v < NUM_VEHICLES; v++) any |= can_enter(v); if (!any) w[k] = 0; }
@@ -86,7 +85,6 @@ static int pick_kind(void)
         if (k == SP_RALLY && !campaign_open(AT_RALLY)) w[k] = 0;
         if ((k == SP_DOWNHILL || k == SP_RALLY) && game.area == WORLD_HILLS) w[k] *= 3;
         if ((k == SP_SPEED || k == SP_NEEDLE) && game.area == WORLD_HIGHWAY) w[k] *= 3;
-        if (k == SP_CUP && rep < 30) w[k] = 0;
         if (k == SP_NEEDLE && (extras || game.area == WORLD_AIRPORT)) w[k] = 0;
         if ((k == SP_COURIER || k == SP_BARN) && (game.area == WORLD_HIGHWAY || game.area == WORLD_AIRPORT)) w[k] = 0;
         if (k == SP_RALLY) { bool any = false; for (int v = 0; v < NUM_VEHICLES; v++) any |= me.ride[v].own && (vehicle_class(v) == CLASS_HEAVY || vehicle_drive(v) == DRIVE_ALL); if (!any) w[k] = 0; }
@@ -127,7 +125,7 @@ static void arrive(const car_t *car)
 {
     dice += me.races * 7919 + me.metres; 
 #ifdef SPECIAL_AT        /* for tests: always this one, and right here; 99: one after the other, the next when a card is left */
-    special.kind = SPECIAL_AT == 99 ? last_kind + 1 < SP_KINDS ? last_kind + 1 : 0 : SPECIAL_AT;
+    special.kind = SPECIAL_AT == 99 ? last_kind + 1 < SP_KINDS ? last_kind + 1 : 0 : SPECIAL_AT; if (special.kind == SP_CUP) special.kind++;
 #else
     special.kind = pick_kind();
 #endif
@@ -138,8 +136,7 @@ static void arrive(const car_t *car)
     special.area = game.area;
     special.x = car->x; special.z = car->z; special.h = car->h;
 #endif
-    special.on = true; special.left = KIND[special.kind].mins * 60; special.seed = dice >> 4; special.round = 0; memset(special.points, 0, sizeof special.points); special.drive = 0;
-    if (special.kind == SP_CUP && rnd() < .4f) special.drive = vehicle_drive(me.cur);
+    special.on = true; special.left = KIND[special.kind].mins * 60; special.seed = dice >> 4;
     special_place(); if (game.target < 0) game.target = special_way();
     sprintf(game.next_note, park ? "%s IS ON AT THE RALLY PARK" : "%s IS ON", KIND[special.kind].name);
 }
@@ -172,7 +169,7 @@ void special_settle(void)
     me.ride[owed] = (ride_t){ 0 }; me.cur = V_TENSHI; me.ride[V_TENSHI].own = 1; owed = -1; game_changed(); sprintf(game.next_note, "BACK IN YOUR FIRST CAR");
 }
 
-bool special_stakes(int e) { return (e == DUEL && special.pinks) || (e == SPECIAL && special.kind == SP_SHOWDOWN); }
+bool special_stakes(int e) { return (e == DUEL && special.pinks) || (e == SPECIAL && !cup.on && special.kind == SP_SHOWDOWN); }
 void special_begin(int e)
 {
     special.lost = false; special.won = -1; if (e != DUEL) special.pinks = false;
@@ -181,7 +178,7 @@ void special_begin(int e)
 void special_left(int e)
 {
     if (special_stakes(e)) { lose(); game.saved = special_keep(); }
-    if (e == SPECIAL) end_it();
+    if (e == SPECIAL && cup.on) cup_left(); else if (e == SPECIAL) end_it();
 }
 
 void special_finish(int place)
@@ -190,11 +187,6 @@ void special_finish(int place)
     if (race.event == DUEL) {
         game.rep = EVENTS[DUEL].rep * (place == 1); if (place == 1) { special.won = race.r[1].veh; take(special.won, race_rival_level(1)); if (me.pinks_won < 250) me.pinks_won++; } else lose();
         return;
-    }
-    if (special.kind == SP_CUP) {
-        for (int k = 0; k < race.nr; k++) special.points[k] += CUP_POINTS[race.r[k].place - 1];
-        if (++special.round < 3) return;         /* the prize comes at the end */
-        place = 1; for (int k = 1; k < 4; k++) place += special.points[k] > special.points[0];
     }
     if (special.kind == SP_STRIP) {
         const float v[5] = { contest.foul ? 0 : contest.react, contest.t60, contest.t100, contest.t8, contest.t4 }; better = 0;
@@ -205,12 +197,6 @@ void special_finish(int place)
     if (special.kind == SP_DERBY) game.bonus += BASE[special.tier] * derby.car[0].kills / 20;        /* the crowd pays for every wreck */
     if (special.kind == SP_STRIP) for (int k = 0; k < 5; k++) if (better >> k & 1) game.bonus += BASE[special.tier] / 10;           /* a record of one's own pays a little, too */
     end_it();
-}
-
-bool special_goes_on(void)
-{
-    if (race.event != SPECIAL || special.kind != SP_CUP || special.round < 1 || special.round > 2) return false;
-    special_make(SP_CUP, special.cls, special.tier, special.seed, special.round, special.drive ? special.drive : DRIVE_ANY, open_venues()); return true;
 }
 
 /* ---------------------------------------------------------------- while driving about */
@@ -323,7 +309,7 @@ static void dyno_begin(void)
 
 static card_t start_race(void)
 {
-    special_make(special.kind, special.cls, special.tier, special.seed, 0, special.drive ? special.drive : DRIVE_ANY, open_venues());
+    special_make(special.kind, special.cls, special.tier, special.seed);
     if (special.kind == SP_SHOWDOWN) for (int k = 0; k < 3; k++) if (EVENTS[SPECIAL].veh[k] == me.cur) for (int v = 0; v < NUM_VEHICLES; v++) {       /* nobody brings what the player has come in */
         const uint8_t *w = EVENTS[SPECIAL].veh; if (v == me.cur || v == w[0] || v == w[1] || v == w[2] || VEHICLES[v].tier != VEHICLES[me.cur].tier || vehicle_class(v) != CLASS_STREET || vehicle_drive(v) != DRIVE_REAR || v == V_TENSHI) continue;
         EVENTS[SPECIAL].veh[k] = v; break;
@@ -399,7 +385,6 @@ void special_draw(void)
         for (int k = 0; k < 4; k++) if (KIND[special.kind].rules[k][0]) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 74 + k * 12, KIND[special.kind].rules[k]);
         if (special.kind == SP_SHOWDOWN) { check_row(132, "REAR-WHEEL DRIVE", vehicle_drive(me.cur) == DRIVE_REAR && my_class() == CLASS_STREET); check_row(144, "B+ OR BETTER", ride_grade(me.cur, mine()) >= GRADE(TIER_B, 1)); check_row(156, "NOT YOUR FIRST CAR", me.cur != V_TENSHI); }
         else if (special.kind == SP_RALLY) check_row(138, "ALL-WHEEL DRIVE, OR HEAVY CLASS", special_suits());
-        else if (special.drive) { sprintf(b, "%s ONLY", drive_name(special.drive)); check_row(138, b, special_suits()); }
         else { sprintf(b, "OPEN TO ALL. YOU ENTER IN %s", game_tier()); check_row(138, b, true); }
         if (special.kind == SP_SHOWDOWN) hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 174, "WIN: A CAR AND A LOT OF REP"); else if (special.kind == SP_BARN) hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 174, "FIND IT: A CAR FOR YOUR GARAGE");
         else { sprintf(b, "WIN %s AND %d REP", ui_money(m, special.prize), special.rep); hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 168, b); if (me.special[special.kind]) { sprintf(b, "WON %d TIME%s SO FAR", me.special[special.kind], me.special[special.kind] == 1 ? "" : "S"); hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 180, b); } }
@@ -459,24 +444,19 @@ void special_hud(void)
     case RT_DRIFT: if (contest.over) hud_text(F_BIG, S_RED, ALIGN_CENTER, 160, 62, "OVER THE EDGE"); break;
     default: break;
     }
-    if (race.event == SPECIAL && special.kind == SP_CUP && race.clock < 0 && race.clock > -4.2f) { sprintf(b, "ROUND %d OF 3", special.round + 1); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 74, b); }
+    if (race.event == SPECIAL && cup.on && race.clock < 0 && race.clock > -4.2f) { sprintf(b, "%s   RACE %d OF %d", cup_name(cup.plan.cup), cup.round + 1, cup.plan.races); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 74, b); }
     if (special_stakes(race.event)) hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 232, "FOR PINK SLIPS");
 }
 
 void special_results(void)
 {
-    char b[96], m[20], t[16]; const bool more = race.event == SPECIAL && special.kind == SP_CUP && special.round < 3 && special.round > 0; const event_t *e = &EVENTS[race.event];
+    char b[96], m[20], t[16]; const event_t *e = &EVENTS[race.event];
     if (special.won >= 0) {         /* round and round it goes, and stops at the one that is won */
         const int cars = race.nr - 1; int v = special.won; if (cars > 1 && game.shown < 2.2f) v = race.r[1 + (int)(game.shown * game.shown * -2.2f + game.shown * 11) % cars].veh;
         const bool set = cars < 2 || game.shown >= 2.2f; ui_badge(VEHICLES[v].make, 84, 146); hud_text(F_HEAD, set ? S_GREEN : S_WHITE, ALIGN_LEFT, 124, 160, VEHICLES[v].model); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 124, 171, VEHICLES[v].body);
         if (set) { if (game.bonus) { sprintf(b, "YOU HAVE ONE: %s INSTEAD", ui_money(m, game.bonus)); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 187, b); } else hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 187, "IT IS YOURS, AND IN YOUR GARAGE"); }
     } else if (special.lost) {
         sprintf(b, "YOUR %s IS GONE", VEHICLES[me.cur].model); hud_text(F_HEAD, S_RED, ALIGN_CENTER, 160, 158, b); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 172, "YOUR FIRST CAR TAKES YOU HOME");
-    } else if (special.kind == SP_CUP) {
-        int o[4] = { 0, 1, 2, 3 }; for (int a = 0; a < 3; a++) for (int c = a + 1; c < 4; c++) if (special.points[o[c]] > special.points[o[a]]) { const int q = o[a]; o[a] = o[c]; o[c] = q; }
-        sprintf(b, more ? "AFTER ROUND %d OF 3" : "THE CUP IS DECIDED", special.round); hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 160, 148, b);
-        for (int k = 0; k < 4; k++) { sprintf(b, "%s %d", o[k] ? race.r[o[k]].name : "YOU", special.points[o[k]]); hud_text(F_SMALL, o[k] ? S_WHITE : S_GOLD, k & 1 ? ALIGN_RIGHT : ALIGN_LEFT, k & 1 ? 240 : 82, 160 + (k >> 1) * 11, b); }
-        if (!more) { sprintf(b, "%s   +%d REP", ui_money(m, game.prize), game.rep); hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 185, b); }
     } else {
         sprintf(b, "%s   +%d REP", ui_money(m, (game.prize + game.bonus) * fminf(1, game.shown * .8f)), game.rep); hud_text(F_HEAD, S_GREEN, ALIGN_CENTER, 160, 151, b);
         if (e->type == RT_TEST) {
@@ -487,5 +467,5 @@ void special_results(void)
         else if (e->type == RT_DERBY && derby.car[0].kills) { sprintf(b, "%d WRECKED BY YOU: %s INCLUDED", derby.car[0].kills, ui_money(m, game.bonus)); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 172, b); }
         else { sprintf(b, "REP %ld   WON %d SO FAR", (long)me.rep, me.special[special.kind]); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 172, b); }
     }
-    if (game.shown > (special.won >= 0 && race.nr > 2 ? 2.8f : 1)) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, !game.saved ? "NOT SAVED: NO SAVE CHIP    A: CONTINUE" : more ? "A: NEXT ROUND" : "A: CONTINUE");
+    if (game.shown > (special.won >= 0 && race.nr > 2 ? 2.8f : 1)) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 199, !game.saved ? "NOT SAVED: NO SAVE CHIP    A: CONTINUE" : "A: CONTINUE");
 }

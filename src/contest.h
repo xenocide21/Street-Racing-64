@@ -6,9 +6,15 @@
 
 /* the special events. Wins are saved by these numbers: only add at the end, 16 at most */
 enum { SP_SHOWDOWN, SP_CUP, SP_SPEED, SP_STRIP, SP_CONES, SP_OUTRUN, SP_DOWNHILL, SP_RALLY, SP_SHOW, SP_DYNO, SP_COURIER, SP_BARN, SP_NEEDLE, SP_DERBY, SP_KINDS };
-/* makes up EVENTS[SPECIAL] for those that are races, for somebody of this class and tier. round: of a cup, from 0. drive: what a cup's
-   entrants have to have, DRIVE_ANY if it does not matter. open: the venues that can be raced in, a bit each. False: it is not a race */
-bool special_make(int kind, int cls, int tier, unsigned seed, int round, int drive, unsigned open);
+/* makes up EVENTS[SPECIAL] for those that are races, for somebody of this class and tier. False: it is not a race. Cups are made up below */
+bool special_make(int kind, int cls, int tier, unsigned seed);
+
+/* A tournament of the Street Cup, see cup.h: some of the usual races of a class and tier, one after the other, against the same three */
+#define CUP_CUPS  3             /* for each class and tier, each longer and harder than the one before */
+#define CUP_RACES 5             /* in the longest */
+typedef struct { int cls, tier, cup, races; unsigned seed; short race[CUP_RACES]; const char *rival[RACERS - 1]; uint8_t veh[RACERS - 1]; } cup_plan_t;
+void cup_plan(cup_plan_t *p, int cls, int tier, int cup, unsigned seed, unsigned open);        /* open: the venues that can be raced in, a bit each */
+void cup_race(const cup_plan_t *p, int round);          /* makes up EVENTS[SPECIAL] for this one of its races, from 0 */
 
 #define CONES 160
 #define GATES 48

@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 #include "bowl.h"
+#include "cup.h"
 #include "awards.h"
 #include "contest.h"
 #include "finds.h"
@@ -12,7 +13,7 @@
 enum { COLLECTION, TUNING, RACING, DRIVING, EXPLORING, SPECIALS, GROUPS };
 static const char *const GROUP[GROUPS] = { "COLLECTION", "TUNING", "RACING", "DRIVING", "EXPLORING", "SPECIAL EVENTS" };
 enum { A_OWN, A_OWN_TIER, A_OWN_CLASS, A_MAKES, A_PLUS, A_ONE, A_FLEET, A_LOOKS, A_LOOKERS, A_STEREO, A_KITS, A_PERF, A_WON_TYPE, A_WON_SPONSOR, A_WON_AT, A_WON, A_SETS, A_WINS, A_RACES, A_TALLY, A_BOSSES,
-       A_RANK, A_DRIFT_BEST, A_KM, A_DRIFTED, A_FLAT_OUT, A_CASH_FOUND, A_TIPS, A_REP, A_MONEY, A_SPECIAL, A_SPECIALS, A_KINDS, A_PINKS, A_QUARTER, A_REACT, A_BOWL, A_MEDALS };
+       A_RANK, A_DRIFT_BEST, A_KM, A_DRIFTED, A_FLAT_OUT, A_CASH_FOUND, A_TIPS, A_REP, A_MONEY, A_SPECIAL, A_SPECIALS, A_KINDS, A_PINKS, A_QUARTER, A_REACT, A_BOWL, A_MEDALS, A_CUPS };
 #define ALL -1          /* however many there are */
 typedef struct { const char *name, *what; uint8_t group, kind, arg; short at[4]; } award_t;     /* what: the count goes in front. 0 in at: no such step */
 /* Saved by their place in the list, four bits each: only add at the end. me.awards has room for 48, me.awards2 for 32 more */
@@ -91,6 +92,7 @@ static const award_t LIST[] = {
     { "BOWL REGULAR", "DIFFERENT DERBIES WON AT THE RUST BOWL", SPECIALS, A_BOWL, 0, { 4, 8, 16, 32 } },
     { "AGAINST THE CLOCK", "RACES WITH A MEDAL TIME", RACING, A_MEDALS, MEDAL_BRONZE, { 5, 40, 120, ALL } },
     { "GOLD STANDARD", "RACES WITH A GOLD MEDAL TIME", RACING, A_MEDALS, MEDAL_GOLD, { 1, 15, 60, ALL } },
+    { "TROPHY CABINET", "DIFFERENT CUPS WON AT THE STREET CUP", SPECIALS, A_CUPS, 0, { 3, 8, 16, 24 } },
 };
 #define NUM_AWARDS (int)(sizeof LIST / sizeof *LIST)
 _Static_assert(sizeof LIST / sizeof *LIST <= (sizeof me.awards + sizeof me.awards2) * 2, "no room for more in the save");
@@ -143,6 +145,7 @@ static int have(const award_t *a, int *all)
     case A_KINDS: for (int k = 0; k < SP_KINDS; k++) n += me.special[k] > 0; break;
     case A_BOWL: n = bowl_wins(); break;
     case A_MEDALS: for (int e = 0; e < NUM_EVENTS; e++) if (race_trial(e)) { of++; n += race_medal(e, me.best[e]) >= a->arg; } break;
+    case A_CUPS: n = cup_wins(); break;
     case A_PINKS: n = me.pinks_won; break;
     case A_QUARTER: { static const short TO[4] = { 1400, 1200, 1050, 950 }; for (int k = 0; k < 4; k++) n += me.strip[4] && me.strip[4] < TO[k]; break; }
     case A_REACT: { static const short TO[3] = { 40, 25, 15 }; for (int k = 0; k < 3; k++) n += me.strip[0] && me.strip[0] < TO[k]; break; }

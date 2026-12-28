@@ -12,6 +12,7 @@
 #include "pads.h"
 #include "sound.h"
 #include "special.h"
+#include "cup.h"
 #include "track.h"
 #include "ui.h"
 
@@ -389,6 +390,6 @@ void pause_draw(bool racing)
         options(60, 284, 77, in_race ? 14.5f : 13.5f); if (option_on() == O_SKILL) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, in_race ? "COUNTS FROM THE NEXT RACE" : SKILL_SAYS[set_skill(&me.set)]); else if (option_on() == O_PINKS) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, "BEAT A RIVAL, KEEP THE CAR. OR LOSE YOURS");
         return;
     }
-    for (int k = 0; k < (racing ? 6 : 8); k++) line(64, racing ? 86 + k * 19 : 83 + k * 15.6f, racing && k == 5 && special_stakes(race.event) ? "LEAVE AND LOSE YOUR CAR" : PAUSED[racing ? 1 + game.trial : 0][k], k == row);
+    for (int k = 0; k < (racing ? 6 : 8); k++) line(64, racing ? 86 + k * 19 : 83 + k * 15.6f, racing && k == 5 && special_stakes(race.event) ? "LEAVE AND LOSE YOUR CAR" : racing && k == 5 && cup.on ? "GIVE UP THE CUP" : PAUSED[racing ? 1 + game.trial : 0][k], k == row);
     if (stored) hud_text(F_SMALL, stored == 1 ? S_GOLD : S_RED, ALIGN_RIGHT, 298, 100, stored == 1 ? "GAME SAVED" : stored == 3 ? "NOT WITH THESE ON" : "NO SAVE CHIP");
 }

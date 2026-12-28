@@ -38,7 +38,7 @@ static int have(const goal_t *g)
 unsigned campaign_wants(void)
 {
     unsigned want = 0; if (campaign_won() || at->unseen) return 0;
-    for (int k = 0; k < GOALS; k++) { const goal_t *g = &CHAPTER[at->chapter].goal[k]; if (g->kind == GOAL_SPECIAL && !(at->done >> k & 1) && g->types) want |= 1u << (g->types - 1); }
+    for (int k = 0; k < GOALS; k++) { const goal_t *g = &CHAPTER[at->chapter].goal[k]; if (g->kind == GOAL_SPECIAL && !(at->done >> k & 1) && g->types && g->types != SP_CUP + 1) want |= 1u << (g->types - 1); }
     return want;
 }
 

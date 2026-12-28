@@ -8,12 +8,13 @@
 #include "shop.h"
 #include "render.h"
 
-typedef enum { G_FREE, G_MAP, G_SHOP, G_RACE, G_RESULTS, G_RACEWAY, G_HOME, G_STORY, G_FRONT, G_CARD, G_BOWL } gmode_t;
+typedef enum { G_FREE, G_MAP, G_SHOP, G_RACE, G_RESULTS, G_RACEWAY, G_HOME, G_STORY, G_FRONT, G_CARD, G_BOWL, G_CUP } gmode_t;
 
 typedef struct { const char *name, *what; int icon, event, shop; float x, z, h; color_t color; bool gone; } place_t;     /* event: -1 for a shop, the raceway, the garage or a way to another area; gone: not in this area */
 #define SHOP_PLACE SET_RACES            /* the first shop; the races of the vehicle's set come before */
-#define NUM_PLACES (SET_RACES + NUM_SHOPS + 9)
+#define NUM_PLACES (SET_RACES + NUM_SHOPS + 10)
 #define RALLY_PLACE (NUM_PLACES - 9)    /* the gate of the rally park, only on the hillside */
+#define CUP_PLACE (NUM_PLACES - 10)     /* the Street Cup's hall, only in the city: cup.h */
 #define DERBY_PLACE (NUM_PLACES - 8)    /* the Rust Bowl's gate, only in the city: bowl.h */
 #define RACEWAY (NUM_PLACES - 7)
 #define HOME (NUM_PLACES - 6)           /* the player's garage, one in each area */
@@ -43,7 +44,7 @@ typedef struct {
     carspec_t spec;             /* the player's car */
     float psi, boost;           /* the most boost its turbo makes, 0 without one; how much of that there is now, 0 to 1 */
     int set;                    /* the races on offer: those for the class and tier of the vehicle, see race_set */
-    int pick;                   /* in the raceway's list, or the Rust Bowl's */
+    int pick;                   /* in the raceway's list, the Rust Bowl's or the Street Cup's */
     bool rally;                 /* that list is the rally park's */
     int bowl;                   /* which of the Rust Bowl's derbies this one is, from 1; 0: none of them */
     bool trial;                 /* the race is driven alone, for its medals: see race_trial */

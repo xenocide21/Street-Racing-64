@@ -31,6 +31,7 @@ Done things move to `CHANGELOG.md`.
 - [ ] Rivals by chapter and the pay of the achievements (0.22.0)
 - [ ] Special events (0.24.0): how often they come, what they pay, and the drift scores to beat in Drift or Die, which nobody has played yet
 - [ ] The rally park's 32 races: prizes, laps, and is the dirt fun with rear-wheel drive?
+- [ ] The Street Cup: do the points (10, 5, -2, -5) keep a cup open until its last race, is each cup a real step, and does the pay fit the four to seven minutes they take?
 - [ ] The Rust Bowl's four derbies (0.24.0): is each a real step, and does the pay fit the two to three minutes they take?
 - [ ] The medal times: worked out by driving every race with the computer at the wheel, not yet by a person
 - [ ] The four difficulty levels: is each a real step, and is EXTREME fair?
