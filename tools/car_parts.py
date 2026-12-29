@@ -361,9 +361,11 @@ def decals(q):
     d1.tag = 0; rf = lambda q_, x: (x, q_[1] + .025 * (1 - x / q_[0]) + e, q_[2]); B, C = (w1, y1, z1), (w2, y2, z2); d1.quad("paint", rf(B, x0), rf(B, x1), rf(C, x1), rf(C, x0))
     n = [z for z in zs if ax[1] - .9 < z < ax[0] + .55]; tq = lambda z: (ax[0] + .55 - z) / (ax[0] - ax[1] + 1.45)
     side = lambda z, k: (lambda s, u: (s[1][0] + (s[2][0] - s[1][0]) * u + e, s[1][1] + (s[2][1] - s[1][1]) * u, z))(at(z), k)
-    for a, c in zip(n, n[1:]): d2.quad("paint", side(a, .30 + .18 * tq(a)), side(c, .30 + .18 * tq(c)), side(c, .42 + .50 * tq(c)), side(a, .42 + .50 * tq(a)))
+    z1_, z0_ = door(p, zs)
+    def swings(b, a, c): b.sides = (LEFT, RIGHT) if z0_ < (a + c) / 2 < z1_ else None          # what lies on a door goes with it
+    for a, c in zip(n, n[1:]): swings(d2, a, c); d2.quad("paint", side(a, .30 + .18 * tq(a)), side(c, .30 + .18 * tq(c)), side(c, .42 + .50 * tq(c)), side(a, .42 + .50 * tq(a)))
     for a, c in zip(zs, zs[1:]):
-        s, t = at(a), at(c); o = lambda q_: (q_[0] + e, q_[1], q_[2]); d3.quad("paint", o(s[0]), o(t[0]), o(t[1]), o(s[1]))
+        s, t = at(a), at(c); o = lambda q_: (q_[0] + e, q_[1], q_[2]); swings(d3, a, c); d3.quad("paint", o(s[0]), o(t[0]), o(t[1]), o(s[1]))
     return [d1, d2, d3]
 
 
