@@ -108,17 +108,18 @@ static void my_engine(int voice, const float w[LOOPS])
     for (int k = 0; k < LOOPS; k++) if (!slot_ready(&mine[k])) { slot_read(&mine[k], PIECE); break; }
 }
 
-/* every other sound stays in memory (about 1 MB): reading them from the cartridge as they play cost about 1 ms a frame each */
+/* Every other sound stays in memory: reading them from the cartridge as they play cost about 1 ms a frame each. The jingles, signals and
+   blow-off valves, which sound now and then, do come from there: in memory they took 330 KB, and after the whole film the title ran out of it. */
 void sound_init(void)
 {
     audio_init(26000, 4); mixer_init(NUM_CH);
     for (int k = 0; k < NUM_CH; k++) {
         mixer_ch_set_limits(k, 0, NAME[k] || k >= CH_MUSIC ? 32000 : k == CH_HORN || k == CH_HORN_END ? 38000 : 48000, 0); if (!NAME[k]) continue;
-        char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = load_ram(b);
+        char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = k == CH_BLOW ? wav64_load(b, NULL) : load_ram(b);
         if (k < CH_HIT || k == CH_WHISTLE || k == CH_SIREN) wav64_set_loop(wav[k], true);
     }
-    engines_load(); radio_load(); flutter = load_ram("rom:/audio/flutter.wav64"); pssh = load_ram("rom:/audio/pssh.wav64");
-    for (int k = 0; k < NUM_SND; k++) { char b[40]; sprintf(b, "rom:/audio/%s.wav64", UI_NAME[k]); ui[k] = load_ram(b); }
+    engines_load(); radio_load(); flutter = wav64_load("rom:/audio/flutter.wav64", NULL); pssh = wav64_load("rom:/audio/pssh.wav64", NULL);
+    for (int k = 0; k < NUM_SND; k++) { char b[40]; sprintf(b, "rom:/audio/%s.wav64", UI_NAME[k]); ui[k] = k == SND_CHECK || k == SND_MOVE ? load_ram(b) : wav64_load(b, NULL); }
 }
 
 /* a loop at this volume and pitch; silent ones are stopped, since every channel costs mixing time */
