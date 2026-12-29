@@ -317,7 +317,7 @@ static void race_info(void)
     int d = fmaxf(0, time) * 10; sprintf(b, "%d:%02d.%d", d / 600, d / 10 % 60, d % 10); hud_text(F_HEAD, timed && time < 10 ? S_RED : S_WHITE, ALIGN_RIGHT, 302, 28, b);
     float best = race.event == DUEL || race.event == BOSS || race.event == SPECIAL ? 0 : *best_of(race.event); if (best > 0) { if (drift) sprintf(b, "BEST %d", (int)best); else sprintf(b, "BEST %s", clock_(t, best)); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 302, 38, b); }
     int left = race_to_go(0); if (left < 0) left = 0;
-    sprintf(b, "%d M TO GO", left - left % 10); if (e->type != RT_OUTRUN) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 48, b);
+    sprintf(b, "%d M TO GO", left - left % 10); if (e->type != RT_OUTRUN && !(race.state == RACE_GRID && race.clock < -3)) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 48, b);
     if (e->type == RT_CIRCUIT) { sprintf(b, "LAP %d/%d", race.lap, e->laps); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 64, b); }
     if (race_drag(e)) rev_bar(p->c);
     if (pits.on) pits_info();

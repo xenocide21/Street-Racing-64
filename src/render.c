@@ -35,7 +35,7 @@
 rstats_t rstats;
 static pack_t cars_pack;
 static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons[6];
-static rspq_block_t *mat_on[NUM_MATS], *mat_mirror[NUM_MATS];
+typedef volatile uint32_t *cmds_t; static cmds_t mat_on[NUM_MATS], mat_mirror[NUM_MATS];
 static T3DViewport vp;
 #define MAX_CHUNKS 320
 static uint8_t wet[MAX_CHUNKS];         /* each chunk's road: the rain runs off the hills */
@@ -79,12 +79,18 @@ static void texture(sprite_t *s, bool mirror_s)
 }
 
 /* the full render mode of a material, as a display list */
-static rspq_block_t *material(int m, bool mirror)
+/* Recorded as a list of commands for the RSP, not as a block: a block's RDP commands lie in a small buffer of their own, and for each of those
+   the RSP stands still until the RDP has begun with the one before. This way they go into the same large buffer as the triangles. */
+void rspq_block_run_rsp(int nesting_level);          /* libdragon's own, for lists like these: it forgets what it knew of the RDP */
+static cmds_t cmds_begin(void) { rspq_queue_switch(rspq_queue_create()); return rspq_cur_pointer; }
+static void cmds_end(void) { rspq_write(0, 4 /* RET */, 7 << 2); rspq_queue_switch(NULL); }
+static void cmds_run(cmds_t c) { rspq_write(0, 3 /* CALL */, PhysicalAddr(c), 7 << 2); rspq_block_run_rsp(0); }
+static cmds_t material(int m, bool mirror)
 {
     int kind = DEF[m].kind;
     uint32_t cull = kind == K_SHEET || kind == K_FLAT || kind == K_CUT ? 0 : mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
-    rspq_block_begin();
-    rdpq_sync_pipe();
+    cmds_t c = cmds_begin();
+    rdpq_sync_pipe(); rdpq_sync_tile(); rdpq_sync_load();
     rdpq_set_mode_standard();
     rdpq_mode_begin();
         rdpq_mode_antialias(AA_REDUCED);
@@ -114,7 +120,7 @@ static rspq_block_t *material(int m, bool mirror)
     if (spr[m]) texture(spr[m], m == M_ROAD4 || m == M_ROAD2 || m == M_HWAY);
     t3d_state_set_depth_offset(kind == K_DECK ? -12 : 0);
     t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | (spr[m] ? T3D_FLAG_TEXTURED : 0) | cull);
-    return rspq_block_end();
+    cmds_end(); return c;
 }
 
 #define MAX_SMOKE 80
@@ -622,7 +628,7 @@ static void draw_fowl(const drawcar_t *cars, int n, const camera_t *cam)
             }
         }
         frame_t f; frame(&f, d->h, d->pitch + d->tpitch + .10f * cosf(step * 2), d->roll + d->troll + .13f * sinf(step)); T3DMat4FP *m = car_matrix(d->x, d->y + .45f * hop, d->z, &f, .19f, .19f, NULL); if (!m) break;         /* three metres tall */
-        if (!any) { any = true; rspq_block_run(mat_on[M_FLAT]); }
+        if (!any) { any = true; cmds_run(mat_on[M_FLAT]); }
         t3d_matrix_set(m, true); for (int q = 0; q < ROOSTER_QUADS; q += 16) { const int c = ROOSTER_QUADS - q > 16 ? 16 : ROOSTER_QUADS - q; t3d_vert_load(hen + q * 2, 0, c * 4); t3d_quad_draw_unindexed(0, c); }
         t3d_tri_sync();
     }
@@ -648,7 +654,7 @@ static void draw_crew(const camera_t *cam)
             }
         }
         frame_t f; frame(&f, p->h, p->lean, 0); T3DMat4FP *o = car_matrix(p->x, p->y, p->z, &f, CREW_SCALE, CREW_SCALE, NULL); if (!o) break;
-        if (!any) { any = true; rspq_block_run(mat_on[M_FLAT]); }
+        if (!any) { any = true; cmds_run(mat_on[M_FLAT]); }
         t3d_matrix_set(o, true); for (int q = 0; q < n; q += 16) { const int c = n - q > 16 ? 16 : n - q; t3d_vert_load(*m + q * 2, 0, c * 4); t3d_quad_draw_unindexed(0, c); }
         t3d_tri_sync();
     }
@@ -714,12 +720,12 @@ static const uint32_t *seen_from(float x, float y, float z)
     return city.see + ((up + cz) * city.cw + cx) * city.nw;
 }
 
-static void city_pass(const uint8_t *order, int n, rspq_block_t **mats, T3DMat4FP *mat)
+static void city_pass(const uint8_t *order, int n, cmds_t *mats, T3DMat4FP *mat)
 {
     for (int o = 0; o < n; o++) {
         int m = order[o];
         if (!nbucket[m] || !mats[m]) continue;
-        rspq_block_run(mats[m]); int w = -1;
+        cmds_run(mats[m]); int w = -1;
         for (int k = 0; k < nbucket[m]; k++) {
             if (DEF[m].kind == K_ROAD && wet[bucket[m][k]] != w) { w = wet[bucket[m][k]]; t3d_tri_sync(); rdpq_sync_pipe(); rdpq_set_prim_color(RGBA32(0, 0, 0, w)); }
             t3d_matrix_set(&mat[bucket[m][k]], true);
@@ -760,7 +766,7 @@ static void draw_downtown(const camera_t *cam, float time)
     const float K = .30f; const chunk_t *c = &city.p.chunk[city.p.nchunk - 1]; T3DMat4FP *m = &mat_n[fb][city.p.nchunk - 1];
     float a = atan2f(cam->x - 20, cam->z + 40 - south) / 6.2831853f; const int side = (int)((a + 1) * 16) & 15;       /* CITY and SECTORS in tools/downtown.py */
     t3d_mat4fp_from_srt(m, (float[]){ K, K, K }, (float[]){ 0, 0, 0, 1 }, (float[]){ (cam->x + (c->org[0] - cam->x) * K - sx) * UNITS, cam->y * (1 - K) * UNITS, (cam->z + (c->org[2] - cam->z) * K - sz) * UNITS });
-    rspq_block_run(mat_on[M_OFFICE]); rdpq_sync_pipe(); rdpq_mode_zbuf(false, false);
+    cmds_run(mat_on[M_OFFICE]); rdpq_sync_pipe(); rdpq_mode_zbuf(false, false);
     t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | T3D_FLAG_TEXTURED | T3D_FLAG_CULL_BACK);
     t3d_matrix_set(m, true);
     for (int k = c->mesh; k < c->mesh + c->nmesh; k++) if (city.p.mesh[k].detail == side) rspq_block_run(city.p.block[k]);
@@ -775,7 +781,7 @@ static void draw_airliner(const camera_t *cam, float time)
     const float x = fmodf(time, 48) * 82 - 1968, z = -110, y = 17 + x * x * 7e-5f; if (hypotf(x - cam->x, z - cam->z) > FAR_M + 20) return;
     const chunk_t *c = &city.p.chunk[city.p.nchunk - 2]; T3DMat4FP *m = &mat_n[fb][city.p.nchunk - 2]; const float up = atanf(x * 14e-5f) + .05f, s = sinf(up / 2), k = cosf(up / 2);
     t3d_mat4fp_from_srt(m, (float[]){ 1, 1, 1 }, (float[]){ 0, 0, s, k }, (float[]){ (x + c->org[0] * cosf(up) - sx) * UNITS, (y + c->org[0] * sinf(up)) * UNITS, (z + c->org[2] - sz) * UNITS });
-    int now = -1; for (int q = c->mesh; q < c->mesh + c->nmesh; q++) { if (city.p.mesh[q].mat != now) { rspq_block_run(mat_on[now = city.p.mesh[q].mat]); t3d_matrix_set(m, true); } rspq_block_run(city.p.block[q]); }
+    int now = -1; for (int q = c->mesh; q < c->mesh + c->nmesh; q++) { if (city.p.mesh[q].mat != now) { cmds_run(mat_on[now = city.p.mesh[q].mat]); t3d_matrix_set(m, true); } rspq_block_run(city.p.block[q]); }
     const int q0 = nquad;
     for (int q = c->glow; q < c->glow + c->nglow; q++) { const glow_t *g = &city.glow[q]; if (g->kind == 2 && fmodf(time, 1) > .2f) continue; billboard(x + g->x, y + g->y + g->x * sinf(up), z + g->z, g->size * .6f, g->size * .6f, rgba(g->r, g->g, g->b, .9f), 32); }
     quads_mode(spr_glow, true, 0); quads_flush(q0); quads_done();
@@ -787,7 +793,7 @@ static void draw_airliner(const camera_t *cam, float time)
    is in it, the second at the end. A display list cannot be recorded into a list, so render_aside() steps out for that. */
 static rspq_queue_t *list[BUFFERS][2], *writing;
 static void list_begin(int part) { rspq_queue_t **q = &list[fb][part]; if (*q) rspq_queue_clear(*q); else *q = rspq_queue_create(); rspq_queue_switch(writing = *q); }
-static void list_send(void) { rspq_queue_switch(NULL); rspq_queue_run(writing); rspq_flush(); writing = NULL; }
+static void list_send(void) { if (!job[fb].began) job[fb].began = get_ticks_us() | 1; rspq_queue_switch(NULL); rspq_queue_run(writing); rspq_flush(); writing = NULL; }
 void render_aside(bool on) { if (writing) rspq_queue_switch(on ? NULL : writing); }
 
 /* waits for a free picture and clears its depths */
@@ -795,7 +801,7 @@ static void frame_begin(void)
 {
     uint32_t t0 = get_ticks_us();
     cur = display_get();
-    rstats.wait_ms = (get_ticks_us() - t0) * 1e-3f; job[fb].to = cur; job[fb].began = get_ticks_us();
+    rstats.wait_ms = (get_ticks_us() - t0) * 1e-3f; job[fb].to = cur; job[fb].began = 0;
     surface_t *zb = display_get_zbuf();
     rdpq_attach(cur, zb);
     list_begin(0);
@@ -812,8 +818,8 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     fb = (fb + 1) % BUFFERS; frame_no++; ncarmat = nquad = 0; rstats = (rstats_t){ 0 };
     if (ncars > MAX_CARS) ncars = MAX_CARS;
     /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out */
-    float gpu = render_gpu_ms();
-    detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
+    float gpu = render_gpu_ms(); static uint32_t was; const uint32_t now = get_ticks_us(); const bool late = now - was > 38000; was = now;         /* the rest of the console may be what is behind */
+    detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 && !late ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
     const bool dry = world_now == WORLD_TRACK || world_now == WORLD_RALLY;
     const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */

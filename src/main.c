@@ -280,7 +280,7 @@ int main(void)
             case PAUSE_AGAIN: game_again(); break;
             case PAUSE_LEAVE: game_leave_race(); break;
             case PAUSE_START: if (cops_chase()) { strcpy(game.note, "LOSE THE POLICE FIRST"); game.note_t = 3; } else if (game.area != WORLD_CITY) { game_arrive(&car); cam_h = car.h; } else start(); break;
-            case PAUSE_BENCH: if (game.online) break; from_title = false; view = 0; game_go(WORLD_CITY); bench_start(); break;
+            case PAUSE_BENCH: if (game.online) break; if (cops_chase()) { strcpy(game.note, "LOSE THE POLICE FIRST"); game.note_t = 3; break; } from_title = false; view = 0; game_go(WORLD_CITY); bench_start(); break;
             case PAUSE_TITLE: game_title(); break;
             default: break;
             }

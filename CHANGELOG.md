@@ -24,6 +24,13 @@ Dates are US Pacific time.
   for each maker, air horns for the Haulmaster and the Ironside, an old ahooga for the Rancher, and the Parcel van's trumpet plays a tune
 - The overpass at the bridge: at both ends a wall stuck out into the street and could be seen from one side only
 - The benchmark has a tenth scene, HIGHWAY, IN TRAFFIC: the heaviest stretch of the ring, with a race and full traffic. The other nine are unchanged
+- **Faster on a real console, by our estimate.** The graphics chip used to stand still some sixty times a picture, at every change of material. Those
+  changes now travel with the triangles. In an emulator that times the console's chips the heavy scenes gain 1.5 to 4 frames a second
+- Reflections, small things and the distance now grow by themselves where there is time to spare. The game had measured its own work wrongly and kept them at
+  the least on a console
+- Rivals are put back on the route only after six seconds off it in one go, not whenever such moments had added up to that
+- The benchmark cannot be started during a police chase any more
+- Saves from 0.25.0 and before carry over; nothing about them has changed
 
 ## 0.25.0 (2026-12-28, 44ad3ab): police, a rally park, endurance races, the Street Cup and time trials
 
