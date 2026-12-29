@@ -24,6 +24,10 @@ typedef struct {
     uint8_t paint, finish, decal, decal_col, kit, wing, scoop, wide, rims, tint, neon, stereo;
     uint8_t spare[3];
     uint8_t profile; int8_t tune[MAX_SETTINGS];     /* which profile it runs, and the player's own settings */
+    /* since version 8 of the save. The same numbers as in look_t of render.h; 0 is always what it had before there was a choice */
+    uint8_t style, front, rear, skirt, hood, carbon, trunk, roof, mirror, head, head_col, tail, exhaust, visor, rim;
+    uint8_t hydro;              /* hydraulics: 0 to 3 */
+    uint8_t spare2[8];
 } ride_t;
 
 typedef struct {

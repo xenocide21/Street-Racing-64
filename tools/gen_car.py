@@ -5,93 +5,22 @@ import os, struct, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mesh import Mesh, Packer, MAT
+from car_body import Body, UV, lids, shape, track
+import car_parts
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); SC = 64
-UV = dict(head=(0, 0, 32, 16), tail=(32, 0, 64, 16), grille=(0, 16, 32, 32), plate=(32, 16, 64, 32), wheel=(0, 32, 32, 64),
-          dark=(34, 34, 46, 46), grey=(50, 34, 62, 46), amber=(34, 50, 46, 62), white=(50, 50, 62, 62),
-          head1=(2, 1, 16, 15), headbar=(52, 52, 60, 60), tail1=(33, 1, 47, 15), tailbar=(33, 2, 35, 13))
-
-PLAIN = [UV[k] for k in ("dark", "grey", "amber", "white")]           # one colour: corners can be shared
-
-
-class Body:
-    """faces per material; paint and glass get smooth normals over shared corners"""
-    def __init__(self): self.f = {"paint": [], "window": [], "parts": []}
-
-    def quad(self, mat, a, b, c, d, uv=None, g=0, sym=True):
-        self.f[mat].append(([a, b, c, d], uv, g, 0))
-        if sym:
-            m = lambda p: (-p[0], p[1], p[2]); u = uv and (uv[2], uv[1], uv[0], uv[3])
-            self.f[mat].append(([m(b), m(a), m(d), m(c)], u, g, 1))
-
-    def box(self, x0, x1, y0, y1, z0, z1, mat="paint", sym=True, uv=None, bottom=True):
-        P = lambda x, y, z: (x, y, z)
-        for q in ((P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)), (P(x1, y0, z0), P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0)), (P(x1, y0, z1), P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1)), (P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0)), (P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0))): self.quad(mat, *q, uv, g=20, sym=sym)
-        if bottom: self.quad(mat, P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1), uv, g=20, sym=sym)
-
-    def meshes(self):
-        out = {}
-        for mat, faces in self.f.items():
-            if not faces: continue
-            faces = [f[:3] for f in sorted(faces, key=lambda f: f[3])]         # one side, then the other: neighbours share corners
-            acc = {}; key = lambda p, g: (round(p[0], 3), round(p[1], 3), round(p[2], 3), g)
-            for q, uv, g in faces:
-                P = np.array(q, float); n = np.cross(P[2] - P[0], P[3] - P[1])
-                for p in q: acc[key(p, g)] = acc.get(key(p, g), 0) + n
-            m = Mesh(); shared, strips = {}, []; vs = []
-            def flush():
-                nonlocal shared, strips, vs
-                if vs: m.add(vs, strips)
-                shared, strips, vs = {}, [], []
-            for q, uv, g in faces:
-                if len(vs) + 4 > 60 or sum(map(len, strips)) + 4 > 150: flush()
-                idx = []
-                for k, p in enumerate(q):
-                    flat = uv in PLAIN; kk = (key(p, g), uv, k if uv and not flat else 0)
-                    if kk not in shared:
-                        n = acc[key(p, g)]; ao = np.interp(p[1], [.1, .45, .8], [.42, .8, 1]) if mat == "paint" else 1
-                        u = (uv[0] + 6 if flat else uv[0] if k in (0, 3) else uv[2]) if uv else 0; v = (uv[1] + 6 if flat else uv[3] if k in (0, 1) else uv[1]) if uv else 0
-                        shared[kk] = len(vs); vs.append([*p, u, v, (int(255 * ao),) * 3 + (255,), n])
-                    idx.append(shared[kk])
-                if strips and strips[-1][-2:] == idx[:2]: strips[-1] += [idx[3], idx[2]]
-                else: strips.append([idx[0], idx[1], idx[3], idx[2]])
-            flush(); out[mat] = m
-        return out
-
-
-def track(p):
-    """how far out the wheels stand"""
-    return p.get("track", float(np.interp(-p["axles"][0], [-q[0] for q in p["width"]], [q[1] for q in p["width"]])) / 2 - .225)
-
-def shape(p, hi):
-    """the body's outline: the z of every rib, and a function giving the rib's points from sill to centre line"""
-    F, Rr, ax = p["front"], p["rear"], p["axles"]; wr = p.get("wheel", .31); r = wr + .06; q = r / .37
-    arches = ax if not p.get("trike") else ()
-    arch = [-.41, -.33, -.17, .17, .33, .41] if hi else [-.40, -.27, .27, .40]
-    zs = sorted({F, F - .16, *[c + a * q for c in arches for a in arch], 0.0, Rr + .14, Rr, *([.45, -.45] if hi else [])}, reverse=True)
-    I = lambda t, z: float(np.interp(-z, [-q[0] for q in t], [q[1] for q in t])); rise = {a: 0.0 for a in arches}
-    def section(z):
-        x0, x1, x2, x3, x4 = outline(z); up = sum(h * max(0, np.cos(min(1, abs(z - a) / (.62 * q)) * np.pi / 2)) for a, h in rise.items())        # fenders that stand up over the wheels, most at their outer edge
-        return [x0, (x1[0], x1[1] + up * .6, z), (x2[0], x2[1] + up, z), (x3[0], x3[1] + up * .8, z), x4]
-    def outline(z):
-        yb = p["sill"]
-        for a in arches:
-            if abs(z - a) < .36 * q: yb = max(yb, wr + np.sqrt(max(0, r * r - (z - a) ** 2)) * (1 if hi else .95))
-        w = I(p["width"], z) / 2; yd = I(p["deck"], z); ym = max(p["sill"] + (yd - p["sill"]) * .52, min(yb + .04, yd - .05)); yb = min(yb, ym - .01); fl = .025 if any(abs(z - a) < .45 * q for a in arches) else 0
-        return [(w * .965 + fl, yb, z), (w + fl, ym, z), (w * .95, yd - .035, z), (w * .80, yd + .012, z), (0, yd + I(p["crown"], z), z)]
-    for a in rise:                          # so high that the widest wheels stay under them when the body dives and leans
-        x = track(p) + .19 * (1.25 if wr > .37 else 1)
-        def room(z): c = section(z); return float(np.interp(x, [0, c[3][0], c[2][0], c[1][0]], [c[4][1], c[3][1], c[2][1], c[1][1]])) - wr - np.sqrt(wr * wr - (z - a) ** 2)
-        for _ in range(12): rise[a] += max(0.0, .085 - min(room(a + d * wr) for d in np.linspace(-.6, .6, 7)))
-    return zs, section
-
+from car_parts import TAGS, door
+TAG_MIRROR, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE = range(1, 7)        # what the game leaves out when a shop has fitted another, moves or opens
 
 def car(p, hi):
     """p: the shape; hi: seen up close (round arches, window frames) or a cheaper one"""
     b = Body(); F, Rr, ax = p["front"], p["rear"], p["axles"]; wr = p.get("wheel", .31); zs, section = shape(p, hi)
     S = [section(z) for z in zs]
+    hood, trunk = lids(p); d0, d1 = door(p, zs) if hi else (-9, 9); within = lambda l, m: l and l[1] < m < l[0]
     for s, t in zip(S, S[1:]):              # s is further forward; outside seen from +x: forward is on the right... left = rear
-        for k in range(4): b.quad("paint", s[k], t[k], t[k + 1], s[k + 1], g=0 if k < 2 else 1 if k > 2 else 0) if k < 3 else b.quad("paint", s[k], t[k], t[k + 1], s[k + 1], g=0)
+        m = (s[0][2] + t[0][2]) / 2
+        for k in range(4): b.tag = (TAG_HOOD if within(hood, m) else TAG_TRUNK if within(trunk, m) else TAG_SIDE if d1 < m < d0 else 0) if k == 3 else TAG_SIDE if d1 < m < d0 else 0; b.quad("paint", s[k], t[k], t[k + 1], s[k + 1], g=0)
+    b.tag = 0
     f, e = S[0], S[-1]                      # nose and tail caps
     for k in range(3):
         ft, et = (f[4], e[4]) if k == 2 else ((0, *f[k + 1][1:]), (0, *e[k + 1][1:]))
@@ -116,16 +45,16 @@ def car(p, hi):
         if not hi: b.quad("window", *q, sym=sym, g=4); return
         i = [lerp(v, cen, inset) for v in q]; b.quad("window", *i, sym=sym, g=4)
         for k in range(4): b.quad("paint", q[k], q[(k + 1) % 4], i[(k + 1) % 4], i[k], sym=sym, g=g)
-    pane((m(A), A, B, m(B)), .09, False, 5); pane((D, m(D), m(C), C), .13, False, 7)
-    pane((A, D, C, B), .13, True, 8)
+    pane((m(A), A, B, m(B)), .09, False, 5); b.tag = TAG_TRUNK if hi and not trunk and "bed" not in p else 0; pane((D, m(D), m(C), C), .13, False, 7)
+    b.tag = TAG_SIDE if hi else 0; pane((A, D, C, B), .13, True, 8)
     if hi:                                  # B pillar
         t0, t1 = lerp(A, D, .52), lerp(B, C, .62); o = lambda q, dz: (q[0] + .012, q[1], q[2] + dz); b.quad("parts", o(t0, .04), o(t0, -.04), o(t1, -.04), o(t1, .04), UV["dark"])
-    rc = lambda q: (0, q[1] + .025, q[2])
+    b.tag = 0; rc = lambda q: (0, q[1] + .025, q[2])
     b.quad("paint", B, C, rc(C), rc(B), g=6); b.quad("paint", m(B), B, rc(B), rc(B), g=6, sym=False); b.quad("paint", C, m(C), rc(C), rc(C), g=6, sym=False)
     deck = lambda z, x: float(np.interp(x, [0, section(z)[3][0]], [section(z)[4][1], section(z)[3][1]])); dn = lambda q, d: (q[0] + d * .3, q[1] - d, q[2])
     gap = max(y0 + (y3 - y0) * t - deck(z0 + (z3 - z0) * t, w0 + (w3 - w0) * t) for t in np.linspace(0, 1, 9))     # does the cabin hover?
     if gap > -.01:
-        A_, D_ = dn(A, gap + .03), dn(D, gap + .03); b.quad("paint", A_, D_, D, A, g=9); b.quad("paint", m(A_), A_, A, m(A), g=9, sym=False); b.quad("paint", D_, m(D_), m(D), D, g=9, sym=False)
+        A_, D_ = dn(A, gap + .03), dn(D, gap + .03); b.tag = TAG_SIDE if hi else 0; b.quad("paint", A_, D_, D, A, g=9); b.tag = 0; b.quad("paint", m(A_), A_, A, m(A), g=9, sym=False); b.quad("paint", D_, m(D_), m(D), D, g=9, sym=False)
     # lamps, grille, plates
     e_ = .014; fw, fy, fz = S[0][2][0], S[0][3][1], F + e_; L = p["lamp"]; hx, tx = p.get("headx", .40), p.get("tailx", .42)
     b.quad("parts", (fw * hx, fy - L[0] - L[1], fz), (fw * 1.0, fy - L[0] - L[1] + .02, fz - .03), (fw * .98, fy - L[0] + .01, fz - .03), (fw * (hx + .02), fy - L[0], fz), UV[p.get("head", "head")])
@@ -139,69 +68,14 @@ def car(p, hi):
         z0b, z1b, wb, yb = p["bed"]; bf = .05 if hi else .02; b.quad("parts", (-wb, yb + bf, z0b), (wb, yb + bf, z0b), (wb, yb + bf, z1b), (-wb, yb + bf, z1b), UV["dark"], sym=False)
         if hi: b.box(wb, wb + .07, yb - .02, yb + .10, z1b, z0b, bottom=False); b.box(-wb, wb, yb - .02, yb + .10, z1b - .06, z1b, sym=False, bottom=False)
     for what, far, sym, *q in p.get("add", ()):        # boxes that make it what it is: racks, bars, wings, stacks
+        b.tag = TAG_WING if q[5] < Rr + .62 and q[3] > section(max(q[4], Rr))[4][1] + .03 and what != "grey" and not (what == "dark" and "bed" in p) else 0
         if hi or far: b.box(*q, "paint" if what == "paint" else "parts", sym, UV.get(what))
+    b.tag = 0
     if hi:
-        ey = p["sill"] + .02
+        ey = p["sill"] + .02; b.tag = TAG_EXHAUST
         for sx in (.30, .40): b.quad("parts", (sx + .06, ey, rz - .03), (sx - .03, ey, rz - .03), (sx - .03, ey + .08, rz - .03), (sx + .06, ey + .08, rz - .03), UV["grey"], sym=False)    # exhausts
-        b.box(w0 + .02, w0 + .20, y0 + .03, y0 + .15, z0 - .42, z0 - .30)                                    # mirrors
+        b.tag = TAG_MIRROR; b.box(w0 + .02, w0 + .20, y0 + .03, y0 + .15, z0 - .42, z0 - .30)                                    # mirrors
     return b.meshes()
-
-
-def extras(p):
-    """what the shops bolt on: two body kits, two wings, a scoop; and three decals, thin sheets just over the paint"""
-    zs, section = shape(p, True); F, Rr, ax, sill = p["front"], p["rear"], p["axles"], p["sill"]; wr = p.get("wheel", .31); r = wr + .06; trike = p.get("trike")
-    (z0, y0, w0), (z1, y1, w1), (z2, y2, w2), (z3, y3, w3) = p["cabin"]; fw = section(F)[1][0]; rw = section(Rr)[1][0]; at = lambda z: section(z)
-    def lower(b, d):                        # splitter, skirts, diffuser; d: how far they stick out
-        b.box(-fw - d * .6, fw + d * .6, sill - .05, sill + .02, F - .12, F + .05 + d, sym=False); b.box(-rw * .8, rw * .8, sill - .06, sill + .06, Rr - .03 - d, Rr + .1, "parts", False, UV["dark"])
-        a, c = (ax[0] - r - .06, ax[1] + r + .06) if not trike else (.9, -.6); w = (at(a)[1][0] + at(c)[1][0]) / 2; b.box(w - .10, w + .01 + d, sill - .05, sill + .07, c, a)
-    k1 = Body(); lower(k1, .05)
-    k2 = Body(); lower(k2, .11)
-    if not trike:
-        for a in ax:                        # flared arches with a flat face, for wheels that stand further out
-            t = np.linspace(-.12, np.pi + .12, 7); w = max(at(a)[1][0], at(a - r)[1][0], at(a + r)[1][0]) + .02; ro = r + .10
-            P = lambda q, R, x: (x, wr + np.sin(q) * R, a + np.cos(q) * R)
-            for q, n in zip(t, t[1:]):      # q nearer the nose
-                k2.quad("paint", P(q, r, w + .085), P(n, r, w + .085), P(n, ro, w + .085), P(q, ro, w + .085), g=1)
-                k2.quad("paint", P(q, ro, w + .085), P(n, ro, w + .085), P(n, ro + .03, w - .09), P(q, ro + .03, w - .09), g=1)
-                k2.quad("paint", P(q, r, w - .09), P(n, r, w - .09), P(n, r, w + .085), P(q, r, w + .085), g=1)
-            for q, n in zip(t, t[1:]):      # their backs, where they stand above the body or hang below it
-                z = min(max(a + np.cos((q + n) / 2) * ro, Rr), F); c = at(z); x = w - .09; Y = wr + np.sin((q + n) / 2) * r
-                if Y + .16 > np.interp(x, [0, c[3][0], c[2][0]], [c[4][1], c[3][1], c[2][1]]) or min(P(q, r, 0)[1], P(n, r, 0)[1]) < c[0][1] + .02: k2.quad("paint", P(n, r, x), P(q, r, x), P(q, ro + .03, x), P(n, ro + .03, x), g=1)
-            q, n = t[0], t[-1]              # their lower ends
-            k2.quad("paint", P(q, r, w - .09), P(q, r, w + .085), P(q, ro, w + .085), P(q, ro + .03, w - .09), g=1); k2.quad("paint", P(n, r, w + .085), P(n, r, w - .09), P(n, ro + .03, w - .09), P(n, ro, w + .085), g=1)
-    tall = y3 > .97 and z2 < -1.2           # wagons and the like carry their wings on the roof
-    g1, g2 = Body(), Body(); ys = at(Rr + .14)[4][1]
-    if tall:
-        g1.box(-w2, w2, y2 - .02, y2 + .045, z2 - .24, z2 + .05, sym=False); g2.box(-w2 - .08, w2 + .08, y2 + .15, y2 + .19, z2 - .30, z2 + .02, sym=False); g2.box(w2 - .16, w2 - .12, y2 - .03, y2 + .15, z2 - .16, z2 - .02)
-    else:
-        g1.box(-rw * .86, rw * .86, ys - .02, ys + .075, Rr + .01, Rr + .15, sym=False); q = rw + .03
-        g2.box(-q, q, ys + .27, ys + .31, Rr - .04, Rr + .24, sym=False); g2.box(q - .02, q + .02, ys + .19, ys + .38, Rr - .06, Rr + .26); g2.box(q * .52, q * .52 + .04, ys - .04, ys + .27, Rr + .05, Rr + .18)
-    h = Body(); a, c = p["scoop"]; y = max(at(a)[4][1], at(c)[4][1]) if c < F and a > z0 else y1; W = min(.27, w0 * .5)
-    def base(z):                            # where the scoop meets the body, or the cabin
-        d = at(max(z, Rr)); return min(y, max(d[4][1] + (d[3][1] - d[4][1]) * W / d[3][0], float(np.interp(-z, [-z0, -z1, -z2, -z3], [y0, y1, y2, y3])) if z3 < z < z0 else 0)) - .03
-    ya, yc = base(a), base(c - .16)
-    f = W * .92; t0, t1 = y + .07, y + .085
-    h.quad("parts", (-W, ya, a), (W, ya, a), (f, t0, a - .03), (-f, t0, a - .03), UV["dark"], sym=False); h.quad("paint", (-f, t0, a - .03), (f, t0, a - .03), (f, t1, c), (-f, t1, c), g=1, sym=False)
-    h.quad("paint", (-f, t1, c), (f, t1, c), (W, yc, c - .16), (-W, yc, c - .16), g=2, sym=False); h.quad("paint", (W, ya, a), (W, yc, c - .16), (f, t1, c), (f, t0, a - .03), g=3)
-    # decals
-    e = .012; d1, d2, d3 = Body(), Body(), Body(); lift = lambda q: (q[0], q[1] + e, q[2])
-    def top(z, x): s = at(z); return (x, s[4][1] + (s[3][1] - s[4][1]) * x / s[3][0] + e, z)
-    x0, x1 = .07, min(.25, w1 * .5)
-    for a, c in zip(zs, zs[1:]):
-        if a <= z0 + .3 and c >= z3 - .3 and not (a <= z3 + .01): a_, c_ = max(a, z0), max(c, z0)
-        else: a_, c_ = a, c
-        if a_ - c_ < .02 or (a_ <= z0 and c_ >= z3): continue
-        if "bed" in p and c_ < p["bed"][0]: continue
-        if c_ < z0 < a_: c_ = z0
-        if a_ > z3 > c_: a_ = z3
-        d1.quad("paint", top(a_, x0), top(a_, x1), top(c_, x1), top(c_, x0))
-    roof = lambda q, x: (x, q[1] + .025 * (1 - x / q[0]) + e, q[2]); B, C = (w1, y1, z1), (w2, y2, z2); d1.quad("paint", roof(B, x0), roof(B, x1), roof(C, x1), roof(C, x0))
-    n = [z for z in zs if ax[1] - .9 < z < ax[0] + .55]; tq = lambda z: (ax[0] + .55 - z) / (ax[0] - ax[1] + 1.45)
-    side = lambda z, k: (lambda s, u: (s[1][0] + (s[2][0] - s[1][0]) * u + e, s[1][1] + (s[2][1] - s[1][1]) * u, z))(at(z), k)
-    for a, c in zip(n, n[1:]): d2.quad("paint", side(a, .30 + .18 * tq(a)), side(c, .30 + .18 * tq(c)), side(c, .42 + .50 * tq(c)), side(a, .42 + .50 * tq(a)))
-    for a, c in zip(zs, zs[1:]):
-        s, t = at(a), at(c); o = lambda q: (q[0] + e, q[1], q[2]); d3.quad("paint", o(s[0]), o(t[0]), o(t[1]), o(s[1]))
-    return [q.meshes() for q in (k1, k2, g1, g2, h, d1, d2, d3)]
 
 
 # The vehicles, in the order of src/garage.c. A cabin is four (z, y, half width): base and top of the windscreen, top and base of the rear window.
@@ -401,34 +275,62 @@ def lamps(p):
     zs, sec = shape(p, True); f, e = sec(p["front"]), sec(p["rear"]); L, T = p["lamp"], p.get("tails", (.08, .24)); hx = p.get("headx", .40)
     return f[3][1] - L[0] - L[1] / 2, e[3][1] - (T[0] + T[1]) / 2, f[2][0] * (hx + 1) / 2, e[2][0] * (p.get("tailx", .42) + 1) / 2
 
-models, about = [], []                      # ten models a vehicle: near, far, what the shops add; then the wheel
+def rim(k):
+    """a wheel with one of the shop's rims: the tyre's side, and the rim set back in it. Four to a picture"""
+    m = Mesh(); n = 12; r, w = .31, .20; an = np.linspace(0, 2 * np.pi, n + 1); mat = "rimsa" if k < 4 else "rimsb"; u0, v0 = 32 * (k & 1), 16 * (k & 2); W = (255, 255, 255, 255); D = (150, 150, 150, 255); T = (u0 + 1, v0 + 1)
+    rows = [[[x, r * np.cos(a), r * np.sin(a), *T, D, (0, np.cos(a), np.sin(a))] for a in an] for x in (0, w)]
+    for part in (slice(0, 7), slice(6, 13)): m.grid([rows[0][part], rows[1][part]])
+    R1 = .245; deep = (.030, .055, .020, .040, .070, .030, .050, .015)[k]; pt = lambda R, x, a, c: [x, R * np.cos(a), R * np.sin(a), u0 + 16 + 15.4 * np.sin(a) * R / r, v0 + 16 - 15.4 * np.cos(a) * R / r, c, (1, 0, 0)]
+    for part in (an[:7], an[6:]): m.grid([[pt(R1, w, a, W) for a in part], [pt(r, w, a, W) for a in part]][::-1]); m.grid([[pt(R1, w, a, (170, 170, 170, 255)) for a in part], [pt(R1 * .96, w - deep, a, (110, 110, 110, 255)) for a in part]])
+    order = [0]; lo, hi = 1, n - 1
+    while lo <= hi:
+        order.append(lo); lo += 1
+        if lo <= hi: order.append(hi); hi -= 1
+    m.add([pt(R1 * .96, w - deep, a, W) for a in an[:-1]], [order]); m.add([[0, r * np.cos(a), r * np.sin(a), *T, (110, 110, 110, 255), (-1, 0, 0)] for a in an[:-1][::-1]], [order]); return {mat: m}
+
+NP = 1 + sum(n for _, n in car_parts.GROUPS)        # pieces a vehicle: the good model, then the parts
+Body.weave = 64; near, far_, bolt = [], [], []; about = []
 for n, p in VEHICLES.items():
-    models += [car(p, True), car(p, False), *extras(p)]; half = track(p)
-    about += [(*p["axles"], half, int(p.get("wheel", .31) * 1000), 1 if p.get("trike") else 0, lamps(p))] * 10
-models += [rig(), drum(), wheel()]; about += [(0, 0, 0, 0, 0, (0, 0, 0, 0))] * 3
-# the far models and the last three stay in memory, in cars.bin; a vehicle's others are a piece of carbits.bin, fetched when it is seen up close
-packs = [Packer() for _ in range(len(VEHICLES) + 1)]; mr, ch = [], []
-for i, M in enumerate(models):
-    w = 0 if i % 10 == 1 or i >= len(VEHICLES) * 10 else i // 10 + 1; pk = packs[w]
-    P = np.array([v[:3] for m in M.values() for p in m.patches for v in p[0]]); m0, t0 = len(mr), pk.nt
-    for mat in ("paint", "window", "parts"):
-        if mat in M: b0, bn = pk.mesh(M[mat], (0, 0, 0), SC); mr.append((MAT[mat], w, b0, bn))
-    ch.append((P.min(0), P.max(0), m0, len(mr) - m0))
-    if i % 10 < 4: print("model", i, pk.nt - t0, "triangles", end="; " if i % 10 < 3 else "\n")
-first, batches, bits = [], [], []
-for w, k in enumerate(packs):               # in a piece the strips follow the corners: both count from its start
-    first.append(len(batches)); batches += [(v, n, x + (len(k.verts) // 2 if w else 0), c) for v, n, x, c in k.batches]
-    if w: bits.append(bytes(k.verts) + k.idx_bytes())
-piece = max(map(len, bits)) + 63 & ~63; open(ROOT + "/assets/data/carbits.bin", "wb").write(b"".join(b + bytes(piece - len(b)) for b in bits))
-sec = [b"".join(struct.pack(">3f3f3f4fHHHH", f, r, t, *a, *b, *lit, m0, mn, rad, tri) for (a, b, m0, mn), (f, r, t, rad, tri, lit) in zip(ch, about)), b"".join(struct.pack(">BBHHH", m, 0, bn, first[w] + b0 >> 16, first[w] + b0 & 65535) for m, w, b0, bn in mr),
-       b"".join(struct.pack(">IIHH", v, x, n, c) for v, n, x, c in batches), bytes(packs[0].verts), packs[0].idx_bytes()]
-head = [0x53523143, len(ch), len(mr), len(batches), len(packs[0].verts) // 32, len(packs[0].idx)]; off = (4 * (len(head) + 6) + 15) & ~15; offs = []; body = b""
+    far_.append(car(p, False)); near.append(car(p, True)); bolt.append([b.meshes() for _, _, b in car_parts.parts(p)])
+    about.append((*p["axles"], track(p), int(p.get("wheel", .31) * 1000), 1 if p.get("trike") else 0, lamps(p)))
+STRIPE = 250                                # not a material of the renderer: paint in the decal's colour
+def entries(M, pk): return [(STRIPE if mat == "stripe" else MAT[mat], tag, *pk.mesh(M[k], (0, 0, 0), SC)) for k in M for mat, tag in [k if isinstance(k, tuple) else (k, 0)]]
+def corners(M): return np.array([v[:3] for m in M.values() for s in m.patches for v in s[0]])
+def piece(M):
+    """a model on its own: meshes, batches, corners and strips, all counted from its start (piece_t in src/render.c)"""
+    pk = Packer(); mr = entries(M, pk); a = 8 + 4 * len(mr); a = (a + 3) & ~3; b = (a + 8 * len(pk.batches) + 15) & ~15; c = b + len(pk.verts)
+    h = struct.pack(">HHHH", len(mr), a, b, c // 2) + b"".join(struct.pack(">BBBB", m, t, bn, b0) for m, t, b0, bn in mr); h += bytes(a - len(h)) + b"".join(struct.pack(">HHHH", v, x, n, i) for v, n, x, i in pk.batches)
+    d = h + bytes(b - len(h)) + bytes(pk.verts) + pk.idx_bytes(); return d + bytes(-len(d) % 16), pk.nt
+data, where, sizes, tris = b"", [], [[], []], []
+for v in range(len(VEHICLES)):
+    for k, M in enumerate([near[v]] + bolt[v]):
+        d, nt = piece(M) if any(m.patches for m in M.values()) else (b"", 0); where.append(len(data)); data += d; sizes[k > 0].append(len(d)); tris.append(nt)
+where.append(len(data)); open(ROOT + "/assets/data/carbits.bin", "wb").write(data)
+print("good models: up to", max(sizes[0]), "bytes,", max(tris[::NP]), "triangles; parts: up to", max(sizes[1]), "bytes, on average", sum(sizes[1]) // len(sizes[1]), "; in all", len(data) // 1024, "KB")
+if "-v" in sys.argv:
+    for g, n0 in zip([g for g, n in car_parts.GROUPS for _ in range(n)], range(1, NP)): print(g, n0, "triangles", [tris[v * NP + n0] for v in (0, 3, 6)], "bytes at most", max(sizes[1][n0 - 1::NP - 1]))
+# always in memory, in cars.bin: for each vehicle its measures and the far model, then the dyno's two and the wheels
+pk = Packer(); mr, ch = [], []
+for v in range(len(VEHICLES)):
+    P = corners(near[v]); ch.append((P.min(0), P.max(0), len(mr), 0, about[v])); e = entries(far_[v], pk); ch.append((P.min(0), P.max(0), len(mr), len(e), about[v])); mr += e
+for M in [rig(), drum(), wheel()] + [rim(k) for k in range(8)]: P = corners(M); e = entries(M, pk); ch.append((P.min(0), P.max(0), len(mr), len(e), (0, 0, 0, 0, 0, (0, 0, 0, 0)))); mr += e
+sec = [b"".join(struct.pack(">3f3f3f4fHHHH", f, r, t, *a, *b, *lit, m0, mn, rad, tri) for a, b, m0, mn, (f, r, t, rad, tri, lit) in ch), b"".join(struct.pack(">BBHHH", m, t, bn, b0 >> 16, b0 & 65535) for m, t, b0, bn in mr),
+       b"".join(struct.pack(">IIHH", v, x, n, c) for v, n, x, c in pk.batches), bytes(pk.verts), pk.idx_bytes(), struct.pack(">%dI" % len(where), *where)]
+head = [0x53523144, len(ch), len(mr), len(pk.batches), len(pk.verts) // 32, len(pk.idx)]; off = (4 * (len(head) + 8) + 15) & ~15; offs = []; body = b""
 for s in sec: offs.append(off + len(body)); body += s + bytes(-len(s) % 16)
-h = struct.pack(">%dI" % (len(head) + 6), *head, *offs, piece); open(ROOT + "/assets/data/cars.bin", "wb").write(h + bytes(-len(h) % 16) + body); print(len(h + body) // 1024, "KB in memory,", piece, "bytes a piece")
+h = struct.pack(">%dI" % (len(head) + 8), *head, *offs, max(sizes[0]), max(sizes[1])); open(ROOT + "/assets/data/cars.bin", "wb").write(h + bytes(-len(h) % 16) + body); print(len(h + body) // 1024, "KB in memory")
 # how much room each takes on the road: half its width, from the middle to the nose and to the tail, as sold and with each kit; above that nobody is hit
-rows = []
+FIRST = {}; k = 1
+for g, n in car_parts.GROUPS: FIRST[g] = k; k += n
+rows, fits = [], []
 for i, (n, p) in enumerate(VEHICLES.items()):
-    def reach(*which): P = np.array([v[:3] for k in which for m in models[i * 10 + k].values() for s in m.patches for v in s[0] if v[1] < 1.1]); return np.array([abs(P[:, 0]).max(), P[:, 2].max(), -P[:, 2].min()])
-    tyre = about[i * 10][2] + .204 * (1.25 if about[i * 10][3] > 370 else 1); own = reach(0)
-    rows.append("    { " + ", ".join("{ %.2ff, %.2ff, %.2ff, %.2ff }" % (*(np.maximum(own, reach(k)) if k else own), tyre + (.075 if k == 3 else 0)) for k in (0, 2, 3)) + " },    /* %s */" % n)
-open(ROOT + "/src/car_sizes.h", "w").write("/* made by tools/gen_car.py: half the width, nose and tail of every vehicle in metres and how far out its tyres reach, as sold, with the street kit and with the wide body */\nstatic const float CAR_SIZE[][3][4] = {\n" + "\n".join(rows) + "\n};\n")
+    kit = lambda t: [bolt[i][FIRST[g] - 1 + k] for g in ("FRONT", "REAR", "SKIRT") for k in range(5 * t, 5 * t + 5)] + (bolt[i][FIRST["FLARE"] - 1:][:5] if t else [])
+    def reach(M): P = np.array([v[:3] for m in M for l in m.values() for s in l.patches for v in s[0] if v[1] < 1.1]); return np.array([abs(P[:, 0]).max(), P[:, 2].max(), -P[:, 2].min()])
+    tyre = about[i][2] + .204 * (1.25 if about[i][3] > 370 else 1); own = reach([near[i]])
+    rows.append("    { " + ", ".join("{ %.2ff, %.2ff, %.2ff, %.2ff }" % (*(np.maximum(own, reach(kit(k - 1))) if k else own), tyre + (.075 if k == 2 else 0)) for k in range(3)) + " },    /* %s */" % n)
+    fits.append(sum(1 << j for j, (g, m) in enumerate(car_parts.GROUPS) if any(M for M in bolt[i][FIRST[g] - 1:][:m])))
+open(ROOT + "/src/car_sizes.h", "w").write("#include <stdint.h>\n/* made by tools/gen_car.py: half the width, nose and tail of every vehicle in metres and how far out its tyres reach, as sold, with a street kit and with a wide body */\nstatic const float __attribute__((unused)) CAR_SIZE[][3][4] = {\n" + "\n".join(rows) + "\n};\n"
+    + "/* which kinds of parts (FIT_...) there are for it */\nstatic const uint32_t __attribute__((unused)) CAR_FITS[] = { " + ", ".join("0x%x" % f for f in fits) + " };\n"
+    + "/* what opens, in metres: the hinges of the doors (x, y, z), of the hood (y, z) and of the trunk's lid (y, z); 1 for doors that go up, 1 for an engine in the back, and what is at the back: 0 a lid, 1 a window, 2 a load bed */\nstatic const struct { float door[3], hood[2], trunk[2]; uint8_t up, rear_engine, back; } __attribute__((unused)) CAR_OPEN[] = {\n" + "\n".join("    { { %.3ff, %.3ff, %.3ff }, { %.3ff, %.3ff }, { %.3ff, %.3ff }, %d, %d, %d }," % car_parts.hinges(p) for p in VEHICLES.values()) + "\n};\n")
+open(ROOT + "/src/car_parts.h", "w").write("#ifndef SR_CAR_PARTS_H\n#define SR_CAR_PARTS_H\n/* made by tools/gen_car.py: the pieces of carbits.bin for each vehicle, its good model and then what the shops bolt on, and the kinds of those */\nenum { PIECE_NEAR, "
+    + ", ".join("PIECE_%s = %d" % (g, FIRST[g]) for g, _ in car_parts.GROUPS) + ", PIECES = %d };\nenum { " % NP + ", ".join("FIT_" + g for g, _ in car_parts.GROUPS) + " };\nenum { TAG_MIRROR = %d, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE, TAG_LEFT, TAG_RIGHT };        /* pieces of the good model that make way for others */\nenum { SHOW_CABIN, SHOW_DOORS, SHOW_FRONT, SHOW_REAR, SHOW_LINER, SHOW_ENGINE, SHOW_STEREO };      /* what is seen when something is open: PIECE_SHOW and on; three stereos */\n#define MAT_STRIPE %d                /* in a piece: paint in the decal's colour */\n#endif\n" % (TAG_MIRROR, STRIPE))

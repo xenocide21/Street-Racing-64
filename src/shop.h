@@ -1,17 +1,20 @@
 #ifndef SR_SHOP_H
 #define SR_SHOP_H
-/* The six shops: what they sell, their menus, and how a vehicle looks with it. */
+/* The ten shops: what they sell, their menus, and how a vehicle looks with it. */
 #include <libdragon.h>
 #include "render.h"
 #include "save.h"
 
-enum { SHOP_PERF, SHOP_DEALER, SHOP_BODY, SHOP_PAINT, SHOP_AUDIO, SHOP_TUNE, NUM_SHOPS };
+enum { SHOP_PERF, SHOP_DEALER, SHOP_BODY, SHOP_PAINT, SHOP_AUDIO, SHOP_TUNE, SHOP_CARBON, SHOP_WHEELS, SHOP_LIGHTS, SHOP_HYDRO, NUM_SHOPS };
 typedef struct { const char *name, *what, *about; int icon; float x, z; color_t color; } shop_t;       /* where its marker is */
 extern const shop_t SHOPS[NUM_SHOPS];
 
 void shop_open(int shop);
 bool shop_step(joypad_buttons_t press, bool nitrous, int dx, int dy, float dt);        /* true: the player leaves */
 void shop_draw(void);
+void shop_camera(const car_t *car, int veh, float time, float dt, camera_t *cam);      /* looks at what is being changed */
+int shop_opens(void);           /* OPEN_...: what is open to show it */
+bool shop_shows_hydro(void);
 /* what stands on the forecourt: the player's vehicle, or it with what is being looked at */
 void shop_preview(int *veh, ride_t *ride);
 void look_of(look_t *l, const ride_t *r);

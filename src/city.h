@@ -10,7 +10,7 @@ enum { M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_WALK, M_GRASS, M_WATER, M_OF
        M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_TRACK, M_KERB, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER,
        M_PAINT, M_WINDOW, M_PARTS, M_HOME, M_BANNER,
        M_COTTAGE, M_TILES, M_STONE, M_PINE, M_PEAK, M_VISTA, M_VINE, M_LACQUER, M_OWL, M_BARN, M_HWAY, M_SIGNS, M_WAYS,
-       M_APRON, M_TERMINAL, M_HANGAR, M_AIRSIGNS, M_PLANE, M_PARK, M_CRATE, M_DIRT, M_RUSTBOWL, M_RALLY, M_CUPHALL, M_PARKING, NUM_MATS };
+       M_APRON, M_TERMINAL, M_HANGAR, M_AIRSIGNS, M_PLANE, M_PARK, M_CRATE, M_DIRT, M_RUSTBOWL, M_RALLY, M_CUPHALL, M_PARKING, M_LAMPS, M_CARBON, M_RIMSA, M_RIMSB, M_YARDSIGN, M_WARES, NUM_MATS };
 
 enum { ALWAYS, ONLY_NEAR, ONLY_FAR, ONLY_MID };          /* from how far a mesh is drawn; the last two take turns */
 /* org[1] and flip[0], flip[1] are a plane close to the ground, height at org and slopes: reflections turn over about it. flip[2..3]: the height of the turned-over chunk */

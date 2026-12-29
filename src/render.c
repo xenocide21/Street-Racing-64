@@ -34,10 +34,12 @@
 
 rstats_t rstats;
 static pack_t cars_pack;
-static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons[6];
+#include "car_parts.h"
+#include "car_sizes.h"
+static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons[7];
 typedef volatile uint32_t *cmds_t; static cmds_t mat_on[NUM_MATS], mat_mirror[NUM_MATS];
 static T3DViewport vp;
-#define MAX_CHUNKS 320
+#define MAX_CHUNKS 336
 static uint8_t wet[MAX_CHUNKS];         /* each chunk's road: the rain runs off the hills */
 static T3DMat4FP *mat_n[BUFFERS], *mat_m[BUFFERS], *mat_c[BUFFERS], *mat_id;
 static T3DVertPacked *quads[BUFFERS];
@@ -63,12 +65,13 @@ static const matdef_t DEF[NUM_MATS] = {
     [M_COTTAGE] = { "cottage", K_SOLID, 1 }, [M_TILES] = { "tiles", K_SHEET, 1 }, [M_STONE] = { "stone", K_SHEET, 1 }, [M_PINE] = { "pine", K_CUT }, [M_PEAK] = { "peak", K_SOLID, 1 }, [M_VISTA] = { "vista", K_SOLID, 1 }, [M_VINE] = { "vine", K_SOLID, 1 },
     [M_LACQUER] = { "lacquer", K_SOLID, 1 }, [M_OWL] = { "owl", K_SOLID, 1 }, [M_BARN] = { "barn", K_SOLID, 1 }, [M_HWAY] = { "hway", K_ROAD }, [M_SIGNS] = { "signs", K_SOLID, 1 }, [M_WAYS] = { "ways", K_SOLID, 1 },
     [M_APRON] = { "apron", K_ROAD }, [M_TERMINAL] = { "terminal", K_SOLID, 1 }, [M_HANGAR] = { "hangar", K_SOLID, 1 }, [M_AIRSIGNS] = { "airsigns", K_SOLID, 1 }, [M_PLANE] = { "plane", K_SOLID, 1 },
-    [M_PARK] = { "park", K_SOLID, 1 }, [M_CRATE] = { "crate", K_SOLID, 1 }, [M_DIRT] = { "dirt", K_SOLID }, [M_RUSTBOWL] = { "rustbowl", K_SOLID, 1 }, [M_RALLY] = { "rally", K_SOLID, 1 }, [M_CUPHALL] = { "cuphall", K_SOLID, 1 }, [M_PARKING] = { "parking", K_SOLID, 1 },
+    [M_PARK] = { "park", K_SOLID, 1 }, [M_CRATE] = { "crate", K_SOLID, 1 }, [M_DIRT] = { "dirt", K_SOLID }, [M_RUSTBOWL] = { "rustbowl", K_SOLID, 1 }, [M_RALLY] = { "rally", K_SOLID, 1 }, [M_CUPHALL] = { "cuphall", K_SOLID, 1 }, [M_PARKING] = { "parking", K_SOLID, 1 }, [M_YARDSIGN] = { "yardsign", K_SOLID, 1 }, [M_WARES] = { "wares", K_SOLID, 1 },
     [M_PAINT] = { "env", K_CAR }, [M_WINDOW] = { "env", K_CAR }, [M_PARTS] = { "parts", K_CAR },
+    [M_LAMPS] = { "lamps", K_CAR }, [M_CARBON] = { "carbon", K_CAR }, [M_RIMSA] = { "rimsa", K_CAR }, [M_RIMSB] = { "rimsb", K_CAR },
 };
 /* reflective ground first (over the mirrored city), then near-to-far solids */
 static const uint8_t ORDER[] = { M_TRACK, M_KERB, M_WATER, M_HWAY, M_ROAD4, M_ROAD2, M_ASPH, M_XWALK, M_BAYS, M_APRON, M_WALK, M_GRASS, M_DIRT, M_FLAT, M_SHOPA, M_SHOPB, M_SHOPC, M_OFFICE, M_GLASS, M_APT, M_BRICK, M_CONC,
-                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_RUSTBOWL, M_RALLY, M_CUPHALL, M_PARKING, M_BANNER, M_STONE, M_COTTAGE, M_TILES,
+                                 M_BARRIER, M_NEONA, M_NEONB, M_BOARDA, M_BOARDB, M_GARAGE, M_DEALER, M_BODY, M_CHROMA, M_BASSLINE, M_STAND, M_SPONA, M_SPONB, M_SPONC, M_TUNER, M_HOME, M_RUSTBOWL, M_RALLY, M_CUPHALL, M_PARKING, M_YARDSIGN, M_WARES, M_BANNER, M_STONE, M_COTTAGE, M_TILES,
                                  M_PEAK, M_VISTA, M_VINE, M_LACQUER, M_OWL, M_BARN, M_SIGNS, M_WAYS, M_TERMINAL, M_HANGAR, M_AIRSIGNS, M_PLANE, M_CRATE, M_PARK, M_TREE, M_PINE };
 
 static sprite_t *tex(const char *name) { char b[48]; sprintf(b, "rom:/gfx/%s.sprite", name); return sprite_load(b); }
@@ -137,7 +140,7 @@ void render_init(void)
     vp = t3d_viewport_create_buffered(BUFFERS);
     vp.guardBandScale = 2;
     for (int m = 0; m < NUM_MATS; m++) if (DEF[m].file) spr[m] = tex(DEF[m].file);
-    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons[0] = tex("icons"); spr_icons[1] = tex("icons2"); spr_icons[2] = tex("icons3"); spr_icons[3] = tex("icons4"); spr_icons[4] = tex("icons5"); spr_icons[5] = tex("icons6");
+    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons[0] = tex("icons"); spr_icons[1] = tex("icons2"); spr_icons[2] = tex("icons3"); spr_icons[3] = tex("icons4"); spr_icons[4] = tex("icons5"); spr_icons[5] = tex("icons6"); spr_icons[6] = tex("icons7");
     for (int m = 0; m < NUM_MATS; m++) {
         if (DEF[m].kind == K_CAR) continue;
         mat_on[m] = material(m, false);
@@ -345,7 +348,7 @@ static void draw_holos(const camera_t *cam, float time)
         rdpq_sprite_upload(TILE0, spr_holo, &(rdpq_texparms_t){ .s = { .repeats = REPEAT_INFINITE }, .t = { .repeats = REPEAT_INFINITE } });
         t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | T3D_FLAG_TEXTURED); quads_flush(q0); quads_done();
     }
-    for (int sheet = 0; sheet < 6; sheet++) {
+    for (int sheet = 0; sheet < 7; sheet++) {
     q0 = nquad;
     for (int i = 0; i < ns; i++) {
         const int n = seen[i]; const holo_t *h = &holos[n]; if (h->icon >> 2 != sheet || h->kind == HOLO_DOME) continue; const float d2 = DIST2(h); if (d2 > 260 * 260) continue;
@@ -416,7 +419,8 @@ static void car_material(int m, color_t paint, uint32_t cull)
         rdpq_mode_dithering(DITHER_SQUARE_NONE);
         rdpq_mode_filter(FILTER_BILINEAR);
         rdpq_mode_fog(RDPQ_FOG_STANDARD);
-        if (m == M_PAINT) rdpq_mode_combiner(RDPQ_COMBINER1((PRIM, 0, SHADE, TEX0), (0, 0, 0, 1)));
+        if (m == M_WINDOW) rdpq_mode_combiner(RDPQ_COMBINER2((TEX0, 0, PRIM_ALPHA, 0), (0, 0, 0, 1), (PRIM, 0, SHADE, COMBINED), (0, 0, 0, 1)));       /* the glass's own colour, and as much of the reflection as its alpha says */
+        else if (m == M_PAINT) rdpq_mode_combiner(RDPQ_COMBINER1((PRIM, 0, SHADE, TEX0), (0, 0, 0, 1)));
         else rdpq_mode_combiner(RDPQ_COMBINER2((TEX0, 0, SHADE, 0), (0, 0, 0, 1), (COMBINED, 0, PRIM, 0), (0, 0, 0, 1)));      /* the glass and the wheels have colours too */
     rdpq_mode_end();
     texture(spr[m], false);
@@ -426,11 +430,11 @@ static void car_material(int m, color_t paint, uint32_t cull)
 
 static T3DMat4FP *body_mat[MAX_CARS], *wheel_mat[MAX_CARS][4];
 
-/* cars.bin has ten models a vehicle, then the dyno's and the wheel (tools/gen_car.py). flip[] holds the height of the head and tail lamps, and how far out each is */
-enum { MODEL_NEAR, MODEL_FAR, MODEL_KIT, MODEL_WING = 4, MODEL_SCOOP = 6, MODEL_DECAL, MODELS = 10 };
-#define MODEL_WHEEL (cars_pack.nchunk - 1)
-#define MODEL_DRUM  (cars_pack.nchunk - 2)       /* the dyno's */
-#define MODEL_RIG   (cars_pack.nchunk - 3)
+/* cars.bin has the measures of the good model and the far model of each vehicle, then the dyno's two, the wheel, and a wheel with each of the shop's rims (tools/gen_car.py). flip[] holds the height of the head and tail lamps, and how far out each is */
+enum { MODEL_NEAR, MODEL_FAR, MODELS };
+#define MODEL_RIG   (NUM_VEHICLES * MODELS)       /* the dyno's */
+#define MODEL_DRUM  (MODEL_RIG + 1)
+#define MODEL_WHEEL (MODEL_RIG + 2)
 
 /* paint that changes colour as you walk round it */
 static color_t shown_paint(const look_t *l, float dx, float dz, float h)
@@ -442,54 +446,124 @@ static color_t shown_paint(const look_t *l, float dx, float dz, float h)
     #undef MIXC
 }
 
-/* The far model of every vehicle is always in memory. The good one and what the shops bolt on, about 20 KB, are fetched when a vehicle is seen up
-   close, into the place of the one that was not seen for longest. When there is no place, or its turn has not come, the far one is drawn. */
-#define CAR_SLOTS 10
-typedef struct { T3DVertPacked *vert; int16_t *idx; } shape_t;
-static shape_t far_shape; static batch_t *car_batch; static int bits_file, piece; static uint32_t frame_no, fetched;
-static struct { shape_t s; int veh; uint32_t seen; } slot[CAR_SLOTS]; static int8_t slot_of[NUM_VEHICLES];
-
-static void shape_ready(int from, int to, bool far, shape_t s)
-{
-    for (int m = from; m < to; m++) if ((m % MODELS == MODEL_FAR || m >= MODEL_RIG) == far) for (int k = cars_pack.chunk[m].mesh; k < cars_pack.chunk[m].mesh + cars_pack.chunk[m].nmesh; k++) {
-        const cmesh_t *q = &cars_pack.mesh[k]; const batch_t *b = &car_batch[q->batch_hi << 16 | q->batch_lo]; for (int i = 0; i < q->nbatch; i++, b++) t3d_indexbuffer_convert(s.idx + b->idx, b->ni);
-    }
-}
+/* The far model of every vehicle is always in memory. The good one, and each part that the shops bolt on, are pieces of their own in carbits.bin. They are
+   fetched when seen up close, into the place of the one not seen for longest: places for good models, for large parts and for small ones. Without a place, or
+   before its turn has come, a vehicle is drawn with the far one, and a part is left out. */
+typedef struct { uint16_t nmesh, batch, vert, idx; struct { uint8_t mat, tag, nbatch, first; } mesh[]; } piece_t;       /* where its batches and corners begin, in bytes, and its strips, in halfwords */
+typedef struct { uint16_t vert, idx, nv, ni; } bit_t;
+enum { POOL_NEAR, POOL_LARGE, POOL_SMALL, POOLS };
+#define SMALL_PIECE 1392
+static const uint8_t POOL_SIZE[POOLS] = { 10, 30, 44 }; static int pool_bytes[POOLS];
+#define PLACES (10 + 30 + 44)
+static T3DVertPacked *far_vert; static int16_t *far_idx; static batch_t *car_batch; static int bits_file; static const uint32_t *piece_at; static uint32_t frame_no; static int fetched;
+static struct { piece_t *p; int16_t id; uint32_t seen; } place_[PLACES]; static uint8_t place_of_piece[NUM_VEHICLES * PIECES];     /* 0: not there, or its place + 1 */
 
 static void cars_load(void)
 {
-    uint32_t *f = asset_load("rom:/cars.bin", NULL); char *base = (char *)f;
+    uint32_t *f = asset_load("rom:/cars.bin", NULL); char *base = (char *)f; assertf(f[0] == 0x53523144, "cars.bin is an old one");
     cars_pack = (pack_t){ .nchunk = f[1], .nmesh = f[2], .chunk = (chunk_t *)(base + f[6]), .mesh = (cmesh_t *)(base + f[7]) }; car_batch = (batch_t *)(base + f[8]);
-    far_shape = (shape_t){ (T3DVertPacked *)(base + f[9]), (int16_t *)(base + f[10]) }; piece = f[11];
-    shape_ready(0, cars_pack.nchunk, true, far_shape); data_cache_hit_writeback(far_shape.vert, f[4] * sizeof(T3DVertPacked)); data_cache_hit_writeback(far_shape.idx, f[5] * 2);
-    bits_file = dfs_open("/carbits.bin"); assertf(bits_file >= 0 && dfs_size(bits_file) == piece * NUM_VEHICLES, "carbits.bin does not fit cars.bin");
-    for (int k = 0; k < CAR_SLOTS; k++) { char *m = memalign(64, piece); assertf(m, "no room for the vehicles"); slot[k].s = (shape_t){ (T3DVertPacked *)m, (int16_t *)m }; slot[k].veh = -1; }
-    memset(slot_of, -1, sizeof slot_of); frame_no = BUFFERS + 2;
+    far_vert = (T3DVertPacked *)(base + f[9]); far_idx = (int16_t *)(base + f[10]); piece_at = f + f[11] / 4;
+    for (int k = 0; k < f[3]; k++) t3d_indexbuffer_convert(far_idx + car_batch[k].idx, car_batch[k].ni);
+    data_cache_hit_writeback(far_vert, f[4] * sizeof(T3DVertPacked)); data_cache_hit_writeback(far_idx, f[5] * 2);
+    bits_file = dfs_open("/carbits.bin"); assertf(bits_file >= 0 && dfs_size(bits_file) == piece_at[NUM_VEHICLES * PIECES], "carbits.bin does not fit cars.bin");
+    pool_bytes[POOL_NEAR] = f[12]; pool_bytes[POOL_LARGE] = f[13]; pool_bytes[POOL_SMALL] = SMALL_PIECE;
+    for (int p = 0, k = 0; p < POOLS; p++) {
+        const int each = (pool_bytes[p] + 15) & ~15; char *m = memalign(16, each * POOL_SIZE[p]); assertf(m, "no room for the vehicles");
+        for (int i = 0; i < POOL_SIZE[p]; i++, k++) { place_[k].p = (piece_t *)(m + i * each); place_[k].id = -1; }
+    }
+    frame_no = BUFFERS + 2;
 }
 
-/* is the good model there? now: fetch it at once, whatever else was fetched for this picture */
-static bool car_bits(int v, bool now)
+/* a piece of a vehicle, if it is there. now: fetch it at once, whatever else was fetched for this picture */
+static const piece_t *car_piece(int v, int n, bool now)
 {
-    int k = slot_of[v];
+    const int id = v * PIECES + n, size = piece_at[id + 1] - piece_at[id]; if (!size) return NULL;
+    int k = place_of_piece[id] - 1;
     if (k < 0) {
-        if (!now && fetched == frame_no) return false;
-        k = 0; for (int i = 1; i < CAR_SLOTS; i++) if (slot[i].seen < slot[k].seen) k = i;
-        if (slot[k].seen + BUFFERS + 1 > frame_no) return false;           /* a picture on its way may still need it */
-        if (slot[k].veh >= 0) slot_of[slot[k].veh] = -1;
-        void *m = slot[k].s.vert; dfs_seek(bits_file, v * piece, SEEK_SET); dfs_read(m, 1, piece, bits_file);
-        shape_ready(v * MODELS, (v + 1) * MODELS, false, slot[k].s); data_cache_hit_writeback(m, piece);
-        slot[k].veh = v; slot_of[v] = k; fetched = frame_no;
+        if (!now && fetched >= (n ? 3 : 1)) return NULL;
+        const int pool = n == PIECE_NEAR ? POOL_NEAR : size > SMALL_PIECE ? POOL_LARGE : POOL_SMALL, first = pool == POOL_NEAR ? 0 : pool == POOL_LARGE ? POOL_SIZE[0] : POOL_SIZE[0] + POOL_SIZE[1];
+        k = first; for (int i = first + 1; i < first + POOL_SIZE[pool]; i++) if (place_[i].seen < place_[k].seen) k = i;
+        if (place_[k].seen + BUFFERS + 1 > frame_no) return NULL;          /* a picture on its way may still need it */
+        if (place_[k].id >= 0) place_of_piece[place_[k].id] = 0;
+        piece_t *p = place_[k].p; dfs_seek(bits_file, piece_at[id], SEEK_SET); dfs_read(p, 1, size, bits_file);
+        const bit_t *b = (const bit_t *)((char *)p + p->batch); int nb = 0; for (int i = 0; i < p->nmesh; i++) nb += p->mesh[i].nbatch;
+        for (int i = 0; i < nb; i++) t3d_indexbuffer_convert((int16_t *)p + p->idx + b[i].idx, b[i].ni);
+        data_cache_hit_writeback(p, size); place_[k].id = id; place_of_piece[id] = k + 1; fetched += n ? 1 : 3;
     }
-    slot[k].seen = frame_no; return true;
+    place_[k].seen = frame_no; return place_[k].p;
 }
 
-static void model_mesh(int model, int mat)
+/* its faces of one material whose tags are in the set */
+static void piece_mesh(const piece_t *p, int mat, unsigned tags)
 {
-    const chunk_t *c = &cars_pack.chunk[model]; const shape_t s = model % MODELS == MODEL_FAR || model >= MODEL_RIG ? far_shape : slot[slot_of[model / MODELS]].s;
-    for (int k = c->mesh; k < c->mesh + c->nmesh; k++) if (cars_pack.mesh[k].mat == mat) {
-        const cmesh_t *q = &cars_pack.mesh[k]; const batch_t *b = &car_batch[q->batch_hi << 16 | q->batch_lo];
-        for (int i = 0; i < q->nbatch; i++, b++) { t3d_vert_load(s.vert + b->vert, 0, b->nv); t3d_tri_draw_strip_and_sync(s.idx + b->idx, b->ni); }
+    for (int k = 0; k < p->nmesh; k++) if (p->mesh[k].mat == mat && tags >> p->mesh[k].tag & 1) {
+        const bit_t *b = (const bit_t *)((const char *)p + p->batch) + p->mesh[k].first; const T3DVertPacked *v = (const T3DVertPacked *)((const char *)p + p->vert);
+        for (int i = 0; i < p->mesh[k].nbatch; i++, b++) { t3d_vert_load(v + b->vert, 0, b->nv); t3d_tri_draw_strip_and_sync((int16_t *)p + p->idx + b->idx, b->ni); }
     }
+}
+static void model_mesh(int model, int mat, unsigned tags)
+{
+    const chunk_t *c = &cars_pack.chunk[model];
+    for (int k = c->mesh; k < c->mesh + c->nmesh; k++) if (cars_pack.mesh[k].mat == mat && tags >> cars_pack.mesh[k].detail & 1) {
+        const cmesh_t *q = &cars_pack.mesh[k]; const batch_t *b = &car_batch[q->batch_hi << 16 | q->batch_lo];
+        for (int i = 0; i < q->nbatch; i++, b++) { t3d_vert_load(far_vert + b->vert, 0, b->nv); t3d_tri_draw_strip_and_sync(far_idx + b->idx, b->ni); }
+    }
+}
+
+bool vehicle_fits(int v, int fit) { return CAR_FITS[v] >> fit & 1; }
+int vehicle_back(int v) { return CAR_OPEN[v].back; }
+bool vehicle_rear_engine(int v) { return CAR_OPEN[v].rear_engine; }
+
+/* ---- what is bolted on to a car, and which of its own faces make way */
+#define BIT(t) (1u << (t))
+#define MAX_BITS 24
+enum { WITH_CARBON = 1, OVER = 2 };          /* made of carbon fibre; a thin sheet that lies on the body */
+typedef struct { const piece_t *p; uint8_t tag, how, stripes; } bolt_t;      /* tag: what it goes along with when that opens */
+typedef struct { bolt_t b[MAX_BITS]; int n; const piece_t *near; unsigned skip, carbon, mats, open; T3DMat4FP *lid[TAG_RIGHT + 1]; } kitted_t;     /* mats: which passes it takes part in */
+static kitted_t kitted[MAX_CARS];
+
+static void bolt(kitted_t *o, int veh, int n, bool now, int tag, int how)
+{
+    const piece_t *p = o->n < MAX_BITS ? car_piece(veh, n, now) : NULL; if (!p) return;
+    o->b[o->n++] = (bolt_t){ p, tag, how }; for (int k = 0; k < p->nmesh; k++) o->mats |= BIT(p->mesh[k].mat == M_PARTS ? 2 : p->mesh[k].mat == M_WINDOW ? 1 : p->mesh[k].mat == M_LAMPS ? 4 : 0);
+    if (how & WITH_CARBON) o->mats |= BIT(3);
+}
+
+/* tiny: the small parts too. The numbers of a look: 0 is as the vehicle, or as its kit, comes */
+static void fit_out(kitted_t *o, const drawcar_t *d, bool now, bool tiny, bool mirror)
+{
+    const look_t *l = d->look; const int v = d->veh, kit = l->kit % 3; const bool plain = !o->near; const uint8_t c = l->carbon; const int body = c & CARBON_KIT ? WITH_CARBON : 0, rear_lid = CAR_OPEN[v].back == 0 ? TAG_TRUNK : 0;
+    #define FITS(what) (CAR_FITS[v] >> FIT_##what & 1)
+    const int style = kit ? (kit - 1) * 5 + l->style % 5 : -1;
+    const int front = l->front ? l->front - 2 : style, rear = l->rear ? l->rear - 2 : style, skirt = l->skirt ? l->skirt - 2 : style;       /* 1: none at all */
+    if (front >= 0) bolt(o, v, PIECE_FRONT + front, now, 0, body);
+    if (rear >= 0) { bolt(o, v, PIECE_REAR + rear, now, 0, body); o->skip |= BIT(TAG_EXHAUST); }
+    if (skirt >= 0) bolt(o, v, PIECE_SKIRT + skirt, now, 0, body);
+    if (kit == 2) bolt(o, v, PIECE_FLARE + l->style % 5, now, 0, body);
+    if (l->wing) { bolt(o, v, PIECE_WING + l->wing - 1, now, l->wing == 8 ? 0 : rear_lid, c & CARBON_WING ? WITH_CARBON : 0); o->skip |= BIT(TAG_WING); }
+    if (l->hood && !plain && FITS(HOOD)) { const int n = o->n; bolt(o, v, PIECE_HOOD + l->hood, now, TAG_HOOD, c & CARBON_HOOD ? WITH_CARBON : 0); if (o->n > n) { o->skip |= BIT(TAG_HOOD); o->b[n].stripes = 1; } }
+    if (l->scoop && !mirror) bolt(o, v, PIECE_SCOOP, now, CAR_OPEN[v].rear_engine ? rear_lid : TAG_HOOD, c & CARBON_SCOOP ? WITH_CARBON : 0);
+    if ((l->trunk || (c & CARBON_TRUNK && CAR_OPEN[v].back == 1)) && CAR_OPEN[v].back) bolt(o, v, PIECE_TRUNK, now, CAR_OPEN[v].back == 2 ? TAG_TRUNK : 0, (c & CARBON_TRUNK ? WITH_CARBON : 0) | (CAR_OPEN[v].back == 1 ? OVER : 0));
+    if (l->decal && !mirror) bolt(o, v, PIECE_DECAL + l->decal - 1, now, 0, OVER | 4);
+    if (c & CARBON_HOOD && !(o->skip & BIT(TAG_HOOD))) o->carbon |= BIT(TAG_HOOD);
+    if (c & CARBON_TRUNK && rear_lid) o->carbon |= BIT(TAG_TRUNK);
+    if (o->carbon) o->mats |= BIT(3);
+    if (mirror) return;
+    if (l->roof) bolt(o, v, PIECE_ROOF + l->roof - 1, now, 0, (c & CARBON_SCOOP ? WITH_CARBON : 0) | (l->roof > 3 ? OVER : 0));
+    if (!tiny) return;
+    if (l->mirror && !(d->open & OPEN_DOORS)) { bolt(o, v, PIECE_MIRROR + l->mirror - 1, now, 0, c & CARBON_MIRROR ? WITH_CARBON : 0); o->skip |= BIT(TAG_MIRROR); }
+    if (l->head || l->head_col.a) bolt(o, v, PIECE_HEAD + (l->head ? l->head - 1 : 0), now, 0, OVER);
+    if (l->tail) bolt(o, v, PIECE_TAIL + l->tail - 1, now, 0, OVER);
+    if (l->exhaust || rear >= 0) { bolt(o, v, PIECE_EXHAUST + l->exhaust, now, 0, 0); o->skip |= BIT(TAG_EXHAUST); }
+    if (l->visor && !(d->open & OPEN_DOORS)) bolt(o, v, PIECE_VISOR + l->visor - 1, now, 0, 0);
+    if (!d->open || !o->near) return;
+    /* what shows when something is open */
+    if (d->open & OPEN_DOORS) { bolt(o, v, PIECE_SHOW + SHOW_CABIN, now, 0, 0); bolt(o, v, PIECE_SHOW + SHOW_DOORS, now, 0, 0); bolt(o, v, PIECE_MIRROR + (l->mirror ? l->mirror - 1 : 0), now, 0, c & CARBON_MIRROR ? WITH_CARBON : 0); o->skip |= BIT(TAG_SIDE) | BIT(TAG_MIRROR); o->open |= BIT(TAG_LEFT) | BIT(TAG_RIGHT); }
+    if (d->open & (OPEN_HOOD | OPEN_TRUNK)) bolt(o, v, PIECE_SHOW + SHOW_LINER, now, 0, 0);
+    if (d->open & OPEN_HOOD) { bolt(o, v, PIECE_SHOW + SHOW_FRONT, now, 0, 0); o->open |= BIT(TAG_HOOD); }
+    if (d->open & OPEN_TRUNK) { bolt(o, v, PIECE_SHOW + SHOW_REAR, now, 0, 0); o->open |= BIT(TAG_TRUNK); }
+    if (d->open & (CAR_OPEN[v].rear_engine ? OPEN_TRUNK : OPEN_HOOD)) bolt(o, v, PIECE_SHOW + SHOW_ENGINE, now, 0, 0);
+    if (l->stereo && d->open & (CAR_OPEN[v].rear_engine ? OPEN_HOOD : OPEN_TRUNK)) bolt(o, v, PIECE_SHOW + SHOW_STEREO + l->stereo - 1, now, 0, 0);
 }
 
 /* the two strongest street lights over the player's car; worked out once a frame */
@@ -526,10 +600,24 @@ static void light_car(bool player)
     t3d_light_set_count(player ? 2 : 1);
 }
 
+/* a lid or a door on its hinge. at: where the car's own origin is, a: which way it points */
+static T3DMat4FP *lid_matrix(const drawcar_t *d, int tag, const float *at, const frame_t *a)
+{
+    const typeof(CAR_OPEN[0]) *o = &CAR_OPEN[d->veh]; const float how = d->opened, side = tag == TAG_RIGHT ? -1 : 1; float h[3] = { 0 }, angle; bool up = true;
+    if (tag == TAG_HOOD) { h[1] = o->hood[0]; h[2] = o->hood[1]; angle = -.95f * how; } else if (tag == TAG_TRUNK) { h[1] = o->trunk[0]; h[2] = o->trunk[1]; angle = (o->back ? 1.2f : 1.1f) * how; }
+    else { h[0] = o->door[0] * side; h[1] = o->door[1]; h[2] = o->door[2]; up = o->up; angle = up ? how : 1.05f * how * side; }
+    const float s = sinf(angle), c = cosf(angle); frame_t q = *a; float p[3];
+    for (int i = 0; i < 3; i++) {
+        if (up) { q.u[i] = a->u[i] * c + a->f[i] * s; q.f[i] = a->f[i] * c - a->u[i] * s; } else { q.l[i] = a->l[i] * c - a->f[i] * s; q.f[i] = a->f[i] * c + a->l[i] * s; }
+        p[i] = at[i] + a->l[i] * h[0] + a->u[i] * h[1] + a->f[i] * h[2] - q.l[i] * h[0] - q.u[i] * h[1] - q.f[i] * h[2];
+    }
+    return car_matrix(p[0], p[1], p[2], &q, 1, 1, NULL);
+}
+
 static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mirror)
 {
     uint32_t cull = mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
-    bool on[MAX_CARS], plain[MAX_CARS], fitted[MAX_CARS]; float dist[MAX_CARS]; color_t paint[MAX_CARS]; int nwheel[MAX_CARS];
+    bool on[MAX_CARS], plain[MAX_CARS], fitted[MAX_CARS]; float dist[MAX_CARS]; color_t paint[MAX_CARS]; int nwheel[MAX_CARS]; unsigned mats = 7;
     for (int k = 0; k < n; k++) {
         const drawcar_t *d = &cars[k];
         float dx = d->x - cx, dz = d->z - cz; dist[k] = sqrtf(dx * dx + dz * dz);
@@ -538,8 +626,11 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         if (!d->player && !d->keep && !mirror && dist[k] < 2.7f && fabsf(d->y + .8f - eye_y) < 1.7f) on[k] = false;       /* the camera is inside it */
         if (!on[k]) continue;
         const bool close = d->player || d->keep; const look_t *worn = d->look;
-        plain[k] = d->far || mirror || dist[k] > (close ? 45 : 6 + 18 * detail); fitted[k] = !d->far && dist[k] < (mirror ? 20 : close ? 45 : 25 + 20 * detail) && (worn->kit || worn->wing || worn->scoop || worn->decal);
-        if ((!plain[k] || fitted[k]) && !car_bits(d->veh, close)) { plain[k] = true; fitted[k] = false; }
+        plain[k] = d->far || mirror || dist[k] > (close ? 45 : 6 + 18 * detail); fitted[k] = !d->far && dist[k] < (mirror ? 20 : close ? 45 : 25 + 20 * detail);
+        kitted_t *o = &kitted[k]; o->n = 0; o->skip = o->carbon = o->open = 0; o->mats = 7; (void)worn;
+        o->near = plain[k] ? NULL : car_piece(d->veh, PIECE_NEAR, close); if (!o->near) plain[k] = true;
+        if (fitted[k]) { fit_out(o, d, close, !plain[k] && dist[k] < (close ? 30 : 8 + 8 * detail), mirror); mats |= o->mats; }
+        if (worn->rim && !d->far) mats |= BIT(worn->rim < 5 ? 5 : 6);
         paint[k] = shown_paint(d->look, dx, dz, d->h);
         const ground_t *g = mirror ? &under[k] : NULL; frame_t b, q; frame(&b, d->h, d->tpitch, d->troll); frame(&q, d->h, d->pitch + d->tpitch, d->roll + d->troll);
         #define FLIP(px, py, pz) (g ? 2 * (g->y + g->gx * ((px) - d->x) + g->gz * ((pz) - d->z)) - (py) : (py))
@@ -549,6 +640,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         body_mat[k] = car_matrix(at0[0], FLIP(at0[0], at0[1], at0[2]), at0[2], &q, 1, 1, g); const look_t *l = d->look;
         float rad = m->glow * .001f, wide = 1 + .28f * l->wide + (rad > .37f ? .25f : 0), track = m->org[2] + (l->kit == 2 ? .075f : 0);
         nwheel[k] = m->nglow ? 3 : 4;
+        for (int t = TAG_HOOD; t <= TAG_RIGHT; t++) if (kitted[k].open & BIT(t)) kitted[k].lid[t] = lid_matrix(d, t, at0, &q);
         for (int w = 0; w < 4; w++) {
             wheel_mat[k][w] = NULL;
             if (dist[k] > (mirror ? 14 : 20 + 40 * detail) || w >= nwheel[k]) continue;
@@ -570,46 +662,59 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         rig_mat[0] = car_matrix(d->x + s * o, y, d->z + c * o, &f, 1, 1, NULL); frame(&f, d->h, d->drum, 0);
         for (int r = 0; r < 2; r++) { float a = o + (r ? .22f : -.22f); rig_mat[r + 1] = car_matrix(d->x + s * a, y - .01f, d->z + c * a, &f, 1, 1, NULL); }
     }
-    static const uint8_t PASS[] = { M_PAINT, M_WINDOW, M_PARTS };
-    int lit = -1;
-    for (int p = 0; p < 3; p++) {
-        int m = PASS[p];
-        if (m != M_PARTS) t3d_state_set_vertex_fx(T3D_VERTEX_FX_SPHERICAL_UV, 32, 32);
+    static const uint8_t PASS[] = { M_PAINT, M_WINDOW, M_PARTS, M_CARBON, M_LAMPS, M_RIMSA, M_RIMSB };
+    const color_t WHITE = RGBA32(255, 255, 255, 255); int lit = -1;
+    #define PRIM(c) (t3d_tri_sync(), rdpq_sync_pipe(), rdpq_set_prim_color(c))
+    for (int p = 0; p < 7; p++) {
+        const int m = PASS[p], face = m == M_CARBON ? M_PAINT : m; if (!(mats >> p & 1)) continue;        /* carbon fibre: faces that would be painted, in another skin */
+        const bool shiny = m == M_PAINT || m == M_WINDOW;
+        if (shiny) t3d_state_set_vertex_fx(T3D_VERTEX_FX_SPHERICAL_UV, 32, 32);
         bool first = true; int slid = 0;
         for (int k = 0; k < n; k++) {
             if (!on[k] || !body_mat[k]) continue;
-            const drawcar_t *d = &cars[k]; const look_t *l = d->look; const int base = d->veh * MODELS;
+            const drawcar_t *d = &cars[k]; const look_t *l = d->look; const kitted_t *o = &kitted[k]; const int rim_pass = d->far || !l->rim ? 2 : l->rim < 5 ? 5 : 6;
+            if (!(o->mats >> p & 1) && rim_pass != p) continue;
             float scroll = (d->x + d->z) * 1.1f + d->h * 14.0f + 3200.0f;
             if (first) car_material(m, paint[k], cull);
-            first = false;
-            rdpq_set_prim_color(m == M_PAINT ? paint[k] : m == M_WINDOW ? l->tint : RGBA32(255, 255, 255, 255));
-            if (m != M_PARTS && (d->player || slid)) { int s = d->player ? (int)scroll & 31 : 0; slid = s; rdpq_set_tile_size(TILE0, s, 0, s + 32, 32); }        /* slides the reflections along the body */
+            first = false; const color_t tone = m == M_PAINT ? paint[k] : m == M_WINDOW ? l->tint : m == M_LAMPS && l->head_col.a ? l->head_col : WHITE;
+            rdpq_set_prim_color(tone);
+            if (shiny && (d->player || slid)) { int s = d->player ? (int)scroll & 31 : 0; slid = s; rdpq_set_tile_size(TILE0, s, 0, s + 32, 32); }        /* slides the reflections along the body */
             if (lit != d->player) { lit = d->player; light_car(lit); }
-            if (m == M_PARTS) t3d_state_set_depth_offset(-12);
-            t3d_matrix_set(body_mat[k], true);
-            model_mesh(base + (plain[k] ? MODEL_FAR : MODEL_NEAR), m);
-            if (fitted[k] && m != M_WINDOW) {
-                if (l->kit) model_mesh(base + MODEL_KIT + l->kit - 1, m);
-                if (l->wing) model_mesh(base + MODEL_WING + l->wing - 1, m);
-                if (l->scoop && !mirror) model_mesh(base + MODEL_SCOOP, m);
-                if (l->decal && m == M_PAINT && !mirror) {
-                    t3d_tri_sync(); rdpq_sync_pipe(); rdpq_set_prim_color(l->decal_col); t3d_state_set_depth_offset(-12);
-                    model_mesh(base + MODEL_DECAL + l->decal - 1, m); t3d_tri_sync(); t3d_state_set_depth_offset(0);
+            if (o->mats >> p & 1) for (int g = 0; g <= TAG_RIGHT; g++) {         /* the body, then whatever is open, each where its hinge has taken it */
+                if (g && !(o->open & BIT(g))) continue;
+                const unsigned all = g ? BIT(g) : ~o->open, moves = g == TAG_TRUNK && CAR_OPEN[d->veh].back == 0 ? BIT(TAG_WING) : 0, own = ((o->open & BIT(TAG_TRUNK) && !g && CAR_OPEN[d->veh].back == 0 ? all & ~BIT(TAG_WING) : all) | moves) & ~o->skip;
+                t3d_matrix_set(g ? o->lid[g] : body_mat[k], true);
+                const unsigned want = m == M_CARBON ? own & o->carbon : m == M_PAINT ? own & ~o->carbon : own;
+                if (m == M_PARTS) t3d_state_set_depth_offset(-12);
+                if (want && m != M_LAMPS) { if (o->near) piece_mesh(o->near, face, want); else if (!g) model_mesh(d->veh * MODELS + MODEL_FAR, face, want); }
+                if (m == M_PARTS) t3d_state_set_depth_offset(0);
+                for (int i = 0; i < o->n; i++) {
+                    const bolt_t *b = &o->b[i]; const bool decal = b->how & 4; if (face == M_PAINT && !decal && (b->how & WITH_CARBON) != (m == M_CARBON) && !b->stripes) continue;
+                    const unsigned tags = (b->tag ? BIT(b->tag) & all ? ~0u : 0 : all) & (decal ? ~(o->skip & BIT(TAG_HOOD)) : ~0u); if (!tags) continue;
+                    if (decal && m != M_PAINT) continue;
+                    if (b->how & OVER) t3d_state_set_depth_offset(m == M_LAMPS ? -20 : -12); else if (m == M_PARTS) t3d_state_set_depth_offset(-6);
+                    if (decal) PRIM(l->decal_col);
+                    if (face != M_PAINT || decal || !(b->how & WITH_CARBON) == (m == M_PAINT)) piece_mesh(b->p, face, tags);
+                    if (b->stripes && l->decal == 1 && m == M_PAINT) { PRIM(l->decal_col); piece_mesh(b->p, MAT_STRIPE, tags); PRIM(tone); }
+                    else if (b->stripes && l->decal != 1 && !(b->how & WITH_CARBON) == (m == M_PAINT) && face == M_PAINT) piece_mesh(b->p, MAT_STRIPE, tags);
+                    if (decal) PRIM(tone);
+                    if (b->how & OVER || m == M_PARTS) { t3d_tri_sync(); t3d_state_set_depth_offset(0); }
                 }
+            }
+            if (rim_pass == p) {
+                PRIM(l->rims); const int wheel = MODEL_WHEEL + (p == 2 ? 0 : l->rim);
+                for (int w = 0; w < nwheel[k]; w++) if (wheel_mat[k][w]) { t3d_matrix_set(wheel_mat[k][w], true); model_mesh(wheel, m, ~0u); }
             }
             if (m == M_PARTS) {
-                t3d_state_set_depth_offset(0);
-                t3d_tri_sync(); rdpq_sync_pipe(); rdpq_set_prim_color(l->rims);
-                for (int w = 0; w < nwheel[k]; w++) if (wheel_mat[k][w]) { t3d_matrix_set(wheel_mat[k][w], true); model_mesh(MODEL_WHEEL, M_PARTS); }
                 t3d_tri_sync(); rdpq_sync_pipe();
                 if (d->rig && !mirror && rig_mat[0]) {
-                    rdpq_set_prim_color(RGBA32(255, 255, 255, 255)); t3d_matrix_set(rig_mat[0], true); model_mesh(MODEL_RIG, M_PARTS);
-                    for (int r = 1; r < 3; r++) if (rig_mat[r]) { t3d_matrix_set(rig_mat[r], true); model_mesh(MODEL_DRUM, M_PARTS); }
-                    t3d_tri_sync(); rdpq_sync_pipe();
+                    rdpq_set_prim_color(WHITE); t3d_matrix_set(rig_mat[0], true); model_mesh(MODEL_RIG, M_PARTS, ~0u);
+                    for (int r = 1; r < 3; r++) if (rig_mat[r]) { t3d_matrix_set(rig_mat[r], true); model_mesh(MODEL_DRUM, M_PARTS, ~0u); }
                 }
             }
+            t3d_tri_sync(); rdpq_sync_pipe();
         }
-        if (m != M_PARTS) { t3d_tri_sync(); t3d_state_set_vertex_fx(T3D_VERTEX_FX_NONE, 0, 0); }
+        if (shiny) { t3d_tri_sync(); t3d_state_set_vertex_fx(T3D_VERTEX_FX_NONE, 0, 0); }
     }
 }
 
@@ -815,7 +920,7 @@ void render_cut(void) { last = NULL; memset(skid, 0, sizeof skid); memset(smoke,
 
 void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float time, float blur)
 {
-    fb = (fb + 1) % BUFFERS; frame_no++; ncarmat = nquad = 0; rstats = (rstats_t){ 0 };
+    fb = (fb + 1) % BUFFERS; frame_no++; fetched = 0; ncarmat = nquad = 0; rstats = (rstats_t){ 0 };
     if (ncars > MAX_CARS) ncars = MAX_CARS;
     /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out */
     float gpu = render_gpu_ms(); static uint32_t was; const uint32_t now = get_ticks_us(); const bool late = now - was > 38000; was = now;         /* the rest of the console may be what is behind */
@@ -956,6 +1061,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     }
     if (nquad > q0) { quads_mode(spr_glow, true, -26); quads_flush(q0); quads_done(); }
     /* headlight beams on the ground */
+    #define LAMP(R, G, B) d->look->head_col.a ? d->look->head_col.r : R, d->look->head_col.a ? d->look->head_col.g : G, d->look->head_col.a ? d->look->head_col.b : B
     q0 = nquad;
     for (int k = 0; k < ncars; k++) {
         const drawcar_t *d = &cars[k]; float dx = d->x - cam->x, dz = d->z - cam->z; if (d->beam <= 0 || dx * dx + dz * dz > 80 * 80) continue;
@@ -964,7 +1070,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         for (int p = 0; p <= parts; p++) {
             float at = n + (f - n) * p / parts; ground_t g = city_surface(d->x + s * at, d->y, d->z + c * at); float across = (g.gx * c - g.gz * s) * W;
             for (int l = 0; l < 2; l++) { float o = l ? -1 : 1, *v = e[p & 1][l]; v[0] = d->x + s * at + c * W * o; v[1] = g.y + .04f + across * o; v[2] = d->z + c * at - s * W * o; }
-            if (p) { const float (*a)[3] = e[~p & 1], (*b)[3] = e[p & 1]; quad_part((const float[4][3]){ { a[0][0], a[0][1], a[0][2] }, { a[1][0], a[1][1], a[1][2] }, { b[0][0], b[0][1], b[0][2] }, { b[1][0], b[1][1], b[1][2] } }, 32, 64 - 64 * (p - 1) / parts, 64 - 64 * p / parts, rgba(255, 240, 205, d->beam)); }
+            if (p) { const float (*a)[3] = e[~p & 1], (*b)[3] = e[p & 1]; quad_part((const float[4][3]){ { a[0][0], a[0][1], a[0][2] }, { a[1][0], a[1][1], a[1][2] }, { b[0][0], b[0][1], b[0][2] }, { b[1][0], b[1][1], b[1][2] } }, 32, 64 - 64 * (p - 1) / parts, 64 - 64 * p / parts, rgba(LAMP(255, 240, 205), d->beam)); }
         }
     }
     if (nquad > q0) { quads_mode(spr_beam, true, -28); quads_flush(q0); quads_done(); }
@@ -1008,8 +1114,8 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         hw = m->flip[face > 0 ? 2 : 3];
         for (int side = -1; side <= 1; side += 2) {
             float ox = c * hw * side, oz = -s * hw * side, oy = tanf(d->troll) * hw * side, tip = -tanf(d->tpitch), fy = d->y + tip * nose + oy, by = d->y - tip * tail + oy;
-            if (face > 0.05f && d->flare > 0) billboard(d->x + s * (nose + .1f) + ox, fy + head, d->z + c * (nose + .1f) + oz, d->flare, d->flare, rgba(255, 238, 205, .8f * face), 32);
-            if (face > 0.05f) billboard(d->x + s * nose + ox, fy + head, d->z + c * nose + oz, .85f, .85f, rgba(255, 246, 220, .95f * face), 32);
+            if (face > 0.05f && d->flare > 0) billboard(d->x + s * (nose + .1f) + ox, fy + head, d->z + c * (nose + .1f) + oz, d->flare, d->flare, rgba(LAMP(255, 238, 205), .8f * face), 32);
+            if (face > 0.05f) billboard(d->x + s * nose + ox, fy + head, d->z + c * nose + oz, .85f, .85f, rgba(LAMP(255, 246, 220), .95f * face), 32);
             else if (face < -0.05f) {
                 billboard(d->x - s * tail + ox, by + rear, d->z - c * tail + oz, d->brake ? .62f : .40f, d->brake ? .5f : .32f, rgba(255, 34, 26, (d->brake ? .95f : .5f) * -face), 32);
                 if (d->nitro && side > 0) { float f = .30f + .14f * sinf(time * 90); billboard(d->x - s * (tail + .1f) + c * .33f, by + .23f + up * .6f, d->z - c * (tail + .1f) - s * .33f, f + .22f, f + .16f, rgba(70, 130, 255, .95f), 32); billboard(d->x - s * (tail + .1f) + c * .33f, by + .23f + up * .6f, d->z - c * (tail + .1f) - s * .33f, f * .6f, f * .5f, rgba(225, 240, 255, 1), 32); }

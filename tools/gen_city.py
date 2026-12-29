@@ -757,7 +757,10 @@ tunnel(); freeway(); bridge()
 # ---------------------------------------------------------------- the yards one can drive into: gaps between the houses of a block, an alley in the open or a parking garage behind them
 CUTS = {(3, 2): ("garage", (("n", .70), ("w", .55))), (0, 4): ("garage", (("e", .35), ("s", .60))), (5, 1): ("garage", (("w", .60), ("s", .40))), (1, 0): ("garage", (("s", .35), ("e", .50))),
         (3, 0): ("alley", (("s", .30), ("e", .50))), (4, 2): ("alley", (("w", .40), ("n", .65))), (3, 1): ("alley", (("w", .60), ("s", .70))), (1, 2): ("alley", (("n", .30), ("s", .65))),
-        (2, 3): ("alley", (("n", .65), ("w", .45))), (5, 4): ("alley", (("w", .50), ("n", .40))), (1, 5): ("alley", (("n", .40), ("e", .50))), (0, 1): ("alley", (("e", .60), ("s", .50)))}
+        (2, 3): ("alley", (("n", .65), ("w", .45))), (5, 4): ("alley", (("w", .50), ("n", .40))), (1, 5): ("alley", (("n", .40), ("e", .50))), (0, 1): ("alley", (("e", .60), ("s", .50))),
+        (4, 0): ("shop", (("s", .50),)), (2, 5): ("shop", (("n", .45),)), (0, 3): ("shop", (("e", .50),)), (0, 5): ("shop", (("n", .55),))}
+INSIDE = {(4, 0): (0, (200, 214, 240)), (2, 5): (1, (255, 206, 110)), (0, 3): (2, (120, 226, 255)), (0, 5): (3, (150, 255, 90))}        # shops in a hall like a garage's: which row of yardsign.ci4 and wares.ci4, and their colour. src/shop.c has the rest, in this order
+INSHOPS = {}
 GAP, ROOM, HALL, TOP = 5.2, 3.6, 5.1, 6.0           # half a gap; how high a car can get in a garage, its ceiling, and its roof
 YARDS, SPOTS = [], []                               # for src/city_yards.h: the garages' roofs, and where one can hide
 def cut(at):
@@ -781,7 +784,13 @@ def cut(at):
         ways.append((s, (a + b) / 2)); d = {"n": -1, "s": 1, "w": -1, "e": 1}[s]; P = (lambda t, o: (t, out + d * o)) if ns else (lambda t, o: (out + d * o, t)); right = (s in "se") == ns; L, R_ = (a, b) if (s in "sw") else (b, a)
         # over the way in, for whoever comes along the street: a sign for a garage, a cable with lamps for an alley
         col = (70, 190, 255) if kind == "garage" else SODIUM; mx = (a + b) / 2
-        if kind == "garage":
+        if kind == "shop":
+            row, col = INSIDE[at]; dim = tuple(v // 5 for v in col); k = 1 if R_ > L else -1
+            for y0, y1, c0, o in ((5.0, 7.6, dim, -.25), (5.0, 5.25, col, -.2), (7.35, 7.6, col, -.2)): wall(ch, "flat", P(L, o), P(R_, o), y0, y1, (0, 0, 0, 0), c0, c0, (0, 0))
+            wall(ch, "flat", P(R_, -.4), P(L, -.4), 5.0, 7.6, (0, 0, 0, 0), STEEL, STEEL, (.5, .5)); wall(ch, "yardsign", P(mx - k * 4.0, -.1), P(mx + k * 4.0, -.1), 5.33, 7.28, (.5, 63.5, row * 16 + .5, row * 16 + 15.5), W3, W3, (0, 0))
+            light(*P(mx, 2)[:1], 4.6, P(mx, 2)[1], col, 1.8, 12)
+            for e in (a, b): x, z = P(e, 0); ch.glows.append((x, 5.1, z, col, 2.4, 0))
+        elif kind == "garage":
             for y0, y1, mat, uv, c0, o in ((5.0, 7.6, "flat", (0, 0, 0, 0), (24, 52, 120), -.25), (5.0, 5.25, "flat", (0, 0, 0, 0), (120, 220, 255), -.2), (7.35, 7.6, "flat", (0, 0, 0, 0), (120, 220, 255), -.2)): wall(ch, mat, P(L, o), P(R_, o), y0, y1, uv, c0, c0, (0, 0))
             wall(ch, "flat", P(R_, -.4), P(L, -.4), 5.0, 7.6, (0, 0, 0, 0), STEEL, STEEL, (.5, .5)); k = 1 if R_ > L else -1
             wall(ch, "parking", P(mx - k * 4.6, -.1), P(mx + k * 4.6, -.1), 5.35, 7.25, (.5, 63.5, .5, 15.5), W3, W3, (0, 0))
@@ -793,7 +802,10 @@ def cut(at):
     ground(ch, "asph", X0, Z0, X1, Z1, CURB, 7, uv=tile, c=FLOOR); w, l = X1 - X0, Z1 - Z0
     clear = lambda x, z, m: all(abs((x if s in "ns" else z) - c) > m for s, c in ways)
     # the hiding spot: as far from the ways in as it gets
-    best = max(((x, z) for x in np.linspace(X0 + 7, X1 - 7, 9) for z in np.linspace(Z0 + 7, Z1 - 7, 9)), key=lambda p: min(abs((p[0] if s in "ns" else p[1]) - c) for s, c in ways)); SPOTS.append((*map(float, best), CURB))
+    best = max(((x, z) for x in np.linspace(X0 + 7, X1 - 7, 9) for z in np.linspace(Z0 + 7, Z1 - 7, 9)), key=lambda p: min(abs((p[0] if s in "ns" else p[1]) - c) for s, c in ways)); shop = kind == "shop"
+    if shop:                                # the vehicle stands with its back to the wall it is nearest to, under the name
+        row, col = INSIDE[at]; bx, bz = map(float, best); back = min("nswe", key=lambda s: {"n": bz - Z0, "s": Z1 - bz, "w": bx - X0, "e": X1 - bx}[s]); INSHOPS[row] = (bx, bz, {"n": 0, "s": np.pi, "w": np.pi / 2, "e": -np.pi / 2}[back]); kind = "garage"; tint = tuple((255 + v) // 2 for v in col)
+    else: SPOTS.append((*map(float, best), CURB))
     away = lambda x, z, m: np.hypot(x - best[0], z - best[1]) > m
     if kind == "garage":
         YARDS.append((X0, X1, (Z0 + Z1) / 2, l / 2)); nx, nz = max(1, round(w / 7)), max(1, round(l / 7)); xs, zs = np.linspace(X0, X1, nx + 1), np.linspace(Z0, Z1, nz + 1)
@@ -810,6 +822,14 @@ def cut(at):
             for b in range(pz):                 # tubes under the ceiling
                 x, z = X0 + w * (a + .5) / px, Z0 + l * (b + .5) / pz; ch.mesh("flat").quad(V(x - 1.6, HALL - .06, z - .2, c=(220, 240, 255), lit=0), V(x + 1.6, HALL - .06, z - .2, c=(220, 240, 255), lit=0), V(x + 1.6, HALL - .06, z + .2, c=(220, 240, 255), lit=0), V(x - 1.6, HALL - .06, z + .2, c=(220, 240, 255), lit=0))
                 light(x, 3.8, z, (200, 226, 255), 1.7, 10); (a + b) % 2 or ch.glows.append((x, HALL - .3, z, (200, 228, 255), 2.0, 0))
+        if shop:
+            p = lambda t, o=0: {"n": (bx + t, Z0 + o), "s": (bx - t, Z1 - o), "w": (X0 + o, bz - t), "e": (X1 - o, bz + t)}[back]        # t to the right as one looks at that wall, o off it
+            wall(ch, "yardsign", p(-4.6, .12), p(4.6, .12), 2.85, 4.85, (.5, 63.5, row * 16 + .5, row * 16 + 15.5), W3, W3, (0, 0)); u, v = (row & 1) * 32, (row >> 1) * 32
+            for y0 in (2.7, 4.85): wall(ch, "flat", p(-7.4, .12), p(7.4, .12), y0, y0 + .12, (0, 0, 0, 0), col, col, (0, 0))
+            for t in (-7.2, -4.9, -2.3, .1, 2.5, 5.0): wall(ch, "wares", p(t, .1), p(t + 2.2, .1), .55, 2.55, (u + .5, u + 31.5, v + .5, v + 31.5), W3, W3, (.35, .35))
+            along = back in "ns"; hx, hz = (1.75, 3.3) if along else (3.3, 1.75)
+            for x0_, z0_, x1_, z1_ in ((bx - hx, bz - hz, bx + hx, bz - hz + .16), (bx - hx, bz + hz - .16, bx + hx, bz + hz), (bx - hx, bz - hz, bx - hx + .16, bz + hz), (bx + hx - .16, bz - hz, bx + hx, bz + hz)): ground(ch, "flat", x0_, z0_, x1_, z1_, CURB + .04, 7, c=col)
+            light(bx, 3.6, bz, tint, 2.2, 13); light(*[(q[0], 3.2, q[1]) for q in [p(0, 2.5)]][0], col, 1.6, 9)
         side = [("n", X0, X1), ("s", X0, X1), ("w", Z0, Z1), ("e", Z0, Z1)]
         for s, u0, u1 in side:                  # bays along the walls, but not across a way in
             n = int((u1 - u0) // 2.7); u0 += (u1 - u0 - n * 2.7) / 2; k = 0
@@ -910,7 +930,7 @@ if __name__ == "__main__":
     world.write(world.World(chunks=chunks, lights=lights, rects=rects, circles=circles, HM=HM, OPEN=OPEN | (LIFT > 0), CM=CM, x0=GX0, z0=GZ0, xs=XS, zs=ZS, height=ground_at, always=("sea", "span"), shown=SHOWN, lift=LIFT, tops=TOPS, aloft=("yards",)), ROOT + "/assets/data/city.bin")
 
     with open(ROOT + "/src/city_yards.h", "w") as f:
-        f.write("/* made by tools/gen_city.py: the roofs of the parking garages, as in OVER in streets.c, and the hiding spots in the yards of the city */\n#define GARAGE_ROOFS " + ", ".join("{ %.2ff, %.2ff, %.2ff, %.2ff, %.1ff, %.1ff }" % (*q, ROOM, TOP) for q in YARDS) + "\n#define YARD_SPOTS " + ", ".join("{ %.1ff, %.1ff, 0 }" % q[:2] for q in SPOTS) + "\n")
+        f.write("/* made by tools/gen_city.py: the roofs of the parking garages, as in OVER in streets.c, and the hiding spots in the yards of the city */\n#define GARAGE_ROOFS " + ", ".join("{ %.2ff, %.2ff, %.2ff, %.2ff, %.1ff, %.1ff }" % (*q, ROOM, TOP) for q in YARDS) + "\n#define YARD_SPOTS " + ", ".join("{ %.1ff, %.1ff, 0 }" % q[:2] for q in SPOTS) + "\n/* where a vehicle stands in the shops inside the buildings, and which way it points */\n#define YARD_SHOPS " + ", ".join("{ %.1ff, %.1ff, %.4ff }" % INSHOPS[k] for k in range(len(INSHOPS))) + "\n")
 
     # the minimap: 1 px = 3 m, transparent off the streets
     mpx = 3.0; W, H = 320, 288; assert (XS[-1] - GX0 + 20) / mpx < W and (ZS[-1] - GZ0 + 20) / mpx < H, "the map picture is too small for the city"; im = Image.new("LA", (W, H), (0, 0)); d = ImageDraw.Draw(im); T = lambda x, z: ((x - GX0) / mpx, (z - GZ0) / mpx)

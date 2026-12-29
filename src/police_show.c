@@ -87,7 +87,7 @@ void cops_step(car_t *car, const carspec_t *spec, bool still, float dt)
 #ifdef COPS_NOW          /* for tests: they are after the player from the start */
         police.rest = 0; begun = false;
 #endif
-         for (int k = 0; k < MAX_COPS; k++) looks[k] = (look_t){ .paint = RGBA32(26, 28, 38, 255), .paint2 = RGBA32(40, 48, 72, 255), .decal = 3, .decal_col = RGBA32(236, 238, 244, 255), .rims = RGBA32(40, 42, 50, 255), .tint = RGBA32(20, 24, 34, 255) }; }
+         for (int k = 0; k < MAX_COPS; k++) looks[k] = (look_t){ .paint = RGBA32(26, 28, 38, 255), .paint2 = RGBA32(40, 48, 72, 255), .decal = 3, .decal_col = RGBA32(236, 238, 244, 255), .rims = RGBA32(40, 42, 50, 255), .tint = RGBA32(8, 10, 16, 110) }; }
 #ifdef COPS_NOW
     if (!begun && police.cop[0].on && !(street && race.state == RACE_GRID)) { police.heat = 1.2f; begun = true; }
     if (COPS_NOW > 1 && police.mode == POLICE_CHASE) police.most = COPS_NOW;

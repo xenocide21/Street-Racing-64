@@ -41,10 +41,10 @@ typedef struct {
     uint8_t pinks_won, pinks_lost;                              /* vehicles */
     uint8_t derby[8];                                           /* kept for the demolition derby */
     uint8_t cups[8];                                            /* the Street Cup, by class and tier: two bits a cup, see cup.h */
-    uint8_t spare[4];                                           /* for later steps; zero */
+    uint8_t spare[68];                                          /* for later steps; zero */
     uint32_t sum;
 } profile_t;
-_Static_assert(sizeof(ride_t) == 48 && sizeof(profile_t) == 3948, "the save's layout changed: raise SAVE_VERSION");
+_Static_assert(sizeof(ride_t) == 72 && sizeof(profile_t) == 4972, "the save's layout changed: raise SAVE_VERSION");
 extern profile_t me;
 static inline float *best_of(int event) { return &me.best[event]; }
 static inline uint8_t *place_of(int event) { return &me.place[event]; }

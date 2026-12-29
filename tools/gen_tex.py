@@ -373,6 +373,16 @@ def i_crash(d, P):          # two noses, and what flies between them
     for s in (1, -1): X = lambda x, y: (16 - s * (16 - x), y); d.polygon(P([X(0, 13), X(4, 13), X(8, 19), X(13, 21), X(14.5, 24), X(13, 28), X(0, 28)]), fill=255 if s > 0 else 180); d.ellipse([c for p in P([(X(6, 0)[0] - 3.4, 24.6), (X(6, 0)[0] + 3.4, 31.4)]) for c in p], fill=30, outline=255, width=int(1.6 * K))
     d.polygon(P([(16, 19), (11, 13), (13.5, 11.5), (10, 4), (15, 8), (17, 1), (18.5, 8), (23, 5), (19.5, 11.5), (22, 13)]), fill=255)
 sheet("icons6", (i_cone, i_band, i_star, i_crash))
+# the shops inside the buildings: a hood with its weave, a wheel, a lamp with its beam, a car on its hind legs
+def i_weave(d, P):
+    d.polygon(P([(3, 28), (6, 4), (26, 4), (29, 28)]), fill=255); [d.rectangle([c for p in P([(8 + a * 4 + (b % 2) * 2, 7 + b * 3), (9.6 + a * 4 + (b % 2) * 2, 8.6 + b * 3)]) for c in p], fill=70) for a in range(4) for b in range(6)]
+def i_rim(d, P):
+    d.ellipse([c for p in P([(1, 1), (31, 31)]) for c in p], fill=255); d.ellipse([c for p in P([(5, 5), (27, 27)]) for c in p], fill=30)
+    for k in range(5): a = k * 1.2566; d.line(P([(16, 16), (16 + 11.5 * np.sin(a), 16 - 11.5 * np.cos(a))]), fill=255, width=int(3.6 * K))
+    d.ellipse([c for p in P([(12.5, 12.5), (19.5, 19.5)]) for c in p], fill=255)
+def i_lamp(d, P): d.chord([c for p in P([(2, 4), (24, 28)]) for c in p], 90, 270, fill=255); d.rectangle([c for p in P([(12.4, 4), (15, 28)]) for c in p], fill=190); [d.line(P([(18, y), (30, y + s)]), fill=255, width=int(2.4 * K)) for y, s in ((7, -2), (13, 0), (19, 0), (25, 2))]
+def i_hop(d, P): d.polygon(P([(2, 20), (5, 15), (11, 11), (18, 5), (25, 6), (30, 9), (30, 14), (4, 25)]), fill=255); [d.ellipse([c for p in P([(x - 4, y - 4), (x + 4, y + 4)]) for c in p], fill=60, outline=255, width=int(1.6 * K)) for x, y in ((8, 26), (26, 17))]; d.line(P([(26, 22), (26, 29)]), fill=190, width=2 * K); d.polygon(P([(22, 26), (30, 26), (26, 31)]), fill=190)
+sheet("icons7", (i_weave, i_rim, i_lamp, i_hop))
 
 # the makers' badges, 32x32 each, five to a row, in the order of src/garage.h
 K = 16; im = Image.new("RGBA", (160 * K, 64 * K), (0, 0, 0, 0)); D = ImageDraw.Draw(im)
@@ -563,3 +573,60 @@ save("crate.ci4", quant(im.resize((64, 64), Image.BOX), 16))
 # ---- over the way into a parking garage: a white P in its blue square, and the word
 K = 8; im = Image.new("RGB", (64 * K, 16 * K), (18, 44, 112)); d = ImageDraw.Draw(im); d.rounded_rectangle([K, K, 15 * K, 15 * K], 2 * K, fill=(40, 120, 255)); text(d, (3 * K, 2 * K, 13 * K, 14 * K), "P", (255, 255, 255), 120); text(d, (17 * K, 3 * K, 63 * K, 13 * K), "PARKING", (225, 240, 255), 100)
 save("parking.ci4", quant(im.resize((64, 16), Image.LANCZOS), 16))
+
+# ---------------------------------------------------------------- what the shops fit: lamps 64x64 (LAMP in car_parts.py): four heads, then four tails; carbon; eight rims, four to a picture
+K = 8; im = Image.new("RGB", (64 * K, 64 * K), (10, 10, 13)); d = ImageDraw.Draw(im)
+def R(x, y, w, h, c): d.rectangle([x * K, y * K, (x + w) * K - 1, (y + h) * K - 1], fill=c)
+def ball(x, y, r, c, o=None, w=0): d.ellipse([(x - r) * K, (y - r) * K, (x + r) * K, (y + r) * K], fill=c, outline=o, width=w)
+W, GL, CH, BK = (255, 255, 250), (150, 175, 205), (96, 102, 116), (16, 17, 22)
+R(0, 0, 32, 16, BK); [(ball(x, 8, 6, CH), ball(x, 8, 4.6, BK), ball(x, 8, 3.6, W)) for x in (9, 23)]                                             # projectors
+R(32, 0, 32, 16, BK); [(ball(x, 8, 6.6, W), ball(x, 8, 4.8, BK), ball(x, 8, 2.8, GL)) for x in (41, 55)]                                           # rings
+R(0, 16, 32, 16, BK); d.polygon([(1 * K, 27 * K), (31 * K, 29 * K), (31 * K, 26 * K), (12 * K, 24 * K), (1 * K, 19 * K)], fill=W); [ball(x, 21, 1.6, GL) for x in (16, 21, 26)]      # a blade of light
+R(32, 16, 32, 16, (40, 42, 52)); [(ball(x, 24, 5.6, CH), ball(x, 24, 3.4, W)) for x in (41, 55)]; [R(32, y, 32, 1, (70, 74, 88)) for y in (17, 30)]                # smoked glass
+RD, HOT, DK = (190, 14, 18), (255, 84, 60), (70, 6, 10)
+R(0, 32, 32, 16, BK); [(ball(x, 40, 6.6, RD), ball(x, 40, 3.6, HOT)) for x in (8.5, 23.5)]                                                       # two rounds
+R(32, 32, 32, 16, DK); R(33, 34, 30, 4, HOT); R(33, 42, 30, 4, HOT); R(33, 34, 4, 12, HOT)                                                     # a bar of light
+R(0, 48, 32, 16, (176, 182, 196)); [(ball(x, 56, 5.4, CH), ball(x, 56, 4.2, RD), ball(x, 56, 1.8, HOT)) for x in (9, 23)]                             # clear glass
+R(32, 48, 32, 16, (26, 10, 14)); [R(34 + 5 * k, 50, 3, 12, RD if k % 2 else HOT) for k in range(6)]                                             # smoked, with ribs
+save("lamps.ci4", quant(im.resize((64, 64), Image.BOX), 16))
+
+g = np.zeros((32, 32, 3)); y, x = np.mgrid[0:32, 0:32]; twill = (x + y) % 4 < 2; warp = x % 2 == 0
+g[:] = (40, 42, 50); g[twill] = (72, 76, 88); g[twill & warp] = (82, 87, 100); g[~twill & warp] = (33, 35, 42)
+g *= (1 + .22 * np.sin((x + y) * np.pi / 16))[:, :, None]; save("carbon.ci4", quant(Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)), 16))
+
+def rims(name, which):
+    K = 12; im = Image.new("RGB", (64 * K, 64 * K), (15, 15, 17)); d = ImageDraw.Draw(im); S, L, B, H = (200, 206, 218), (232, 236, 244), (22, 22, 27), (120, 126, 140)
+    for n, k in enumerate(which):
+        cx, cy = 16 + 32 * (n & 1), 16 + 32 * (n >> 1); o = lambda r, c: d.ellipse([(cx - r) * K, (cy - r) * K, (cx + r) * K, (cy + r) * K], fill=c)
+        def arm(a, r0, r1, w0, w1, c=S, bend=0): p, q, e = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)]), np.array([np.cos(a + bend), np.sin(a + bend)]); f = np.array([-e[1], e[0]]); d.polygon([tuple((np.array([cx, cy]) + v) * K) for v in (p * r0 + q * w0, e * r1 + f * w1, e * r1 - f * w1, p * r0 - q * w0)], fill=c)
+        A = lambda m, off=0: [2 * np.pi * i / m + off for i in range(m)]
+        o(15, (30, 30, 33)); o(12.6, L); o(11.2, B)
+        if k == 0: [arm(a, 0, 11.6, 1.9, 1.3) for a in A(6)]; o(2.8, H)                                          # six spokes
+        if k == 1: o(11.2, S); o(9.6, B); [arm(a + s * .16, 1, 11, .75, .75) for a in A(5) for s in (-1, 1)]; o(3, S); o(1.6, H)          # five pairs
+        if k == 2: [arm(a + s, 2, 11.6, .55, .5, S, s * 1.5) for a in A(8) for s in (-.12, .12)]; o(3.4, S); o(2, H)                 # mesh
+        if k == 3: o(11.4, S); [d.ellipse([(cx + 7.4 * np.cos(a) - 1.7) * K, (cy + 7.4 * np.sin(a) - 1.7) * K, (cx + 7.4 * np.cos(a) + 1.7) * K, (cy + 7.4 * np.sin(a) + 1.7) * K], fill=B) for a in A(8)]; o(3.2, H)      # a dish with holes
+        if k == 4: [arm(a, 0, 11.6, 1.6, 3.4) for a in A(4, .4)]; o(3.4, L); o(1.8, H)                                   # four blades
+        if k == 5: [arm(a, 1, 11.6, .9, .8) for a in A(12)]; o(3.4, S); o(1.8, H)                                   # twelve spokes
+        if k == 6: [arm(a, 1.5, 11.6, 1.6, 2.0, S, .55) for a in A(7)]; o(3, L); o(1.7, H)                               # a turbine
+        if k == 7: [arm(a, 0, 11.6, 1.3, 3.2) for a in A(5, .3)]; [arm(a, 5, 11, .1, 1.5, B) for a in A(5, .3)]; o(2.6, H)      # five split spokes
+    save(name + ".ci4", quant(im.resize((64, 64), Image.BOX), 16))
+rims("rimsa", range(4)); rims("rimsb", range(4, 8))
+
+# ---- the four shops inside the city's buildings: their names, 64 x 16 each, and what hangs on their walls, 32 x 32 each
+im = Image.new("RGB", (256, 256)); d = ImageDraw.Draw(im); FN = os.path.join(ROOT, "assets/fonts/SairaStencilOne-Regular.ttf")
+for k, (n, bg, fg) in enumerate((("BLACKWEAVE", (20, 22, 28), (210, 220, 240)), ("DEEP DISH", (62, 40, 8), (255, 214, 120)), ("HIGH BEAM", (8, 34, 58), (150, 236, 255)), ("LOW SOCIETY", (16, 44, 14), (160, 255, 100)))):
+    d.rectangle([0, k * 64, 255, k * 64 + 63], fill=bg); d.rectangle([3, k * 64 + 4, 252, k * 64 + 59], outline=fg, width=4); s = 48
+    while d.textlength(n, font=ImageFont.truetype(FN, s)) > 228: s -= 1
+    d.text((128, k * 64 + 32), n, font=ImageFont.truetype(FN, s), fill=fg, anchor="mm")
+save("yardsign.ci4", quant(im.resize((64, 64), Image.LANCZOS), 16))
+im = Image.new("RGB", (256, 256), (52, 54, 64)); d = ImageDraw.Draw(im)
+for x in (0, 128):
+    for y in (0, 128): d.rectangle([x, y, x + 127, y + 127], outline=(30, 31, 38), width=5)
+for y in range(16, 112, 12):
+    for x in range(12, 118, 12): d.ellipse([x, y, x + 4, y + 4], fill=(38, 39, 47))
+for x, c in ((14, (24, 25, 30)), (68, (206, 60, 36))): d.polygon([(x, 108), (x + 6, 22), (x + 40, 22), (x + 46, 108)], fill=c, outline=(200, 205, 216)); d.line([(x + 14, 60), (x + 32, 60)], fill=(200, 205, 216), width=4); d.line([(x + 13, 72), (x + 33, 72)], fill=(200, 205, 216), width=4)
+for x, y in ((160, 32), (224, 32), (160, 96), (224, 96)):
+    d.ellipse([x - 25, y - 25, x + 25, y + 25], fill=(20, 20, 24)); d.ellipse([x - 19, y - 19, x + 19, y + 19], fill=(226, 190, 100) if (x + y) % 128 else (206, 212, 224)); [d.line([(x, y), (x + 19 * np.sin(a), y - 19 * np.cos(a))], fill=(40, 40, 48), width=5) for a in np.arange(5) * 1.2566]
+for x, y, c in ((12, 146, (225, 240, 255)), (70, 146, (110, 180, 255)), (12, 202, (255, 60, 44)), (70, 202, (255, 176, 50))): d.rounded_rectangle([x, y, x + 46, y + 32], 9, fill=(16, 17, 22), outline=(200, 205, 216), width=3); d.ellipse([x + 11, y + 4, x + 35, y + 28], fill=c)
+for x in (146, 196): d.rounded_rectangle([x, 176, x + 38, 238], 6, fill=(150, 156, 170)); d.rectangle([x + 13, 146, x + 25, 178], fill=(226, 230, 240)); d.rectangle([x, 194, x + 38, 204], fill=(130, 220, 70))
+save("wares.ci4", quant(im.resize((64, 64), Image.LANCZOS), 16))
