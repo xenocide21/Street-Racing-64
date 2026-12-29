@@ -1,7 +1,7 @@
 /* Keyboard and gamepads for platform/sys.c: whichever was touched last is the player's. */
 'use strict';
 function makeInput() {
-  const KEYS = { ArrowUp: 1, KeyW: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 4, KeyA: 4, ArrowRight: 8, KeyD: 8, Enter: 16, NumpadEnter: 16, Escape: 32, Backspace: 32, Space: 64, ShiftLeft: 128, ShiftRight: 128, KeyM: 256, Tab: 256, KeyV: 512, KeyC: 1024, KeyE: 2048, KeyT: 4096, KeyZ: 16384, KeyR: 32768, KeyP: 65536 };       /* the K_ list in sys.c */
+  const KEYS = { ArrowUp: 1, KeyW: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 4, KeyA: 4, ArrowRight: 8, KeyD: 8, Enter: 16, NumpadEnter: 16, Escape: 32, Backspace: 32, Space: 64, ShiftLeft: 128, ShiftRight: 128, KeyM: 256, Tab: 256, KeyV: 512, KeyC: 1024, KeyE: 2048, KeyT: 4096, KeyZ: 16384, KeyR: 32768, KeyP: 65536, KeyF: 131072 };       /* the K_ list in sys.c */
   const held = new Set(); let tapped = 0, kind = 1, pad = null, count = 0; const listeners = [];
   const mask = () => { let m = 0; for (const c of held) m |= KEYS[c]; return m; };
   addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || !KEYS[e.code] || (e.target.closest && e.target.closest('a,button,input,dialog'))) return; e.preventDefault(); if (e.repeat) return; held.add(e.code); tapped |= KEYS[e.code]; kind = 1; });

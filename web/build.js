@@ -29,7 +29,18 @@ for (const [from, to] of [[path.join(LD, 'include'), ''], [path.join(T3, 'src/t3
 for (const f of own) write(path.join(inc, f), fs.readFileSync(path.join(__dirname, 'overlay', f)));
 
 /* ---- C */
-const SOURCES = { 'opx.c': [['((volatile uint32_t*)0xA4600010)', 'web_pi'], ['((volatile uint32_t*)0xA4600024)', '(web_pi + 4)'], ['#include "opx.h"', '#include "opx.h"\nextern volatile uint32_t web_pi[8];\n#define opx_button_name opx_button_name_of_pad']], 'pads.c': [['{ "START:", pads_key(OPX_BTN_START) }, {', '{ "START:", pads_key(OPX_BTN_START) }, { "STICK:", strcmp(pads_name(), "KEYBOARD") ? "STICK" : "ARROWS" }, {'], ['int k = 5, len = 0;', 'int k = 6, len = 0;'], ['for (k = 0; k < 5; k++)', 'for (k = 0; k < 6; k++)'], ['if (k < 5) { n += sprintf(out + n, k > 2 ?', 'if (k < 6) { n += sprintf(out + n, k > 3 ?']],        /* the keyboard has no stick */
+const SOURCES = { 'opx.c': [['((volatile uint32_t*)0xA4600010)', 'web_pi'], ['((volatile uint32_t*)0xA4600024)', '(web_pi + 4)'], ['#include "opx.h"', '#include "opx.h"\nextern volatile uint32_t web_pi[8];\n#define opx_button_name opx_button_name_of_pad']],
+  /* the keyboard's own names for things: it has no stick and no D-pad */
+  'front.c': [['    const bool soft = pads_pressure(), analog = pads_analog();\n', `    if (web_keyboard()) {
+        static const char *const K[][2] = { { "LEFT, RIGHT", "STEER" }, { "UP", "GAS" }, { "DOWN", "BRAKE / REVERSE" }, { "SPACE", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "SHIFT", "NITROUS" }, { "V / C", "CAMERA / LOOK BACK" }, { "M", "CITY MAP. THERE, R: CAMPAIGN" }, { "E", "ENTER A PLACE, CHALLENGE A RIVAL" }, { "F", "AT A RACE: ITS TIME TRIAL" }, { "T", "STEREO ON OR OFF, IF FITTED" } };
+        hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 76, "KEYBOARD"); for (int k = 0; k < COUNT(K); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 90 + k * 11, K[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 134, 90 + k * 11, K[k][1]); }
+        return;
+    }
+    const bool soft = pads_pressure(), analog = pads_analog();\n`]],
+  'ui.c': [['say(S_GOLD, "D-PAD DOWN:  TIME TRIAL");', 'say(S_GOLD, web_keyboard() ? "F: TIME TRIAL" : "D-PAD DOWN:  TIME TRIAL");']],
+  'shop.c': [['"D-PAD UP OR OPTIONS: ON OR OFF"', '"TURN IT ON OR OFF IN OPTIONS"']],
+  'finds.c': [['STEREO. D-PAD UP, OR", "THE OPTIONS, TURN IT ON OR OFF."', 'STEREO. TURN IT", "ON OR OFF IN THE OPTIONS."']],
+  'pads.c': [['{ "START:", pads_key(OPX_BTN_START) }, {', '{ "START:", pads_key(OPX_BTN_START) }, { "STICK:", strcmp(pads_name(), "KEYBOARD") ? "STICK" : "ARROWS" }, {'], ['int k = 5, len = 0;', 'int k = 6, len = 0;'], ['for (k = 0; k < 5; k++)', 'for (k = 0; k < 6; k++)'], ['if (k < 5) { n += sprintf(out + n, k > 2 ?', 'if (k < 6) { n += sprintf(out + n, k > 3 ?'], ['    out[n] = 0;\n    /* longer', '    out[n] = 0; char *twice = strstr(out, "ENTER: ENTER"); if (twice) memcpy(twice + 7, "GO   ", 5);\n    /* longer']],        /* the keyboard has no stick */
   'save.c': [['*(volatile uint32_t *)0xA4600010', '0']] };
 const units = [];
 for (const f of fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.c') && !['netcart.c', 'hang.c'].includes(f))) { let at = path.join(root, 'src', f); if (SOURCES[f]) { const to = path.join(out, 'src', f); write(to, patch(f, fs.readFileSync(at, 'utf8'), SOURCES[f])); at = to; } units.push(at); }

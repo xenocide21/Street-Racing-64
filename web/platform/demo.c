@@ -33,16 +33,17 @@ static const struct { const char *title, *say[3]; } PAGE[] = {
     [ASK_QUICK]   = { "QUICKPLAY", { "THE DEMO HAS THE RACES OF TIER C", "IN THE CITY AND ON THE HIGHWAY.", "EVERY OTHER RACE IS IN THE FULL GAME." } },
     [ASK_END]     = { "CHAPTER 1 IS YOURS", { "KIRA AND THE SLIPSTREAM CLUB ARE WAITING,", "AND BEHIND THEM SIX MORE CREWS. THE STORY", "GOES ON IN THE FULL GAME." } },
 };
-static ask_t asked; static gmode_t back; static bool seen; static int under;
+static ask_t asked; static gmode_t back; static bool seen; static int under, shown;
 
 /* The page around the picture lays a real link over the button, so it can be clicked; A opens it from here. */
 EM_JS(void, js_offer, (int on), { Module.offer(!!on); });
 EM_JS(void, js_download, (void), { Module.download(); });
 
-void demo_ask(ask_t what) { asked = what; if (game.mode != G_STORY || game.page != PAGE_DEMO) back = game.mode; if (back == G_FRONT) under = game.page; game.mode = G_STORY; game.page = PAGE_DEMO; sound_play(SND_CHECK); }
+void demo_ask(ask_t what) { asked = what; shown = 0; if (game.mode != G_STORY || game.page != PAGE_DEMO) back = game.mode; if (back == G_FRONT) under = game.page; game.mode = G_STORY; game.page = PAGE_DEMO; sound_play(SND_CHECK); }
 
 bool demo_step(bool a, bool b)
 {
+    if (shown < 15) return false;          /* whoever hurries through the pages does not mean this button */
     if (a) { sound_play(SND_CHECK); js_download(); return false; }
     if (!b) return false;
     sound_play(SND_MOVE); game.mode = back; if (back == G_FRONT) game.page = under; return true;
@@ -51,7 +52,7 @@ bool demo_step(bool a, bool b)
 void demo_draw(void)
 {
     static sprite_t *logo; if (!logo) logo = sprite_load("rom:/gfx/logo.sprite");
-    const color_t gold = { 255, 206, 70, 255 }; const bool end = asked == ASK_END; seen = true;
+    const color_t gold = { 255, 206, 70, 255 }; const bool end = asked == ASK_END; seen = true; shown++;
     hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 236)); hud_box(0, 90, 320, 91, gold);
     rdpq_set_mode_standard(); rdpq_mode_alphacompare(40); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_mode_filter(FILTER_BILINEAR);
     rdpq_sprite_blit(logo, 160 - logo->width * .3f, 12, &(rdpq_blitparms_t){ .scale_x = .6f, .scale_y = .6f });
