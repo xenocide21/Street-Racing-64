@@ -164,9 +164,18 @@ static settings_t set_from_chip(settings_t s, uint8_t b) { s.no_police = b >> 5;
 _Static_assert(sizeof(settings_t) == 3 && offsetof(settings_t, quiet_fx) == 1, "the settings changed: see set_to_chip");
 void sram_init(void) { js_chip_load(chip, sizeof chip); }
 int sram_detect(void) { return sizeof chip; }
+/* the demo of 0.25.0 left saves of version 7: a vehicle took 48 bytes. What comes before the vehicles and after them is as it is now */
+#define OLD7 3948
+static void old7_from_chip(uint8_t *b)
+{
+    static profile_t q; const size_t ride = offsetof(profile_t, ride), best = ride + MAX_RIDES * 48, rest = offsetof(profile_t, spare) + 4 - offsetof(profile_t, best), end = OLD7 - 4; uint32_t sum; _Static_assert(MAX_EVENTS == 368, "save version 7 had 368 races");
+    const uint32_t is = checksum(b, end); memcpy(&sum, b + end, 4); turn_bytes(&sum, 4, 1); if (best + rest != end) return;
+    memset(&q, 0, sizeof q); memcpy(&q, b, ride); memcpy(q.best, b + best, rest); turn_profile(&q); q.set = set_from_chip(q.set, ((uint8_t *)&q.set)[2]);
+    memcpy(b, &q, ride); memcpy(b + best, q.best, rest); const uint32_t now = checksum(b, end) + (sum != is); memcpy(b + end, &now, 4);
+}
 int sram_read(void *to, size_t at, size_t n)
 {
-    memcpy(to, chip + at, n); if (n != sizeof(profile_t)) return n;
+    memcpy(to, chip + at, n); if (n == OLD7 && n != sizeof(profile_t)) { old7_from_chip(to); return n; } if (n != sizeof(profile_t)) return n;
     profile_t *p = to; const size_t end = offsetof(profile_t, sum); const uint32_t is = checksum(to, end); turn_profile(p); const bool good = p->sum == is;
     p->set = set_from_chip(p->set, ((uint8_t *)&p->set)[2]); p->sum = checksum(to, end) + !good; return n;
 }
