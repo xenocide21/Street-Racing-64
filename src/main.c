@@ -306,20 +306,20 @@ int main(void)
             if (was != game.mode && (game.mode == G_RACE || game.mode == G_SHOP || was == G_SHOP || was == G_HOME)) cam_h = car.h;
             if ((was == G_RESULTS && game.mode == G_RACE) || there != world_now) cam_h = car.h;
         }
+        carinput_t own;
+        /* the D-pad layout: it steers, and L is a second Z. What those did otherwise is in the options */
+        const bool pad = me.set.dpad; static float pad_steer; const int dir = pad ? j.btn.d_left - j.btn.d_right : 0; pad_steer = still || menu ? 0 : dpad_steer(pad_steer, dir, dt);
+        const bool pedals = bench_scene() < 0 && pads_drive(&own);
         {   /* what is open, and the hydraulics: for the eye only */
             const int hydro = me.ride[me.cur].hydro; const bool shopping = game.mode == G_SHOP && !hi.paused; int v; ride_t r;
             low = false; open_set(photo.on ? photo.open : shopping ? shop_opens() : 0); open_step(dt);
             if (photo.on) hydro_hold(hydro, photo.pose, dt);
             else if (shopping && shop_shows_hydro()) { shop_preview(&v, &r); hydro_show(r.hydro, now * 1e-6f, dt); }
             else if (!hi.paused) {
-                low = hydro && game.mode == G_FREE && !still && bench_scene() < 0 && fabsf(car.speed) < 1.2f && car.wreck <= 0 && j.btn.z && !j.btn.a && !j.btn.b;
-                hydro_drive(hydro, low, stick(j.stick_x), stick(j.stick_y), low && j.btn.r, dt);
+                low = hydro && game.mode == G_FREE && !still && bench_scene() < 0 && fabsf(car.speed) < 1.2f && car.wreck <= 0 && (pedals ? own.handbrake && own.throttle < .1f && own.brake < .1f : j.btn.z && !j.btn.a && !j.btn.b);
+                hydro_drive(hydro, low, stick(j.stick_x), stick(j.stick_y), low && (pedals ? own.nitro : j.btn.r), dt);
             }
         }
-        carinput_t own;
-        /* the D-pad layout: it steers, and L is a second Z. What those did otherwise is in the options */
-        const bool pad = me.set.dpad; static float pad_steer; const int dir = pad ? j.btn.d_left - j.btn.d_right : 0; pad_steer = still || menu ? 0 : dpad_steer(pad_steer, dir, dt);
-        const bool pedals = bench_scene() < 0 && pads_drive(&own);
         if (p.l && !photo.on && !pad) front_perf = !front_perf;
         hi.perf = front_perf;
         if (!menu && p.c_up) view = (view + 1) % 3;

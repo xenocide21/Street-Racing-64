@@ -830,6 +830,7 @@ def cut(at):
             for t in (-7.2, -4.9, -2.3, .1, 2.5, 5.0): wall(ch, "wares", p(t, .1), p(t + 2.2, .1), .55, 2.55, (u + .5, u + 31.5, v + .5, v + 31.5), W3, W3, (.35, .35))
             along = back in "ns"; hx, hz = (1.75, 3.3) if along else (3.3, 1.75)
             for x0_, z0_, x1_, z1_ in ((bx - hx, bz - hz, bx + hx, bz - hz + .16), (bx - hx, bz + hz - .16, bx + hx, bz + hz), (bx - hx, bz - hz, bx - hx + .16, bz + hz), (bx + hx - .16, bz - hz, bx + hx, bz + hz)): ground(ch, "flat", x0_, z0_, x1_, z1_, CURB + .04, 7, c=col)
+            for t in (-3.5, 3.5): ch.glows.append((*[(q[0], 3.4, q[1]) for q in [p(t, 9.5)]][0], (255, 244, 226), 1.2, 0))          # lamps in front, that light the vehicle
             light(bx, 3.6, bz, tint, 2.2, 13); light(*[(q[0], 3.2, q[1]) for q in [p(0, 2.5)]][0], col, 1.6, 9)
         side = [("n", X0, X1), ("s", X0, X1), ("w", Z0, Z1), ("e", Z0, Z1)]
         for s, u0, u1 in side:                  # bays along the walls, but not across a way in

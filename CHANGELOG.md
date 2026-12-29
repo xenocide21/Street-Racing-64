@@ -3,8 +3,25 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.26.0 (preview, not released): police in street races, and finishes that do not stop you
+## 0.26.0 (preview, not released): ten shops full of new parts, police in street races, and finishes that do not stop you
 
+- **Your save comes along.** Money, rep, vehicles, parts, tunes and results from every version so far, 0.1 to 0.25, are carried over the first time you
+  play. The old save stays where it was, so an older version of the game still finds it
+- **Every body kit comes in five styles**: APEX, NOMAD, CLUBMAN, RAZOR and VAPOR for the street, TITAN, SHOGUN, LEVIATHAN, HYDRA and OVERLORD for the wide body.
+  Front bumper, rear bumper and side skirts are also sold one by one, to mix as you like. The kits you own stay as they are
+- **New parts for all thirty vehicles**: six hoods with vents, bulges, cowls and scoops, three roof scoops, mirrors, nine spoilers, eight designs of wheels, exhaust tips
+  and side pipes, headlights and tail lights in four designs each, headlights in other colours (the light on the road changes, too), window visors, a
+  sunroof, a glass roof and an open top
+- **Carbon fibre** for the hood, trunk, spoiler, scoops, mirrors or the whole kit
+- **Four new shops, inside buildings.** Drive in as into a parking garage: BLACKWEAVE (hoods, scoops, mirrors, carbon), DEEP DISH (wheels, tyres, exhausts),
+  HIGH BEAM (lights) and LOW SOCIETY (hydraulics). They are on the city map. No house was torn down for them
+- **Hydraulics** in three tiers, for 40, 160 and 400 rep. Stand still, hold Z and move the stick: BASIC goes up and down, INTERMEDIATE lifts either end or
+  side, ADVANCED each corner, and R makes it hop
+- **Doors, hoods and trunks open in photo mode**, on the D-pad (or L, with the D-pad layout), with seats, an engine and your stereo inside; D-pad right poses the hydraulics
+- **In a shop the camera goes to what you are changing**, and the hood or the trunk opens for engine parts and stereos
+- **Window tint shows**: darker glass that still catches the light, and two more colours
+- **A cleaner picture**: the glow of headlights is no longer cut in half by the nose, grilles have clean edges, and the dot pattern on smooth surfaces is gone
+- Rivals wear the new parts as well
 - **Street races are against the law now.** That is every race at a hologram in the city, on the highway and on the hillside, rivals met in the traffic, the
   bosses, and the special events Highway Speed Run and Outrun
   - If a patrol is near when the race starts, the scanner says STREET RACE REPORTED, you gain some heat, and patrols come looking for you with lights and

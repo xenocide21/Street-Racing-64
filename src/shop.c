@@ -200,7 +200,7 @@ static const sight_t SIGHT[] = {
     [SEE_ALL] = { .55f, 9.0f, 1.5f, { 0, .72f, 0 }, .95f }, [SEE_FRONT] = { .5f, 4.6f, .7f, { 0, .42f, .95f }, .9f }, [SEE_REAR] = { 2.65f, 4.8f, .75f, { 0, .48f, -.95f }, .9f }, [SEE_SIDE] = { 1.2f, 8.2f, .9f, { .6f, .45f, 0 }, .95f },
     [SEE_WHEEL] = { 1.05f, 2.7f, .30f, { 1, .34f, .62f }, .9f }, [SEE_HOOD] = { .4f, 4.4f, 1.8f, { 0, .85f, .55f }, .9f }, [SEE_ROOF] = { .6f, 5.0f, 2.2f, { 0, 1.25f, 0 }, .9f }, [SEE_HEAD] = { .42f, 3.0f, .35f, { .25f, .55f, .97f }, .85f },
     [SEE_TAIL] = { 2.75f, 3.5f, .75f, { 0, .75f, -.95f }, .85f }, [SEE_GLASS] = { 1.0f, 5.6f, .7f, { .5f, .95f, -.05f }, .9f }, [SEE_NEON] = { .9f, 8.4f, 1.6f, { 0, .25f, 0 }, .95f }, [SEE_MIRROR] = { .75f, 2.8f, .45f, { .9f, 1.0f, .3f }, .8f },
-    [SEE_WING] = { 2.45f, 5.2f, 1.15f, { 0, 1.0f, -.85f }, .9f }, [SEE_EXHAUST] = { 2.5f, 2.6f, .25f, { .3f, .28f, -.97f }, .85f }, [SEE_ENGINE] = { .4f, 4.3f, 1.8f, { 0, .75f, .6f }, .9f }, [SEE_STEREO] = { 2.75f, 4.4f, 1.6f, { 0, .85f, -.7f }, .9f }, [SEE_PIPES] = { 2.0f, 5.4f, .5f, { .5f, .4f, -.6f }, .9f },
+    [SEE_WING] = { 2.45f, 5.2f, 1.15f, { 0, 1.0f, -.85f }, .9f }, [SEE_EXHAUST] = { 2.75f, 3.3f, .35f, { 0, .28f, -.97f }, .85f }, [SEE_ENGINE] = { .4f, 3.9f, 2.2f, { 0, .75f, .6f }, .9f }, [SEE_STEREO] = { 2.8f, 3.7f, 2.3f, { 0, .85f, -.7f }, .9f }, [SEE_PIPES] = { 2.0f, 5.4f, .5f, { .5f, .4f, -.6f }, .9f },
 };
 static int sees(void)
 {
@@ -248,6 +248,7 @@ void shop_preview(int *v, ride_t *r)
     if (shop == SHOP_PERF) { if (r->part[row] < MAX_LEVEL) r->part[row]++; return; }
     int n; const row_t *w = &rows(&n)[row]; if (fits(w, *v)) fit(r, *v, w, option);
     if (w->field == F(decal_col) && !r->decal) r->decal = 1;       /* something to see the colour on */
+    if (w->bit && !option) return;
     if (w->bit == CARBON_WING && !r->wing) r->wing = 4;
     if (w->bit == CARBON_SCOOP && !r->scoop && !(r->roof >= 1 && r->roof <= 3)) r->roof = 1;
     if (w->bit == CARBON_MIRROR && !r->mirror) r->mirror = 1;
@@ -370,6 +371,6 @@ void shop_draw(void)
         line = w[row].line; int v; ride_t r; shop_preview(&v, &r); int a = score_looks(mine()), c = score_looks(&r);
         if (a != c) sprintf(b, "LOOKS  %d > %d", a, c); else sprintf(b, "LOOKS  %d", a); hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 20, 190, b); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, 201, "GOOD LOOKS EARN REP FASTER"); act = "< >: LOOK   A: BUY   B: LEAVE";
     }
-    (void)m; hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 20, shop == SHOP_PERF ? 156 : 172, shop == SHOP_DEALER ? "" : line);
+    (void)m; hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 20, shop == SHOP_PERF ? 156 : 172, shop == SHOP_DEALER ? "" : shop == SHOP_HYDRO ? pads_text(line, true) : line);
     hud_text(F_SMALL, message ? S_RED : game.saved ? S_WHITE : S_RED, ALIGN_LEFT, 20, 224, message ? message : game.saved ? act : "NOT SAVED: NO SAVE CHIP");
 }

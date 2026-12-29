@@ -9,7 +9,8 @@ Done things move to `CHANGELOG.md`.
 - [x] The same check for the city, the hillside, the highway, the airport and the raceway (0.20.0)
 - [x] Fenders that let the front tires through (0.20.0)
 - [x] Level lots for the shops, holes at the bridge and in the corners by the bay, texts that ran together (0.21.0)
-- [ ] Go through every body kit, wing and decal on every vehicle by eye: shape, and how it sits
+- [ ] Go through every kit, part and decal on every vehicle by eye: shape, and how it sits. Many new ones since 0.26.0
+- [ ] 0.26.0: what the new parts cost and the rep they need, hydraulics on a real pad
 
 ## Drift maps
 
