@@ -395,8 +395,9 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
             police.hidden += dt; float cool = LEVEL[skill].cool * (police.spot >= 0 ? 7 : !about ? 1.6f : 1); if (police.hidden > .8f) police.heat -= cool * dt;
         }
         if (police.heat <= 0) { police.mode = POLICE_CALM; police.scan = SCAN_AWAY; if (police.spot >= 0) rests[police.spot] = SPOT_REST; police.rest = 30; police.caught = 0; for (int k = 0; k < MAX_COPS; k++) police.cop[k].siren = police.cop[k].called = false; }
-        bool held = false; for (int k = 0; k < MAX_COPS; k++) { const cop_t *q = &police.cop[k]; if (q->on && !q->out && q->sees && hypotf(q->c.x - p->x, q->c.z - p->z) < 9.5f) held = true; }
-        police.caught = held && p->speed < 3.2f && p->wreck <= 0 ? police.caught + dt / LEVEL[skill].stop : fmaxf(0, police.caught - .6f * dt);
+        bool held = false; for (int k = 0; k < MAX_COPS; k++) { const cop_t *q = &police.cop[k]; if (q->on && !q->out && q->sees && q->c.wreck <= 0 && hypotf(q->c.x - p->x, q->c.z - p->z) < (p->wreck > 0 ? 14 : 9.5f)) held = true; }
+        /* on its roof the player goes nowhere: with a police car there that is on its wheels itself, two out of three such crashes are the end of the chase */
+        police.caught = held && p->wreck > 0 ? police.caught + dt / (LEVEL[skill].stop * (streets.highway ? .55f : .6f)) : held && p->speed < 3.2f ? police.caught + dt / LEVEL[skill].stop : fmaxf(0, police.caught - (p->calm > 0 ? .3f : .6f) * dt);
         if (police.caught >= 1) { police.mode = POLICE_CALM; police.scan = SCAN_CAUGHT; police.heat = police.caught = 0; police.rest = 45; for (int k = 0; k < MAX_COPS; k++) police.cop[k].siren = police.cop[k].called = false; }
     }
     police.heat = clampf(police.heat, 0, 1); police.seen = seen;

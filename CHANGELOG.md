@@ -18,6 +18,8 @@ Dates are US Pacific time.
 - The highway runs more smoothly with several police cars around you: the dotted way on the small map took too long to work out
 - **Patrols drive like everybody else until they are after you.** They stop behind a car that stands in the road and wait, where they used to ram it, and go
   round it only once you are out of sight. They no longer drive in circles at a corner they had cut
+- **Landing on your roof in a chase is dangerous now.** The red bar fills while you roll if a police car that is still on its wheels is right there; it used to
+  empty instead. If they have crashed too, or are not close yet, you get away as before
 - **A horn**, on the left stick pressed in (L3), with a controller on an OPX. They are made from recordings of real horns: one
   for each maker, air horns for the Haulmaster and the Ironside, an old ahooga for the Rancher, and the Parcel van's trumpet plays a tune
 - The overpass at the bridge: at both ends a wall stuck out into the street and could be seen from one side only

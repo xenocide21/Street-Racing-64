@@ -2,6 +2,7 @@
  *   cc -O2 -Itools/pc -Isrc tools/copsim.c src/contest.c src/derby.c src/pits.c src/race.c src/traffic.c src/streets.c src/track.c src/roads.c src/car.c src/garage.c src/tune.c src/chapters.c -lm -o /tmp/copsim && /tmp/copsim assets/data city run
  * The area: city, hills, highway or airport. The robot: run (away, along the streets, turning anywhere), pro (the same, quicker through the bends and with nitrous), ram (goes for the police), stop (gives up), hide (sits in
  * the nearest hiding spot once nobody sees it), drive (minds its own business, a little too fast, for ten minutes).
+ * flip: drives as pro does and lands on its roof whenever a police car is near, at most every 20 s; slip: stops for HALT seconds instead and drives off again.
  * race: drives every street race of the area with a rival's brain, the police about, and after the finish gets away as pro does; NOCOPS=1 the same without them, to compare.
  * park: stands in the road at one place after another, four minutes each, and prints how often a patrol runs into it, goes round in circles or gets stuck.
  * SKILL=0..3 is the difficulty, BOLD=1 makes any of them drive as pro does, CLS and TIER what the player drives, ROUNDS how many chases, TALK=1 prints what the scanner says. */
@@ -107,23 +108,27 @@ int main(int argc, char **argv)
     if (argc < 4) return 1;
     static const char *const SAYS[] = { "", "speeding car reported", "chase", "backup", "lost", "found", "unit down", "got away", "caught" };
     load(argv[1], argv[2]); const char *how = argv[3]; road_net(!strcmp(argv[2], "highway") ? NET_HIGHWAY : !strcmp(argv[2], "airport") ? NET_AIRPORT : NET_HILLS);
-    const int level = getenv("SKILL") ? atoi(getenv("SKILL")) : 1, c = getenv("CLS") ? atoi(getenv("CLS")) : CLASS_STREET, t = getenv("TIER") ? atoi(getenv("TIER")) : TIER_B, rounds = getenv("ROUNDS") ? atoi(getenv("ROUNDS")) : 40; const bool talk = getenv("TALK"), ram = !strcmp(how, "ram"), hide = !strcmp(how, "hide"), stop = !strcmp(how, "stop"), pro = !strcmp(how, "pro") || getenv("BOLD"), drive = !strcmp(how, "drive");
+    const int level = getenv("SKILL") ? atoi(getenv("SKILL")) : 1, c = getenv("CLS") ? atoi(getenv("CLS")) : CLASS_STREET, t = getenv("TIER") ? atoi(getenv("TIER")) : TIER_B, rounds = getenv("ROUNDS") ? atoi(getenv("ROUNDS")) : 40; const bool talk = getenv("TALK"), ram = !strcmp(how, "ram"), hide = !strcmp(how, "hide"), stop = !strcmp(how, "stop"), flip = !strcmp(how, "flip"), slip = !strcmp(how, "slip"), pro = !strcmp(how, "pro") || flip || slip || getenv("BOLD"), drive = !strcmp(how, "drive");
     if (!strcmp(how, "race")) return races(argv[2], level);
     if (!strcmp(how, "park")) return parked(argv[2], rounds);
     if (!strcmp(how, "spots")) {        /* is there room for a car in each, and a wall nowhere near */
         const spot_t *q; const int n = police_spots(&q); for (int k = 0; k < n; k++) { float nx, nz, in = 0, free = 0; for (float r = .5f; r < 12 && !solid_collide(q[k].x, city_height(q[k].x, q[k].z) + .2f, q[k].z, r, &nx, &nz, &in); r += .25f) free = r; printf("%s spot %d at %.0f %.0f: %.1f m to the nearest wall%s\n", argv[2], k, q[k].x, q[k].z, free, free < 3 ? "   TOO NARROW" : ""); } return 0;
     }
-    const float dt = 1 / 30.0f; float all = 0, seen = 0, idle = 0, cars = 0, knocks = 0, lost = 0, first = 0; int away = 0, caught = 0, over = 0, down = 0, most = 0, chases = 0, warns = 0, off = 0; long steps = 0;
+    int flips = 0, near_ = 0, byflip = 0, stops = 0, bystop = 0; const float dt = 1 / 30.0f; float all = 0, seen = 0, idle = 0, cars = 0, knocks = 0, lost = 0, first = 0; int away = 0, caught = 0, over = 0, down = 0, most = 0, chases = 0, warns = 0, off = 0; long steps = 0;
     for (int r = 0; r < rounds; r++) {
         static car_t me; const carspec_t spec = race_rival_spec(race_vehicle(c, t, r), t, .5f, 0); police.seed = r * 7919 + 3; police_reset(); police.rest = drive ? 5 : 0; police_enter(c, t, level); cop_t d = { .own = spec, .now = spec, .daring = pro ? .5f : 0 }; float x, z, h;
         for (int k = 0; k < 7; k++) rnd();
         if (CITY) d.way = (way_t){ 24, 25, 40 }; else { int road = rnd() * road_count(); while (road_closed(road) || (streets.highway && road_half(road) < 7)) road = (road + 1) % road_count(); d.way = (way_t){ road, 1, road_length(road) * .4f }; }
-        way_at(d.way, d.way.along, &x, &z, &h); place_car(&me, x, z, h); d.next = way_next(d.way, false, 0, 0); traffic_init(getenv("TRAFFIC") ? atoi(getenv("TRAFFIC")) : 14, 40); float t = 0, t0 = 0; bool on = false;
+        way_at(d.way, d.way.along, &x, &z, &h); place_car(&me, x, z, h); d.next = way_next(d.way, false, 0, 0); traffic_init(getenv("TRAFFIC") ? atoi(getenv("TRAFFIC")) : 14, 40); float t = 0, t0 = 0, rolled = -99, halt = 0, flat = 0; bool on = false, wrecked = false;
         for (; t < (drive ? 600 : 420); t += dt) {
             if (!drive && !on && police.cop[0].on) police.heat = 1;                            /* off we go */
             d.c = me; const cop_t *q = NULL; float best = 1e9f; for (int k = 0; k < MAX_COPS; k++) { const float a = hypotf(police.cop[k].c.x - me.x, police.cop[k].c.z - me.z); if (police.cop[k].on && !police.cop[k].out && a < best) { best = a; q = &police.cop[k]; } }
             d.in = (carinput_t){ 0 };
-            if (stop && on) d.in.handbrake = true;
+            if (me.wreck > 0 && !wrecked) { flips++; near_ += best < 16; flat = t; }
+            wrecked = me.wreck > 0; if (flat > 0 && t - flat > 6) flat = 0;
+            if (flip && on && best < 25 && t - rolled > 20 && t - t0 > 10) { rolled = t; car_wreck(&me, 30, 6.28f); }
+            if (slip && on && t - rolled > 20 && t - t0 > 10 && (halt > 0 || best < 14)) { halt += dt; if (halt > (getenv("HALT") ? atof(getenv("HALT")) : 2)) { halt = 0; rolled = t; stops++; } }
+            if ((stop && on) || halt > 0) d.in = (carinput_t){ .brake = me.speed > 1, .handbrake = me.speed <= 1 };
             else if (ram && on && q && best < 40 && police_line(me.x, me.y + 1, me.z, q->c.x, q->c.y + 1, q->c.z)) { const float lead = clampf(best / 18, 0, .8f); steer(&d, q->c.x + q->c.vx * lead, q->c.z + q->c.vz * lead, best < 9 && q->c.speed < 6 ? 14 : 27, dt); }
             else cruise(&d, false, 0, 0, drive ? limit() * 1.15f : pro ? 95 : 60, dt);
             if (hide && on && !police.seen) { const spot_t *s; const int n = police_spots(&s); int b = -1; float bd = 1e9f; for (int k = 0; k < n; k++) { const float a = hypotf(s[k].x - me.x, s[k].z - me.z); if (!rests[k] && a < bd) { bd = a; b = k; } } if (b >= 0 && police.hidden > 4) { place_car(&me, s[b].x, s[b].z, 0); d.in = (carinput_t){ .handbrake = true }; } }
@@ -138,10 +143,12 @@ int main(int argc, char **argv)
             if (police.scan == SCAN_WARN) warns++; if (police.scan == SCAN_LOST) lost++;
             if (police.scan == SCAN_CHASE) { on = true; t0 = t; chases++; first += t; }
             if (on) { all += dt; seen += police.seen * dt; steps++; }
+            if (police.scan == SCAN_CAUGHT) { byflip += flat > 0; bystop += t - rolled < 8 || halt > 0; }
             if (police.scan == SCAN_AWAY || police.scan == SCAN_CAUGHT) { away += police.scan == SCAN_AWAY; caught += police.scan == SCAN_CAUGHT; down += police.down; most += police.most; on = false; if (!drive) break; if (police.scan == SCAN_CAUGHT) { police_reset(); police.rest = 45; } }
         }
         if (on) { over++; down += police.down; most += police.most; } (void)t0;
         /* the robot is on the streets of its own accord: put it back when it got lost */
     }
     printf("%-7s %-5s skill %d tier %d: %d chases, away %d, caught %d, still going %d; %.0f s each, seen %.0f%%, lost %.1f times; %.1f cars at the end, %.1f down, %.1f hits for each; standing %.0f%%, warnings %d, below the ground %d\n", argv[2], how, level, t, chases, away, caught, over, all / fmaxf(chases, 1), 100 * seen / fmaxf(all, 1), lost / fmaxf(chases, 1), most / fmaxf(chases, 1), down / fmaxf(chases, 1), knocks / fmaxf(down, 1), 100 * idle / fmaxf(cars, 1), warns, off);
+    printf("        on its roof %d times, a police car within 16 m %d times, caught within 6 s of it %d times; stopped on purpose and off again %d times, caught in it %d times\n", flips, near_, byflip, stops, bystop);
 }
