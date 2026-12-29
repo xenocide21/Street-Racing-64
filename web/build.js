@@ -9,6 +9,7 @@ const LD = need('LIBDRAGON', 'include/libdragon.h'), T3 = need('TINY3D', 'src/t3
 const outAt = args.indexOf('--out'), out = outAt < 0 ? path.join(__dirname, 'build') : path.resolve(args[outAt + 1]), dist = path.join(out, 'dist'), inc = path.join(out, 'inc'); for (const d of ['inc', 'src', 'o', 'tmp', 'gfx', 'audio', 'fonts', 'dist']) fs.mkdirSync(path.join(out, d), { recursive: true });
 const write = (f, s) => { if (!fs.existsSync(f) || !fs.readFileSync(f).equals(Buffer.from(s))) fs.writeFileSync(f, s); };       /* only when it changed: the rest is built by age */
 const newer = (f, deps) => !fs.existsSync(f) || deps.some(d => fs.statSync(d).mtimeMs > fs.statSync(f).mtimeMs);
+const HORNS = fs.existsSync(path.join(root, 'assets/data/horns.bin'));        /* the game has them since 0.26.0 */
 /* what is written for the console's chips gets another text; it is an error if that text is not there any more */
 const patch = (name, s, list) => { for (const [from, to] of list) { if (!s.includes(from)) throw new Error(`${name}: not found: ${from}`); s = s.split(from).join(to); } return s; };
 
@@ -32,7 +33,7 @@ for (const f of own) write(path.join(inc, f), fs.readFileSync(path.join(__dirnam
 const SOURCES = { 'opx.c': [['((volatile uint32_t*)0xA4600010)', 'web_pi'], ['((volatile uint32_t*)0xA4600024)', '(web_pi + 4)'], ['#include "opx.h"', '#include "opx.h"\nextern volatile uint32_t web_pi[8];\n#define opx_button_name opx_button_name_of_pad']],
   /* the keyboard's own names for things: it has no stick and no D-pad */
   'front.c': [['    const bool soft = pads_pressure(), analog = pads_analog();\n', `    if (web_keyboard()) {
-        static const char *const K[][2] = { { "LEFT, RIGHT", "STEER" }, { "UP", "GAS" }, { "DOWN", "BRAKE / REVERSE" }, { "SPACE", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "SHIFT", "NITROUS" }, { "V / C", "CAMERA / LOOK BACK" }, { "M", "CITY MAP. THERE, R: CAMPAIGN" }, { "E", "ENTER A PLACE, CHALLENGE A RIVAL" }, { "F", "AT A RACE: ITS TIME TRIAL" }, { "T", "STEREO ON OR OFF, IF FITTED" } };
+        static const char *const K[][2] = { { "LEFT, RIGHT", "STEER" }, { "UP", "GAS" }, { "DOWN", "BRAKE / REVERSE" }, { "SPACE", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "SHIFT", "NITROUS" }, { "V / C", "CAMERA / LOOK BACK" }, { "M", "CITY MAP. THERE, R: CAMPAIGN" }, { "E", "ENTER A PLACE, CHALLENGE A RIVAL" }, { "F", "AT A RACE: ITS TIME TRIAL" },${HORNS ? ' { "H", "HORN" },' : ''} { "T", "STEREO ON OR OFF, IF FITTED" } };
         hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 76, "KEYBOARD"); for (int k = 0; k < COUNT(K); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 90 + k * 11, K[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 134, 90 + k * 11, K[k][1]); }
         return;
     }
@@ -90,10 +91,11 @@ function world(name) {
 const DATA = {
   cars() { const t = turner('cars'), f = t.W; t.table(0, 12, 'w'); t.table(f(6), f(1), CHUNK); t.table(f(7), f(2), MESH); t.table(f(8), f(3), BATCH); t.table(f(9), f(4), VERT); t.table(f(10), f(5), 'h'); return t.done(); },
   engines() { const t = turner('engines'); t.table(0, 9 * 4 * 3, 'w'); t.table(432, (t.b.length - 432) >> 1, 'h'); return t.done(); },
+  horns() { const t = turner('horns'); t.table(0, 14 * 4, 'w'); t.table(224, (t.b.length - 224) >> 1, 'h'); return t.done(); },       
   radio() { const t = turner('radio'); t.table(0, t.b.length >> 1, 'h'); return t.done(); },
 };
 const HAS = ['city', 'highway', 'track', 'hall'], LEFT_OUT = ['hills', 'airport', 'drift', 'derby', 'rally'];
-for (const w of HAS) pack.set(`/${w}.bin`, () => world(w)); for (const w of LEFT_OUT) pack.set(`/${w}.bin`, () => Buffer.alloc(64)); for (const d in DATA) pack.set(`/${d}.bin`, DATA[d]);
+for (const w of HAS) pack.set(`/${w}.bin`, () => world(w)); for (const w of LEFT_OUT) pack.set(`/${w}.bin`, () => Buffer.alloc(64)); if (!HORNS) delete DATA.horns; for (const d in DATA) pack.set(`/${d}.bin`, DATA[d]);
 pack.set('/carbits.bin', carbits);
 /* a vehicle's own vertices and indices follow each other, as cars.bin's batches of that vehicle say */
 function carbits() {
@@ -116,6 +118,6 @@ function carbits() {
   if (newer(js, [...objects, __filename])) { fs.rmSync(js, { force: true }); try { execFileSync(emcc, [...objects, release ? '-O3' : '-O2', '-sASYNCIFY', '-sASYNCIFY_STACK_SIZE=65536', '-sSTACK_SIZE=1048576', '-sINITIAL_MEMORY=134217728', '-sMODULARIZE', '-sEXPORT_NAME=StreetRacer', '-sENVIRONMENT=web', '-sEXPORTED_FUNCTIONS=_main,_malloc,_web_pack', '-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,HEAPF32,callMain', '-sINVOKE_RUN=0', '-sEXIT_RUNTIME=0', ...(release ? [] : ['-g2']), '-o', js], { stdio: ['ignore', 'inherit', 'pipe'] }); } catch (e) { console.error(String(e.stderr).split('\n').map(l => l.slice(0, 300)).slice(0, 20).join('\n')); process.exit(1); } }
   const page = path.join(__dirname, 'page'); for (const f of fs.readdirSync(page)) fs.copyFileSync(path.join(page, f), path.join(dist, f));
   for (const f of ['SairaStencilOne-Regular.ttf', 'Silkscreen-Regular.ttf', 'OFL-SairaStencilOne.txt', 'OFL-Silkscreen.txt']) fs.copyFileSync(path.join(root, 'assets/fonts', f), path.join(dist, f));
-  const index = path.join(dist, 'index.html'); fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace('<body>', `<body data-size="${zipped.length}">`));
+  const index = path.join(dist, 'index.html'); fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace(HORNS ? ' data-horn' : /.*data-horn.*\n/, '').replace('<body>', `<body data-size="${zipped.length}">`));
   let sum = 0; for (const f of fs.readdirSync(dist)) { const n = fs.statSync(path.join(dist, f)).size; sum += n; console.log(String(n).padStart(9), f); } console.log(String(sum).padStart(9), 'in all; pack unpacked:', whole.length);
 })();

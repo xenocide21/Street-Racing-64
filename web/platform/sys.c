@@ -74,7 +74,7 @@ void display_set_fps_limit(float f) { limit = f; }
 float display_get_fps(void) { return fps; }
 
 /* ---------------------------------------------------------------- controllers. The game reads pads through opx.c; that finds an adapter here, whose first slot is the pad in use, or the keyboard */
-enum { K_UP = 1, K_DOWN = 2, K_LEFT = 4, K_RIGHT = 8, K_OK = 16, K_BACK = 32, K_BRAKE = 64, K_NITRO = 128, K_MAP = 256, K_VIEW = 512, K_BEHIND = 1024, K_ACT = 2048, K_STEREO = 4096, K_FRAMES = 8192, K_Z = 16384, K_R = 32768, K_PAUSE = 65536, K_TRIAL = 131072 };      /* page/input.js has the same list */
+enum { K_UP = 1, K_DOWN = 2, K_LEFT = 4, K_RIGHT = 8, K_OK = 16, K_BACK = 32, K_BRAKE = 64, K_NITRO = 128, K_MAP = 256, K_VIEW = 512, K_BEHIND = 1024, K_ACT = 2048, K_STEREO = 4096, K_FRAMES = 8192, K_Z = 16384, K_R = 32768, K_PAUSE = 65536, K_TRIAL = 131072, K_HORN = 262144 };      /* page/input.js has the same list */
 static struct { int32_t kind, keys, buttons, lx, ly, rx, ry, lt, rt, family, model, count; } in;      /* kind: 1 the keyboard, 2 a pad */
 EM_JS(void, js_input, (void *to), { Module.input.read(HEAP32, to >> 2); });
 EM_JS(void, js_input_name, (char *to, int n), { const s = Module.input.name(); for (let k = 0; k < n; k++) HEAPU8[to + k] = k < s.length && k < n - 1 ? s.charCodeAt(k) : 0; });
@@ -95,7 +95,7 @@ static void keyboard(uint32_t k)
         const float to = way, step = (to == 0 || to * turn < 0 ? 7 : 3.6f) / 30; turn = turn < to ? fminf(to, turn + step) : fmaxf(to, turn - step); in.lx = turn * 32767;
         if (k & K_UP) in.rt = 65535; if (k & K_DOWN) in.lt = 65535;
         if (k & K_BRAKE) b |= OPX_BTN_L1; if (k & K_NITRO) b |= OPX_BTN_R1; if (k & K_MAP) b |= OPX_BTN_WEST; if (k & K_VIEW) b |= OPX_BTN_NORTH; if (k & K_BEHIND) b |= OPX_BTN_EAST; if (k & K_ACT) b |= OPX_BTN_SOUTH;
-        if (k & K_STEREO) b |= OPX_BTN_UP; if (k & K_TRIAL) b |= OPX_BTN_DOWN; if (k & K_PAUSE) b |= OPX_BTN_START;
+        if (k & K_STEREO) b |= OPX_BTN_UP; if (k & K_TRIAL) b |= OPX_BTN_DOWN; if (k & K_HORN) b |= OPX_BTN_L3; if (k & K_PAUSE) b |= OPX_BTN_START;
     } else {
         turn = 0; in.lx = way * 32767; in.ly = up * 32767;
         if (k & K_R) b |= OPX_BTN_R1; if (k & K_Z) in.lt = 65535; if (k & K_MAP) b |= OPX_BTN_WEST; if (k & K_VIEW) b |= OPX_BTN_NORTH; if (k & K_PAUSE) b |= OPX_BTN_START;
