@@ -10,6 +10,7 @@
 
 static int slot = -1; static carinput_t now; static float touched; static uint32_t down, fresh;     /* buttons, and those just pressed */
 static bool plain;              /* A, B and START are called just that */
+bool pads_driving;
 
 /* triggers and the right stick as buttons, beside OPX's own bits */
 #define B_LT (1u << 24)
@@ -83,7 +84,7 @@ static joypad_buttons_t as_n64(uint32_t b, bool driving)
 
 void pads_buttons(joypad_buttons_t *held, joypad_buttons_t *pressed, bool driving)
 {
-    if (!pads_on() || touched <= 0) return;
+    pads_driving = driving; if (!pads_on() || touched <= 0) return;
     *held = as_n64(down, driving); *pressed = as_n64(fresh, driving);
 }
 

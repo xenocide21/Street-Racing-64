@@ -4,3 +4,4 @@ filesystem/
 *.z64
 !builds/*.z64
 __pycache__/
+web/build/

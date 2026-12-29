@@ -1,0 +1,1 @@
+html,body{margin:0;height:100%;background:#000;color:#fff;font:16px system-ui}main{position:relative;height:100%;display:grid;place-items:center}canvas{height:100%;max-width:100%;aspect-ratio:4/3;outline:0}#start,#stopped{position:absolute}[hidden]{display:none!important}#track{width:240px;height:6px;background:#333}#bar{height:100%;width:0;background:#f3a}
