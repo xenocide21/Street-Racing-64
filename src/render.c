@@ -35,7 +35,7 @@
 rstats_t rstats;
 static pack_t cars_pack;
 static sprite_t *spr[NUM_MATS], *spr_glow, *spr_smoke, *spr_beam, *spr_shadow, *spr_skyline, *spr_holo, *spr_icons[6];
-typedef volatile uint32_t *cmds_t; static cmds_t mat_on[NUM_MATS], mat_mirror[NUM_MATS];
+typedef volatile uint32_t *cmds_t; static cmds_t mat_on[NUM_MATS][2], mat_mirror[NUM_MATS][2];
 static T3DViewport vp;
 #define MAX_CHUNKS 320
 static uint8_t wet[MAX_CHUNKS];         /* each chunk's road: the rain runs off the hills */
@@ -78,6 +78,8 @@ static void texture(sprite_t *s, bool mirror_s)
     rdpq_sprite_upload(TILE0, s, &(rdpq_texparms_t){ .s = { .repeats = REPEAT_INFINITE, .mirror = mirror_s }, .t = { .repeats = REPEAT_INFINITE } });
 }
 
+/* seen from both sides */
+#define CULL_NONE(m) (DEF[m].kind == K_SHEET || DEF[m].kind == K_FLAT || DEF[m].kind == K_CUT)
 /* the full render mode of a material, as a display list */
 /* Recorded as a list of commands for the RSP, not as a block: a block's RDP commands lie in a small buffer of their own, and for each of those
    the RSP stands still until the RDP has begun with the one before. This way they go into the same large buffer as the triangles. */
@@ -85,12 +87,15 @@ void rspq_block_run_rsp(int nesting_level);          /* libdragon's own, for lis
 static cmds_t cmds_begin(void) { rspq_queue_switch(rspq_queue_create()); return rspq_cur_pointer; }
 static void cmds_end(void) { rspq_write(0, 4 /* RET */, 7 << 2); rspq_queue_switch(NULL); }
 static void cmds_run(cmds_t c) { rspq_write(0, 3 /* CALL */, PhysicalAddr(c), 7 << 2); rspq_block_run_rsp(0); }
-static cmds_t material(int m, bool mirror)
+/* next: right after a material with the same render mode, only what differs */
+#define MODE_OF(m) (DEF[m].kind == K_DECK || DEF[m].kind == K_SHEET ? K_SOLID : DEF[m].kind)
+static cmds_t material(int m, bool mirror, bool next)
 {
     int kind = DEF[m].kind;
-    uint32_t cull = kind == K_SHEET || kind == K_FLAT || kind == K_CUT ? 0 : mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
+    uint32_t cull = CULL_NONE(m) ? 0 : mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
     cmds_t c = cmds_begin();
     rdpq_sync_pipe(); rdpq_sync_tile(); rdpq_sync_load();
+    if (!next) {
     rdpq_set_mode_standard();
     rdpq_mode_begin();
         rdpq_mode_antialias(AA_REDUCED);
@@ -116,6 +121,7 @@ static cmds_t material(int m, bool mirror)
         default: rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, SHADE, 0), (0, 0, 0, 1))); break;
         }
     rdpq_mode_end();
+    }
     if (kind == K_WATER) rdpq_set_prim_color(RGBA32(0, 0, 0, 120));
     if (spr[m]) texture(spr[m], m == M_ROAD4 || m == M_ROAD2 || m == M_HWAY);
     t3d_state_set_depth_offset(kind == K_DECK ? -12 : 0);
@@ -140,8 +146,7 @@ void render_init(void)
     spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons[0] = tex("icons"); spr_icons[1] = tex("icons2"); spr_icons[2] = tex("icons3"); spr_icons[3] = tex("icons4"); spr_icons[4] = tex("icons5"); spr_icons[5] = tex("icons6");
     for (int m = 0; m < NUM_MATS; m++) {
         if (DEF[m].kind == K_CAR) continue;
-        mat_on[m] = material(m, false);
-        if (DEF[m].mirrored) mat_mirror[m] = material(m, true);
+        for (int next = 0; next < 2; next++) { mat_on[m][next] = material(m, false, next); if (DEF[m].mirrored) mat_mirror[m][next] = material(m, true, next); }
     }
     cars_load();
     mat_id = malloc_uncached(sizeof(T3DMat4FP)); t3d_mat4fp_identity(mat_id);
@@ -158,6 +163,7 @@ static void matrices(int which)
     world_use(which);
     const float one[3] = { 1, 1, 1 }, q[4] = { 0, 0, 0, 1 }, o[3] = { 0, 0, 0 };
     const int n = city.p.nchunk; assertf(n <= MAX_CHUNKS, "too many chunks");
+    for (int k = 0; k < city.p.nmesh; k++) if (CULL_NONE(city.p.mesh[k].mat)) city.p.side[k].any = true;       /* these are seen from the back, too */
     for (int c = 0; c < n; c++) {
         const float *t = city.p.chunk[c].flip;
         for (int b = 0; b < BUFFERS; b++) {
@@ -628,7 +634,7 @@ static void draw_fowl(const drawcar_t *cars, int n, const camera_t *cam)
             }
         }
         frame_t f; frame(&f, d->h, d->pitch + d->tpitch + .10f * cosf(step * 2), d->roll + d->troll + .13f * sinf(step)); T3DMat4FP *m = car_matrix(d->x, d->y + .45f * hop, d->z, &f, .19f, .19f, NULL); if (!m) break;         /* three metres tall */
-        if (!any) { any = true; cmds_run(mat_on[M_FLAT]); }
+        if (!any) { any = true; cmds_run(mat_on[M_FLAT][0]); }
         t3d_matrix_set(m, true); for (int q = 0; q < ROOSTER_QUADS; q += 16) { const int c = ROOSTER_QUADS - q > 16 ? 16 : ROOSTER_QUADS - q; t3d_vert_load(hen + q * 2, 0, c * 4); t3d_quad_draw_unindexed(0, c); }
         t3d_tri_sync();
     }
@@ -654,7 +660,7 @@ static void draw_crew(const camera_t *cam)
             }
         }
         frame_t f; frame(&f, p->h, p->lean, 0); T3DMat4FP *o = car_matrix(p->x, p->y, p->z, &f, CREW_SCALE, CREW_SCALE, NULL); if (!o) break;
-        if (!any) { any = true; cmds_run(mat_on[M_FLAT]); }
+        if (!any) { any = true; cmds_run(mat_on[M_FLAT][0]); }
         t3d_matrix_set(o, true); for (int q = 0; q < n; q += 16) { const int c = n - q > 16 ? 16 : n - q; t3d_vert_load(*m + q * 2, 0, c * 4); t3d_quad_draw_unindexed(0, c); }
         t3d_tri_sync();
     }
@@ -720,12 +726,13 @@ static const uint32_t *seen_from(float x, float y, float z)
     return city.see + ((up + cz) * city.cw + cx) * city.nw;
 }
 
-static void city_pass(const uint8_t *order, int n, cmds_t *mats, T3DMat4FP *mat)
+static void city_pass(const uint8_t *order, int n, cmds_t (*mats)[2], T3DMat4FP *mat)
 {
+    int mode = -1;
     for (int o = 0; o < n; o++) {
         int m = order[o];
-        if (!nbucket[m] || !mats[m]) continue;
-        cmds_run(mats[m]); int w = -1;
+        if (!nbucket[m] || !mats[m][0]) continue;
+        cmds_run(mats[m][MODE_OF(m) == mode]); mode = MODE_OF(m); int w = -1;
         for (int k = 0; k < nbucket[m]; k++) {
             if (DEF[m].kind == K_ROAD && wet[bucket[m][k]] != w) { w = wet[bucket[m][k]]; t3d_tri_sync(); rdpq_sync_pipe(); rdpq_set_prim_color(RGBA32(0, 0, 0, w)); }
             t3d_matrix_set(&mat[bucket[m][k]], true);
@@ -740,6 +747,21 @@ static bool in_view(const chunk_t *c, bool mirror)
     T3DVec3 lo = { { (c->lo[0] - sx) * UNITS, (mirror ? c->flip[2] : c->lo[1]) * UNITS, (c->lo[2] - sz) * UNITS } };
     T3DVec3 hi = { { (c->hi[0] - sx) * UNITS, (mirror ? c->flip[3] : c->hi[1]) * UNITS, (c->hi[2] - sz) * UNITS } };
     return t3d_frustum_vs_aabb(&vp.viewFrustum, &lo, &hi);
+}
+
+/* Of a chunk in view, the meshes that are not: beside the picture, or with nothing but their backs to the camera. e: the camera, in the numbers of the chunk's vertices */
+static inline bool turned_away(const side_t *s, const int *e, bool mirror)
+{
+    if (s->any || e[0] >= s->out[0] || e[0] < s->out[1] || e[2] >= s->out[4] || e[2] < s->out[5]) return false;
+    return mirror ? s->out[2] == 32767 && s->out[3] == -32768 : e[1] < s->out[2] && e[1] >= s->out[3];
+}
+static bool beside(const side_t *s, const float *off, const float *flip)       /* flip: the ground's slopes, for the mirrored one */
+{
+    float x = (s->lo[0] + s->hi[0]) * .5f, y = (s->lo[1] + s->hi[1]) * .5f, z = (s->lo[2] + s->hi[2]) * .5f; const float a = (s->hi[0] - s->lo[0]) * .5f, c = (s->hi[2] - s->lo[2]) * .5f; float b = (s->hi[1] - s->lo[1]) * .5f;
+    if (flip) { y = off[1] - y + 2 * (flip[0] * x + flip[1] * z); b += 2 * (fabsf(flip[0]) * a + fabsf(flip[1]) * c); }
+    x += off[0]; z += off[2];
+    for (int k = 0; k < 6; k++) { const float *p = vp.viewFrustum.planes[k].v; if (p[0] * x + p[1] * y + p[2] * z + p[3] + fabsf(p[0]) * a + fabsf(p[1]) * b + fabsf(p[2]) * c < 0) return true; }
+    return false;
 }
 
 /* The picture in a frame buffer, slightly enlarged. Cutting it into texture-memory tiles is slow, so the commands are
@@ -766,7 +788,7 @@ static void draw_downtown(const camera_t *cam, float time)
     const float K = .30f; const chunk_t *c = &city.p.chunk[city.p.nchunk - 1]; T3DMat4FP *m = &mat_n[fb][city.p.nchunk - 1];
     float a = atan2f(cam->x - 20, cam->z + 40 - south) / 6.2831853f; const int side = (int)((a + 1) * 16) & 15;       /* CITY and SECTORS in tools/downtown.py */
     t3d_mat4fp_from_srt(m, (float[]){ K, K, K }, (float[]){ 0, 0, 0, 1 }, (float[]){ (cam->x + (c->org[0] - cam->x) * K - sx) * UNITS, cam->y * (1 - K) * UNITS, (cam->z + (c->org[2] - cam->z) * K - sz) * UNITS });
-    cmds_run(mat_on[M_OFFICE]); rdpq_sync_pipe(); rdpq_mode_zbuf(false, false);
+    cmds_run(mat_on[M_OFFICE][0]); rdpq_sync_pipe(); rdpq_mode_zbuf(false, false);
     t3d_state_set_drawflags(T3D_FLAG_SHADED | T3D_FLAG_NO_LIGHT | T3D_FLAG_TEXTURED | T3D_FLAG_CULL_BACK);
     t3d_matrix_set(m, true);
     for (int k = c->mesh; k < c->mesh + c->nmesh; k++) if (city.p.mesh[k].detail == side) rspq_block_run(city.p.block[k]);
@@ -781,7 +803,7 @@ static void draw_airliner(const camera_t *cam, float time)
     const float x = fmodf(time, 48) * 82 - 1968, z = -110, y = 17 + x * x * 7e-5f; if (hypotf(x - cam->x, z - cam->z) > FAR_M + 20) return;
     const chunk_t *c = &city.p.chunk[city.p.nchunk - 2]; T3DMat4FP *m = &mat_n[fb][city.p.nchunk - 2]; const float up = atanf(x * 14e-5f) + .05f, s = sinf(up / 2), k = cosf(up / 2);
     t3d_mat4fp_from_srt(m, (float[]){ 1, 1, 1 }, (float[]){ 0, 0, s, k }, (float[]){ (x + c->org[0] * cosf(up) - sx) * UNITS, (y + c->org[0] * sinf(up)) * UNITS, (z + c->org[2] - sz) * UNITS });
-    int now = -1; for (int q = c->mesh; q < c->mesh + c->nmesh; q++) { if (city.p.mesh[q].mat != now) { cmds_run(mat_on[now = city.p.mesh[q].mat]); t3d_matrix_set(m, true); } rspq_block_run(city.p.block[q]); }
+    int now = -1; for (int q = c->mesh; q < c->mesh + c->nmesh; q++) { if (city.p.mesh[q].mat != now) { cmds_run(mat_on[now = city.p.mesh[q].mat][0]); t3d_matrix_set(m, true); } rspq_block_run(city.p.block[q]); }
     const int q0 = nquad;
     for (int q = c->glow; q < c->glow + c->nglow; q++) { const glow_t *g = &city.glow[q]; if (g->kind == 2 && fmodf(time, 1) > .2f) continue; billboard(x + g->x, y + g->y + g->x * sinf(up), z + g->z, g->size * .6f, g->size * .6f, rgba(g->r, g->g, g->b, .9f), 32); }
     quads_mode(spr_glow, true, 0); quads_flush(q0); quads_done();
@@ -875,9 +897,10 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         if (streets.floors && fabsf(c->org[1] - under_eye) > .5f) continue;        /* only what stands on the same floor */
         if (!(mirrored[vis[i]] = in_view(c, true))) continue;
         t3d_mat4fp_set_pos(&mat_m[fb][vis[i]], (float[]){ (c->org[0] - sx) * UNITS, 2 * c->org[1] * UNITS, (c->org[2] - sz) * UNITS });
+        const int e[3] = { (int)floorf((cam->x - c->org[0]) * UNITS), 0, (int)floorf((cam->z - c->org[2]) * UNITS) }; const float off[3] = { (c->org[0] - sx) * UNITS, 2 * c->org[1] * UNITS, (c->org[2] - sz) * UNITS };
         for (int k = c->mesh; k < c->mesh + c->nmesh; k++) {
             int m = city.p.mesh[k].mat;
-            if (DEF[m].mirrored && city.p.mesh[k].detail != ONLY_FAR) { bmesh[m][nbucket[m]] = k; bucket[m][nbucket[m]++] = vis[i]; }
+            if (DEF[m].mirrored && city.p.mesh[k].detail != ONLY_FAR && !turned_away(&city.p.side[k], e, true) && (vd[i] > 48 * 48 || !beside(&city.p.side[k], off, c->flip))) { bmesh[m][nbucket[m]] = k; bucket[m][nbucket[m]++] = vis[i]; }
         }
         rstats.reflected++;
     }
@@ -914,10 +937,11 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         shown[vis[i]] = in_view(c, false);
         if (!shown[vis[i]]) continue;
         t3d_mat4fp_set_pos(&mat_n[fb][vis[i]], (float[]){ (c->org[0] - sx) * UNITS, 0, (c->org[2] - sz) * UNITS });
+        const int e[3] = { (int)floorf((cam->x - c->org[0]) * UNITS), (int)floorf(cam->y * UNITS), (int)floorf((cam->z - c->org[2]) * UNITS) }; const float off[3] = { (c->org[0] - sx) * UNITS, 0, (c->org[2] - sz) * UNITS };
         const bool near = vd[i] < detail_m * detail_m, mid = vd[i] < mid_m * mid_m; const bool show[4] = { [ALWAYS] = true, [ONLY_NEAR] = near, [ONLY_FAR] = !mid, [ONLY_MID] = mid };
         for (int k = c->mesh; k < c->mesh + c->nmesh; k++) {
             int m = city.p.mesh[k].mat;
-            if (show[city.p.mesh[k].detail]) { bmesh[m][nbucket[m]] = k; bucket[m][nbucket[m]++] = vis[i]; }
+            if (show[city.p.mesh[k].detail] && !turned_away(&city.p.side[k], e, false) && (vd[i] > 48 * 48 || !beside(&city.p.side[k], off, NULL))) { bmesh[m][nbucket[m]] = k; bucket[m][nbucket[m]++] = vis[i]; }
         }
         rstats.chunks++;
     }
