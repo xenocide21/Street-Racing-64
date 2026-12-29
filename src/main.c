@@ -150,7 +150,7 @@ static void photo_step(joypad_inputs_t j, joypad_buttons_t p, float dt)
 {
     /* doors, hood and trunk; the hydraulics. L goes through them all, for those who look round with the D-pad */
     const int had = photo.open * 8 + photo.pose;
-    if (p.l) { static const uint8_t NEXT[8] = { 1, 2, 4, 7, 7, 7, 7, 0 }; photo.open = NEXT[photo.open]; }
+    if (p.l || pads_open()) { static const uint8_t NEXT[8] = { 1, 2, 4, 7, 7, 7, 7, 0 }; photo.open = NEXT[photo.open]; }
     if (!me.set.dpad) {
         photo.open ^= p.d_left * OPEN_DOORS | p.d_up * OPEN_HOOD | p.d_down * OPEN_TRUNK;
         if (p.d_right && me.ride[me.cur].hydro) { static const uint8_t POSES[4] = { 1, 2, 4, 5 }; photo.pose = (photo.pose + 1) % POSES[me.ride[me.cur].hydro]; }

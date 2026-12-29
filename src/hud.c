@@ -1,5 +1,6 @@
 #include <libdragon.h>
 #include <math.h>
+#include "opx_protocol.h"
 #include "pads.h"
 #include "city.h"
 #include "hud.h"
@@ -137,10 +138,11 @@ static void minimap(const car_t *c)
 void hud_photo(float t, bool hydro, bool dpad)
 {
     if (t > 6) return;
+    char l[48]; snprintf(l, sizeof l, "%s: DOORS, HOOD AND TRUNK", pads_on() ? pads_key(OPX_BTN_L1) : "L");
     rdpq_sync_pipe(); rdpq_set_scissor(0, 0, 320, 240); hud_flat(); hud_box(30, 164, 290, 222, RGBA32(6, 8, 20, 190)); hud_box(30, 164, 290, 166, RGBA32(90, 200, 255, 255));
     hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 178, pads_text("STICK: LOOK    C BUTTONS: MOVE", false));
     hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 190, pads_text("R / Z: UP AND DOWN    A: ZOOM", false));
-    hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 202, dpad ? pads_text("L: DOORS, HOOD AND TRUNK", false) : hydro ? "D-PAD: DOORS, HOOD, TRUNK, HYDRAULICS" : "D-PAD: DOORS, HOOD, TRUNK");
+    hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 202, dpad ? l : hydro ? "D-PAD: DOORS, HOOD, TRUNK, HYDRAULICS" : "D-PAD: DOORS, HOOD, TRUNK");
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 214, "B: BACK. THIS TEXT GOES AWAY");
 }
 

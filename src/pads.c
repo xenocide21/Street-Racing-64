@@ -89,6 +89,8 @@ void pads_buttons(joypad_buttons_t *held, joypad_buttons_t *pressed, bool drivin
     *held = as_n64(down, driving); *pressed = as_n64(fresh, driving);
 }
 
+bool pads_open(void) { return pads_on() && touched > 0 && (fresh & OPX_BTN_L1); }
+
 const char *pads_text(const char *s, bool driving)
 {
     if (!pads_on()) return s;
