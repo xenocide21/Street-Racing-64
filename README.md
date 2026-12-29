@@ -111,7 +111,7 @@ modern controller has a layout of its own. Without an OPX it is always the one a
 | Right / left trigger | Gas / brake, then reverse, by how far they are pulled |
 | Left stick | Steer |
 | LB / RB | Handbrake, in a drag race shift up / nitrous |
-| Left stick, pressed in | Horn: every vehicle has one of its own |
+| Left stick, pressed in | Horn: one for each maker, a few vehicles have their own |
 | A | Enter the race or shop you are standing at, or challenge a rival |
 | X or Back | City map |
 | Y / B | Change camera / look back |
@@ -166,6 +166,8 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 - `node tools/run.js <n64.js> street_racing_64.z64 <output folder> <script.json>` plays a ROM in NetCart's reference
   emulator with scripted input, saves screenshots and prints live numbers from the game. `OPX=<NetCart>/desktop/opx/host.js` gives it a
   gamepad on a virtual OPX, for the script's `opx` buttons.
+- `python3 tools/gen_horns.py listen.wav` makes the horns from the recordings in `tools/horns`, which are in the public domain (CC0), by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com),
+  and a file with all of them to listen to.
 - `tools/handling.c` measures the driving model on a PC:
   `cc -O2 -Isrc tools/handling.c src/car.c -lm -o handling && ./handling`
 

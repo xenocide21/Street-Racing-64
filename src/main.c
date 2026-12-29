@@ -380,7 +380,8 @@ int main(void)
         if (derby.on && !still) for (int k = 1; k < DERBY_CARS; k++) { const car_t *c = derby.car[k].c; const float d = hypotf(c->x - car.x, c->z - car.z); if (d < cd && !derby.car[k].out) { cd = d; closest = c; cv = derby.car[k].veh; } }
         if (!racing && !still) for (int k = 0; k < RACERS - 1; k++) { const cop_t *q = &rover[k]; const float d = hypotf(q->c.x - car.x, q->c.z - car.z); if (q->on && d < cd) { cd = d; closest = &q->c; cv = q->veh; } }
         if (!still) { const car_t *c = cops_engine(&car, &cd, &cv); if (c) closest = c; }
-        sound_horn(me.cur, pads_horn() && !still && !menu && !hi.paused && (game_drives() || game.mode == G_RACE) && bench_scene() < 0 && !cine_on(), dt);
+        static bool horned; if (pads_on()) horned = true; if (horned)          /* no memory for it without such a controller */
+            sound_horn(me.cur, pads_horn() && !still && !menu && !hi.paused && (game_drives() || game.mode == G_RACE) && bench_scene() < 0 && !cine_on(), dt);
         cops_sound(&car, cam_h, still || menu || hi.paused);
         sound_rival(closest, cv, cd, closest ? CLAMP(((closest->z - car.z) * sinf(cam_h) - (closest->x - car.x) * cosf(cam_h)) / (cd + 4), -1, 1) : 0);
         sound_radio(me.radio && !hi.paused && game.mode != G_SHOP && game.mode != G_HOME ? .09f + .055f * me.ride[me.cur].stereo : (game.mode == G_SHOP || game.mode == G_HOME) && !pull && !rev ? .16f : 0);

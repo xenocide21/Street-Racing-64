@@ -44,7 +44,7 @@ Done things move to `CHANGELOG.md`.
 - [x] The manual and the itch.io page for 0.24.0: special events, pink slips, difficulty, the derby
 - [x] The manual and the itch.io page for 0.25.0: police, rally park, endurance races, Street Cup, time trials
 - [ ] The manual for 0.26.0: its police page says they leave you alone in every race
-- [ ] A build of 0.26.0 with extra time measuring stopped with an RSP crash in the opening film, in the emulator (frame 1900); the plain builds of 0.25.0 and 0.26.0 play it through. A clue: a short sound loop that fits whole into the mixer's buffer stops the game the same way (see `horn_read` in `src/sound.c`)
+- [ ] A build of 0.26.0 with extra time measuring stopped with an RSP crash in the opening film, in the emulator (frame 1900); the plain builds of 0.25.0 and 0.26.0 play it through. A clue: a short sound loop that fits whole into the mixer's buffer stops the game the same way (see the horns in `src/sound.c`)
 - [ ] Bug reports from the itch.io page
 - [x] Controller layouts: steer with the D-pad, L as a second Z (0.23.0)
 - [x] The itch.io downloads with the newest NetCart Desktop, also for Windows (0.20.0 with NetCart Desktop 0.3.1)
