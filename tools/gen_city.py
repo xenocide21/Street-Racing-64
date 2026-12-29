@@ -808,9 +808,10 @@ def cut(at):
     else: SPOTS.append((*map(float, best), CURB))
     away = lambda x, z, m: np.hypot(x - best[0], z - best[1]) > m
     if kind == "garage":
-        YARDS.append((X0, X1, (Z0 + Z1) / 2, l / 2)); nx, nz = max(1, round(w / 7)), max(1, round(l / 7)); xs, zs = np.linspace(X0, X1, nx + 1), np.linspace(Z0, Z1, nz + 1)
+        YARDS.append((X0, X1, (Z0 + Z1) / 2, l / 2)); tile_ = 10 if shop else 7; nx, nz = max(1, round(w / tile_)), max(1, round(l / tile_)); xs, zs = np.linspace(X0, X1, nx + 1), np.linspace(Z0, Z1, nz + 1); XR, ZR = np.linspace(X0, X1, max(1, round(w / 15)) + 1), np.linspace(Z0, Z1, max(1, round(l / 15)) + 1)      # the roof, of one brightness, in larger pieces
         for k in range(0, nx, 8):
-            X = xs[k:k + 9]; ch.mesh("conc").grid([[V(x, HALL, z, *tile(x, z), (126, 126, 142), .8) for x in X] for z in zs]); ch.mesh("conc").grid([[V(x, TOP, z, *tile(x, z), ROOF, 0) for x in X] for z in zs[::-1]])
+            X = xs[k:k + 9]; ch.mesh("conc").grid([[V(x, HALL, z, *tile(x, z), (126, 126, 142), .8) for x in X] for z in zs])
+        ch.mesh("conc").grid([[V(x, TOP, z, *tile(x, z), ROOF, 0) for x in XR] for z in ZR[::-1]])
         for s, c in ways:                       # the edge of its roof over each way in
             p, q = {"n": ((X1, Z0), (X0, Z0)), "s": ((X0, Z1), (X1, Z1)), "w": ((X0, Z0), (X0, Z1)), "e": ((X1, Z1), (X1, Z0))}[s]; wall(ch, "conc", p, q, HALL, TOP, (0, 64, 0, 4), BEAM, WALLC, (.8, .4), n=4)
         px, pz = max(2, round(w / 15)), max(2, round(l / 15))

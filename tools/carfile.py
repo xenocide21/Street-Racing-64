@@ -8,7 +8,7 @@ H = struct.unpack(">14I", D[:56]); NCH = H[1]; OCH, OMR, OBA, OVE, OIX, OWH = H[
 names = [l.split("=")[0].strip() for l in open(ROOT + "/tools/gen_car.py") if l.startswith("    ") and "=dict(front=" in l]; N = len(names)
 P = {}
 exec("k = 0\n" + "\n".join("P['%s'] = %s" % tuple(e.strip().split(" = ")) for l in open(ROOT + "/src/car_parts.h") if "PIECE_NEAR" in l for e in l[l.index("{") + 1:l.index("}")].split(",") if "=" in e)); NP = P["PIECES"]
-WHERE = struct.unpack(">%dI" % (N * NP + 1), D[OWH:OWH + 4 * (N * NP + 1)])
+WHERE = struct.unpack(">%dI" % (N * NP + 1), BITS[OWH:OWH + 4 * (N * NP + 1)])
 RIG, DRUM, WHEEL = N * 2, N * 2 + 1, N * 2 + 2
 
 def _batch(G, V, X, v, i, n, c, mat, out):

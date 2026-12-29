@@ -305,7 +305,7 @@ data, where, sizes, tris = b"", [], [[], []], []
 for v in range(len(VEHICLES)):
     for k, M in enumerate([near[v]] + bolt[v]):
         d, nt = piece(M) if any(m.patches for m in M.values()) else (b"", 0); where.append(len(data)); data += d; sizes[k > 0].append(len(d)); tris.append(nt)
-where.append(len(data)); open(ROOT + "/assets/data/carbits.bin", "wb").write(data)
+where.append(len(data)); TABLE = len(data); open(ROOT + "/assets/data/carbits.bin", "wb").write(data + struct.pack(">%dI" % len(where), *where))         # where each piece begins comes after them
 print("good models: up to", max(sizes[0]), "bytes,", max(tris[::NP]), "triangles; parts: up to", max(sizes[1]), "bytes, on average", sum(sizes[1]) // len(sizes[1]), "; in all", len(data) // 1024, "KB")
 if "-v" in sys.argv:
     for g, n0 in zip([g for g, n in car_parts.GROUPS for _ in range(n)], range(1, NP)): print(g, n0, "triangles", [tris[v * NP + n0] for v in (0, 3, 6)], "bytes at most", max(sizes[1][n0 - 1::NP - 1]))
@@ -315,10 +315,10 @@ for v in range(len(VEHICLES)):
     P = corners(near[v]); ch.append((P.min(0), P.max(0), len(mr), 0, about[v])); e = entries(far_[v], pk); ch.append((P.min(0), P.max(0), len(mr), len(e), about[v])); mr += e
 for M in [rig(), drum(), wheel()] + [rim(k) for k in range(8)]: P = corners(M); e = entries(M, pk); ch.append((P.min(0), P.max(0), len(mr), len(e), (0, 0, 0, 0, 0, (0, 0, 0, 0)))); mr += e
 sec = [b"".join(struct.pack(">3f3f3f4fHHHH", f, r, t, *a, *b, *lit, m0, mn, rad, tri) for a, b, m0, mn, (f, r, t, rad, tri, lit) in ch), b"".join(struct.pack(">BBHHH", m, t, bn, b0 >> 16, b0 & 65535) for m, t, b0, bn in mr),
-       b"".join(struct.pack(">IIHH", v, x, n, c) for v, n, x, c in pk.batches), bytes(pk.verts), pk.idx_bytes(), struct.pack(">%dI" % len(where), *where)]
+       b"".join(struct.pack(">IIHH", v, x, n, c) for v, n, x, c in pk.batches), bytes(pk.verts), pk.idx_bytes()]
 head = [0x53523144, len(ch), len(mr), len(pk.batches), len(pk.verts) // 32, len(pk.idx)]; off = (4 * (len(head) + 8) + 15) & ~15; offs = []; body = b""
 for s in sec: offs.append(off + len(body)); body += s + bytes(-len(s) % 16)
-h = struct.pack(">%dI" % (len(head) + 8), *head, *offs, max(sizes[0]), max(sizes[1])); open(ROOT + "/assets/data/cars.bin", "wb").write(h + bytes(-len(h) % 16) + body); print(len(h + body) // 1024, "KB in memory")
+h = struct.pack(">%dI" % (len(head) + 8), *head, *offs, TABLE, max(sizes[0]), max(sizes[1])); open(ROOT + "/assets/data/cars.bin", "wb").write(h + bytes(-len(h) % 16) + body); print(len(h + body) // 1024, "KB in memory")
 # how much room each takes on the road: half its width, from the middle to the nose and to the tail, as sold and with each kit; above that nobody is hit
 FIRST = {}; k = 1
 for g, n in car_parts.GROUPS: FIRST[g] = k; k += n

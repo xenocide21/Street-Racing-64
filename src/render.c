@@ -457,22 +457,22 @@ static color_t shown_paint(const look_t *l, float dx, float dz, float h)
    before its turn has come, a vehicle is drawn with the far one, and a part is left out. */
 typedef struct { uint16_t nmesh, batch, vert, idx; struct { uint8_t mat, tag, nbatch, first; } mesh[]; } piece_t;       /* where its batches and corners begin, in bytes, and its strips, in halfwords */
 typedef struct { uint16_t vert, idx, nv, ni; } bit_t;
-enum { POOL_NEAR, POOL_LARGE, POOL_SMALL, POOLS };
-#define SMALL_PIECE 1392
-static const uint8_t POOL_SIZE[POOLS] = { 10, 30, 44 }; static int pool_bytes[POOLS];
-#define PLACES (10 + 30 + 44)
-static T3DVertPacked *far_vert; static int16_t *far_idx; static batch_t *car_batch; static int bits_file; static const uint32_t *piece_at; static uint32_t frame_no; static int fetched;
-static struct { piece_t *p; int16_t id; uint32_t seen; } place_[PLACES]; static uint8_t place_of_piece[NUM_VEHICLES * PIECES];     /* 0: not there, or its place + 1 */
+#define POOLS 5         /* rooms for pieces by size, the good models' first */
+static const uint8_t POOL_SIZE[POOLS] = { 7, 11, 16, 24, 20 }; static int pool_bytes[POOLS] = { 0, 0, 2784, 1392, 624 };
+#define PLACES (7 + 11 + 16 + 24 + 20)
+static T3DVertPacked *far_vert; static int16_t *far_idx; static batch_t *car_batch; static int bits_file; static uint32_t piece_table; static uint32_t frame_no; static int fetched;
+static struct { piece_t *p; int16_t id; uint32_t seen; } place_[PLACES]; static uint8_t place_of_piece[NUM_VEHICLES * PIECES];     /* 0: not there, or its place + 1; there is none */
+#define NO_PIECE 255
 
 static void cars_load(void)
 {
     uint32_t *f = asset_load("rom:/cars.bin", NULL); char *base = (char *)f; assertf(f[0] == 0x53523144, "cars.bin is an old one");
     cars_pack = (pack_t){ .nchunk = f[1], .nmesh = f[2], .chunk = (chunk_t *)(base + f[6]), .mesh = (cmesh_t *)(base + f[7]) }; car_batch = (batch_t *)(base + f[8]);
-    far_vert = (T3DVertPacked *)(base + f[9]); far_idx = (int16_t *)(base + f[10]); piece_at = f + f[11] / 4;
+    far_vert = (T3DVertPacked *)(base + f[9]); far_idx = (int16_t *)(base + f[10]); piece_table = f[11];
     for (int k = 0; k < f[3]; k++) t3d_indexbuffer_convert(far_idx + car_batch[k].idx, car_batch[k].ni);
     data_cache_hit_writeback(far_vert, f[4] * sizeof(T3DVertPacked)); data_cache_hit_writeback(far_idx, f[5] * 2);
-    bits_file = dfs_open("/carbits.bin"); assertf(bits_file >= 0 && dfs_size(bits_file) == piece_at[NUM_VEHICLES * PIECES], "carbits.bin does not fit cars.bin");
-    pool_bytes[POOL_NEAR] = f[12]; pool_bytes[POOL_LARGE] = f[13]; pool_bytes[POOL_SMALL] = SMALL_PIECE;
+    bits_file = dfs_open("/carbits.bin"); assertf(bits_file >= 0 && dfs_size(bits_file) == piece_table + (NUM_VEHICLES * PIECES + 1) * 4, "carbits.bin does not fit cars.bin");
+    pool_bytes[0] = f[12]; pool_bytes[1] = f[13];
     for (int p = 0, k = 0; p < POOLS; p++) {
         const int each = (pool_bytes[p] + 15) & ~15; char *m = memalign(16, each * POOL_SIZE[p]); assertf(m, "no room for the vehicles");
         for (int i = 0; i < POOL_SIZE[p]; i++, k++) { place_[k].p = (piece_t *)(m + i * each); place_[k].id = -1; }
@@ -483,15 +483,19 @@ static void cars_load(void)
 /* a piece of a vehicle, if it is there. now: fetch it at once, whatever else was fetched for this picture */
 static const piece_t *car_piece(int v, int n, bool now)
 {
-    const int id = v * PIECES + n, size = piece_at[id + 1] - piece_at[id]; if (!size) return NULL;
-    int k = place_of_piece[id] - 1;
+    const int id = v * PIECES + n; int k = place_of_piece[id] - 1; if (k == NO_PIECE - 1) return NULL;
     if (k < 0) {
         if (!now && fetched >= (n ? 3 : 1)) return NULL;
-        const int pool = n == PIECE_NEAR ? POOL_NEAR : size > SMALL_PIECE ? POOL_LARGE : POOL_SMALL, first = pool == POOL_NEAR ? 0 : pool == POOL_LARGE ? POOL_SIZE[0] : POOL_SIZE[0] + POOL_SIZE[1];
-        k = first; for (int i = first + 1; i < first + POOL_SIZE[pool]; i++) if (place_[i].seen < place_[k].seen) k = i;
-        if (place_[k].seen + BUFFERS + 1 > frame_no) return NULL;          /* a picture on its way may still need it */
+        uint32_t at[2]; dfs_seek(bits_file, piece_table + id * 4, SEEK_SET); dfs_read(at, 1, 8, bits_file); const int size = at[1] - at[0]; if (!size) { place_of_piece[id] = NO_PIECE; return NULL; }
+        /* the place that was not used for longest, in the smallest room it fits; one a picture on its way may still need is not free, then a larger room will do */
+        int pool = n == PIECE_NEAR ? 0 : POOLS - 1; while (pool && size > pool_bytes[pool]) pool--;
+        for (int last = n == PIECE_NEAR ? 0 : 1; k < 0 && pool >= last; pool--) {
+            int first = 0; for (int i = 0; i < pool; i++) first += POOL_SIZE[i];
+            for (int i = first; i < first + POOL_SIZE[pool]; i++) if (place_[i].seen + BUFFERS + 1 <= frame_no && (k < 0 || place_[i].seen < place_[k].seen)) k = i;
+        }
+        if (k < 0) return NULL;
         if (place_[k].id >= 0) place_of_piece[place_[k].id] = 0;
-        piece_t *p = place_[k].p; dfs_seek(bits_file, piece_at[id], SEEK_SET); dfs_read(p, 1, size, bits_file);
+        piece_t *p = place_[k].p; dfs_seek(bits_file, at[0], SEEK_SET); dfs_read(p, 1, size, bits_file);
         const bit_t *b = (const bit_t *)((char *)p + p->batch); int nb = 0; for (int i = 0; i < p->nmesh; i++) nb += p->mesh[i].nbatch;
         for (int i = 0; i < nb; i++) t3d_indexbuffer_convert((int16_t *)p + p->idx + b[i].idx, b[i].ni);
         data_cache_hit_writeback(p, size); place_[k].id = id; place_of_piece[id] = k + 1; fetched += n ? 1 : 3;
@@ -522,7 +526,7 @@ bool vehicle_rear_engine(int v) { return CAR_OPEN[v].rear_engine; }
 
 /* ---- what is bolted on to a car, and which of its own faces make way */
 #define BIT(t) (1u << (t))
-#define MAX_BITS 24
+#define MAX_BITS 22
 enum { WITH_CARBON = 1, OVER = 2 };          /* made of carbon fibre; a thin sheet that lies on the body */
 typedef struct { const piece_t *p; uint8_t tag, how, stripes, mats; } bolt_t;      /* tag: what it goes along with when that opens; mats: the passes it takes part in */
 typedef struct { bolt_t b[MAX_BITS]; int n; const piece_t *near; unsigned skip, carbon, mats, open; T3DMat4FP *lid[TAG_RIGHT + 1]; } kitted_t;     /* mats: which passes it takes part in */
