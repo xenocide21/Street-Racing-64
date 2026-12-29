@@ -573,10 +573,15 @@ def way_out():
                     q4 = lambda mat, P, Q, y, v, c, lit=1.0: ch.mesh(mat).grid([[A(P[0], y[0], P[1], u[0], v[0], c, lit), A(Q[0], y[1], Q[1], u[1], v[0], c, lit)], [A(P[0], y[2], P[1], u[0], v[1], c, lit), A(Q[0], y[3], Q[1], u[1], v[1], c, lit)]])
                     f = (lambda P, Q: (P, Q)) if side < 0 else (lambda P, Q: (Q, P)); F = lambda ya, yb: (ya, yb) if side < 0 else (yb, ya)
                     P, Q = f(e_[a + 1], e_[a]); y = F(hb, ha); q4("barrier", P, Q, (*y, y[0] + 1.05, y[1] + 1.05), (31, 1), (235, 235, 235))        # towards the road
-                    P, Q = f(o_[a], o_[a + 1]); y = F(ha, hb)
-                    under = S[j, 1] > zd - 1 and p > 6 if k else not (S[i, 1] < zb - 1 and S[j, 1] < zb + 5) and not (S[i, 1] > zc - 5 and S[j, 1] < zd - 1)       # it stands free over the streets and the bay
-                    g_ = F(lo(o_[a]), lo(o_[a + 1])) if not under else (y[0] - 1.5, y[1] - 1.5); g_ = (min(g_[0], y[0]), min(g_[1], y[1]))
-                    q4("conc", P, Q, (*g_, y[0] + 1.05, y[1] + 1.05), ((y[0] + 1.05 - g_[0]) * 4, 0), Face)
+                    # it stands free over the streets and the bay; the rest reaches the ground, and ends at the walls across (below), not somewhere in the street
+                    cz = [zd - 1] if k else [zb - 1, zc + 1, zd - 1]; za_, zb_ = o_[a][1], o_[a + 1][1]
+                    ts = [0.0] + sorted(t for t in ((c_ - za_) / (zb_ - za_) for c_ in cz if abs(zb_ - za_) > 1e-6) if .001 < t < .999) + [1.0]
+                    for t0, t1 in zip(ts, ts[1:]):
+                        o0, o1 = cut_(o_[a], o_[a + 1], t0), cut_(o_[a], o_[a + 1], t1); h0, h1 = cut_(ha, hb, t0), cut_(ha, hb, t1); zm = (o0[1] + o1[1]) / 2
+                        P, Q = f(o0, o1); y = F(h0, h1); ut = u; u = (ut[0] + (ut[1] - ut[0]) * t0, ut[0] + (ut[1] - ut[0]) * t1)
+                        under = zm > zd - 1 and p > 6 if k else zb - 1 < zm < zc + 1 or zm > zd - 1
+                        g_ = F(lo(o0), lo(o1)) if not under else (y[0] - 1.5, y[1] - 1.5); g_ = (min(g_[0], y[0]), min(g_[1], y[1]))
+                        q4("conc", P, Q, (*g_, y[0] + 1.05, y[1] + 1.05), ((y[0] + 1.05 - g_[0]) * 4, 0), Face); u = ut
                     P, Q = (e_[a], e_[a + 1]) if side > 0 else (e_[a + 1], e_[a]); O, N = (o_[a], o_[a + 1]) if side > 0 else (o_[a + 1], o_[a]); y = F(hb, ha)
                     ch.mesh("flat").grid(face_up([[A(q[0], h + 1.05, q[1], c=Rim, lit=.7) for q, h in ((e_[a], ha), (e_[a + 1], hb))], [A(q[0], h + 1.05, q[1], c=Rim, lit=.7) for q, h in ((o_[a], ha), (o_[a + 1], hb))]]))
                     if a % 3 == 1 and (k == 1 or side == (1 if (i // 3) % 2 else -1)):

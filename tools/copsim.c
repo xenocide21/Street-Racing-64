@@ -3,6 +3,7 @@
  * The area: city, hills, highway or airport. The robot: run (away, along the streets, turning anywhere), pro (the same, quicker through the bends and with nitrous), ram (goes for the police), stop (gives up), hide (sits in
  * the nearest hiding spot once nobody sees it), drive (minds its own business, a little too fast, for ten minutes).
  * race: drives every street race of the area with a rival's brain, the police about, and after the finish gets away as pro does; NOCOPS=1 the same without them, to compare.
+ * park: stands in the road at one place after another, four minutes each, and prints how often a patrol runs into it, goes round in circles or gets stuck.
  * SKILL=0..3 is the difficulty, BOLD=1 makes any of them drive as pro does, CLS and TIER what the player drives, ROUNDS how many chases, TALK=1 prints what the scanner says. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -76,6 +77,31 @@ static int races(const char *area, int level)
     return 0;
 }
 
+/* somebody who stands in the road and has done nothing: the patrols should go by or wait, and get on along their streets */
+static int parked(const char *area, int rounds)
+{
+    const float dt = 1 / 30.0f; const bool talk = getenv("TALK"); int hits = 0, rounds_ = 0, chases = 0; float seen = 0, stood = 0, drove = 0, longest = 0;
+    for (int r = 0; r < rounds; r++) {
+        static car_t me; const carspec_t spec = race_rival_spec(race_vehicle(CLASS_STREET, TIER_B, r), TIER_B, .5f, 0); police.seed = r * 7919 + 3; police_reset(); police_enter(CLASS_STREET, TIER_B, 1); for (int k = 0; k < 7; k++) rnd();
+        way_t w; do { if (CITY) { const int a = rnd() * streets.nx * streets.nz, d = rnd() * 4, i = JI(a) + (d == 0) - (d == 1), j = JJ(a) + (d == 2) - (d == 3); w = (way_t){ a, i < 0 || j < 0 || i >= streets.nx || j >= streets.nz ? -1 : j * streets.nx + i, 0 }; } else { w = (way_t){ rnd() * road_count(), 1, 0 }; if (road_closed(w.a)) w.b = -1; } } while (w.b < 0);
+        w.along = way_len(w) * (r & 1 ? .5f : .12f + .76f * (r / 2 & 1)); float x, z, h; way_at(w, w.along, &x, &z, &h); place_car(&me, x, z, h); traffic_init(14, 40); float turned[MAX_COPS] = { 0 }, last[MAX_COPS] = { 0 }, still[MAX_COPS] = { 0 }, ax[MAX_COPS], az[MAX_COPS]; bool hit = false;
+        for (float t = 0; t < 240; t += dt) {
+            police.rest = 1; static obstacle_t ob[MAX_TRAFFIC]; int nob; traffic_obstacles(ob, &nob); me.hit = 0; const float px = me.x, pz = me.z; police_step(&me, &spec, ob, nob, dt);
+            const bool now = hypotf(me.x - px, me.z - pz) > .002f; if (now && !hit) { hits++; if (talk) { const cop_t *q = &police.cop[0]; for (int k = 1; k < MAX_COPS; k++) if (police.cop[k].on && hypotf(police.cop[k].c.x - x, police.cop[k].c.z - z) < hypotf(q->c.x - x, q->c.z - z)) q = &police.cop[k]; printf("round %d %5.1f s: hit at %.0f %.0f heading %.2f by patrol %d at %.1f m/s heading %.2f, waits %.1f\n", r, t, x, z, h, (int)(q - police.cop), q->c.speed, q->c.h, q->waits); } } hit = now; place_car(&me, x, z, h);
+            if (police.scan == SCAN_CHASE) { chases++; police_reset(); }
+            meet_t who[1 + MAX_COPS]; int n = 1; who[0] = (meet_t){ &me, &spec, true, true }; for (int k = 0; k < MAX_COPS; k++) if (police.cop[k].on) who[n++] = (meet_t){ &police.cop[k].c, &police.cop[k].now, true, false, false };
+            traffic_step(who, n, false, dt); place_car(&me, x, z, h);
+            for (int k = 0; k < MAX_COPS; k++) {
+                const cop_t *q = &police.cop[k]; const car_t *c = &q->c; if (!q->on || q->rail || q->out) { turned[k] = still[k] = 0; ax[k] = c->x; az[k] = c->z; last[k] = c->h; continue; }
+                seen += dt; if (hypotf(c->x - ax[k], c->z - az[k]) > 45) { ax[k] = c->x; az[k] = c->z; turned[k] = 0; } turned[k] += wrap(c->h - last[k]); last[k] = c->h;
+                if (fabsf(turned[k]) > 2 * PI) { rounds_++; if (talk) printf("round %d %5.1f s: patrol %d goes in a circle at %.0f %.0f, %.0f m/s, way %d to %d at %.0f of %.0f\n", r, t, k, c->x, c->z, c->speed, q->way.a, q->way.b, q->way.along, way_len(q->way)); turned[k] = 0; }
+                if (c->speed < 1) { stood += dt; still[k] += dt; longest = fmaxf(longest, still[k]); } else still[k] = 0; drove += c->speed * dt;
+            }
+        }
+    }
+    printf("%-7s parked %d places: hit %d times (%d chases), %d circles; patrols on their wheels for %.0f s, %.1f m/s, standing %.0f%%, at most %.0f s\n", area, rounds, hits, chases, rounds_, seen, drove / fmaxf(seen, 1), 100 * stood / fmaxf(seen, 1), longest); return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 4) return 1;
@@ -83,6 +109,7 @@ int main(int argc, char **argv)
     load(argv[1], argv[2]); const char *how = argv[3]; road_net(!strcmp(argv[2], "highway") ? NET_HIGHWAY : !strcmp(argv[2], "airport") ? NET_AIRPORT : NET_HILLS);
     const int level = getenv("SKILL") ? atoi(getenv("SKILL")) : 1, c = getenv("CLS") ? atoi(getenv("CLS")) : CLASS_STREET, t = getenv("TIER") ? atoi(getenv("TIER")) : TIER_B, rounds = getenv("ROUNDS") ? atoi(getenv("ROUNDS")) : 40; const bool talk = getenv("TALK"), ram = !strcmp(how, "ram"), hide = !strcmp(how, "hide"), stop = !strcmp(how, "stop"), pro = !strcmp(how, "pro") || getenv("BOLD"), drive = !strcmp(how, "drive");
     if (!strcmp(how, "race")) return races(argv[2], level);
+    if (!strcmp(how, "park")) return parked(argv[2], rounds);
     if (!strcmp(how, "spots")) {        /* is there room for a car in each, and a wall nowhere near */
         const spot_t *q; const int n = police_spots(&q); for (int k = 0; k < n; k++) { float nx, nz, in = 0, free = 0; for (float r = .5f; r < 12 && !solid_collide(q[k].x, city_height(q[k].x, q[k].z) + .2f, q[k].z, r, &nx, &nz, &in); r += .25f) free = r; printf("%s spot %d at %.0f %.0f: %.1f m to the nearest wall%s\n", argv[2], k, q[k].x, q[k].z, free, free < 3 ? "   TOO NARROW" : ""); } return 0;
     }

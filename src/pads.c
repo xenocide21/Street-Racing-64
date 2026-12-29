@@ -67,6 +67,8 @@ void pads_poll(float dt)
     if (turn > 0 || now.throttle > 0 || now.brake > 0 || down) touched = HOLD;
 }
 
+bool pads_horn(void) { return slot >= 0 && down & OPX_BTN_L3; }
+
 /* what the controller's buttons are on an N64 one */
 static joypad_buttons_t as_n64(uint32_t b, bool driving)
 {

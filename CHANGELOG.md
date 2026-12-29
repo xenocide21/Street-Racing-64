@@ -16,6 +16,12 @@ Dates are US Pacific time.
   races, sponsor races everywhere, the Street Cup and the other special events. None either in races for pink slips, time trials, Quickplay and online
 - As before, the police leave newcomers alone for their first two races, and POLICE in the options switches them off
 - The highway runs more smoothly with several police cars around you: the dotted way on the small map took too long to work out
+- **Patrols drive like everybody else until they are after you.** They stop behind a car that stands in the road and wait, where they used to ram it, and go
+  round it only once you are out of sight. They no longer drive in circles at a corner they had cut
+- **A horn**, on the left stick pressed in (L3), with a controller on an OPX. Each of the 30 vehicles has one of its own, from the Wasp's beep-beep to the
+  Ironside's air horn; a few play a tune
+- The overpass at the bridge: at both ends a wall stuck out into the street and could be seen from one side only
+- The benchmark has a tenth scene, HIGHWAY, IN TRAFFIC: the heaviest stretch of the ring, with a race and full traffic. The other nine are unchanged
 
 ## 0.25.0 (2026-12-28, 44ad3ab): police, a rally park, endurance races, the Street Cup and time trials
 

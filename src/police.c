@@ -242,19 +242,53 @@ static void chase(int k, const car_t *p, float dt)
     steer(q, tx, tz, fast, dt);
 }
 
+/* a patrol with nothing on minds the others on its lane, as the traffic does: it slows down for them, stops behind and waits until they move. Where the
+   player stands it waits for as long as that takes, elsewhere it drives round after a while. How fast it may go, then */
+static const car_t *patrol_minds;       /* the player, while such a patrol is driven */
+static float queue(cop_t *q, float fast, float dt)
+{
+    const car_t *c = &q->c; const float far = 9 + c->speed * 1.1f + c->speed * c->speed * .1f; obstacle_t near[6]; int n = 0; bool mine = false, stands = false; float own = 99;
+    for (int o = -1; o < nroad + MAX_COPS && n < 6; o++) {
+        const cop_t *mate = o >= nroad ? &police.cop[o - nroad] : NULL; if (mate && (mate == q || !mate->on)) continue;
+        const obstacle_t b = o < 0 ? (obstacle_t){ patrol_minds->x, patrol_minds->z, patrol_minds->vx, patrol_minds->vz, patrol_minds->h, .95f, 2.3f } : mate ? (obstacle_t){ mate->c.x, mate->c.z, mate->c.vx, mate->c.vz, mate->c.h, 1, 2.4f } : road[o];
+        const float dx = b.x - c->x, dz = b.z - c->z; if (dx * dx + dz * dz > far * far || dx * sinf(c->h) + dz * cosf(c->h) < 1 || (o < 0 && fabsf(patrol_minds->y - c->y) > 3)) continue;
+        near[n++] = b; if (o < 0) mine = true;
+    }
+    if (q->waits < 0) n = mine;
+    if (n) for (float s = -4; s < far; s += 2.5f) {
+        float x, z, h; way_ahead(q, s, &x, &z, &h);
+        for (int o = 0; o < n; o++) {
+            const obstacle_t *b = &near[o]; const float dx = b->x - x, dz = b->z - z, sh = sinf(h), ch = cosf(h), turned = fabsf(sinf(b->h - h)), wide = b->half + (b->len - b->half) * turned, len = b->len + (b->half - b->len) * turned;
+            if (fabsf(dx * sh + dz * ch) > 1.3f || fabsf(dx * ch - dz * sh) > wide + (mine && !o ? 1.45f : 1.25f)) continue;
+            const float along = fmaxf(0, b->vx * sh + b->vz * ch), may = along + sqrtf(7 * fmaxf(0, hypotf(b->x - c->x, b->z - c->z) - len - 4.5f)); if (may < own) { own = may; stands = true; }
+        }
+    }
+    if (q->waits < 0) q->waits = fminf(0, q->waits + dt); else if (own < 1 && stands && c->speed < 1 && hypotf(patrol_minds->x - c->x, patrol_minds->z - c->z) > 45) { q->waits += dt; if (q->waits > 12) q->waits = -5; } else if (own > 3) q->waits = 0;
+    return fminf(fast, own);
+}
+
 /* on patrol, or on the way to where the player was seen last */
 static void cruise(cop_t *q, bool goal, float gx, float gz, float most, float dt)
 {
     car_t *c = &q->c; float x, z, h; way_at(q->way, q->way.along, &x, &z, &h); const float fx = sinf(h), fz = cosf(h), off = (c->x - x) * fz - (c->z - z) * fx;
-    q->way.along += clampf((c->x - x) * fx + (c->z - z) * fz, -4, 8); if (q->way.along < 0) q->way.along = 0;
+    q->way.along += clampf((c->x - x) * fx + (c->z - z) * fz, patrol_minds ? 0 : -4, 8);          if (q->way.along < 0) q->way.along = 0;         /* a patrol never goes back along it: that kept some going round in circles */
     if (fabsf(off) > 30 && q->back <= 0) { q->lost = 99; q->on = !goal ? false : q->on; }
     if (q->way.along >= way_len(q->way)) { const float over = q->way.along - way_len(q->way); q->way = q->next; q->way.along = over; q->next = way_next(q->way, goal, gx, gz); }
+    if (patrol_minds && way_len(q->way) - q->way.along < 14) {         /* it cut the corner and is on the next street already. Waiting for the end of the last one it would go round and round there */
+        float u, v; way_at(q->next, 0, &x, &z, &h); u = (c->x - x) * sinf(h) + (c->z - z) * cosf(h); v = (c->x - x) * cosf(h) - (c->z - z) * sinf(h);
+        if (u > 1 && fabsf(v) < 6) { q->way = q->next; q->way.along = u; q->next = way_next(q->way, goal, gx, gz); }
+    }
     const float l = way_len(q->way), left = l - q->way.along; float tx, tz, th, fast = most, ah, bh; way_ahead(q, 6 + c->speed * .5f, &tx, &tz, &th); tx -= cosf(th) * q->block; tz += sinf(th) * q->block;
     way_at(q->way, l, &x, &z, &ah); way_at(q->next, 0, &x, &z, &bh); const float turn = fabsf(wrap(bh - ah)); if (turn > .2f) fast = fminf(fast, brakes(q, 26 * (1 + q->daring) / (1 + 1.1f * turn), left - 9));
     if (CITY) { if (way_corner(q->way.b)) fast = fminf(fast, brakes(q, 25, left - CITY_R)); if (way_corner(q->way.a) && q->way.along < CITY_R) fast = fminf(fast, 25); if (way_corner(q->next.b) && way_len(q->next) < 90) fast = fminf(fast, 28); }
     else for (int k = 0; k < 4; k++) {
         const float s = (4 + c->speed * .7f) * k; way_t w = q->way; float a = w.along + s; if (a > way_len(w)) { a -= way_len(w); w = q->next; } a = clampf(a, 0, way_len(w));
         const float b = road_bend(w.a, w.b > 0 ? a : way_len(w) - a); if (b > .004f) fast = fminf(fast, brakes(q, sqrtf(.72f * q->own.mu * G / b) * (1 + .5f * q->daring), s - 3));
+    }
+    if (patrol_minds) {
+        /* no faster than it can turn to where it is going: otherwise it circles round that place for ever */
+        const float dx = tx - c->x, dz = tz - c->z, off_ = fabsf(wrap(atan2f(dx, dz) - c->h)); if (off_ > .3f) fast = fminf(fast, fmaxf(4, sqrtf(.55f * q->own.mu * G * hypotf(dx, dz) / (2 * sinf(fminf(off_, PI / 2))))));
+        fast = queue(q, fast, dt); steer(q, tx, tz, fast, dt); if (fast < 1) { q->in.throttle = 0; q->in.brake = c->speed > 1; q->in.handbrake = c->speed <= 1; } return;
     }
     steer(q, tx, tz, fast, dt);
 }
@@ -395,7 +429,7 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
             else if (hunts && (q->sees || (q->at >= 0 && q->at < known + 3) || (q->at < 0 && seen && trail_near(c, 16) >= 0))) { q->chasing = true; chase(k, p, dt2); }
             else {
                 if (q->chasing) find_way(q, true, gx, gz);
-                const bool there = !seen && hypotf(gx - c->x, gz - c->z) < 50; cruise(q, (hunts && !there) || comes, gx, gz, hunts && there ? 19 : fast, dt2);
+                const bool there = !seen && hypotf(gx - c->x, gz - c->z) < 50; patrol_minds = hunts || comes ? NULL : p; cruise(q, (hunts && !there) || comes, gx, gz, hunts && there ? 19 : fast, dt2); patrol_minds = NULL;
             }
         }
         int n = dt * 60 + .5f; if (n > 1 && d > 80) n = (n + 1) / 2; if (n < 1) n = 1;      /* less finely where nobody sees it */

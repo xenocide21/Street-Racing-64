@@ -7,9 +7,9 @@
 #include "city.h"
 #include "garage.h"
 
-enum { CH_ENGINE, CH_ENGINE_LAST = CH_ENGINE + 3, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_WHISTLE, CH_BLOW, CH_RADIO, CH_SIREN, CH_UI, CH_MUSIC, CH_MUSIC_RIGHT, NUM_CH };
+enum { CH_ENGINE, CH_ENGINE_LAST = CH_ENGINE + 3, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_WHISTLE, CH_BLOW, CH_RADIO, CH_SIREN, CH_HORN, CH_UI, CH_MUSIC, CH_MUSIC_RIGHT, NUM_CH };
 static wav64_t *wav[NUM_CH], *flutter, *pssh;
-static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", NULL, "siren", "move", NULL, NULL };        /* the engines are below */
+static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", NULL, "siren", NULL, "move", NULL, NULL };        /* the engines are below */
 static wav64_t *ui[NUM_SND];
 static const char *const UI_NAME[NUM_SND] = { "count", "go", "check", "move", "no", "buy", "win", "lose", "gun", "scan" };
 static float far_vol = 1, far_pitch = 1;
@@ -180,6 +180,76 @@ void sound_turbo(float boost, float psi, float flow)
 }
 
 void sound_siren(float v, float side, float pitch) { loop(CH_SIREN, v, 11025 * pitch); if (v >= .004f) vol(CH_SIREN, v * (1 - .5f * side), v * (1 + .5f * side)); }
+
+/* The horn, one for each vehicle. A horn is two or three notes at once, made here as one short loop that is worked out when the vehicle changes;
+   how often each note goes round in the loop sets the chord, the speed at which it plays the pitch. A tune plays that loop at several speeds. */
+enum { HORN_LEN = 2048 };
+#define COUNT(a) (int)(sizeof(a) / sizeof(a[0]))
+typedef enum { STEADY, TWICE, HI_LO, AHOOGA, FANFARE, CAVALRY, TRUCK, RISING } tune_t;       /* those from FANFARE on, but TRUCK, are played to the end */
+static const struct { uint8_t note[3]; uint16_t low; uint8_t edge, tune; } HORN[NUM_VEHICLES] = {         /* low: the first note in Hz; edge: how shrill, 0 to 9 */
+    [V_TENSHI]     = { { 40, 50 }, 420, 4, STEADY },          [V_NORDEN]     = { { 42, 50 }, 335, 5, STEADY },           [V_ESTATE]     = { { 45, 60 }, 300, 4, STEADY },
+    [V_RANCHER]    = { { 32, 40 }, 310, 7, STEADY },          [V_OUTLAW]     = { { 40, 50, 60 }, 262, 6, STEADY },        [V_RONIN]      = { { 40, 60 }, 494, 5, TWICE },
+    [V_TERRANE]    = { { 40, 48 }, 370, 3, STEADY },          [V_HAULMASTER] = { { 24, 30, 36 }, 147, 6, TRUCK },         [V_PARCEL]     = { { 44 }, 392, 6, STEADY },
+    [V_WASP]       = { { 60 }, 620, 8, TWICE },               [V_GRILLO]     = { { 48, 61 }, 555, 7, STEADY },            [V_ARASHI]     = { { 50, 60 }, 440, 6, TWICE },
+    [V_N60]        = { { 40, 53 }, 330, 5, STEADY },          [V_VIGILANTE]  = { { 24, 30, 36 }, 233, 8, CAVALRY },      [V_KOMET]      = { { 40, 50 }, 466, 3, STEADY },
+    [V_RAIJIN]     = { { 40, 50, 60 }, 415, 5, RISING },      [V_TANUKI]     = { { 56 }, 520, 5, TWICE },                 [V_RIDGEBACK]  = { { 30, 36, 45 }, 220, 7, STEADY },
+    [V_COPPERHEAD] = { { 32, 40, 48 }, 277, 7, FANFARE },     [V_SANDSTORM]  = { { 30, 40 }, 247, 8, AHOOGA },            [V_KURIER]     = { { 45, 54 }, 370, 6, HI_LO },
+    [V_IRONSIDE]   = { { 20, 25, 30 }, 117, 7, TRUCK },       [V_YAMA]       = { { 40, 47 }, 400, 4, TWICE },             [V_SIDEWINDER] = { { 34 }, 196, 9, AHOOGA },
+    [V_GIPFEL]     = { { 40, 50 }, 350, 6, HI_LO },           [V_MASTINO]    = { { 30, 40, 50 }, 311, 6, HI_LO },         [V_FRECCIA]    = { { 50, 63 }, 587, 6, STEADY },
+    [V_TEMPESTA]   = { { 60, 75, 90 }, 523, 6, FANFARE },     [V_COMET]      = { { 36, 45, 54 }, 294, 5, RISING },        [V_IMPERATORE] = { { 40, 50, 60 }, 392, 7, CAVALRY },
+};
+/* the tunes: how high each step is against the first note, and how long */
+static const struct { float up, s; } FAN[] = { { 1, .13f }, { 1.26f, .13f }, { 1.5f, .13f }, { 2, .42f } }, CAV[] = { { .75f, .12f }, { 1, .12f }, { 1.26f, .12f }, { 1.5f, .24f }, { 1.26f, .12f }, { 1.5f, .46f } }, RISE[] = { { 1, .16f }, { 1.335f, .16f }, { 1.5f, .34f } };
+static struct { waveform_t w; int16_t *s; int veh; float t, v; bool rests; } horn = { .veh = -1 };
+
+/* For the mixer the loop goes round 64 times. One that fits into its buffer whole is kept there instead, and the wait for that, in the middle
+   of a frame, stopped the game (RSP crash in rspq_highpri_sync): no loop here may be shorter than about 5000 samples. */
+static void horn_read(void *ctx, samplebuffer_t *sbuf, int wpos, int wlen, bool seeking)
+{
+    while (wlen > 0) {
+        const int p = wpos & (HORN_LEN - 1); int n = wlen < SAMPLEBUFFER_MARGIN_UNITS ? wlen : SAMPLEBUFFER_MARGIN_UNITS; if (n > HORN_LEN - p) n = HORN_LEN - p;
+        memcpy(samplebuffer_append(sbuf, n), (const int16_t *)ctx + p, n * 2); wpos += n; wlen -= n;
+    }
+}
+static void horn_make(int veh)
+{
+    float *x = calloc(HORN_LEN, sizeof *x), sine[HORN_LEN / 4 + 1], most = 0; const float first = HORN[veh].low, edge = HORN[veh].edge / 9.0f;
+    for (int k = 0; k <= HORN_LEN / 4; k++) sine[k] = sinf(k * 6.2831853f / HORN_LEN);
+    for (int q = 0; q < 3 && HORN[veh].note[q]; q++) for (int h = 1; h <= 24; h++) {
+        const int turns = HORN[veh].note[q] * h; const float f = first * turns / HORN[veh].note[0], bell = (f - 2300) / 1000; if (f > 7000 || turns > HORN_LEN / 3) break;
+        const float a = powf(h, -1.5f + .9f * edge) * (1 + 2.2f * edge * expf(-bell * bell)) * (h == 1 ? .8f : 1); int at = q * 331 + h * h * 97;       /* apart, so that they do not all peak at once */
+        for (int k = 0; k < HORN_LEN; k++, at += turns) { const int p = at & (HORN_LEN - 1), m = p & (HORN_LEN / 2 - 1), z = m > HORN_LEN / 4 ? HORN_LEN / 2 - m : m; x[k] += p < HORN_LEN / 2 ? a * sine[z] : -a * sine[z]; }
+    }
+    for (int k = 0; k < HORN_LEN; k++) most = fmaxf(most, fabsf(x[k]));
+    for (int k = 0; k < HORN_LEN; k++) horn.s[k] = x[k] / most * 30000;
+    free(x); horn.veh = veh; horn.t = -1; horn.w = (waveform_t){ .name = "horn", .bits = 16, .channels = 1, .frequency = 22050, .len = HORN_LEN * 64, .loop_len = HORN_LEN * 64, .read = horn_read, .ctx = horn.s };
+}
+
+/* the horn of this vehicle while `on`; a short press still gives a whole beep, or the whole tune */
+void sound_horn(int vehicle, bool on, float dt)
+{
+    if (!horn.s) horn.s = memalign(16, HORN_LEN * 2);
+    if (horn.veh != vehicle) { if (mixer_ch_playing(CH_HORN)) mixer_ch_stop(CH_HORN); horn.v = 0; horn_make(vehicle); }        /* not at the first press: it takes about a frame */
+    if (horn.t < 0) { if (!on) horn.rests = false; if (!on || horn.rests) return; horn.t = 0; } else horn.t += dt;
+    const float t = horn.t; float up = 1, want = 1; bool over = !on && t > .14f;
+    switch (HORN[vehicle].tune) {
+        case TWICE: if (t > .10f && t < .17f) want = 0; over = !on && t > .30f; break;                      /* beep-beep, and held on after that */
+        case HI_LO: up = fmodf(t, .7f) < .35f ? 1.26f : 1; over = !on && t > .7f; break;
+        case AHOOGA: up = t < .22f ? .72f + 1.6f * t : t < .55f ? 1.55f : fmaxf(.62f, 1.55f - 2.6f * (t - .55f)); over = t > .95f; break;
+        case TRUCK: up = .94f + .06f * fminf(1, t * 9); over = !on && t > .25f; break;                     /* the air has to build up */
+        case FANFARE: case CAVALRY: case RISING: {
+            const int n = HORN[vehicle].tune == FANFARE ? COUNT(FAN) : HORN[vehicle].tune == CAVALRY ? COUNT(CAV) : COUNT(RISE); float at = 0; over = true;
+            for (int k = 0; k < n && over; k++) { const float s = HORN[vehicle].tune == FANFARE ? FAN[k].s : HORN[vehicle].tune == CAVALRY ? CAV[k].s : RISE[k].s; up = HORN[vehicle].tune == FANFARE ? FAN[k].up : HORN[vehicle].tune == CAVALRY ? CAV[k].up : RISE[k].up;
+                over = t >= at + s && !(on && k == n - 1); if (!over && t > at + s - .025f && k < n - 1) want = 0; at += s; }         /* the last note is held as long as the button is */
+        } break;
+        default: break;
+    }
+    if (over) want = 0;
+    horn.v += CLAMP(want - horn.v, -dt * 28, dt * 40);
+    if (over && horn.v <= 0) { horn.t = -1; horn.rests = on; }          /* an old bulb horn needs a new squeeze */
+    loop_wave(&horn.w, CH_HORN, fmaxf(horn.v * .30f, over ? 0 : .005f) * fminf(1, far_vol), HORN[vehicle].low * up * HORN_LEN / HORN[vehicle].note[0]);
+}
+
 void sound_radio(float v) { radio_fill(); loop_wave(&radio.w, CH_RADIO, v, 0); }
 
 void sound_away(float v, float pitch) { far_vol = v; far_pitch = pitch; }

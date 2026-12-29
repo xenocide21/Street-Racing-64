@@ -365,10 +365,10 @@ static void controls_opx(void)
     const char *const south = pads_key(OPX_BTN_SOUTH), *const west = pads_key(OPX_BTN_WEST), *const select = pads_key(OPX_BTN_SELECT);
     sprintf(gas, soft ? "%s OR %s" : "%s", pads_key(OPX_BTN_R2), south); sprintf(brake, soft ? "%s OR %s" : "%s", pads_key(OPX_BTN_L2), west);
     sprintf(view, "%s/%s", pads_key(OPX_BTN_NORTH), pads_key(OPX_BTN_EAST)); sprintf(map, soft ? "%s" : "%s, %s", soft ? select : west, select); sprintf(camp, "CITY MAP. THERE, %s: CAMPAIGN", pads_key(OPX_BTN_R1));
-    const char *const L[][2] = { { me.set.dpad ? "L STICK, D-PAD" : "L STICK", "STEER" }, { gas, analog ? "GAS, BY PRESSURE" : "GAS" }, { brake, analog ? "BRAKE / REVERSE, BY PRESSURE" : "BRAKE / REVERSE" }, { pads_key(OPX_BTN_L1), "HANDBRAKE. DRAG RACES: SHIFT UP" }, { pads_key(OPX_BTN_R1), "NITROUS" },
+    const char *const L[][2] = { { me.set.dpad ? "L STICK, D-PAD" : "L STICK", "STEER" }, { gas, analog ? "GAS, BY PRESSURE" : "GAS" }, { brake, analog ? "BRAKE / REVERSE, BY PRESSURE" : "BRAKE / REVERSE" }, { pads_key(OPX_BTN_L1), "HANDBRAKE. DRAG RACES: SHIFT UP" }, { pads_key(OPX_BTN_R1), "NITROUS" }, { pads_key(OPX_BTN_L3), "HORN" },
         { view, "CAMERA / LOOK BACK" }, { map, camp }, { soft ? "R STICK RIGHT" : south, "ENTER A PLACE, CHALLENGE A RIVAL" }, { "IN OPTIONS", "STEREO, FRAME COUNTER" } };
     char name[29]; snprintf(name, sizeof name, "%s", pads_name()); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 76, name);
-    for (int k = 0; k < COUNT(L); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 90 + k * 11, L[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 134, 90 + k * 11, L[k][1]); }
+    for (int k = 0; k < COUNT(L); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 90 + k * 10, L[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 134, 90 + k * 10, L[k][1]); }
     carinput_t in = { 0 }; pads_drive(&in); hud_flat();
     hud_box(74, 187, 164, 193, RGBA32(74, 84, 122, 255)); hud_box(210, 187, 300, 193, RGBA32(74, 84, 122, 255)); hud_box(74, 187, 74 + 90 * in.throttle, 193, GOLD); hud_box(210, 187, 210 + 90 * in.brake, 193, GOLD);
     hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 48, 193, "GAS"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 172, 193, "BRAKE");

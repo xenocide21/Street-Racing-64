@@ -28,7 +28,8 @@ typedef struct {
     bool sees, siren, chasing;  /* the player; its lights are on; it follows the player's trail */
     float look, lost;           /* seconds until it looks again; since it saw the player */
     /* its driver */
-    way_t way, next; int at; float back, stuck, wedged, touched, seen, side, daring, haste, block;      /* daring: how much faster than carefully it takes a bend, 0 is not. haste: 0 to 1, how much it has to catch up. block: how far to the side it goes to be in the player's way */
+    way_t way, next; int at; float waits;       /* seconds behind somebody who stands; below 0: it drives round them */
+    float back, stuck, wedged, touched, seen, side, daring, haste, block;      /* daring: how much faster than carefully it takes a bend, 0 is not. haste: 0 to 1, how much it has to catch up. block: how far to the side it goes to be in the player's way */
 } cop_t;
 
 typedef enum { POLICE_CALM, POLICE_CHASE } police_mode_t;

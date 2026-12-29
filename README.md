@@ -111,6 +111,7 @@ modern controller has a layout of its own. Without an OPX it is always the one a
 | Right / left trigger | Gas / brake, then reverse, by how far they are pulled |
 | Left stick | Steer |
 | LB / RB | Handbrake, in a drag race shift up / nitrous |
+| Left stick, pressed in | Horn: every vehicle has one of its own |
 | A | Enter the race or shop you are standing at, or challenge a rival |
 | X or Back | City map |
 | Y / B | Change camera / look back |
@@ -127,7 +128,7 @@ A slide counts when it ends cleanly; hitting anything loses it at once.
 
 ## Benchmark
 
-It drives the same nine scenes every time (about 45 seconds), the last in the raceway's hairpins, and shows, for each one, the frame rate and the
+It drives the same ten scenes every time (about 50 seconds), the last ones in the raceway's hairpins and in the traffic on the highway's west side, and shows, for each one, the frame rate and the
 average and longest CPU and graphics time in milliseconds. A frame has 33.3 ms. Graphics time covers the RSP and
 RDP together, from the start of a frame until its last pixel. If it goes over budget the game lowers its detail by
 itself; the frame counter (L) shows by how much.
@@ -163,7 +164,8 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 ## Checking without a console
 
 - `node tools/run.js <n64.js> street_racing_64.z64 <output folder> <script.json>` plays a ROM in NetCart's reference
-  emulator with scripted input, saves screenshots and prints live numbers from the game.
+  emulator with scripted input, saves screenshots and prints live numbers from the game. `OPX=<NetCart>/desktop/opx/host.js` gives it a
+  gamepad on a virtual OPX, for the script's `opx` buttons.
 - `tools/handling.c` measures the driving model on a PC:
   `cc -O2 -Isrc tools/handling.c src/car.c -lm -o handling && ./handling`
 
@@ -171,7 +173,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
   a card with B for the next. With `-DSPECIAL_THERE` it opens where it belongs instead, as the Dirt Rally at the rally park. `tools/contestsim.c` runs the events on a PC and prints how they end
 - `tools/copsim.c` runs whole police chases on a PC, in any area, with a robot that runs, rams, stops or hides, and prints how they end; its `spots` measures the
   room at every hiding spot. `make DEFS="-DCOPS_NOW"` starts a chase at once, `-DCOPS_NOW=5` with that many cars; with `-DAUTOPILOT` the computer drives
-  away from them, with `-DCOPS_RAM=1` at them. Its `race` drives every street race of an area with the police about (`NOCOPS=1` without, to compare), and in the ROM `-DCOPS_AFTER=0 -DCOPS_EAR=2000` with `-DSTART_RACE` has every street race reported. The rules are in `src/police.c`, what one sees and hears in `src/police_show.c`; `CUTS` in `tools/gen_city.py`
+  away from them, with `-DCOPS_RAM=1` at them. Its `race` drives every street race of an area with the police about (`NOCOPS=1` without, to compare), its `park` leaves the car standing on the road and counts the patrols that hit it or drive in circles, and in the ROM `-DCOPS_AFTER=0 -DCOPS_EAR=2000` with `-DSTART_RACE` has every street race reported. The rules are in `src/police.c`, what one sees and hears in `src/police_show.c`; `CUTS` in `tools/gen_city.py`
   has the garages and alleys, `HIDES` in `tools/hill_plan.py` the forest tracks, `src/spots.h` the places at the airport
 - `tools/derbysim.c` runs whole demolition derbies on a PC and prints how long they last, who wins and why
 - `tools/racesim.c` runs every race on a PC with every vehicle and level of parts its tier allows and prints times, places
