@@ -28,6 +28,8 @@ Dates are US Pacific time.
   changes now travel with the triangles. In an emulator that times the console's chips the heavy scenes gain 1.5 to 4 frames a second
 - Reflections, small things and the distance now grow by themselves where there is time to spare. The game had measured its own work wrongly and kept them at
   the least on a console
+- Walls, houses and fences that turn their backs to you or stand beside the picture are no longer worked on, and neighbouring surfaces share their set-up:
+  up to one more frame a second in the heavy scenes, by the same estimate. The picture is the same
 - Rivals are put back on the route only after six seconds off it in one go, not whenever such moments had added up to that
 - The benchmark cannot be started during a police chase any more
 - Saves from 0.25.0 and before carry over; nothing about them has changed
