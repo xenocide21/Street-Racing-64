@@ -226,8 +226,10 @@ the way through the streets, `save.c` the profile, `ui.c` those screens and `hud
 
 ## Credits
 
+Fonts: Saira Stencil One and Silkscreen, both under the SIL Open Font License (texts in `assets/fonts`).
+Horn recordings: Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), in the public domain (CC0).
+All car makes, brands and shops are invented.
+
 ## License
 
-MIT, see [LICENSE](LICENSE). Not covered by it, because others made them: the fonts Saira Stencil One and Silkscreen, under the SIL Open Font
-License (texts in `assets/fonts`), and the horn recordings in `tools/horns`, which are in the public domain (CC0).
-All car makes, brands and shops are invented.
+MIT, see [LICENSE](LICENSE). The fonts and the horn recordings named above are not covered by it; they keep their own terms.
