@@ -44,6 +44,14 @@ const SOURCES = { 'opx.c': [['((volatile uint32_t*)0xA4600010)', 'web_pi'], ['((
   'pads.c': [['{ "START:", pads_key(OPX_BTN_START) }, {', '{ "START:", pads_key(OPX_BTN_START) }, { "STICK:", strcmp(pads_name(), "KEYBOARD") ? "STICK" : "ARROWS" }, {'], ['int k = 5, len = 0;', 'int k = 6, len = 0;'], ['for (k = 0; k < 5; k++)', 'for (k = 0; k < 6; k++)'], ['if (k < 5) { n += sprintf(out + n, k > 2 ?', 'if (k < 6) { n += sprintf(out + n, k > 3 ?'], ['    out[n] = 0;\n    /* longer', '    out[n] = 0; char *twice = strstr(out, "ENTER: ENTER"); if (twice) memcpy(twice + 7, "GO   ", 5);\n    /* longer']],        /* the keyboard has no stick */
   'save.c': [['*(volatile uint32_t *)0xA4600010', '0']] };
 const units = [];
+/* since 0.26.0 the console gets its materials as bare commands for the RSP; here they are display lists, as before */
+if (fs.readFileSync(path.join(root, 'src/render.c'), 'utf8').includes('cmds_t')) SOURCES['render.c'] = [
+  ['typedef volatile uint32_t *cmds_t;', 'typedef rspq_block_t *cmds_t;'],
+  ['static cmds_t cmds_begin(void) { rspq_queue_switch(rspq_queue_create()); return rspq_cur_pointer; }', 'static cmds_t cmds_begin(void) { rspq_block_begin(); return NULL; }'],
+  ['static void cmds_end(void) { rspq_write(0, 4 /* RET */, 7 << 2); rspq_queue_switch(NULL); }\n', ''],
+  ['{ rspq_write(0, 3 /* CALL */, PhysicalAddr(c), 7 << 2); rspq_block_run_rsp(0); }', '{ rspq_block_run(c); }'],
+  ['cmds_end(); return c;', '(void)c; return rspq_block_end();'],
+];
 for (const f of fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.c') && !['netcart.c', 'hang.c'].includes(f))) { let at = path.join(root, 'src', f); if (SOURCES[f]) { const to = path.join(out, 'src', f); write(to, patch(f, fs.readFileSync(at, 'utf8'), SOURCES[f])); at = to; } units.push(at); }
 for (const f of fs.readdirSync(path.join(__dirname, 'platform')).filter(f => f.endsWith('.c'))) units.push(path.join(__dirname, 'platform', f));
 units.push(path.join(LD, 'src/rdpq/rdpq_paragraph.c'), path.join(LD, 'src/rdpq/rdpq_text.c'));
