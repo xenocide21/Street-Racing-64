@@ -385,6 +385,8 @@ def show(q, k):
     b = Body(); dark, grey, amber, white = (UV[n] for n in ("dark", "grey", "amber", "white")); hood_, lid = lids(q.p); a, c = door(q.p, q.zs); lerp = lambda u, v, t: tuple(np.array(u) + (np.array(v) - np.array(u)) * t)
     (z0, y0, w0), (z1, y1, w1), (z2, y2, w2), (z3, y3, w3) = q.cabin; A, B, C, D = (w0, y0, z0), (w1, y1, z1), (w2, y2, z2), (w3, y3, z3); floor = q.sill + .07
     td = float(np.clip((z0 - c) / (z0 - z3), .1, .95)); tc = float(np.clip((z1 - c) / (z1 - z2), .1, 1)); D_, C_ = lerp(A, D, td), lerp(B, C, tc); Z = [z for z in q.zs if c - .001 < z < a + .001]
+    # a window that reaches far ahead of the hinge is parted there: the front of it stays
+    foot = lambda z: lerp(A, lerp(A, D, td), float(np.clip((z0 - z) / ((z0 - z3) * td), 0, 1))); part = z0 > a + .15; A_ = foot(a) if part else A; B_ = lerp(B, C, (z1 - a) / (z1 - z2)) if part and z1 > a else B
     def pane(v, inset=.12):
         m = np.mean(v, 0); i = [lerp(p, m, inset) for p in v]; b.quad("window", *i, g=4); [b.quad("paint", v[n], v[(n + 1) % 4], i[(n + 1) % 4], i[n], g=8) for n in range(4)]
     def bay(span):
@@ -410,15 +412,21 @@ def show(q, k):
         b.quad("parts", *F, dark); b.quad("parts", K[1], K[0], K[3], K[2], dark); b.quad("parts", F[1], K[1], K[2], F[2], dark); b.quad("parts", K[0], F[0], F[3], K[3], dark); b.quad("parts", F[3], F[2], K[2], K[3], dark); m = np.mean(F, 0); f = [lerp(p, m, .26) for p in F]; b.quad("paint", *[(p[0], p[1], p[2] + .012) for p in f], g=71)
         b.quad("parts", (w1 - .01, y1 - .03, z1), (w2 - .01, y2 - .03, z2), (0, y2 - .02, z2), (0, y1 - .02, z1), grey)          # the roof from below
         if td < .93: pane((D_, D, C, C_))
+        if part: pane((A, A_, B_, B)); b.quad("window", A_, A, B, B_, g=44)
     elif k == 1:
         b.sides = LEFT, RIGHT; inn = lambda p: (min(q.at(z)[0][0] for z in Z) - .07, p[1], p[2])
         for u, v in zip(Z, Z[1:]):
             s, t = q.at(u), q.at(v)
             for n in range(3): b.quad("paint", s[n], t[n], t[n + 1], s[n + 1])
-        s, t = q.at(a), q.at(c); I = [inn((0, s[0][1] + .05, a)), inn((0, t[0][1] + .05, c)), inn((0, t[3][1], c)), inn((0, s[3][1], a))]; b.quad("parts", I[1], I[0], I[3], I[2], grey)
+        s, t = q.at(a), q.at(c); I = [inn((0, s[0][1] + .05, a)), inn((0, t[0][1] + .05, c)), (min(inn(t[3])[0], t[3][0] - .02), min(t[3][1], foot(c)[1]), c), (min(inn(s[3])[0], s[3][0] - .02), min(s[3][1], foot(a)[1]), a)]; b.quad("parts", I[1], I[0], I[3], I[2], grey)
         for o, i0, i1, w in ((t, I[1], I[2], 1), (s, I[0], I[3], 0)): f = [o[0], i0, i1, o[3]]; f2 = [o[0], o[3], o[2], o[1]]; b.quad("parts", *(f if w else f[::-1]), dark); b.quad("parts", *(f2 if not w else f2[::-1]), dark)
-        b.quad("parts", I[3], s[3], t[3], I[2], dark); m = np.mean(I, 0); r = .11; x = I[0][0] - .008; b.quad("parts", (x, m[1] - r, a - .32), (x, m[1] - r, a - .10), (x, m[1] + r * .8, a - .10), (x, m[1] + r * .8, a - .32), dark); b.quad("parts", (x, m[1] + .05, c + .20), (x, m[1] + .05, a - .42), (x, m[1] + .11, a - .42), (x, m[1] + .11, c + .20), amber)      # a speaker and the armrest
-        pane((A, D_, C_, B)); b.quad("window", D_, A, B, C_, g=44)
+        lip = lambda z: lerp(I[3], I[2], (a - z) / (a - c)); rib = lambda z: q.at(z)[3]; rise = lambda g, r: (min(r[0], g[0] - (w0 - w1) * (r[1] - g[1]) / (y1 - y0)), r[1], g[2]) if g[1] < r[1] else g; up = lambda z: rise(foot(z), rib(z)) if foot(z)[0] < rib(z)[0] + .03 else rib(z)         # the glass stands inside the shoulder: a ledge leads up to it, and down again to the lining
+        for u, v in zip(Z, Z[1:]):
+            b.quad("paint", rib(u), rib(v), up(v), up(u), g=9); b.quad("parts", up(u), up(v), lip(v), lip(u), dark)
+            if up(v) is rib(v) or foot(v)[0] >= rib(v)[0]: low = lambda z: (foot(z)[0], min(foot(z)[1], rib(z)[1]) - .05, foot(z)[2]); b.quad("paint", low(u), low(v), foot(v), foot(u), g=10)          # or it stands on the slope outside, and comes down to that
+        for z, w in ((c, 1), (a, 0)): f = [rib(z), lip(z), up(z), up(z)]; b.quad("parts", *(f if w else f[::-1]), dark)
+        m = np.mean(I, 0); r = .11; x = min(v[0] + (w[0] - v[0]) * (m[1] + .11 - v[1]) / (w[1] - v[1]) for v, w in ((I[0], I[3]), (I[1], I[2]))) - .015; b.quad("parts", (x, m[1] - r, a - .32), (x, m[1] - r, a - .10), (x, m[1] + r * .8, a - .10), (x, m[1] + r * .8, a - .32), dark); b.quad("parts", (x, m[1] + .05, c + .20), (x, m[1] + .05, a - .42), (x, m[1] + .11, a - .42), (x, m[1] + .11, c + .20), amber)      # a speaker and the armrest
+        pane((A_, D_, C_, B_)); b.quad("window", D_, A_, B_, C_, g=44)
     elif k == 2 and hood_: bay(hood_)
     elif k == 3 and lid: bay(lid)
     elif k == 4:

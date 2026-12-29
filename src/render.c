@@ -615,7 +615,7 @@ static T3DMat4FP *lid_matrix(const drawcar_t *d, int tag, const float *at, const
 {
     const typeof(CAR_OPEN[0]) *o = &CAR_OPEN[d->veh]; const float how = d->opened[tag == TAG_HOOD ? 1 : tag == TAG_TRUNK ? 2 : 0], side = tag == TAG_RIGHT ? -1 : 1; float h[3] = { 0 }, angle; bool up = true;
     if (tag == TAG_HOOD) { h[1] = o->hood[0]; h[2] = o->hood[1]; angle = -.95f * how; } else if (tag == TAG_TRUNK) { h[1] = o->trunk[0]; h[2] = o->trunk[1]; angle = (o->back ? 1.2f : 1.1f) * how; }
-    else { h[0] = o->door[0] * side; h[1] = o->door[1]; h[2] = o->door[2]; up = o->up; angle = up ? how : 1.05f * how * side; }
+    else { h[0] = o->door[0] * side; h[1] = o->door[1]; h[2] = o->door[2]; up = o->up; angle = up ? how : -1.05f * how * side; }
     const float s = sinf(angle), c = cosf(angle); frame_t q = *a; float p[3];
     for (int i = 0; i < 3; i++) {
         if (up) { q.u[i] = a->u[i] * c + a->f[i] * s; q.f[i] = a->f[i] * c - a->u[i] * s; } else { q.l[i] = a->l[i] * c - a->f[i] * s; q.f[i] = a->f[i] * c + a->l[i] * s; }

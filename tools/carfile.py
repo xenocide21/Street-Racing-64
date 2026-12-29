@@ -46,7 +46,7 @@ PART, OVER = 16, 32                         # added to the tags of what the shop
 
 def hinged(T, v, tag, how):
     """the triangles of a lid or a door, opened"""
-    dx, dy, dz, hy, hz, ty, tz, up, _, back = OPEN[v]; at, ang, ax = {4: ((0, hy, hz), -how * .95, 0), 5: ((0, ty, tz), how * (1.1 if back == 0 else 1.2), 0), 7: ((dx, dy, dz), how * (1.0 if up else 1.05), 0 if up else 1), 8: ((-dx, dy, dz), how * (1.0 if up else -1.05), 0 if up else 1)}[tag]
+    dx, dy, dz, hy, hz, ty, tz, up, _, back = OPEN[v]; at, ang, ax = {4: ((0, hy, hz), -how * .95, 0), 5: ((0, ty, tz), how * (1.1 if back == 0 else 1.2), 0), 7: ((dx, dy, dz), how * (1.0 if up else -1.05), 0 if up else 1), 8: ((-dx, dy, dz), how * (1.0 if up else 1.05), 0 if up else 1)}[tag]
     c, s = np.cos(ang), np.sin(ang); M = np.array([[1, 0, 0], [0, c, -s], [0, s, c]]) if ax == 0 else np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]); at = np.array(at) * 64
     return [(m, [(tuple(M @ (np.array(p[0]) - at) + at), *p[1:]) for p in q]) for m, q in T]
 
