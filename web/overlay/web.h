@@ -5,5 +5,5 @@
 #include <stddef.h>
 char *vasnprintf(char *buf, size_t *n, const char *f, va_list a);
 _Bool web_keyboard(void);
-extern _Bool web_photo; _Bool web_doors(void);
+extern _Bool web_photo;
 int web_test(int k);

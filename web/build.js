@@ -53,8 +53,8 @@ const units = [];
 /* since 0.26.0 the console gets its materials as bare commands for the RSP; here they are display lists, as before */
 if (NEW) Object.assign(SOURCES, {
   /* the arrows are the pedals, too: with the handbrake on they work the hydraulics */
-  'main.c': [...SOURCES['main.c'], ['    if (p.l) { static', '    if (p.l || web_doors()) { static'], ['(pedals ? own.handbrake && own.throttle < .1f && own.brake < .1f :', '(pedals ? own.handbrake && (web_keyboard() || (own.throttle < .1f && own.brake < .1f)) :']],
-  'hud.c': [['dpad ? pads_text("L: DOORS, HOOD AND TRUNK", false)', 'web_keyboard() ? hydro ? "F: DOORS, HOOD, TRUNK    H: HYDRAULICS" : "F: DOORS, HOOD AND TRUNK" : dpad ? pads_text("L: DOORS, HOOD AND TRUNK", false)']],
+  'main.c': [...SOURCES['main.c'], ['(pedals ? own.handbrake && own.throttle < .1f && own.brake < .1f :', '(pedals ? own.handbrake && (web_keyboard() || (own.throttle < .1f && own.brake < .1f)) :']],
+  'hud.c': [['160, 202, dpad ? l :', '160, 202, web_keyboard() ? hydro ? "F: DOORS, HOOD, TRUNK    H: HYDRAULICS" : "F: DOORS, HOOD AND TRUNK" : dpad ? l :']],
 });
 if (fs.readFileSync(path.join(root, 'src/render.c'), 'utf8').includes('cmds_t')) SOURCES['render.c'] = [
   ['typedef volatile uint32_t *cmds_t;', 'typedef rspq_block_t *cmds_t;'],

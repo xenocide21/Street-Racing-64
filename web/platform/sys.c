@@ -82,13 +82,13 @@ EM_JS(void, js_rumble, (float a, float b), { Module.input.rumble(a, b); });
 static opx_record_t rec; static opx_info_t about; static bool wheel;          /* driving: the arrows are wheel and pedals; if not, they move about */
 volatile uint32_t web_pi[8];
 bool web_keyboard(void) { return in.kind == 1; }
-bool web_photo; static bool doors; bool web_doors(void) { return in.kind == 1 && doors; }       /* F in photo mode, once for each press */
+bool web_photo;
 
 static void keyboard(uint32_t k)
 {
     static float turn; const int way = !!(k & K_RIGHT) - !!(k & K_LEFT), up = !!(k & K_UP) - !!(k & K_DOWN); uint32_t b = 0;
     /* what Enter and Escape mean goes by the page they were pressed on, for as long as they are held */
-    static uint32_t was, ok, back; if (k & ~was & K_OK) ok = cine_on() || (game.mode == G_FRONT && !game.page) ? OPX_BTN_START : OPX_BTN_SOUTH; if (k & ~was & K_BACK) back = wheel ? OPX_BTN_START : OPX_BTN_EAST; doors = k & ~was & K_TRIAL; was = k;
+    static uint32_t was, ok, back; if (k & ~was & K_OK) ok = cine_on() || (game.mode == G_FRONT && !game.page) ? OPX_BTN_START : OPX_BTN_SOUTH; if (k & ~was & K_BACK) back = wheel ? OPX_BTN_START : OPX_BTN_EAST; was = k;
     if (k & K_OK && !(wheel && ok == OPX_BTN_SOUTH)) b |= ok; if (k & K_BACK) b |= back;
     in.lx = in.ly = in.lt = in.rt = in.rx = in.ry = 0;
     if (wheel) {
@@ -100,7 +100,7 @@ static void keyboard(uint32_t k)
         if (k & K_STEREO) b |= OPX_BTN_UP; if (k & K_TRIAL) b |= OPX_BTN_DOWN; if (k & K_HORN) b |= OPX_BTN_L3; if (k & K_PAUSE) b |= OPX_BTN_START;
     } else {
         turn = 0; in.lx = way * 32767; in.ly = up * 32767;
-        if (web_photo) { if (k & K_HORN) b |= OPX_BTN_RIGHT; if (k & (K_W | K_A | K_S | K_D)) { in.lx = in.ly = 0; in.rx = (!!(k & K_D) - !!(k & K_A)) * 32767; in.ry = (!!(k & K_W) - !!(k & K_S)) * 32767; } }       /* the hydraulics; the letters move the camera */
+        if (web_photo) { if (k & K_TRIAL) b |= OPX_BTN_L1; if (k & K_HORN) b |= OPX_BTN_RIGHT; if (k & (K_W | K_A | K_S | K_D)) { in.lx = in.ly = 0; in.rx = (!!(k & K_D) - !!(k & K_A)) * 32767; in.ry = (!!(k & K_W) - !!(k & K_S)) * 32767; } }       /* the doors and the hydraulics; the letters move the camera */
         if (k & K_R) b |= OPX_BTN_R1; if (k & K_Z) in.lt = 65535; if (k & K_MAP) b |= OPX_BTN_WEST; if (k & K_VIEW) b |= OPX_BTN_NORTH; if (k & K_PAUSE) b |= OPX_BTN_START;
     }
     in.buttons = b;
