@@ -223,3 +223,7 @@ the way through the streets, `save.c` the profile, `ui.c` those screens and `hud
 
 Fonts: Saira Stencil One and Silkscreen, both under the SIL Open Font License (texts in `assets/fonts`).
 All car makes, brands and shops are invented.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The fonts named above are not covered by it; they keep their own terms.
