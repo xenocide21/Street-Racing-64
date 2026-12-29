@@ -74,7 +74,7 @@ void display_set_fps_limit(float f) { limit = f; }
 float display_get_fps(void) { return fps; }
 
 /* ---------------------------------------------------------------- controllers. The game reads pads through opx.c; that finds an adapter here, whose first slot is the pad in use, or the keyboard */
-enum { K_UP = 1, K_DOWN = 2, K_LEFT = 4, K_RIGHT = 8, K_OK = 16, K_BACK = 32, K_BRAKE = 64, K_NITRO = 128, K_MAP = 256, K_VIEW = 512, K_BEHIND = 1024, K_ACT = 2048, K_STEREO = 4096, K_FRAMES = 8192, K_Z = 16384, K_R = 32768, K_PAUSE = 65536, K_TRIAL = 131072, K_HORN = 262144 };      /* page/input.js has the same list */
+enum { K_UP = 1, K_DOWN = 2, K_LEFT = 4, K_RIGHT = 8, K_OK = 16, K_BACK = 32, K_BRAKE = 64, K_NITRO = 128, K_MAP = 256, K_VIEW = 512, K_BEHIND = 1024, K_ACT = 2048, K_STEREO = 4096, K_FRAMES = 8192, K_Z = 16384, K_R = 32768, K_PAUSE = 65536, K_TRIAL = 131072, K_HORN = 262144, K_W = 524288, K_S = 1048576, K_A = 2097152, K_D = 4194304 };      /* page/input.js has the same list */
 static struct { int32_t kind, keys, buttons, lx, ly, rx, ry, lt, rt, family, model, count; } in;      /* kind: 1 the keyboard, 2 a pad */
 EM_JS(void, js_input, (void *to), { Module.input.read(HEAP32, to >> 2); });
 EM_JS(void, js_input_name, (char *to, int n), { const s = Module.input.name(); for (let k = 0; k < n; k++) HEAPU8[to + k] = k < s.length && k < n - 1 ? s.charCodeAt(k) : 0; });
@@ -82,14 +82,15 @@ EM_JS(void, js_rumble, (float a, float b), { Module.input.rumble(a, b); });
 static opx_record_t rec; static opx_info_t about; static bool wheel;          /* driving: the arrows are wheel and pedals; if not, they move about */
 volatile uint32_t web_pi[8];
 bool web_keyboard(void) { return in.kind == 1; }
+bool web_photo; static bool doors; bool web_doors(void) { return in.kind == 1 && doors; }       /* F in photo mode, once for each press */
 
 static void keyboard(uint32_t k)
 {
     static float turn; const int way = !!(k & K_RIGHT) - !!(k & K_LEFT), up = !!(k & K_UP) - !!(k & K_DOWN); uint32_t b = 0;
     /* what Enter and Escape mean goes by the page they were pressed on, for as long as they are held */
-    static uint32_t was, ok, back; if (k & ~was & K_OK) ok = cine_on() || (game.mode == G_FRONT && !game.page) ? OPX_BTN_START : OPX_BTN_SOUTH; if (k & ~was & K_BACK) back = wheel ? OPX_BTN_START : OPX_BTN_EAST; was = k;
+    static uint32_t was, ok, back; if (k & ~was & K_OK) ok = cine_on() || (game.mode == G_FRONT && !game.page) ? OPX_BTN_START : OPX_BTN_SOUTH; if (k & ~was & K_BACK) back = wheel ? OPX_BTN_START : OPX_BTN_EAST; doors = k & ~was & K_TRIAL; was = k;
     if (k & K_OK && !(wheel && ok == OPX_BTN_SOUTH)) b |= ok; if (k & K_BACK) b |= back;
-    in.lx = in.ly = in.lt = in.rt = 0;
+    in.lx = in.ly = in.lt = in.rt = in.rx = in.ry = 0;
     if (wheel) {
         /* a key is all or nothing: the wheel follows it, quicker back than out */
         const float to = way, step = (to == 0 || to * turn < 0 ? 7 : 3.6f) / 30; turn = turn < to ? fminf(to, turn + step) : fmaxf(to, turn - step); in.lx = turn * 32767;
@@ -99,7 +100,7 @@ static void keyboard(uint32_t k)
         if (k & K_STEREO) b |= OPX_BTN_UP; if (k & K_TRIAL) b |= OPX_BTN_DOWN; if (k & K_HORN) b |= OPX_BTN_L3; if (k & K_PAUSE) b |= OPX_BTN_START;
     } else {
         turn = 0; in.lx = way * 32767; in.ly = up * 32767;
-        if (k & K_TRIAL) b |= OPX_BTN_L1; if (k & K_HORN) b |= OPX_BTN_RIGHT;        /* photo mode: doors, hydraulics */
+        if (web_photo) { if (k & K_HORN) b |= OPX_BTN_RIGHT; if (k & (K_W | K_A | K_S | K_D)) { in.lx = in.ly = 0; in.rx = (!!(k & K_D) - !!(k & K_A)) * 32767; in.ry = (!!(k & K_W) - !!(k & K_S)) * 32767; } }       /* the hydraulics; the letters move the camera */
         if (k & K_R) b |= OPX_BTN_R1; if (k & K_Z) in.lt = 65535; if (k & K_MAP) b |= OPX_BTN_WEST; if (k & K_VIEW) b |= OPX_BTN_NORTH; if (k & K_PAUSE) b |= OPX_BTN_START;
     }
     in.buttons = b;

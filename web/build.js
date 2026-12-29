@@ -46,13 +46,14 @@ const SOURCES = { 'opx.c': [['((volatile uint32_t*)0xA4600010)', 'web_pi'], ['((
     ...(NEW ? [['!rows(&n)[k].shade && o > 1)', '!rows(&n)[k].shade && o > first_sold(&rows(&n)[k]))'], ['/* the demo sells', '/* some choices cost nothing: those, and the first that does */\nstatic int first_sold(const row_t *w) { int o = 1; while (o < w->n - 1 && !w->opt[o].price) o++; return o; }\n/* the demo sells'],
       ['shop == SHOP_HYDRO ? pads_text(line, true)', 'shop == SHOP_HYDRO ? web_keyboard() ? "PARKED: HOLD SPACE, ARROWS" : pads_text(line, true)']] : [])],
   'finds.c': [['STEREO. D-PAD UP, OR", "THE OPTIONS, TURN IT ON OR OFF."', 'STEREO. TURN IT", "ON OR OFF IN THE OPTIONS."']],
-  'pads.c': [['{ "START:", pads_key(OPX_BTN_START) }, {', '{ "START:", pads_key(OPX_BTN_START) }, { "STICK:", strcmp(pads_name(), "KEYBOARD") ? "STICK" : "ARROWS" }, {'], ['int k = 5, len = 0;', 'int k = 6, len = 0;'], ['for (k = 0; k < 5; k++)', 'for (k = 0; k < 6; k++)'], ['if (k < 5) { n += sprintf(out + n, k > 2 ?', 'if (k < 6) { n += sprintf(out + n, k > 3 ?'], ['    out[n] = 0;\n    /* longer', '    out[n] = 0; char *twice = strstr(out, "ENTER: ENTER"); if (twice) memcpy(twice + 7, "GO   ", 5);\n    /* longer']],        /* the keyboard has no stick */
+  'pads.c': [['{ "C BUTTONS", "R STICK" }', '{ "C BUTTONS", strcmp(pads_name(), "KEYBOARD") ? "R STICK" : "W A S D" }'], ['{ "START:", pads_key(OPX_BTN_START) }, {', '{ "START:", pads_key(OPX_BTN_START) }, { "STICK:", strcmp(pads_name(), "KEYBOARD") ? "STICK" : "ARROWS" }, {'], ['int k = 5, len = 0;', 'int k = 6, len = 0;'], ['for (k = 0; k < 5; k++)', 'for (k = 0; k < 6; k++)'], ['if (k < 5) { n += sprintf(out + n, k > 2 ?', 'if (k < 6) { n += sprintf(out + n, k > 3 ?'], ['    out[n] = 0;\n    /* longer', '    out[n] = 0; char *twice = strstr(out, "ENTER: ENTER"); if (twice) memcpy(twice + 7, "GO   ", 5);\n    /* longer']],        /* the keyboard has no stick */
+  'main.c': [['        if (photo.on) { photo_step(j, p, dt);', '        web_photo = photo.on;\n        if (photo.on) { photo_step(j, p, dt);']],
   'save.c': [['*(volatile uint32_t *)0xA4600010', '0']] };
 const units = [];
 /* since 0.26.0 the console gets its materials as bare commands for the RSP; here they are display lists, as before */
 if (NEW) Object.assign(SOURCES, {
   /* the arrows are the pedals, too: with the handbrake on they work the hydraulics */
-  'main.c': [['(pedals ? own.handbrake && own.throttle < .1f && own.brake < .1f :', '(pedals ? own.handbrake && (web_keyboard() || (own.throttle < .1f && own.brake < .1f)) :']],
+  'main.c': [...SOURCES['main.c'], ['    if (p.l) { static', '    if (p.l || web_doors()) { static'], ['(pedals ? own.handbrake && own.throttle < .1f && own.brake < .1f :', '(pedals ? own.handbrake && (web_keyboard() || (own.throttle < .1f && own.brake < .1f)) :']],
   'hud.c': [['dpad ? pads_text("L: DOORS, HOOD AND TRUNK", false)', 'web_keyboard() ? hydro ? "F: DOORS, HOOD, TRUNK    H: HYDRAULICS" : "F: DOORS, HOOD AND TRUNK" : dpad ? pads_text("L: DOORS, HOOD AND TRUNK", false)']],
 });
 if (fs.readFileSync(path.join(root, 'src/render.c'), 'utf8').includes('cmds_t')) SOURCES['render.c'] = [
