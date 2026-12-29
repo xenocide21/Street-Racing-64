@@ -51,6 +51,9 @@ void look_random(look_t *l, unsigned seed, int style)
 {
     #define R(n) (seed = seed * 1664525u + 1013904223u, (int)((seed >> 10) % (n)))
     ride_t r = { .paint = R(COUNT(PAINT)) };
+#ifdef BARE
+    style = 0;
+#endif
     if (style) { r.decal = R(4); r.decal_col = R(COUNT(PAINT)); if (r.decal_col == r.paint) r.decal = 0; r.rims = R(COUNT(RIM)); r.tint = R(3); r.wide = R(style + 1) % 3; r.wing = R(3) ? 1 + R(3 + style * 2) : 0; r.kit = style > 1 ? 1 + R(2) : R(2); r.scoop = !R(3); r.neon = R(3) < style ? 1 + R(COUNT(NEON) - 1) : 0; r.finish = style == 3 ? R(3) : 0;
         r.style = R(5); if (!R(3)) r.front = 2 + R(5) + 5 * (r.kit == 2); if (!R(3)) r.rear = 2 + R(5) + 5 * (r.kit == 2); if (r.kit && !R(4)) r.skirt = 2 + R(5) + 5 * (r.kit == 2);
         if (R(4) < style) { r.hood = 1 + R(6); r.scoop = 0; } if (R(5) < style) r.carbon |= CARBON_HOOD; if (R(8) < style) r.carbon |= CARBON_TRUNK; if (R(6) < style) r.carbon |= CARBON_WING; if (R(12) < style) r.carbon |= CARBON_KIT;

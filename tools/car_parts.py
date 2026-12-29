@@ -34,6 +34,8 @@ def bumper(b, q, front, prof, mat="paint", uv=None, g=1, caps=True):
     for n in range(len(P) - 1):
         for k in range(len(prof) - 1):
             a, c = (n, n + 1) if front else (n + 1, n); b.quad(mat, at(a, k), at(c, k), at(c, k + 1), at(a, k + 1), uv, g=g * 10 + (k if g else 0))
+    low = lambda n: (P[n][0] - P[n][2] * .06, prof[0][0] + .055, P[n][1] - s * P[n][3] * .06)           # its underside, up to the body
+    for n in range(len(P) - 1): a, c = (n, n + 1) if front else (n + 1, n); b.quad(mat, low(a), low(c), at(c, 0), at(a, 0), uv, g=79)
     if caps:
         x, z = P[-1][0] - .05, P[-1][1]; m = max(range(1, len(prof)), key=lambda k: prof[k][1]); i, o, o1, i1 = (x, prof[0][0], z), at(-1, 0), at(-1, m), (x, prof[-1][0], z); b.quad(mat, *((o, i, i1, o1) if front else (i, o, o1, i1)), uv, g=77)
 
@@ -124,6 +126,7 @@ def skirt(q, k):
         scale = scale or [1] * len(stations); Z = [a - L * t for t in stations]; pt = lambda n, j: (W(Z[n]) - .012 + prof[j][1] * scale[n], prof[j][0], Z[n])
         for n in range(len(Z) - 1):
             for j in range(len(prof) - 1): b.quad(mat, pt(n, j), pt(n + 1, j), pt(n + 1, j + 1), pt(n, j + 1), uv, g=g * 10 + j if g else 0)
+            u = [(W(Z[m]) - .07, prof[0][0] + .055, Z[m]) for m in (n, n + 1)]; b.quad(mat, u[0], u[1], pt(n + 1, 0), pt(n, 0), uv, g=79)          # its underside
         for n, s in ((0, 1), (len(Z) - 1, -1)):
             m = max(range(1, len(prof)), key=lambda j: prof[j][1]); i, o, o1, i1 = (W(Z[n]) - .05, prof[0][0], Z[n]), pt(n, 0), pt(n, m), (W(Z[n]) - .05, prof[-1][0], Z[n]); b.quad(mat, *((i, o, o1, i1) if s > 0 else (o, i, i1, o1)), uv, g=78)
     def duct(t0, t1, y0, y1, out):          # a dark opening in the side

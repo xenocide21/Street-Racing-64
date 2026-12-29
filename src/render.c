@@ -518,37 +518,37 @@ bool vehicle_rear_engine(int v) { return CAR_OPEN[v].rear_engine; }
 #define BIT(t) (1u << (t))
 #define MAX_BITS 24
 enum { WITH_CARBON = 1, OVER = 2 };          /* made of carbon fibre; a thin sheet that lies on the body */
-typedef struct { const piece_t *p; uint8_t tag, how, stripes; } bolt_t;      /* tag: what it goes along with when that opens */
+typedef struct { const piece_t *p; uint8_t tag, how, stripes, mats; } bolt_t;      /* tag: what it goes along with when that opens; mats: the passes it takes part in */
 typedef struct { bolt_t b[MAX_BITS]; int n; const piece_t *near; unsigned skip, carbon, mats, open; T3DMat4FP *lid[TAG_RIGHT + 1]; } kitted_t;     /* mats: which passes it takes part in */
 static kitted_t kitted[MAX_CARS];
 
 static void bolt(kitted_t *o, int veh, int n, bool now, int tag, int how)
 {
     const piece_t *p = o->n < MAX_BITS ? car_piece(veh, n, now) : NULL; if (!p) return;
-    o->b[o->n++] = (bolt_t){ p, tag, how }; for (int k = 0; k < p->nmesh; k++) o->mats |= BIT(p->mesh[k].mat == M_PARTS ? 2 : p->mesh[k].mat == M_WINDOW ? 1 : p->mesh[k].mat == M_LAMPS ? 4 : 0);
-    if (how & WITH_CARBON) o->mats |= BIT(3);
+    unsigned mats = how & WITH_CARBON ? BIT(3) : 0; for (int k = 0; k < p->nmesh; k++) mats |= BIT(p->mesh[k].mat == M_PARTS ? 2 : p->mesh[k].mat == M_WINDOW ? 1 : p->mesh[k].mat == M_LAMPS ? 4 : 0);
+    o->b[o->n++] = (bolt_t){ p, tag, how, 0, mats }; o->mats |= mats;
 }
 
-/* tiny: the small parts too. The numbers of a look: 0 is as the vehicle, or as its kit, comes */
-static void fit_out(kitted_t *o, const drawcar_t *d, bool now, bool tiny, bool mirror)
+/* tiny: the small parts too. big: from so far off that only what changes the outline counts. The numbers of a look: 0 is as the vehicle, or as its kit, comes */
+static void fit_out(kitted_t *o, const drawcar_t *d, bool now, bool tiny, bool mirror, bool big)
 {
     const look_t *l = d->look; const int v = d->veh, kit = l->kit % 3; const bool plain = !o->near; const uint8_t c = l->carbon; const int body = c & CARBON_KIT ? WITH_CARBON : 0, rear_lid = CAR_OPEN[v].back == 0 ? TAG_TRUNK : 0;
     #define FITS(what) (CAR_FITS[v] >> FIT_##what & 1)
     const int style = kit ? (kit - 1) * 5 + l->style % 5 : -1;
-    const int front = l->front ? l->front - 2 : style, rear = l->rear ? l->rear - 2 : style, skirt = l->skirt ? l->skirt - 2 : style;       /* 1: none at all */
+    const int front = big ? -1 : l->front ? l->front - 2 : style, rear = big ? -1 : l->rear ? l->rear - 2 : style, skirt = big ? -1 : l->skirt ? l->skirt - 2 : style;       /* 1: none at all */
     if (front >= 0) bolt(o, v, PIECE_FRONT + front, now, 0, body);
     if (rear >= 0) { bolt(o, v, PIECE_REAR + rear, now, 0, body); o->skip |= BIT(TAG_EXHAUST); }
     if (skirt >= 0) bolt(o, v, PIECE_SKIRT + skirt, now, 0, body);
     if (kit == 2) bolt(o, v, PIECE_FLARE + l->style % 5, now, 0, body);
     if (l->wing) { bolt(o, v, PIECE_WING + l->wing - 1, now, l->wing == 8 ? 0 : rear_lid, c & CARBON_WING ? WITH_CARBON : 0); o->skip |= BIT(TAG_WING); }
     if (l->hood && !plain && FITS(HOOD)) { const int n = o->n; bolt(o, v, PIECE_HOOD + l->hood, now, TAG_HOOD, c & CARBON_HOOD ? WITH_CARBON : 0); if (o->n > n) { o->skip |= BIT(TAG_HOOD); o->b[n].stripes = 1; } }
-    if (l->scoop && !mirror) bolt(o, v, PIECE_SCOOP, now, CAR_OPEN[v].rear_engine ? rear_lid : TAG_HOOD, c & CARBON_SCOOP ? WITH_CARBON : 0);
+    if (l->scoop && !mirror && !big) bolt(o, v, PIECE_SCOOP, now, CAR_OPEN[v].rear_engine ? rear_lid : TAG_HOOD, c & CARBON_SCOOP ? WITH_CARBON : 0);
     if ((l->trunk || (c & CARBON_TRUNK && CAR_OPEN[v].back == 1)) && CAR_OPEN[v].back) bolt(o, v, PIECE_TRUNK, now, CAR_OPEN[v].back == 2 ? TAG_TRUNK : 0, (c & CARBON_TRUNK ? WITH_CARBON : 0) | (CAR_OPEN[v].back == 1 ? OVER : 0));
     if (l->decal && !mirror) bolt(o, v, PIECE_DECAL + l->decal - 1, now, 0, OVER | 4);
     if (c & CARBON_HOOD && !(o->skip & BIT(TAG_HOOD))) o->carbon |= BIT(TAG_HOOD);
     if (c & CARBON_TRUNK && rear_lid) o->carbon |= BIT(TAG_TRUNK);
     if (o->carbon) o->mats |= BIT(3);
-    if (mirror) return;
+    if (mirror || big) return;
     if (l->roof) bolt(o, v, PIECE_ROOF + l->roof - 1, now, 0, (c & CARBON_SCOOP ? WITH_CARBON : 0) | (l->roof > 3 ? OVER : 0));
     if (!tiny) return;
     if (l->mirror && !(d->open & OPEN_DOORS)) { bolt(o, v, PIECE_MIRROR + l->mirror - 1, now, 0, c & CARBON_MIRROR ? WITH_CARBON : 0); o->skip |= BIT(TAG_MIRROR); }
@@ -617,7 +617,7 @@ static T3DMat4FP *lid_matrix(const drawcar_t *d, int tag, const float *at, const
 static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mirror)
 {
     uint32_t cull = mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
-    bool on[MAX_CARS], plain[MAX_CARS], fitted[MAX_CARS]; float dist[MAX_CARS]; color_t paint[MAX_CARS]; int nwheel[MAX_CARS]; unsigned mats = 7;
+    bool on[MAX_CARS], plain[MAX_CARS], fitted[MAX_CARS]; uint8_t rimmed[MAX_CARS]; float dist[MAX_CARS]; color_t paint[MAX_CARS]; int nwheel[MAX_CARS]; unsigned mats = 7;
     for (int k = 0; k < n; k++) {
         const drawcar_t *d = &cars[k];
         float dx = d->x - cx, dz = d->z - cz; dist[k] = sqrtf(dx * dx + dz * dz);
@@ -626,11 +626,12 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         if (!d->player && !d->keep && !mirror && dist[k] < 2.7f && fabsf(d->y + .8f - eye_y) < 1.7f) on[k] = false;       /* the camera is inside it */
         if (!on[k]) continue;
         const bool close = d->player || d->keep; const look_t *worn = d->look;
-        plain[k] = d->far || mirror || dist[k] > (close ? 45 : 6 + 18 * detail); fitted[k] = !d->far && dist[k] < (mirror ? 20 : close ? 45 : 25 + 20 * detail);
+        plain[k] = d->far || mirror || dist[k] > (close ? 45 : 5 + 14 * detail); fitted[k] = !d->far && dist[k] < (mirror ? 20 : close ? 45 : 25 + 20 * detail);
         kitted_t *o = &kitted[k]; o->n = 0; o->skip = o->carbon = o->open = 0; o->mats = 7; (void)worn;
         o->near = plain[k] ? NULL : car_piece(d->veh, PIECE_NEAR, close); if (!o->near) plain[k] = true;
-        if (fitted[k]) { fit_out(o, d, close, !plain[k] && dist[k] < (close ? 30 : 8 + 8 * detail), mirror); mats |= o->mats; }
-        if (worn->rim && !d->far) mats |= BIT(worn->rim < 5 ? 5 : 6);
+        if (fitted[k]) { fit_out(o, d, close, !plain[k] && dist[k] < (close ? 30 : 6 + 9 * detail), mirror, !close && !mirror && dist[k] > 11 + 16 * detail); mats |= o->mats; }
+        rimmed[k] = worn->rim && !d->far && (close || dist[k] < 7 + 16 * detail) ? worn->rim : 0;
+        if (rimmed[k]) mats |= BIT(rimmed[k] < 5 ? 5 : 6);
         paint[k] = shown_paint(d->look, dx, dz, d->h);
         const ground_t *g = mirror ? &under[k] : NULL; frame_t b, q; frame(&b, d->h, d->tpitch, d->troll); frame(&q, d->h, d->pitch + d->tpitch, d->roll + d->troll);
         #define FLIP(px, py, pz) (g ? 2 * (g->y + g->gx * ((px) - d->x) + g->gz * ((pz) - d->z)) - (py) : (py))
@@ -672,7 +673,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         bool first = true; int slid = 0;
         for (int k = 0; k < n; k++) {
             if (!on[k] || !body_mat[k]) continue;
-            const drawcar_t *d = &cars[k]; const look_t *l = d->look; const kitted_t *o = &kitted[k]; const int rim_pass = d->far || !l->rim ? 2 : l->rim < 5 ? 5 : 6;
+            const drawcar_t *d = &cars[k]; const look_t *l = d->look; const kitted_t *o = &kitted[k]; const int rim_pass = !rimmed[k] ? 2 : rimmed[k] < 5 ? 5 : 6;
             if (!(o->mats >> p & 1) && rim_pass != p) continue;
             float scroll = (d->x + d->z) * 1.1f + d->h * 14.0f + 3200.0f;
             if (first) car_material(m, paint[k], cull);
@@ -689,7 +690,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
                 if (want && m != M_LAMPS) { if (o->near) piece_mesh(o->near, face, want); else if (!g) model_mesh(d->veh * MODELS + MODEL_FAR, face, want); }
                 if (m == M_PARTS) t3d_state_set_depth_offset(0);
                 for (int i = 0; i < o->n; i++) {
-                    const bolt_t *b = &o->b[i]; const bool decal = b->how & 4; if (face == M_PAINT && !decal && (b->how & WITH_CARBON) != (m == M_CARBON) && !b->stripes) continue;
+                    const bolt_t *b = &o->b[i]; if (!(b->mats >> p & 1)) continue; const bool decal = b->how & 4; if (face == M_PAINT && !decal && (b->how & WITH_CARBON) != (m == M_CARBON) && !b->stripes) continue;
                     const unsigned tags = (b->tag ? BIT(b->tag) & all ? ~0u : 0 : all) & (decal ? ~(o->skip & BIT(TAG_HOOD)) : ~0u); if (!tags) continue;
                     if (decal && m != M_PAINT) continue;
                     if (b->how & OVER) t3d_state_set_depth_offset(m == M_LAMPS ? -20 : -12); else if (m == M_PARTS) t3d_state_set_depth_offset(-6);
@@ -702,7 +703,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
                 }
             }
             if (rim_pass == p) {
-                PRIM(l->rims); const int wheel = MODEL_WHEEL + (p == 2 ? 0 : l->rim);
+                PRIM(l->rims); const int wheel = MODEL_WHEEL + rimmed[k];
                 for (int w = 0; w < nwheel[k]; w++) if (wheel_mat[k][w]) { t3d_matrix_set(wheel_mat[k][w], true); model_mesh(wheel, m, ~0u); }
             }
             if (m == M_PARTS) {
