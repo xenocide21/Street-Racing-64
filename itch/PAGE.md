@@ -50,3 +50,5 @@ Keep the ROM's name in every version: NetCart Desktop names the save after it. I
 2. `python3 manual/build.py` (it reads the vehicles and the version from the source)
 3. `itch/package.sh …` into a new folder, and upload
 4. The version in `description.html`
+5. The browser version from the same ROM, so that everything on the page is the same version: `web/README.md` in the N64-NetCart repository. Upload the new zip at the
+   top, tick "This file will be played in the browser", and hide the old one
