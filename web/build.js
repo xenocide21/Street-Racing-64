@@ -34,7 +34,7 @@ const SOURCES = { 'opx.c': [['((volatile uint32_t*)0xA4600010)', 'web_pi'], ['((
   /* the keyboard's own names for things: it has no stick and no D-pad */
   'front.c': [['    const bool soft = pads_pressure(), analog = pads_analog();\n', `    if (web_keyboard()) {
         static const char *const K[][2] = { { "LEFT, RIGHT", "STEER" }, { "UP", "GAS" }, { "DOWN", "BRAKE / REVERSE" }, { "SPACE", "HANDBRAKE. DRAG RACES: SHIFT UP" }, { "SHIFT", "NITROUS" }, { "V / C", "CAMERA / LOOK BACK" }, { "M", "CITY MAP. THERE, R: CAMPAIGN" }, { "E", "ENTER A PLACE, CHALLENGE A RIVAL" }, { "F", "AT A RACE: ITS TIME TRIAL" },${HORNS ? ' { "H", "HORN" },' : ''} { "T", "STEREO ON OR OFF, IF FITTED" } };
-        hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 76, "KEYBOARD"); for (int k = 0; k < COUNT(K); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 90 + k * 11, K[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 134, 90 + k * 11, K[k][1]); }
+        hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 76, "KEYBOARD"); for (int k = 0; k < COUNT(K); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 90 + k * ${HORNS ? 10 : 11}, K[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 134, 90 + k * ${HORNS ? 10 : 11}, K[k][1]); }
         return;
     }
     const bool soft = pads_pressure(), analog = pads_analog();\n`]],
