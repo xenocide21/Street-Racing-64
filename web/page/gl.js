@@ -55,7 +55,7 @@ void main() {
   }
 
   const QUAD = `out vec2 at; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; at = p; gl_Position = vec4(p * 2. - 1., 0, 1); }`;
-  let copy, finish, output, vbo, vao, empty, smooth, plain, last, raw, pictures, shown = 0;
+  let copy, finish, output, vbo, vao, empty, smooth, plain, last, raw, pictures, shown = 0, undot, undotted, dedither = false;
   const linear = (t, f) => { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); };
   function surface(filter) { const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H); linear(t, filter); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f }; }
   function start() {
@@ -63,11 +63,14 @@ void main() {
     copy = compile(QUAD, 'uniform sampler2D tex; out vec4 o; void main() { o = texelFetch(tex, ivec2(gl_FragCoord.xy), 0); }');
     finish = compile(QUAD, 'uniform sampler2D tex; out vec4 o; void main() { o = vec4(min(floor((texelFetch(tex, ivec2(gl_FragCoord.xy), 0).rgb * 255. + 3.5) / 8.), 31.) * 8. / 255., 1); }');
     output = compile(QUAD, 'uniform sampler2D tex; in vec2 at; out vec4 o; void main() { o = vec4(texture(tex, at).rgb, 1); }');
+    /* the console's video output can take the dots out of the 16-bit picture: each colour goes one step of 8 bits towards each of its eight neighbours */
+    undot = compile(QUAD, `uniform sampler2D tex; out vec4 o; vec3 five(ivec2 p) { return floor(texelFetch(tex, clamp(p, ivec2(0), ivec2(${W - 1}, ${H - 1})), 0).rgb * 255. / 8. + .5); }
+      void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec3 c = five(p), n = vec3(0); for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) n += sign(five(p + ivec2(x, y)) - c); o = vec4((c * 8. + n) / 255., 1); }`);
     vao = gl.createVertexArray(); empty = gl.createVertexArray(); vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 28, 16); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 24);
     smooth = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, smooth); const n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
     for (const [a, f] of [[gl.COLOR_ATTACHMENT0, gl.RGBA8], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24]]) { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, f, W, H); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, a, gl.RENDERBUFFER, r); }
-    plain = surface(gl.NEAREST); pictures = [0, 1, 2].map(() => surface(gl.LINEAR)); gl.enable(gl.SCISSOR_TEST); gl.depthFunc(gl.LEQUAL); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    plain = surface(gl.NEAREST); undotted = surface(gl.LINEAR); pictures = [0, 1, 2].map(() => surface(gl.LINEAR)); gl.enable(gl.SCISSOR_TEST); gl.depthFunc(gl.LEQUAL); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     for (const t of textures.values()) upload(t);
   }
   function upload(t) { t.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.texStorage2D(gl.TEXTURE_2D, t.levels, gl.RGBA8, t.w, t.h); linear(t.t, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST); let at = 0; for (let l = 0; l < t.levels; l++) { const w = Math.max(1, t.w >> l), h = Math.max(1, t.h >> l); gl.texSubImage2D(gl.TEXTURE_2D, l, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, t.px.subarray(at, at += w * h * 4)); } }
@@ -104,6 +107,7 @@ void main() {
       if (soft) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, smooth); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, plain.f); gl.scissor(0, 0, W, H); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
       whole(finish, plain.t, pictures[target].f, W, H);
     },
-    show(target) { if (!gl.isContextLost()) whole(output, pictures[shown = target].t, null, canvas.width, canvas.height); }
+    show(target) { if (gl.isContextLost()) return; let t = pictures[shown = target].t; if (dedither) { whole(undot, t, undotted.f, W, H); t = undotted.t; } whole(output, t, null, canvas.width, canvas.height); },
+    clean(on) { dedither = !!on; }
   };
 }

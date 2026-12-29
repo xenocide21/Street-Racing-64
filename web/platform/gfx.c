@@ -135,10 +135,11 @@ void __rdpq_set_scissor(uint32_t w0, uint32_t w1) { CMD(C_SCISSOR, (w0 >> 12 & 0
 /* ---------------------------------------------------------------- pictures */
 #define PICTURES 3
 static uint16_t pixels[PICTURES][4]; static surface_t picture[PICTURES], depth; static int next_picture; static uint32_t looked_up;
+EM_JS(void, js_clean, (int on), { Module.gl.clean(on); });
 void display_init(resolution_t r, bitdepth_t b, uint32_t n, gamma_t g, filter_options_t f)
 {
     for (int k = 0; k < PICTURES; k++) picture[k] = surface_make_linear(pixels[k], FMT_RGBA16, W, H);
-    static uint16_t z[4]; depth = surface_make_linear(z, FMT_RGBA16, W, H);
+    static uint16_t z[4]; depth = surface_make_linear(z, FMT_RGBA16, W, H); js_clean(f == FILTERS_DEDITHER || f == FILTERS_RESAMPLE_ANTIALIAS_DEDITHER);
 }
 uint32_t display_get_width(void) { return W; }
 uint32_t display_get_height(void) { return H; }

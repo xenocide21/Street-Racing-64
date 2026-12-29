@@ -30,6 +30,7 @@ for (const [from, to] of [[path.join(LD, 'include'), ''], [path.join(T3, 'src/t3
 for (const f of own) write(path.join(inc, f), fs.readFileSync(path.join(__dirname, 'overlay', f)));
 
 /* ---- C */
+const NEW = fs.readFileSync(path.join(root, 'src/shop.c'), 'utf8').includes('SHOP_HYDRO');        /* 0.26.0's shops, parts and hydraulics */
 const SOURCES = { 'opx.c': [['((volatile uint32_t*)0xA4600010)', 'web_pi'], ['((volatile uint32_t*)0xA4600024)', '(web_pi + 4)'], ['#include "opx.h"', '#include "opx.h"\nextern volatile uint32_t web_pi[8];\n#define opx_button_name opx_button_name_of_pad']],
   /* the keyboard's own names for things: it has no stick and no D-pad */
   'front.c': [['    const bool soft = pads_pressure(), analog = pads_analog();\n', `    if (web_keyboard()) {
@@ -39,12 +40,21 @@ const SOURCES = { 'opx.c': [['((volatile uint32_t*)0xA4600010)', 'web_pi'], ['((
     }
     const bool soft = pads_pressure(), analog = pads_analog();\n`]],
   'ui.c': [['say(S_GOLD, "D-PAD DOWN:  TIME TRIAL");', 'say(S_GOLD, web_keyboard() ? "F: TIME TRIAL" : "D-PAD DOWN:  TIME TRIAL");']],
-  'shop.c': [['"D-PAD UP OR OPTIONS: ON OR OFF"', '"TURN IT ON OR OFF IN OPTIONS"']],
+  'shop.c': [[NEW ? '"D-PAD UP: ON AND OFF"' : '"D-PAD UP OR OPTIONS: ON OR OFF"', '"TURN IT ON OR OFF IN OPTIONS"'],
+    /* what the demo does not sell, on the pages of the looks */
+    ['c = price_of(&w[k], o); if (me.rep < r)', 'c = price_of(&w[k], o); if (not_here(k, o)) sprintf(b, "FULL GAME"); else if (me.rep < r)'], ['hud_text(F_SMALL, me.rep >= r && me.cash >= c ?', 'hud_text(F_SMALL, not_here(k, o) ? S_GOLD : me.rep >= r && me.cash >= c ?'],
+    ...(NEW ? [['!rows(&n)[k].shade && o > 1)', '!rows(&n)[k].shade && o > first_sold(&rows(&n)[k]))'], ['/* the demo sells', '/* some choices cost nothing: those, and the first that does */\nstatic int first_sold(const row_t *w) { int o = 1; while (o < w->n - 1 && !w->opt[o].price) o++; return o; }\n/* the demo sells'],
+      ['shop == SHOP_HYDRO ? pads_text(line, true)', 'shop == SHOP_HYDRO ? web_keyboard() ? "PARKED: HOLD SPACE, ARROWS" : pads_text(line, true)']] : [])],
   'finds.c': [['STEREO. D-PAD UP, OR", "THE OPTIONS, TURN IT ON OR OFF."', 'STEREO. TURN IT", "ON OR OFF IN THE OPTIONS."']],
   'pads.c': [['{ "START:", pads_key(OPX_BTN_START) }, {', '{ "START:", pads_key(OPX_BTN_START) }, { "STICK:", strcmp(pads_name(), "KEYBOARD") ? "STICK" : "ARROWS" }, {'], ['int k = 5, len = 0;', 'int k = 6, len = 0;'], ['for (k = 0; k < 5; k++)', 'for (k = 0; k < 6; k++)'], ['if (k < 5) { n += sprintf(out + n, k > 2 ?', 'if (k < 6) { n += sprintf(out + n, k > 3 ?'], ['    out[n] = 0;\n    /* longer', '    out[n] = 0; char *twice = strstr(out, "ENTER: ENTER"); if (twice) memcpy(twice + 7, "GO   ", 5);\n    /* longer']],        /* the keyboard has no stick */
   'save.c': [['*(volatile uint32_t *)0xA4600010', '0']] };
 const units = [];
 /* since 0.26.0 the console gets its materials as bare commands for the RSP; here they are display lists, as before */
+if (NEW) Object.assign(SOURCES, {
+  /* the arrows are the pedals, too: with the handbrake on they work the hydraulics */
+  'main.c': [['(pedals ? own.handbrake && own.throttle < .1f && own.brake < .1f :', '(pedals ? own.handbrake && (web_keyboard() || (own.throttle < .1f && own.brake < .1f)) :']],
+  'hud.c': [['dpad ? pads_text("L: DOORS, HOOD AND TRUNK", false)', 'web_keyboard() ? hydro ? "F: DOORS, HOOD, TRUNK    H: HYDRAULICS" : "F: DOORS, HOOD AND TRUNK" : dpad ? pads_text("L: DOORS, HOOD AND TRUNK", false)']],
+});
 if (fs.readFileSync(path.join(root, 'src/render.c'), 'utf8').includes('cmds_t')) SOURCES['render.c'] = [
   ['typedef volatile uint32_t *cmds_t;', 'typedef rspq_block_t *cmds_t;'],
   ['static cmds_t cmds_begin(void) { rspq_queue_switch(rspq_queue_create()); return rspq_cur_pointer; }', 'static cmds_t cmds_begin(void) { rspq_block_begin(); return NULL; }'],
@@ -97,7 +107,7 @@ function world(name) {
   return t.done();
 }
 const DATA = {
-  cars() { const t = turner('cars'), f = t.W; t.table(0, 12, 'w'); t.table(f(6), f(1), CHUNK); t.table(f(7), f(2), MESH); t.table(f(8), f(3), BATCH); t.table(f(9), f(4), VERT); t.table(f(10), f(5), 'h'); return t.done(); },
+  cars() { const t = turner('cars'), f = t.W; t.table(0, f(6) / 4, 'w'); t.table(f(6), f(1), CHUNK); t.table(f(7), f(2), MESH); t.table(f(8), f(3), BATCH); t.table(f(9), f(4), VERT); t.table(f(10), f(5), 'h'); return t.done(); },
   engines() { const t = turner('engines'); t.table(0, 9 * 4 * 3, 'w'); t.table(432, (t.b.length - 432) >> 1, 'h'); return t.done(); },
   horns() { const t = turner('horns'); t.table(0, 14 * 4, 'w'); t.table(224, (t.b.length - 224) >> 1, 'h'); return t.done(); },       
   radio() { const t = turner('radio'); t.table(0, t.b.length >> 1, 'h'); return t.done(); },
@@ -108,6 +118,16 @@ pack.set('/carbits.bin', carbits);
 /* a vehicle's own vertices and indices follow each other, as cars.bin's batches of that vehicle say */
 function carbits() {
   const c = fs.readFileSync(path.join(A, 'data/cars.bin')), f = k => c.readUInt32BE(k * 4), piece = f(11), t = turner('carbits');
+  if (f(6) > 48) {        /* since 0.26.0: pieces, each with its own meshes, batches, corners and strips (piece_t in src/render.c), and at f(11) where they begin */
+    const table = f(11) / 4, n = t.b.length / 4 - table; t.table(f(11), n, 'w');
+    for (let k = 0; k < n - 1; k++) {
+      const at = t.W(table + k), end = t.W(table + k + 1); if (at === end) continue;
+      const h = j => t.b.readUInt16BE(at + j * 2), batch = h(1), vert = h(2), idx = h(3) * 2; let batches = 0; for (let m = 0; m < h(0); m++) batches += t.b[at + 8 + m * 4 + 2];
+      if ((idx - vert) % 32 || at + idx > end || batch + batches * 8 > vert) throw new Error(`carbits.bin: piece ${k} is not as expected`);
+      t.table(at, 4, 'h'); t.table(at + batch, batches * 4, 'h'); t.table(at + vert, (idx - vert) / 32, VERT); t.table(at + idx, (end - at - idx) >> 1, 'h');
+    }
+    return t.done();
+  }
   for (let v = 0; v * piece < t.b.length; v++) {
     let first = piece / 2;
     for (let m = v * 10; m < v * 10 + 10; m++) if (m % 10 !== 1) { const chunk = f(6) + m * 60, mesh = c.readUInt16BE(chunk + 52), n = c.readUInt16BE(chunk + 54); for (let k = mesh; k < mesh + n; k++) { const q = f(7) + k * 8, b = c.readUInt16BE(q + 4) * 65536 + c.readUInt16BE(q + 6); for (let i = b; i < b + c.readUInt16BE(q + 2); i++) first = Math.min(first, c.readUInt32BE(f(8) + i * 12 + 4)); } }

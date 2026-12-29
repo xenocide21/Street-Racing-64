@@ -232,7 +232,7 @@ void shop_draw(void)
             hud_text(F_SMALL, sel ? S_WHITE : S_DIM, ALIGN_LEFT, 20, y + 9, w[k].name);
             if (w[k].shade && w[k].shade[o].c.a) { hud_flat(); hud_box(20, y + 13, 30, y + 20, w[k].shade[o].c); }
             sprintf(b, sel ? "< %s >" : "%s", name_of(&w[k], o)); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, w[k].shade ? 35 : 20, y + 19, b);
-            if (sel && o != have) { int r = rep_of(&w[k], o), c = price_of(&w[k], o); if (not_here(k, o)) sprintf(b, "FULL GAME"); else if (me.rep < r) sprintf(b, "REP %d", r); else if (c) ui_money(b, c); else sprintf(b, "FREE"); hud_text(F_SMALL, not_here(k, o) ? S_GOLD : me.rep >= r && me.cash >= c ? S_GREEN : S_RED, ALIGN_RIGHT, 161, y + 9, b); }
+            if (sel && o != have) { int r = rep_of(&w[k], o), c = price_of(&w[k], o); if (me.rep < r) sprintf(b, "REP %d", r); else if (c) ui_money(b, c); else sprintf(b, "FREE"); hud_text(F_SMALL, me.rep >= r && me.cash >= c ? S_GREEN : S_RED, ALIGN_RIGHT, 161, y + 9, b); }
             else if (sel) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 161, y + 9, "FITTED");
         }
         line = w[row].line; int v; ride_t r; shop_preview(&v, &r); int a = score_looks(mine()), c = score_looks(&r);

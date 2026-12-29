@@ -94,10 +94,12 @@ static void keyboard(uint32_t k)
         /* a key is all or nothing: the wheel follows it, quicker back than out */
         const float to = way, step = (to == 0 || to * turn < 0 ? 7 : 3.6f) / 30; turn = turn < to ? fminf(to, turn + step) : fmaxf(to, turn - step); in.lx = turn * 32767;
         if (k & K_UP) in.rt = 65535; if (k & K_DOWN) in.lt = 65535;
-        if (k & K_BRAKE) b |= OPX_BTN_L1; if (k & K_NITRO) b |= OPX_BTN_R1; if (k & K_MAP) b |= OPX_BTN_WEST; if (k & K_VIEW) b |= OPX_BTN_NORTH; if (k & K_BEHIND) b |= OPX_BTN_EAST; if (k & K_ACT) b |= OPX_BTN_SOUTH;
+        if (k & K_BRAKE) { b |= OPX_BTN_L1; in.ly = up * 32767; }        /* for the hydraulics */
+        if (k & K_NITRO) b |= OPX_BTN_R1; if (k & K_MAP) b |= OPX_BTN_WEST; if (k & K_VIEW) b |= OPX_BTN_NORTH; if (k & K_BEHIND) b |= OPX_BTN_EAST; if (k & K_ACT) b |= OPX_BTN_SOUTH;
         if (k & K_STEREO) b |= OPX_BTN_UP; if (k & K_TRIAL) b |= OPX_BTN_DOWN; if (k & K_HORN) b |= OPX_BTN_L3; if (k & K_PAUSE) b |= OPX_BTN_START;
     } else {
         turn = 0; in.lx = way * 32767; in.ly = up * 32767;
+        if (k & K_TRIAL) b |= OPX_BTN_L1; if (k & K_HORN) b |= OPX_BTN_RIGHT;        /* photo mode: doors, hydraulics */
         if (k & K_R) b |= OPX_BTN_R1; if (k & K_Z) in.lt = 65535; if (k & K_MAP) b |= OPX_BTN_WEST; if (k & K_VIEW) b |= OPX_BTN_NORTH; if (k & K_PAUSE) b |= OPX_BTN_START;
     }
     in.buttons = b;
