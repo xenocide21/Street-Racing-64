@@ -106,13 +106,13 @@ static const row_t BODY[] = {
 }, AUDIO[] = {
     { "WINDOW TINT", "GLASS IN ANOTHER COLOUR", F(tint), SEE_GLASS, SHADES(TINT, 350, 0) },
     { "WINDOW VISORS", "KEEP THE WIND AND RAIN OUT", F(visor), SEE_GLASS, OPT(VISORS) },
-    { "SUNROOF", "TAKES THE PLACE OF A ROOF SCOOP", F(roof), SEE_ROOF, OPT(SUNROOFS) },
+    { "SUNROOF", "INSTEAD OF A ROOF SCOOP", F(roof), SEE_ROOF, OPT(SUNROOFS) },
     { "NEON", "LIGHTS THE ROAD UNDER YOU", F(neon), SEE_NEON, SHADES(NEON, 1500, 25) },
-    { "STEREO", "D-PAD UP OR OPTIONS: ON OR OFF", F(stereo), SEE_STEREO, OPT(STEREOS) },
+    { "STEREO", "D-PAD UP: ON AND OFF", F(stereo), SEE_STEREO, OPT(STEREOS) },
 }, WEAVES[] = {
     { "HOOD", "VENTS, BULGES AND SCOOPS", F(hood), SEE_HOOD, OPT(HOODS), FOR(HOOD) },
     { "BOLT-ON SCOOP", "BIG AIR FOR A BIG ENGINE", F(scoop), SEE_HOOD, OPT(ONOFF_) },
-    { "ROOF SCOOP", "TAKES THE PLACE OF A SUNROOF", F(roof), SEE_ROOF, OPT(ROOF_SCOOPS) },
+    { "ROOF SCOOP", "INSTEAD OF A SUNROOF", F(roof), SEE_ROOF, OPT(ROOF_SCOOPS) },
     { "SIDE MIRRORS", "OBJECTS ARE FURTHER BEHIND", F(mirror), SEE_MIRROR, OPT(MIRRORS) },
     { "HOOD SKIN", "LIGHT, AND IT LOOKS IT", F(carbon), SEE_HOOD, OPT(C_HOOD), .bit = CARBON_HOOD, FOR(HOOD) },
     { "TRUNK SKIN", "A PICKUP GETS A BED COVER", F(carbon), SEE_TAIL, OPT(C_TRUNK), .bit = CARBON_TRUNK, FOR(TRUNK) },
@@ -127,10 +127,10 @@ static const row_t BODY[] = {
     { "EXHAUST TIPS", "LOUD TO LOOK AT", F(exhaust), SEE_EXHAUST, OPT(PIPES) },
 }, LIGHTS[] = {
     { "HEADLIGHTS", "FOUR DESIGNS", F(head), SEE_HEAD, OPT(HEADS) },
-    { "HEADLIGHT COLOUR", "ALSO COLOURS THE ROAD AHEAD", F(head_col), SEE_HEAD, SHADES(LAMP, 500, 0) },
+    { "HEADLIGHT COLOUR", "COLOURS THE ROAD AHEAD", F(head_col), SEE_HEAD, SHADES(LAMP, 500, 0) },
     { "TAIL LIGHTS", "THE PART RIVALS SEE MOST", F(tail), SEE_TAIL, OPT(TAILS) },
 }, HYDRO[] = {
-    { "HYDRAULICS", "", F(hydro), SEE_SIDE, OPT(HYDROS) },
+    { "HYDRAULICS", "PARKED, HOLD Z, MOVE STICK", F(hydro), SEE_ALL, OPT(HYDROS) },
 };
 static const struct { const row_t *r; int n; } ROWS[NUM_SHOPS] = { [SHOP_BODY] = { BODY, COUNT(BODY) }, [SHOP_PAINT] = { PAINTS, COUNT(PAINTS) }, [SHOP_AUDIO] = { AUDIO, COUNT(AUDIO) }, [SHOP_CARBON] = { WEAVES, COUNT(WEAVES) }, [SHOP_WHEELS] = { WHEELS, COUNT(WHEELS) }, [SHOP_LIGHTS] = { LIGHTS, COUNT(LIGHTS) }, [SHOP_HYDRO] = { HYDRO, 1 } };
 static const struct { const char *name, *line; int price[MAX_LEVEL]; } PARTS[NUM_PARTS] = {
@@ -194,10 +194,10 @@ static void look(void)          /* works out what the choice under the cursor wo
 /* ---- the camera goes to what is being changed */
 typedef struct { float turn, dist, up, at[3], fov; } sight_t;     /* round the vehicle from its nose, how far from what it looks at, how much higher; that, in halves and lengths of the vehicle: left, up in metres, forward */
 static const sight_t SIGHT[] = {
-    [SEE_ALL] = { .55f, 7.0f, 1.1f, { 0, .72f, 0 }, .95f }, [SEE_FRONT] = { .45f, 4.2f, .55f, { 0, .42f, .95f }, .9f }, [SEE_REAR] = { 2.65f, 4.3f, .75f, { 0, .48f, -.95f }, .9f }, [SEE_SIDE] = { 1.25f, 5.2f, .55f, { .8f, .35f, 0 }, .95f },
-    [SEE_WHEEL] = { 1.05f, 2.7f, .30f, { 1, .34f, .62f }, .9f }, [SEE_HOOD] = { .35f, 3.7f, 1.55f, { 0, .85f, .55f }, .9f }, [SEE_ROOF] = { .55f, 4.2f, 1.7f, { 0, 1.25f, 0 }, .9f }, [SEE_HEAD] = { .42f, 3.0f, .35f, { .25f, .55f, .97f }, .85f },
-    [SEE_TAIL] = { 2.75f, 3.5f, .75f, { 0, .75f, -.95f }, .85f }, [SEE_GLASS] = { .95f, 4.2f, .65f, { .5f, 1.0f, .1f }, .9f }, [SEE_NEON] = { .9f, 6.2f, 1.6f, { 0, .25f, 0 }, .95f }, [SEE_MIRROR] = { .75f, 2.8f, .45f, { .9f, 1.0f, .3f }, .8f },
-    [SEE_WING] = { 2.45f, 4.2f, 1.15f, { 0, 1.0f, -.85f }, .9f }, [SEE_EXHAUST] = { 2.5f, 2.6f, .25f, { .3f, .28f, -.97f }, .85f }, [SEE_ENGINE] = { .35f, 3.6f, 1.7f, { 0, .75f, .6f }, .9f }, [SEE_STEREO] = { 2.8f, 3.8f, 1.6f, { 0, .85f, -.7f }, .9f }, [SEE_PIPES] = { 2.0f, 4.4f, .5f, { .5f, .4f, -.6f }, .9f },
+    [SEE_ALL] = { .55f, 9.0f, 1.5f, { 0, .72f, 0 }, .95f }, [SEE_FRONT] = { .5f, 4.6f, .7f, { 0, .42f, .95f }, .9f }, [SEE_REAR] = { 2.65f, 4.8f, .75f, { 0, .48f, -.95f }, .9f }, [SEE_SIDE] = { 1.2f, 8.2f, .9f, { .6f, .45f, 0 }, .95f },
+    [SEE_WHEEL] = { 1.05f, 2.7f, .30f, { 1, .34f, .62f }, .9f }, [SEE_HOOD] = { .4f, 4.4f, 1.8f, { 0, .85f, .55f }, .9f }, [SEE_ROOF] = { .6f, 5.0f, 2.2f, { 0, 1.25f, 0 }, .9f }, [SEE_HEAD] = { .42f, 3.0f, .35f, { .25f, .55f, .97f }, .85f },
+    [SEE_TAIL] = { 2.75f, 3.5f, .75f, { 0, .75f, -.95f }, .85f }, [SEE_GLASS] = { 1.0f, 5.6f, .7f, { .5f, .95f, -.05f }, .9f }, [SEE_NEON] = { .9f, 8.4f, 1.6f, { 0, .25f, 0 }, .95f }, [SEE_MIRROR] = { .75f, 2.8f, .45f, { .9f, 1.0f, .3f }, .8f },
+    [SEE_WING] = { 2.45f, 5.2f, 1.15f, { 0, 1.0f, -.85f }, .9f }, [SEE_EXHAUST] = { 2.5f, 2.6f, .25f, { .3f, .28f, -.97f }, .85f }, [SEE_ENGINE] = { .4f, 4.3f, 1.8f, { 0, .75f, .6f }, .9f }, [SEE_STEREO] = { 2.75f, 4.4f, 1.6f, { 0, .85f, -.7f }, .9f }, [SEE_PIPES] = { 2.0f, 5.4f, .5f, { .5f, .4f, -.6f }, .9f },
 };
 static int sees(void)
 {
@@ -210,6 +210,8 @@ int shop_opens(void)
     const int at = sees(), v = me.cur; if (at != SEE_ENGINE && at != SEE_STEREO) return 0;
     return (at == SEE_ENGINE) != vehicle_rear_engine(v) ? OPEN_HOOD : OPEN_TRUNK;
 }
+/* to choose a design of lamp, the lamps are off */
+bool shop_lamps_off(void) { int n; if (shop != SHOP_LIGHTS) return false; const int f = rows(&n)[row].field; return f == F(head) || f == F(tail); }
 bool shop_shows_hydro(void) { return shop == SHOP_HYDRO; }
 
 void shop_camera(const car_t *car, int veh, float time, float dt, camera_t *cam)
@@ -218,10 +220,11 @@ void shop_camera(const car_t *car, int veh, float time, float dt, camera_t *cam)
     const sight_t *q = &SIGHT[see]; const carspec_t s = ride_spec(veh, &me.ride[veh]); const bool tall = VEHICLES[veh].kind == KIND_MEDIUM || VEHICLES[veh].kind == KIND_SUV; const float big = tall ? 1.18f : 1, k = seen_t == 0 ? 1 : 1 - expf(-5 * dt); seen_t += dt;
     const float want[3] = { q->at[0] * s.half, q->at[1] * (tall ? 1.3f : 1), q->at[2] * (q->at[2] > 0 ? s.nose : s.tail) };
     turn += (q->turn + (see == SEE_ALL ? .38f : .13f) * sinf(time * (see == SEE_ALL ? .3f : .45f)) - turn) * k; dist += (q->dist * big - dist) * k; up += (q->up * big + .05f * sinf(time * .31f) - up) * k; fov += (q->fov - fov) * k; for (int i = 0; i < 3; i++) at[i] += (want[i] - at[i]) * k;
-    const float hs = sinf(car->h), hc = cosf(car->h), a = car->h + turn, sa = sinf(a), ca = cosf(a), tx = car->x + hc * at[0] + hs * at[2], ty = car->y + at[1], tz = car->z - hs * at[0] + hc * at[2], side = dist * .36f;        /* aim beside it: the menu is on the left */
+    const float hs = sinf(car->h), hc = cosf(car->h), a = car->h + turn, sa = sinf(a), ca = cosf(a), tx = car->x + hc * at[0] + hs * at[2], ty = car->y + at[1], tz = car->z - hs * at[0] + hc * at[2];        /* aim beside it: the menu is on the left */
     float x = tx + sa * dist, z = tz + ca * dist, y = ty + up, nx, nz, d;
     for (int i = 0; i < 2; i++) if (city_collide(x, car->y, z, .4f, &nx, &nz, &d)) { x += nx * d; z += nz * d; }
     y = fminf(fmaxf(y, city_surface(x, car->y, z).y + .25f), city_ceiling(x, car->y, z) - .35f);
+    const float side = hypotf(x - tx, z - tz) * tanf(fov * .5f) * .67f;
     *cam = (camera_t){ x, y, z, tx - ca * side, ty, tz + sa * side, fov, 0 };
 }
 

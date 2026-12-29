@@ -758,8 +758,8 @@ tunnel(); freeway(); bridge()
 CUTS = {(3, 2): ("garage", (("n", .70), ("w", .55))), (0, 4): ("garage", (("e", .35), ("s", .60))), (5, 1): ("garage", (("w", .60), ("s", .40))), (1, 0): ("garage", (("s", .35), ("e", .50))),
         (3, 0): ("alley", (("s", .30), ("e", .50))), (4, 2): ("alley", (("w", .40), ("n", .65))), (3, 1): ("alley", (("w", .60), ("s", .70))), (1, 2): ("alley", (("n", .30), ("s", .65))),
         (2, 3): ("alley", (("n", .65), ("w", .45))), (5, 4): ("alley", (("w", .50), ("n", .40))), (1, 5): ("alley", (("n", .40), ("e", .50))), (0, 1): ("alley", (("e", .60), ("s", .50))),
-        (4, 0): ("shop", (("s", .50),)), (2, 5): ("shop", (("n", .45),)), (0, 3): ("shop", (("e", .50),)), (0, 5): ("shop", (("n", .55),))}
-INSIDE = {(4, 0): (0, (200, 214, 240)), (2, 5): (1, (255, 206, 110)), (0, 3): (2, (120, 226, 255)), (0, 5): (3, (150, 255, 90))}        # shops in a hall like a garage's: which row of yardsign.ci4 and wares.ci4, and their colour. src/shop.c has the rest, in this order
+        (4, 0): ("shop", (("s", .50),)), (2, 5): ("shop", (("n", .45),)), (0, 3): ("shop", (("e", .50),)), (5, 2): ("shop", (("s", .45),))}
+INSIDE = {(4, 0): (0, (200, 214, 240)), (2, 5): (1, (255, 206, 110)), (0, 3): (2, (120, 226, 255)), (5, 2): (3, (150, 255, 90))}        # shops in a hall like a garage's: which row of yardsign.ci4 and wares.ci4, and their colour. src/shop.c has the rest, in this order
 INSHOPS = {}
 GAP, ROOM, HALL, TOP = 5.2, 3.6, 5.1, 6.0           # half a gap; how high a car can get in a garage, its ceiling, and its roof
 YARDS, SPOTS = [], []                               # for src/city_yards.h: the garages' roofs, and where one can hide

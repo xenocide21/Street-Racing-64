@@ -603,7 +603,7 @@ static void light_car(bool player)
 /* a lid or a door on its hinge. at: where the car's own origin is, a: which way it points */
 static T3DMat4FP *lid_matrix(const drawcar_t *d, int tag, const float *at, const frame_t *a)
 {
-    const typeof(CAR_OPEN[0]) *o = &CAR_OPEN[d->veh]; const float how = d->opened, side = tag == TAG_RIGHT ? -1 : 1; float h[3] = { 0 }, angle; bool up = true;
+    const typeof(CAR_OPEN[0]) *o = &CAR_OPEN[d->veh]; const float how = d->opened[tag == TAG_HOOD ? 1 : tag == TAG_TRUNK ? 2 : 0], side = tag == TAG_RIGHT ? -1 : 1; float h[3] = { 0 }, angle; bool up = true;
     if (tag == TAG_HOOD) { h[1] = o->hood[0]; h[2] = o->hood[1]; angle = -.95f * how; } else if (tag == TAG_TRUNK) { h[1] = o->trunk[0]; h[2] = o->trunk[1]; angle = (o->back ? 1.2f : 1.1f) * how; }
     else { h[0] = o->door[0] * side; h[1] = o->door[1]; h[2] = o->door[2]; up = o->up; angle = up ? how : 1.05f * how * side; }
     const float s = sinf(angle), c = cosf(angle); frame_t q = *a; float p[3];
@@ -685,7 +685,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
                 const unsigned all = g ? BIT(g) : ~o->open, moves = g == TAG_TRUNK && CAR_OPEN[d->veh].back == 0 ? BIT(TAG_WING) : 0, own = ((o->open & BIT(TAG_TRUNK) && !g && CAR_OPEN[d->veh].back == 0 ? all & ~BIT(TAG_WING) : all) | moves) & ~o->skip;
                 t3d_matrix_set(g ? o->lid[g] : body_mat[k], true);
                 const unsigned want = m == M_CARBON ? own & o->carbon : m == M_PAINT ? own & ~o->carbon : own;
-                if (m == M_PARTS) t3d_state_set_depth_offset(-12);
+                if (m == M_PARTS) t3d_state_set_depth_offset(o->near ? -24 : -12);
                 if (want && m != M_LAMPS) { if (o->near) piece_mesh(o->near, face, want); else if (!g) model_mesh(d->veh * MODELS + MODEL_FAR, face, want); }
                 if (m == M_PARTS) t3d_state_set_depth_offset(0);
                 for (int i = 0; i < o->n; i++) {
@@ -1112,12 +1112,15 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         float nose = m->hi[2] + .05f, tail = -m->lo[2] + .08f, hw, head = m->flip[0], rear = m->flip[1], up = rear - .74f;
         float face = -(dx * s + dz * c) / (sqrtf(d2) + .1f);            /* +1: it is coming at us */
         hw = m->flip[face > 0 ? 2 : 3];
+        /* the glare stands a little nearer to the eye than the lamp, and smaller by as much: or the body would cut a piece off it */
+        const float len = sqrtf(d2 + (cam->y - d->y - head) * (cam->y - d->y - head)) + .1f, near = fminf(.55f, len * .2f), less = 1 - near / len;
+        #define GLARE(X, Y, Z, W, H, C) do { const float gx = X, gy = Y, gz = Z; billboard(gx - dx / len * near, gy + (cam->y - gy) / len * near, gz - dz / len * near, (W) * less, (H) * less, C, 32); } while (0)
         for (int side = -1; side <= 1; side += 2) {
-            float ox = c * hw * side, oz = -s * hw * side, oy = tanf(d->troll) * hw * side, tip = -tanf(d->tpitch), fy = d->y + tip * nose + oy, by = d->y - tip * tail + oy;
-            if (face > 0.05f && d->flare > 0) billboard(d->x + s * (nose + .1f) + ox, fy + head, d->z + c * (nose + .1f) + oz, d->flare, d->flare, rgba(LAMP(255, 238, 205), .8f * face), 32);
-            if (face > 0.05f) billboard(d->x + s * nose + ox, fy + head, d->z + c * nose + oz, .85f, .85f, rgba(LAMP(255, 246, 220), .95f * face), 32);
+            float ox = c * hw * side, oz = -s * hw * side, oy = tanf(d->troll + d->roll) * hw * side + d->lift, tip = -tanf(d->tpitch + d->pitch), fy = d->y + tip * nose + oy, by = d->y - tip * tail + oy;
+            if (face > 0.05f && d->flare > 0) GLARE(d->x + s * (nose + .1f) + ox, fy + head, d->z + c * (nose + .1f) + oz, d->flare, d->flare, rgba(LAMP(255, 238, 205), .8f * face));
+            if (face > 0.05f) GLARE(d->x + s * nose + ox, fy + head, d->z + c * nose + oz, .85f, .85f, rgba(LAMP(255, 246, 220), .95f * face));
             else if (face < -0.05f) {
-                billboard(d->x - s * tail + ox, by + rear, d->z - c * tail + oz, d->brake ? .62f : .40f, d->brake ? .5f : .32f, rgba(255, 34, 26, (d->brake ? .95f : .5f) * -face), 32);
+                GLARE(d->x - s * tail + ox, by + rear, d->z - c * tail + oz, d->brake ? .62f : .40f, d->brake ? .5f : .32f, rgba(255, 34, 26, (d->brake ? .95f : .5f) * -face));
                 if (d->nitro && side > 0) { float f = .30f + .14f * sinf(time * 90); billboard(d->x - s * (tail + .1f) + c * .33f, by + .23f + up * .6f, d->z - c * (tail + .1f) - s * .33f, f + .22f, f + .16f, rgba(70, 130, 255, .95f), 32); billboard(d->x - s * (tail + .1f) + c * .33f, by + .23f + up * .6f, d->z - c * (tail + .1f) - s * .33f, f * .6f, f * .5f, rgba(225, 240, 255, 1), 32); }
             }
         }

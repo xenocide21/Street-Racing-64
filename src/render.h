@@ -30,7 +30,7 @@ typedef struct {
     bool fowl;                  /* a cockerel in its place */
     float crush_front, crush_rear;      /* the share of each end that is pushed in */
     uint8_t siren;              /* a light bar on the roof: 1 dark, 2 flashing */
-    uint8_t open; float opened;         /* OPEN_...: what is being opened, and how far, 0 to 1 */
+    uint8_t open; float opened[3];      /* OPEN_...: what is being opened, and how far each of them is, 0 to 1 */
     bool rig; float drum;       /* it stands on the dyno, whose rollers have turned this far */
 } drawcar_t;
 

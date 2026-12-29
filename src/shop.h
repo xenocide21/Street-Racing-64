@@ -15,6 +15,7 @@ void shop_draw(void);
 void shop_camera(const car_t *car, int veh, float time, float dt, camera_t *cam);      /* looks at what is being changed */
 int shop_opens(void);           /* OPEN_...: what is open to show it */
 bool shop_shows_hydro(void);
+bool shop_lamps_off(void);
 /* what stands on the forecourt: the player's vehicle, or it with what is being looked at */
 void shop_preview(int *veh, ride_t *ride);
 void look_of(look_t *l, const ride_t *r);
