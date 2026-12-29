@@ -51,9 +51,11 @@
   }
   try {
     const all = +document.body.dataset.size || 6e6, blob = await fetched('game.pack', n => { $('bar').style.width = Math.min(100, n / all * 100) + '%'; });
-    const pack = new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    /* some hosts, itch.io among them, see that the file is a gzip and label it so: then the browser has unpacked it already */
+    const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer()), zipped = head[0] === 0x1f && head[1] === 0x8b;
+    const pack = new Uint8Array(await (zipped ? new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))) : blob).arrayBuffer());
     module = await StreetRacer(M); window.HEAPU8 = module.HEAPU8; const at = module._malloc(pack.length + 16) + 15 & ~15; module.HEAPU8.set(pack, at); module._web_pack(at);
-  } catch (e) { console.error(e); say('The game could not be loaded. Please reload the page.'); return; }
+  } catch (e) { console.error(e); say('The game could not be loaded. Please reload the page. (' + String(e && e.message || e).slice(0, 80) + ')'); return; }
   $('loading').hidden = true; $('play').hidden = false; $('play').focus(); window.game = { module, gl, audio, input, save };
   const go = () => { $('play').removeEventListener('click', go); audio.start(); $('start').hidden = true; playing = true; wake(); canvas.focus(); module.callMain([]); };
   $('play').addEventListener('click', go); if (ask.has('go')) go();
