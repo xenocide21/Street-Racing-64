@@ -4,42 +4,42 @@ python3 edit.py FOLDER [out.mp4]             the whole film
 python3 edit.py FOLDER --sheet out.jpg       one small picture from every shot, twice
 python3 edit.py FOLDER --still out.png T     one full picture
 python3 edit.py FOLDER out.mp4 --only A B    renders again only what lies between seconds A and B; the rest is kept from before
-FOLDER holds t*.mkv/.json/.wav from rec.js, net-*.* from rec_net.js, photo.* and awards.* from rec_pad.js, logo.png, score.wav."""
+FOLDER holds L-<scene>-<view>.mkv/.json/.wav from rec_live.js, t*.* from rec.js, logo.png, score.wav."""
 import glob, json, math, os, subprocess, sys, wave
 from multiprocessing import Pool
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 DIR = sys.argv[1]; REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-W, H, FPS, SR = 1920, 1080, 30, 44100; BAR = 1.875; TOTAL = 58 * BAR; NF = int(round(TOTAL * FPS))
+W, H, FPS, SR = 1920, 1080, 30, 44100; BAR = 240 / 140; TOTAL = 61 * BAR; NF = int(round(TOTAL * FPS))
 HEAD, PIXEL = (REPO + "/assets/fonts/" + n for n in ("SairaStencilOne-Regular.ttf", "Silkscreen-Regular.ttf"))
 GOLD, CYAN, NIGHT, PINK = (255, 206, 70), (90, 200, 255), (12, 8, 26), (255, 60, 140)
 
-# ================================================================ the cut: bar, source, second of it to begin at
-CUT = [(0, 1, .05), (1.25, 85, .3),
-       (4, 76, 1.0), (4.75, 77, 1.0), (5.5, 78, 1.0), (6.25, 79, .6), (7, 80, .4), (7.75, 81, .9), (8.5, 82, .8), (9.5, 83, 1.2), (10.75, 84, .6),
-       (12, 58, .6), (13, 49, .7), (13.5, 53, .4), (14, 57, .3), (14.5, 52, 1.4), (15, 54, 1.1), (15.5, 50, 1.3),
-       (16, 67, .4), (17, 73, .9), (18, 69, 1.9), (19, 70, 1.2), (20, 71, 1.0), (21, 74, 1.6),
-       (22, 55, 0), (24, 75, .9), (26.5, 32, .3), (28, "photo", 0), (29.75, "awards", .7),
-       (31, 59, 1.2), (31.75, 60, .5), (32.5, 61, 1.2), (33.25, 62, .9), (34, 23, 1.0), (34.75, 64, .9), (35.5, 65, 1.8), (36.25, 66, .25),
-       (37, 33, .2), (37.5, 34, .2), (38, 36, .2), (38.5, 38, .2), (39, 39, 3.75), (40.25, 39, 7.93),
-       (41, "card", 0), (42.5, "lobby", 0), (43, "race", 0),
-       (46, 40, .4), (47, 41, .8), (47.5, 56, 2.5), (48, 43, .7), (48.5, 44, .8), (49, "race", 7.6), (49.5, 68, 1.3), (50, 45, .3), (50.5, 51, .8), (51, 42, .5), (51.5, 46, .75), (52, 47, 0), (53, "black", 0), (53.5, 48, 0), (58, None, 0)]
-CRASH = 22 * BAR + 1.07                       # when the two cars meet; the score knows it too
-DRIVE = [("STICK", "STICK", "STEER"), ("A", "A", "GAS"), ("B", "B", "BRAKE"), ("Z", "Z", "HANDBRAKE / SHIFT"), ("R", "R", "NITROUS"), ("CL", "C-LEFT", "MAP")]
-PLAY = {75: ("01", "D-PAD DRIVING", ["NEW: A SECOND LAYOUT,", "STEER WITH YOUR THUMB"], ["STICK", "Z"], [("STICK", "D-PAD", "STEER")] + DRIVE[1:3] + [("Z", "L  OR  Z", "HANDBRAKE")] + DRIVE[4:]),
-        32: ("02", "DRAG", ["Z SHIFTS: CATCH THE", "GREEN FOR A PERFECT"], ["A", "Z"], DRIVE),
-        "photo": ("03", "PHOTO MODE", ["NEW: STOP THE NIGHT", "AND FLY AROUND IT"], ["ST", "C", "LOOK"], [("ST", "START", "PAUSE"), ("C", "C", "FLY"), ("LOOK", "STICK", "LOOK"), ("RZ", "R / Z", "UP / DOWN"), ("A", "A", "ZOOM")]),
-        "awards": ("04", "ACHIEVEMENTS", ["NEW: AND THEY PAY", "REAL REWARDS"], ["1", "2"], [("1", "47", "ACHIEVEMENTS"), ("2", "183", "STEPS TO CLIMB")])}
-ENGINES = [(4, "V-TWIN"), (4.75, "INLINE FOUR"), (5.5, "FLAT FOUR"), (6.25, "ROTARY"), (7, "SIX"), (7.75, "DIESEL"), (8.5, "V8"), (9.5, "V10"), (10.75, "V12"), (12, "")]
+# ================================================================ the cut: bar, source, second of it to begin at. A number is a take of takes.h, a name a scene and its view in live.h
+# HOW: "tv" shows the whole 4:3 picture, for shots with the game's own display; "slow" at half its speed
+CUT = [(0, "chase:13", .7), (1.25, "chase:3", .9), (2.25, "chase:18", 1.2), (3, "lights", 0),
+       (4, "chase:2", 3.2), (5, "chase:1", 3.3), (5.75, "chase:20", 4.1), (6.5, "chase:9", 3.7), (7.25, "chase:0", 4.3), (8.25, "chase:8", 12.3), (8.75, "chase:20", 13.0), (9.5, "chase:2", 13.0), (10.25, "chase:9", 13.0), (11, "chase:18", 12.4),
+       (12, "hwy:6", 10.5), (13, "hwy:1", 5.6), (13.75, "hwy:9", 8.4), (14.5, "hwy:20", 13.6), (15.25, "hwy:2", 13.2),
+       (16, "ram:9", 4.2), (17, "ram:1", 4.6), (17.5, "ram:6", 6.9), (18, "ram:3", 7.55), (19, "ram:9", 8.1),
+       (20, "hide3:1", 4.7), (21.25, "hide3:14", 8.6), (22.75, "hide3:0", 11.2), (23.75, "hide3:16", 15.0), (25.75, "hide3:14", 13.0), (26.5, "hide3:0", 15.8),
+       (28, "rally:13", 5.2), (29, "rally:7", 6.7), (29.75, "rally:3", 13.0), (30.5, "rally:8", 15.9), (31.25, "rally:20", 15.0),
+       (32, "derby:6", 5.7), (33, "derby:1", 6.7), (33.75, "derby:12", 6.6), (34.25, "derby:4", 8.0), (35, "derby:0", 9.9),
+       (36, "pits:1", 21.8), (37, "pits:15", 23.0), (38, "pits:12", 25.4), (39, "pits:4", 27.5), (39.5, "pits:0", 28.6), (40.5, "pits:1", 31.2),
+       (41, "hall:14", .9), (42.25, "cup:0", 2.4), (43.25, "cup:0", 9.2),
+       (44, "pinks:0", 4.8), (45, "pinks:0", 7.0), (46, "pinks:7", 15.7), (46.75, "pinks:20", 17.0), (47.5, "pinks:3", 19.0),
+       (48, 14, .5), (48.5, 23, 1.2), (49, 18, .8), (49.5, 26, .5), (50, 33, .2), (50.25, 34, .2), (50.5, 36, .2), (50.75, 38, .2), (51, 67, 1.0), (51.5, 71, 1.0), (52, 69, 1.6), (52.5, 61, .2), (53, "rally:7", 16.6), (53.5, "chase:20", 5.0), (54, 47, .2), (55, "black", 0), (55.5, "hwy:6", 5.6), (61, None, 0)]
+TITLE = 55.5
+TV = {7.25, 22.75, 26.5, 35, 39.5, 42.25, 43.25, 44, 45}; SLOW = {18, 19}
+FLASH = {4: 1.0, 12: .9, 16: .8, 18: .7, 20: .5, 21.25: 0, 22.75: 0, 23.75: 0, 25.75: 0, 26.5: 0, 28: 1.0, 32: .9, 36: .6, 41: .7, 44: 0, 45: 0, 46: .9, 48: 1.0, 55.5: 1.0}
 # bar, bar, words, how
-SAY = [(.12, 1.2, "YOU KNOW THE CITY", "mid"), (1.5, 3.3, "NOW HEAR IT", "mid")] + [(b + .04, e - .04, n, "low") for (b, n), (e, _) in zip(ENGINES, ENGINES[1:])] + [
-       (12.3, 13.95, "THIS IS LAP TWO", "high"), (14.3, 15.9, "NEW PLACES TO SLIDE", "high"),
-       (16.1, 17.9, "THE PARKING GARAGE|NEW: DRIFT IT, LEVEL BY LEVEL", "place"), (18.1, 19.9, "THE CONTAINER YARD|NEW: NOT MUCH ROOM TO BE SIDEWAYS IN", "place"), (20.1, 21.9, "THE STADIUM|NEW: THIS TIME THERE IS A CROWD", "place"),
-       (22.95, 23.95, "HIT HARD", "low"),
-       (31.1, 32.4, "THE HILLSIDE|YOU REMEMBER THE HAIRPINS.  NOW SPONSORS DO TOO", "place"), (32.6, 33.9, "THE HIGHWAY|STILL FLAT OUT AROUND THE WHOLE MAP", "place"), (34.1, 35.4, "THE AIRPORT|NEW SPONSOR RACES BETWEEN THE RUNWAYS", "place"), (35.6, 36.9, "THE RACEWAY|STILL A TRACK THAT CHANGES SHAPE", "place"),
-       (37.05, 37.95, "30 VEHICLES", "low"), (38.05, 38.95, "296 RACES", "low"), (39.1, 40.2, "BUILD IT", "top"), (40.3, 40.95, "DRIVE IT", "top"),
-       (43.2, 44.7, "FOUR CONSOLES.  ONE CITY.", "big"), (50.1, 51.95, "COME TAKE IT BACK", "high")]
-NOTE = "NETCART HARDWARE IN DEVELOPMENT  -  MULTIPLAYER FOOTAGE: FOUR EMULATED CONSOLES"
+SAY = [(.25, 1.8, "LAST TIME, YOU WOKE UP THE WHOLE CITY", "mid"), (3.05, 4, "SOMEBODY CALLED THE COPS", "big"),
+       (4.1, 5.7, "POLICE CHASES|NEW: DRIVE LIKE THIS AND THEY COME FOR YOU", "place"), (8.8, 10.2, "THEY CALL BACKUP", "high"), (12.1, 13.7, "THE HIGHWAY|NOWHERE TO HIDE OUT HERE.  SO DO NOT LIFT", "place"),
+       (16.1, 17.45, "THEY RAM", "low"), (18.1, 19.9, "AND THEY MEAN IT", "low"),
+       (20.1, 21.2, "FIND A WAY OUT OF SIGHT", "mid"), (23.9, 25.6, "KEEP STILL", "mid"), (26.6, 27.9, "GONE", "big"),
+       (28.1, 29.7, "MUDHOUND RALLY PARK|NEW: 32 RACES, AND NOT A METER OF ASPHALT", "place"), (32.1, 33.7, "THE RUST BOWL|NEW: EIGHT CARS GO IN.  ONE DRIVES OUT", "place"),
+       (36.1, 37.9, "ENDURANCE|NEW: TIRES WEAR OUT, TANKS RUN DRY, YOUR CREW IS WAITING", "place"), (41.1, 42.2, "THE STREET CUP|NEW: 24 CUPS TO TAKE HOME", "place"),
+       (44.05, 44.95, "WIN: THEIR CAR IS YOURS", "low"), (45.05, 45.95, "LOSE: WALK HOME", "low"),
+       (48.05, 48.95, "8 CHAPTERS", "low"), (49.05, 49.95, "352 RACES", "low"), (50.05, 50.95, "30 VEHICLES", "low"), (51.05, 51.95, "280 TIME TRIALS", "low"), (52.05, 52.95, "70 ACHIEVEMENTS", "low"), (53.1, 54.9, "ALL OF IT ON ONE CARTRIDGE", "high")]
+DUCK = ([0, 3.4, 3.5, 11.9, 12, 19.9, 20, 27.9, 28, 47.9, 48, 61], [.8, .8, 1, .92, .92, .92, .85, .85, .92, .92, .97, .97])
 def shot_at(t):
     k = 0
     while CUT[k + 1][0] * BAR <= t + 1e-6 and CUT[k + 1][1] is not None: k += 1
@@ -58,12 +58,12 @@ TAKES = index()
 def frames(path, first, n):
     raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", "%.4f" % max(0, (first - .4) / 30), "-i", path + ".mkv", "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
     return np.frombuffer(raw, np.uint8).reshape(-1, 240, 640, 3)
-NET = [json.load(open(f"{DIR}/net-{i}.json")) for i in range(4)] if os.path.exists(DIR + "/net-3.json") else None
-def net_first(what, late):
-    """where the four recordings stand at the same moment"""
-    m = dict((k, v) for k, v in NET[0]["marks"]); at = m["race"]
-    if what == "lobby": r = NET[0]["rows"]; at = r[max(0, min(range(len(r)), key=lambda k: abs(r[k][0] - m["all in"])) - 16)][0]
-    return [min(range(len(n["rows"])), key=lambda k: abs(n["rows"][k][0] - at)) + int(late * 30) for n in NET]
+LIVE = {}
+def live(src):
+    """a live recording, and where in it a moment of the scene is"""
+    if src not in LIVE: LIVE[src] = (f"{DIR}/L-{src.replace(':', '-')}", json.load(open(f"{DIR}/L-{src.replace(':', '-')}.json")))
+    return LIVE[src]
+def live_at(src, a): rows = live(src)[1]; return int(round(a * 30)) - rows[0]["frame"]
 
 # ================================================================ drawing
 _f = {}
@@ -71,6 +71,7 @@ def font(p, s): return _f.setdefault((p, s), ImageFont.truetype(p, s))
 def ease(x): x = min(max(x, 0), 1); return x * x * (3 - 2 * x)
 def width(s, f, sp): return sum(f.getlength(c) + sp for c in s) - sp
 def text(d, x, y, s, f, fill, anchor="ls", sp=0, shadow=3):
+    if isinstance(fill, tuple) and len(fill) > 3 and fill[3] <= 0: return           # PIL draws those in full
     if anchor[0] == "m": x -= width(s, f, sp) / 2
     if anchor[0] == "r": x -= width(s, f, sp)
     for c in s:
@@ -97,57 +98,23 @@ def wide(fr, zoom=1.0):
     ww, hh = 311 / zoom, 87.5 / zoom; im = Image.fromarray(fr).resize((W, H), Image.BICUBIC, box=(320 - ww, 120 - hh, 320 + ww, 120 + hh)); return ImageChops.multiply(im.point(LIFT), VIG)
 def screen(fr, w, h): return Image.fromarray(fr[4:, 9:631]).resize((w, h), Image.BICUBIC).point(LIFT)
 
-def panel(fr, key, t, row, held):
-    small = Image.fromarray(fr[8:]).resize((96, 54), Image.BILINEAR).filter(ImageFilter.GaussianBlur(3)).resize((W, H), Image.BICUBIC); img = Image.blend(small, Image.new("RGB", (W, H), NIGHT), .74)
-    img.paste(screen(fr, 1248, 936), (64, 72)); d = ImageDraw.Draw(img, "RGBA"); d.rectangle([60, 68, 1315, 1011], outline=(70, 60, 120), width=4)
-    n, name, lines, keys, ctrl = PLAY[key]; a = ease(t / .25); x = 1376 + (1 - a) * 40; al = int(255 * a)
-    text(d, x, 168, n, font(HEAD, 110), GOLD + (al,)); big = 60
-    while width(name, font(HEAD, big), 2) > 500: big -= 2
-    text(d, x, 244, name, font(HEAD, big), (255, 255, 255, al), sp=2)
-    for i, s in enumerate(lines): text(d, x, 300 + 40 * i, s, font(PIXEL, 24), (205, 205, 225, al), sp=1)
-    for i, (k, label, what) in enumerate(ctrl):
-        y = 420 + i * 92; g = held.get(k, 0); on = k in keys; fill = tuple(int(p + (q - p) * g) for p, q in zip((34, 28, 62), (255, 170, 40)))
-        d.rounded_rectangle([1376, y, 1536, y + 66], 12, fill=fill + (255,), outline=GOLD if on else (84, 74, 130), width=4 if on else 2)
-        if k == "STICK": s = row.get("steer", 0) if row else 0; s = max(-1, min(1, s)); d.rounded_rectangle([1376, y + 72, 1536, y + 78], 3, fill=(50, 42, 88, 255)); c = 1456 - s * 66; d.ellipse([c - 8, y + 67, c + 8, y + 83], fill=GOLD + (255,))
-        text(d, 1456, y + 34, label, font(PIXEL, 26), (20, 12, 30) if g > .6 else (255, 255, 255), "mm", shadow=0); text(d, 1560, y + 34, what, font(PIXEL, 24), (255, 255, 255) if on or g > .3 else (150, 146, 180), "lm", shadow=0)
-    return img
-def hands(rows, i):
-    out = {}
-    for b in range(9):
-        if i - b < 0: break
-        r = rows[i - b]; g = 1 - b / 9
-        for k, on in (("A", r["gas"]), ("B", r["brake"]), ("Z", r["slide"] or (r["gear"] and r["take"] == 32)), ("R", r["nitro"]), ("STICK", abs(r["steer"]) > .25 and b == 0)):
-            if on: out[k] = max(out.get(k, 0), g if k != "STICK" else abs(r["steer"]))
-    return out
-
-def card(t):
-    img = Image.new("RGB", (W, H), NIGHT); d = ImageDraw.Draw(img, "RGBA")
-    for k in range(14): y = 700 + int(380 * (((k + t * .8) % 14) / 14) ** 2.2); d.line([(0, y), (W, y)], fill=(150, 50, 190, 90), width=2)        # a road of light to the horizon
-    for k in range(-16, 17): d.line([(W // 2 + k * 60, 700), (W // 2 + k * 420, H)], fill=(150, 50, 190, 80), width=2)
-    put(img, words("NETCART", 150), W // 2, 170, ease(t / .3), 1 + .25 * (1 - ease(t / .4)))
-    a = ease((t - .35) / .3); text(d, W // 2, 292, "CONSOLE-TO-CONSOLE MULTIPLAYER", font(PIXEL, 34), CYAN + (int(255 * a),), "mm", 3)
-    pos = [(420, 500), (1500, 500), (420, 780), (1500, 780)]; k = ease((t - .7) / .6)
-    for i, (x, y) in enumerate(pos):
-        for x2, y2 in pos[i + 1:]: d.line([(x, y), (x + (x2 - x) * k, y + (y2 - y) * k)], fill=GOLD + (110,), width=3)
-        for q in range(3): r = 60 + ((t * .8 + q / 3 + i * .1) % 1) * 130; d.ellipse([x - r, y - r, x + r, y + r], outline=CYAN + (int(130 * k * (1 - (r - 60) / 130)),), width=3)
-    for i, (x, y) in enumerate(pos):
-        a = int(255 * ease((t - .4 - i * .12) / .25)); d.rectangle([x - 46, y - 84, x + 46, y - 44], fill=(96, 92, 120, a)); d.rounded_rectangle([x - 125, y - 50, x + 125, y + 50], 18, fill=(44, 40, 66, a), outline=(140, 132, 180, a), width=3); d.rectangle([x - 54, y - 50, x + 54, y - 40], fill=GOLD + (a,))
-        text(d, x, y + 6, f"CONSOLE {i + 1}", font(PIXEL, 23), (240, 240, 250, a), "mm", shadow=0)
-    b = ease((t - 1.35) / .3); put(img, words("UP TO 4 PLAYERS", 78), W // 2, 610, b); d = ImageDraw.Draw(img, "RGBA"); text(d, W // 2, 694, "OVER THE NETCART'S OWN WI-FI", font(PIXEL, 26), (225, 225, 240, int(255 * b)), "mm", 2)
-    c = ease((t - 2.1) / .3); text(d, W // 2, 975, "NO PC  -  NO ROUTER  -  NO INTERNET", font(PIXEL, 32), GOLD + (int(255 * c),), "mm", 3); return img
-def grid(four):
-    img = Image.new("RGB", (W, H), (4, 2, 12)); d = ImageDraw.Draw(img, "RGBA"); w, h, g = 696, 522, 10; x0, y0 = (W - 2 * w - g) // 2, 4
-    for i, fr in enumerate(four):
-        x, y = x0 + i % 2 * (w + g), y0 + i // 2 * (h + g); img.paste(Image.fromarray(fr[:, 9:631]).resize((w, h), Image.BICUBIC).point(LIFT), (x, y)); left = i % 2 == 0; m = x - 22 if left else x + w + 22
-        d.rectangle([m - 5 if left else m, y + 12, m if left else m + 5, y + 84], fill=(GOLD, CYAN, PINK, (120, 255, 130))[i]); text(d, m - 16 if left else m + 16, y + 30, f"CONSOLE {i + 1}", font(PIXEL, 23), (255, 255, 255), "rm" if left else "lm", 1, 0); text(d, m - 16 if left else m + 16, y + 66, ("ACE", "MIKO", "TAO", "ROXY")[i], font(PIXEL, 23), (GOLD, CYAN, PINK, (120, 255, 130))[i], "rm" if left else "lm", 1, 0)
-    return img
+def tv(fr):
+    """the whole picture as a television shows it, with its own light spilling to both sides"""
+    img = ImageChops.multiply(Image.fromarray(fr[8:]).resize((96, 54), Image.BILINEAR).filter(ImageFilter.GaussianBlur(5)).resize((W, H), Image.BICUBIC), Image.new("RGB", (W, H), (105, 100, 135)))
+    img.paste(screen(fr, 1440, 1080), (240, 0)); return img
+GY, GX = np.mgrid[0:H // 8, 0:W // 8]
+def lights(t):
+    """nothing but the light of a police car on the wall behind us"""
+    k = int(t * 9) % 4; a = np.zeros((H // 8, W // 8, 3), np.float32)
+    for x, c, on in ((-6, (255, 24, 40), k in (0, 1)), (W // 8 + 6, (40, 80, 255), k in (2, 3))): d = np.hypot((GX - x) / 1.4, GY - H / 16); a += np.exp(-d / 42)[:, :, None] * np.array(c) * (1.0 if on else .10)
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)
 LOGO = Image.open(DIR + "/logo.png").convert("RGBA")
 def title(fr, t):
     img = Image.blend(wide(fr, 1.0 + .02 * t), Image.new("RGB", (W, H), (6, 3, 18)), .28 + .25 * ease((t - 2.4) / .5)); a = ease(t / .10); s = .74 + .45 * (1 - ease(t / .22)) + .006 * t
     glow = LOGO.getchannel("A").resize((LOGO.width // 8, LOGO.height // 8)); put(img, LOGO, W // 2, 330, a, s); d = ImageDraw.Draw(img, "RGBA")
-    b = ease((t - 2.6) / .3); put(img, words("SAME CITY.  LOUDER NIGHT.", 74), W // 2, 690, b); d = ImageDraw.Draw(img, "RGBA"); c = int(255 * ease((t - 3.6) / .4))
-    text(d, W // 2, 800, "FOR NINTENDO 64  -  EXPANSION PAK REQUIRED", font(PIXEL, 32), GOLD + (c,), "mm", 3); text(d, W // 2, 856, "NETCART MULTIPLAYER, UP TO 4 CONSOLES  (HARDWARE IN DEVELOPMENT)", font(PIXEL, 24), (225, 225, 240, c), "mm", 2)
-    text(d, W // 2, 1030, "ALL FOOTAGE IS THE GAME ITSELF, RECORDED IN AN EMULATOR", font(PIXEL, 18), (170, 168, 195, c), "mm", 1); return img
+    b = ease((t - 2.6) / .3); put(img, words("SAME CITY.  NOW IT HUNTS YOU.", 74), W // 2, 690, b); d = ImageDraw.Draw(img, "RGBA"); c = int(255 * ease((t - 3.6) / .4))
+    text(d, W // 2, 800, "FOR NINTENDO 64  -  PLAY THE DEMO IN YOUR BROWSER", font(PIXEL, 32), GOLD + (c,), "mm", 3); text(d, W // 2, 862, "XENOCIDE21.ITCH.IO/STREET-RACER-64", font(PIXEL, 36), (235, 235, 248, c), "mm", 2)
+    text(d, W // 2, 984, "ON A CONSOLE: EXPANSION PAK REQUIRED   -   NETCART MULTIPLAYER FOR UP TO 4 CONSOLES, HARDWARE IN DEVELOPMENT", font(PIXEL, 18), (190, 188, 215, c), "mm", 1); text(d, W // 2, 1024, "ALL FOOTAGE IS THE GAME ITSELF, RECORDED IN AN EMULATOR", font(PIXEL, 18), (170, 168, 195, c), "mm", 1); return img
 
 def say(img, t):
     b = t / BAR
@@ -155,7 +122,7 @@ def say(img, t):
         if not b0 <= b < b1: continue
         q, left = (b - b0) * BAR, (b1 - b) * BAR; a = min(ease(q / .14), ease(left / .16)); slam = 1 + .30 * (1 - ease(q / .18)) + .012 * q
         if how in ("big", "high"): put(img, words(s, 104 if len(s) < 25 else 92), W // 2, H // 2 + 10 if how == "big" else 200, a, slam)
-        elif how == "mid": put(img, words(s, 84), W // 2, 850, min(ease(q / .5), ease(left / .3)), 1 + .02 * q)
+        elif how == "mid": put(img, words(s, 84 if len(s) < 30 else 68), W // 2, 850, min(ease(q / .5), ease(left / .3)), 1 + .02 * q)
         elif how in ("low", "top"): put(img, words(s, 120, GOLD), W // 2, 930 if how == "low" else 150, a, slam)
         elif how == "place":
             name, sub = s.split("|"); d = ImageDraw.Draw(img, "RGBA"); x = 90 - (1 - ease(q / .25)) * 160; band = Image.new("RGBA", (1, 230)); band.putdata([(6, 3, 18, int(190 * math.sin(math.pi * k / 229) * a)) for k in range(230)]); band = band.resize((W, 230)); img.paste(band, (0, 830), band)
@@ -163,28 +130,28 @@ def say(img, t):
 
 def shot_frames(k, i0, n):
     """the pictures of shot k from its frame i0 on"""
-    b, src, a = CUT[k]; first = int(round(a * 30)) + i0
+    b, src, a = CUT[k]
+    if b in SLOW: got, rows, first = shot_frames_(src, a, i0 // 2, n // 2 + 2); return (got[[min(len(got) - 1, (i0 % 2 + q) // 2) for q in range(n)]], rows, first)
+    return shot_frames_(src, a, i0, n)
+def shot_frames_(src, a, i0, n):
+    first = int(round(a * 30)) + i0
     if isinstance(src, int): path, i, m, rows = TAKES[src]; got = frames(path, i + first, min(n, m - first)); return got, rows, first
-    if src in ("photo", "awards"): return frames(f"{DIR}/{src}", first, n), None, first
-    if src in ("lobby", "race"): f = net_first(src, a); return [frames(f"{DIR}/net-{c}", f[c] + i0, n) for c in range(4)], None, first
+    if isinstance(src, str) and ":" in src: path, rows = live(src); a0 = live_at(src, a); n = min(n, len(rows) - a0 - i0); return frames(path, a0 + i0, n), rows, a0 + i0
     return None, None, first
 def paint(k, i, j, got, rows, first):
     """shot k, its frame i, which is picture j of what was read"""
     b, src, _ = CUT[k]; t = i / 30; T = b * BAR + t; last = (CUT[k + 1][0] - b) * BAR
     pick = lambda g: g[min(j, len(g) - 1)]
     if src == "black": return Image.new("RGB", (W, H))
-    if src == "card": img = card(t)
-    elif src in ("lobby", "race"): img = grid([pick(g) for g in got])
-    elif src == 48: img = title(pick(got), t)
-    elif src in PLAY: r = None if rows is None else rows[min(first + j, len(rows) - 1)]; img = panel(pick(got), src, t, r, hands(rows, min(first + j, len(rows) - 1)) if rows else {"C": .9, "LOOK": .5} if src == "photo" else {})
+    if src == "lights": img = lights(t)
+    elif b == TITLE: img = title(pick(got), t)
+    elif b in TV: img = tv(pick(got))
     else: img = wide(pick(got), 1 + .035 * t / last)
     say(img, T)
-    if src in ("card", "lobby", "race") and T < 46 * BAR and src != "card": d = ImageDraw.Draw(img, "RGBA"); d.rectangle([0, H - 26, W, H], fill=(0, 0, 0, 215)); text(d, W // 2, H - 12, NOTE, font(PIXEL, 17), (190, 188, 215), "mm", 1, 0)
     # light: a flash on the blows, out of the black, into it
-    flash = {4: .7, 12: 1.0, 16: .8, 18: .7, 20: .7, 22: 0, 24: .6, 31: .7, 32.5: .5, 34: .5, 35.5: .5, 37: .8, 43: .7, 46: 1.0, 53.5: 1.0}.get(b, .18 if 4 < b < 53 else 0)
+    flash = FLASH.get(b, .16 if 4 < b < 55 else 0)
     if flash and t < .2: img = Image.blend(img, Image.new("RGB", (W, H), (255, 250, 240)), flash * (1 - t / .2))
-    if 0 <= T - CRASH < .25: img = Image.blend(img, Image.new("RGB", (W, H), (255, 250, 240)), .8 * (1 - (T - CRASH) / .25))
-    dim = min(ease((T + .02) / .9), ease((TOTAL - T) / .9), ease((4 * BAR - .09 - T) / .05) if T < 4 * BAR else 1)
+    dim = min(ease((T + .02) / .9), ease((TOTAL - T) / .9), 1)
     if dim < 1: img = Image.blend(Image.new("RGB", (W, H)), img, dim)
     return img
 SEG = 90
@@ -204,19 +171,18 @@ def thumb(f): return one(f).resize((384, 216), Image.BILINEAR)
 # ================================================================ the sound: the score, and under it the game's own
 def wav(p):
     with wave.open(p) as w: return np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, 2).astype(np.float32) / 32768
-LOUD = {1: 0, 85: 1.9, **{k: 2.0 for k in range(76, 85)}, 55: 1.8, 39: 1.1, "photo": .6, "awards": .5, "lobby": .8, "race": .9, 48: 0}
+LOUD = {0: .3, 1.25: .5, 2.25: .7, 20: .8, 21.25: .6, 22.75: .4, 23.75: 1.2, 25.75: .4, 26.5: .4, 44: .3, 45: .3, 55.5: 0}
 def sound(out):
     n = int(TOTAL * SR); score = wav(DIR + "/score.wav")[:n]; game = np.zeros((n, 2), np.float32)
     for k, (b, src, a) in enumerate(CUT[:-1]):
-        d = (CUT[k + 1][0] - b) * BAR; g = LOUD.get(src, 1.5 if src in PLAY else 1.0)
-        if not g or src in ("card", "black"): continue
+        d = (CUT[k + 1][0] - b) * BAR; g = LOUD.get(b, 1.0)
+        if not g or src in ("lights", "black"): continue
         if isinstance(src, int): path, i, m, rows = TAKES[src]; at = rows[min(m - 1, int(a * 30))]["at"] - 2 * 735
-        elif src in ("lobby", "race"): path = DIR + "/net-0"; at = NET[0]["rows"][net_first(src, a)[0]][1] - 2 * 735
-        else: path = f"{DIR}/{src}"; at = int(a * SR)
+        else: path, rows = live(src); at = rows[live_at(src, a)]["at"] - 2 * 735
         x = wav(path + ".wav")[max(0, at):max(0, at) + int(d * SR)].copy(); e = min(len(x), 600)
         if not e: continue
         x[:e] *= np.linspace(0, 1, e)[:, None]; x[-e:] *= np.linspace(1, 0, e)[:, None]; rms = np.sqrt((x ** 2).mean()) + 1e-4; x *= g * min(6, .10 / rms); i = int(b * BAR * SR); x = x[:n - i]; game[i:i + len(x)] += x
-    game = np.tanh(game * 1.2) / 1.2; duck = np.interp(np.arange(n) / SR / BAR, [0, 3.9, 4, 11.9, 12, 23.9, 24.1, 30.9, 31.1, 40.9, 41.1, 42.9, 43, 58], [.75, .75, .52, .52, .96, .96, .80, .80, .90, .90, 1, 1, .96, .96])[:, None]
+    game = np.tanh(game * 1.2) / 1.2; duck = np.interp(np.arange(n) / SR / BAR, *DUCK)[:, None]
     mix = score * duck + game; mix = np.tanh(mix * .95) * .88
     with wave.open(out, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32000).astype(np.int16).tobytes())
 
