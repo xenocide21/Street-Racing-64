@@ -77,11 +77,12 @@ static void say(int style, const char *s)
     }
 }
 
+static float say_y = 18;         /* in a race it stands below the board */
 static void say_card(color_t c)
 {
     int wide = 0; for (int k = 0; k < nsaid; k++) { const int n = strlen(said[k].text); if (n > wide) wide = n; }
-    if (nsaid) { hud_flat(); hud_box(14, 18, 24 + wide * 6, 26 + nsaid * 10, RGBA32(6, 8, 20, 170)); hud_box(14, 18, 24 + wide * 6, 19, c); }
-    for (int k = 0; k < nsaid; k++) hud_text(F_SMALL, said[k].style, ALIGN_LEFT, 19, 30 + k * 10, said[k].text);
+    if (nsaid) { hud_flat(); hud_box(14, say_y, 24 + wide * 6, say_y + 8 + nsaid * 10, RGBA32(6, 8, 20, 170)); hud_box(14, say_y, 24 + wide * 6, say_y + 1, c); }
+    for (int k = 0; k < nsaid; k++) hud_text(F_SMALL, said[k].style, ALIGN_LEFT, 19, say_y + 12 + k * 10, said[k].text);
     nsaid = 0;
 }
 
@@ -131,7 +132,7 @@ static void draw_place(const mapview_t *m, int k, float size, bool keep)
 static void cops_on_map(const mapview_t *m, float half, float size)
 {
     if (!cops_about()) return; float x, y; hud_flat(); const spot_t *s; const int n = police_spots(&s);
-    if (cops_chase() || game.mode == G_MAP) for (int k = 0; k < n; k++) if (on_map(m, s[k].x, s[k].z, &x, &y, 3)) { const color_t c = police_spot_rest(k) > 0 ? RGBA32(130, 90, 100, 255) : RGBA32(70, 255, 190, 255); hud_box(x - size / 2 - 1, y - size / 2 - 1, x + size / 2 + 1, y + size / 2 + 1, RGBA32(6, 8, 20, 230)); hud_box(x - size / 2, y - size / 2, x + size / 2, y + size / 2, c); hud_box(x - size / 2 + 1, y - size / 2 + 2, x + size / 2 - 1, y + size / 2, RGBA32(10, 30, 40, 255)); }
+    if ((cops_chase() && game.mode != G_RACE) || game.mode == G_MAP) for (int k = 0; k < n; k++) if (on_map(m, s[k].x, s[k].z, &x, &y, 3)) { const color_t c = police_spot_rest(k) > 0 ? RGBA32(130, 90, 100, 255) : RGBA32(70, 255, 190, 255); hud_box(x - size / 2 - 1, y - size / 2 - 1, x + size / 2 + 1, y + size / 2 + 1, RGBA32(6, 8, 20, 230)); hud_box(x - size / 2, y - size / 2, x + size / 2, y + size / 2, c); hud_box(x - size / 2 + 1, y - size / 2 + 2, x + size / 2 - 1, y + size / 2, RGBA32(10, 30, 40, 255)); }
     for (int k = 0; k < MAX_COPS; k++) { const cop_t *q = &police.cop[k]; if (q->on && on_map(m, q->c.x, q->c.z, &x, &y, 2)) hud_box(x - half, y - half, x + half, y + half, q->out ? RGBA32(110, 110, 120, 255) : q->siren && (get_ticks_ms() / 180 + k) & 1 ? RGBA32(255, 50, 60, 255) : RGBA32(70, 120, 255, 255)); }
 }
 
@@ -146,7 +147,7 @@ void ui_minimap(int x, int y, int size, int s0, int t0)
     if (game.mode == G_RACE) {
         draw_route(&m, true);
         for (int k = 1; k < race.nr; k++) { float a, b; if (on_map(&m, race.r[k].c->x, race.r[k].c->z, &a, &b, 2)) hud_box(a - 2, b - 2, a + 2, b + 2, race_field.on && race.r[k].human ? netplay_color(netplay_seat(race.r[k].id)) : RGBA32(70, 230, 255, 255)); }
-        others_on_map(&m, 2); return;
+        cops_on_map(&m, 2, 5); others_on_map(&m, 2); return;
     }
     if (game.mode != G_FREE) return;
     if (game.arrow) draw_route(&m, false);
@@ -444,6 +445,19 @@ static void raceway_screen(void)
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 228, pads_text(offer ? trial ? "A: RACE   Z: TIME TRIAL   R: SIGN DEAL   B: BACK" : "A: RACE    R: SIGN THE DEAL    B: BACK" : campaign_deal() == id ? trial ? "A: RACE   Z: TIME TRIAL   R: CALL IT OFF   B: BACK" : "A: RACE    R: CALL IT OFF    B: BACK" : trial ? "A: RACE    Z: TIME TRIAL    B: BACK" : "A: RACE    STICK: CHOOSE    B: BACK", false));
 }
 
+static void scanner_card(void) { say(scanner.good ? S_GREEN : S_RED, scanner.text); say_card(scanner.good ? RGBA32(90, 230, 110, 255) : (get_ticks_ms() / 200) & 1 ? RGBA32(255, 50, 60, 255) : RGBA32(70, 120, 255, 255)); }
+
+/* what a street race brought: at the right, under the cash it goes to, while the player drives on */
+static void race_done(void)
+{
+    const typeof(game.done) *d = &game.done; if (d->t <= 0) return;
+    char b[40], m[24]; const bool won = d->place == 1; const float in = 8 - d->t, slide = fmaxf(0, 1 - in * 4) * 130 + fmaxf(0, 1 - d->t * 4) * 130, x1 = 306 + (int)slide, x0 = x1 - 112; const color_t c = won ? GOLD : !d->place ? RGBA32(255, 60, 60, 255) : RGBA32(90, 200, 255, 255);
+    hud_flat(); hud_box(x0, 64, fminf(320, x1), d->cash || d->rep ? 121 : 98, RGBA32(6, 8, 20, 180)); hud_box(x0, 64, fminf(320, x1), 65, c); if (slide > 0) return;
+    hud_text(F_HEAD, won ? S_GOLD : d->place ? S_WHITE : S_RED, ALIGN_RIGHT, 302, 78, won ? "YOU WIN!" : d->place ? PLACE[d->place] : "BUSTED"); snprintf(b, 19, "%s", d->name); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 302, 87, b);
+    hud_text(F_SMALL, d->place ? S_BLUE : S_WHITE, ALIGN_RIGHT, 302, 96, d->more); if (!d->cash && !d->rep) return;
+    sprintf(b, "+%s", ui_money(m, d->cash * fminf(1, in * .8f))); hud_text(F_HEAD, S_GREEN, ALIGN_RIGHT, 302, 109, b); sprintf(b, "+%d REP", d->rep); hud_text(F_SMALL, S_GREEN, ALIGN_RIGHT, 302, 118, b);
+}
+
 bool ui_draw(const car_t *c, bool paused, const char *hint)
 {
     char b[120], t[24];
@@ -465,13 +479,14 @@ bool ui_draw(const car_t *c, bool paused, const char *hint)
         }
         return true;
     case G_RESULTS: results(); return true;
-    case G_RACE: name_tags(); race_info(); if (!derby.on) special_hud(); if (game.online && netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 74, netplay.say); break;
+    case G_RACE: name_tags(); race_info(); if (!derby.on) special_hud(); cops_hud(); if (scanner.t > 0 && cops_about()) { say_y = 90; scanner_card(); say_y = 18; } if (game.online && netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 74, netplay.say); break;
     case G_FREE:
         if (bench_scene() >= 0 || bench_done()) break;
         hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 28, ui_money(b, me.cash));
         name_tags(); special_hud();
         cops_hud();
-        if (scanner.t > 0) { say(scanner.good ? S_GREEN : S_RED, scanner.text); say_card(scanner.good ? RGBA32(90, 230, 110, 255) : (get_ticks_ms() / 200) & 1 ? RGBA32(255, 50, 60, 255) : RGBA32(70, 120, 255, 255)); }
+        race_done();
+        if (scanner.t > 0) scanner_card();
         else if (company()) { }
         else if (game.near >= 0) {
             const place_t *p = &places[game.near];

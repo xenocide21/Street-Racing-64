@@ -3,6 +3,20 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.26.0 (preview, not released): police in street races, and finishes that do not stop you
+
+- **Street races are against the law now.** That is every race at a hologram in the city, on the highway and on the hillside, rivals met in the traffic, the
+  bosses, and the special events Highway Speed Run and Outrun
+  - If a patrol is near when the race starts, the scanner says STREET RACE REPORTED, you gain some heat, and patrols come looking for you with lights and
+    sirens. Once one of them sees you, the chase is on. If nobody finds you within about half a minute, they stand down
+  - The chase goes on after the finish: lose them as always. If they catch you before the line, the race is lost and there is the usual small fine
+- **A street race ends without stopping you.** You keep the wheel, your rivals drive on down the road, the traffic comes back, and place, prize and rep show
+  for eight seconds at the right, under your cash. After a boss, the story goes on once that is gone and nobody is after you
+- **No police at the legal races**, which end with the results as before: the raceway, the airport, the rally park, the drift grounds, the Rust Bowl, endurance
+  races, sponsor races everywhere, the Street Cup and the other special events. None either in races for pink slips, time trials, Quickplay and online
+- As before, the police leave newcomers alone for their first two races, and POLICE in the options switches them off
+- The highway runs more smoothly with several police cars around you: the dotted way on the small map took too long to work out
+
 ## 0.25.0 (2026-12-28, 44ad3ab): police, a rally park, endurance races, the Street Cup and time trials
 
 - **Mudhound Rally Park**, on the hillside: the raceway's idea on dirt. Drive in through the timber gate and pick a sponsor's race

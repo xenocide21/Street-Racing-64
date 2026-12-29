@@ -7,7 +7,7 @@
 #define MAXN 8
 static float step_ = 8;         /* metres between the points: more on the highway, where the ways are long */
 #define STEP step_
-nav_t nav;
+nav_t nav = { .most = NAV_MAX };
 
 typedef struct { int i, j; bool alongx; float x, z; } spot_t;           /* a place on the street from (i, j) to the next junction */
 
@@ -76,7 +76,7 @@ static void way_through_net(float x, float z, float h, float tx, float tz)
     }
     int road; float at; road_snap(x, z, &road, &at); nav.n = 0; left = 0; lx = x; lz = z;
     if (hypotf(tx - x, tz - z) < 30) { to(tx, tz); nav.left = hypotf(tx - x, tz - z); dot(tx, tz); return; }
-    #define ALONG(R, FROM, TO) do { const float from_ = (FROM), to_ = (TO), s_ = to_ > from_ ? 6 : -6; float px, pz, ph; for (float q = from_; (to_ - q) * s_ > 0; q += s_) { road_at(R, q, 0, &px, &pz, &ph); to(px, pz); } road_at(R, to_, 0, &px, &pz, &ph); to(px, pz); } while (0)
+    #define ALONG(R, FROM, TO) do { const float from_ = (FROM), to_ = (TO), s_ = to_ > from_ ? 6 : -6; float px, pz, ph; for (float q = from_; (to_ - q) * s_ > 0 && nav.n < nav.most; q += s_) { road_at(R, q, 0, &px, &pz, &ph); to(px, pz); } road_at(R, to_, 0, &px, &pz, &ph); to(px, pz); } while (0)
     float total = 0;
     if (road == groad && (!road_oneway(road) || gat > at - 4)) { ALONG(road, at, gat); total = fabsf(gat - at); }
     else {
@@ -85,7 +85,7 @@ static void way_through_net(float x, float z, float h, float tx, float tz)
         int a, b, node; road_ends(road, &a, &b); const float L = road_length(road), da = road_oneway(road) ? 1e9f : at + d[a] + back, db = L - at + d[b] + fore;
         total = road_oneway(road) ? L - at + d[b] : fminf(at + d[a], L - at + d[b]);
         if (da < db) { ALONG(road, at, 0); node = a; } else { ALONG(road, at, L); node = b; }
-        for (int guard = 0; guard < MAX_NODES; guard++) {
+        for (int guard = 0; guard < MAX_NODES && nav.n < nav.most; guard++) {          /* no more than is shown: working out all of a long way round the highway cost a whole picture's time */
             road_ends(groad, &a, &b); const float l = road_length(groad);
             if ((node == a && gat <= d[node] + .1f) || (node == b && !road_oneway(groad) && l - gat <= d[node] + .1f)) { ALONG(groad, node == a && gat <= d[node] + .1f ? 0 : l, gat); break; }
             int out[8], pick = -1, next = node; const int n = road_exits(node, -1, out, 8); float best = 1e9f;

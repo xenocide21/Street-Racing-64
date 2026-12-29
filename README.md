@@ -57,6 +57,7 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
   second 5, third costs 2 and fourth 5. The most points at the end take the cup.
 - **The Rust Bowl**: demolition derbies at any time, behind a gate in the city between REDLINE and YOUR GARAGE. Eight cars, one keeps rolling;
   four derbies for every class and tier, each harder than the one before.
+- **Street races are illegal**: hologram races in the city, on the highway and on the hillside, duels, bosses, Highway Speed Run and Outrun. Patrols near the start hear of them and come looking, a chase goes on after the finish, and the race ends without a stop: the reward shows at the right while you drive on. Sponsor races, purpose-built tracks, the Street Cup and pink-slip races have no police and end with the results panel (`in_the_street()` in `src/game.c` decides).
 - **Police**: speed where one of the four patrols sees it and a chase begins. The traffic makes way for their sirens, and patrols you pass join in. Lose them, then sit under the dome of a hiding spot (parking garages, alleys, forest tracks,
   hangars) until the heat bar is empty, or wreck their cars: they take damage, yours does not. More come the longer it lasts. Getting away pays rep, being
   caught costs a fine. It can be turned off in the options.
@@ -170,7 +171,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
   a card with B for the next. With `-DSPECIAL_THERE` it opens where it belongs instead, as the Dirt Rally at the rally park. `tools/contestsim.c` runs the events on a PC and prints how they end
 - `tools/copsim.c` runs whole police chases on a PC, in any area, with a robot that runs, rams, stops or hides, and prints how they end; its `spots` measures the
   room at every hiding spot. `make DEFS="-DCOPS_NOW"` starts a chase at once, `-DCOPS_NOW=5` with that many cars; with `-DAUTOPILOT` the computer drives
-  away from them, with `-DCOPS_RAM=1` at them. The rules are in `src/police.c`, what one sees and hears in `src/police_show.c`; `CUTS` in `tools/gen_city.py`
+  away from them, with `-DCOPS_RAM=1` at them. Its `race` drives every street race of an area with the police about (`NOCOPS=1` without, to compare), and in the ROM `-DCOPS_AFTER=0 -DCOPS_EAR=2000` with `-DSTART_RACE` has every street race reported. The rules are in `src/police.c`, what one sees and hears in `src/police_show.c`; `CUTS` in `tools/gen_city.py`
   has the garages and alleys, `HIDES` in `tools/hill_plan.py` the forest tracks, `src/spots.h` the places at the airport
 - `tools/derbysim.c` runs whole demolition derbies on a PC and prints how long they last, who wins and why
 - `tools/racesim.c` runs every race on a PC with every vehicle and level of parts its tier allows and prints times, places

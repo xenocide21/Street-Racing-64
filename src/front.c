@@ -329,7 +329,7 @@ void front_draw(void)
     } else if (game.page == FRONT_ERASE) {
         hud_text(F_HEAD, S_RED, ALIGN_LEFT, 22, 96, "NEW GAME?"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 112, "IT REPLACES YOUR SAVE:"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 123, "VEHICLES, MONEY, REP"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 134, "AND CAMPAIGN ARE GONE.");
         line(28, 164, "KEEP MY SAVE", row == 0); line(28, 188, "START AGAIN", row == 1);
-    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 104, 13.2f); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 208, option_on() == O_SKILL ? SKILL_SAYS[set_skill(&me.set)] : option_on() == O_POLICE ? me.set.no_police ? "NOBODY STOPS YOU" : "SPEED, AND THEY CHASE YOU" : option_on() == O_PINKS ? me.set.pinks ? "RIVALS RACE FOR CARS" : "RIVALS RACE FOR CASH" : option_on() != O_PAD ? "" : me.set.dpad ? pads_on() ? "THE D-PAD STEERS TOO" : "D-PAD STEERS, L DRIFTS" : "THE STICK STEERS"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
+    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 104, 13.2f); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 208, option_on() == O_SKILL ? SKILL_SAYS[set_skill(&me.set)] : option_on() == O_POLICE ? me.set.no_police ? "NOBODY STOPS YOU" : "SPEED OR RACE, AND THEY COME" : option_on() == O_PINKS ? me.set.pinks ? "RIVALS RACE FOR CARS" : "RIVALS RACE FOR CASH" : option_on() != O_PAD ? "" : me.set.dpad ? pads_on() ? "THE D-PAD STEERS TOO" : "D-PAD STEERS, L DRIFTS" : "THE STICK STEERS"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
 }
 
 /* ---------------------------------------------------------------- pause */
@@ -389,7 +389,7 @@ void pause_draw(bool racing)
         return;
     }
     if (leaf == P_OPTIONS) {
-        options(60, 284, 74, 12.4f); if (option_on() == O_SKILL) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, in_race ? "COUNTS FROM THE NEXT RACE" : SKILL_SAYS[set_skill(&me.set)]); else if (option_on() == O_POLICE) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, me.set.no_police ? "NOBODY STOPS YOU" : "SPEED WHERE THEY SEE IT, AND THEY CHASE YOU"); else if (option_on() == O_PINKS) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, "BEAT A RIVAL, KEEP THE CAR. OR LOSE YOURS");
+        options(60, 284, 74, 12.4f); if (option_on() == O_SKILL) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, in_race ? "COUNTS FROM THE NEXT RACE" : SKILL_SAYS[set_skill(&me.set)]); else if (option_on() == O_POLICE) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, me.set.no_police ? "NOBODY STOPS YOU" : "SPEED OR RACE IN THE STREETS, AND THEY COME"); else if (option_on() == O_PINKS) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, "BEAT A RIVAL, KEEP THE CAR. OR LOSE YOURS");
         return;
     }
     for (int k = 0; k < (racing ? 6 : 9); k++) line(64, racing ? 86 + k * 19 : 80 + k * 14.2f, racing && k == 5 && special_stakes(race.event) ? "LEAVE AND LOSE YOUR CAR" : racing && k == 5 && cup.on ? "GIVE UP THE CUP" : PAUSED[racing ? 1 + game.trial : 0][k], k == row);

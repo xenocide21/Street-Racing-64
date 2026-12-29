@@ -97,9 +97,9 @@ static void smoke_and_marks(const carinput_t *in, float dt)
 /* the traffic, and in a shared city the other players */
 static void on_the_road(const carspec_t *spec, bool racing, float dt)
 {
-    static meet_t who[RACERS + MAX_VISITORS + MAX_COPS]; int n = 1; who[0] = (meet_t){ &car, spec, true, true };
+    static meet_t who[2 * RACERS + MAX_VISITORS + MAX_COPS]; int n = 1; who[0] = (meet_t){ &car, spec, true, true };
     if (racing) for (int k = 1; k < race.nr; k++) who[n++] = (meet_t){ race.r[k].c, race.r[k].spec, !race.r[k].remote, race.r[k].human };
-    n += cops_meet(who + n); netplay_move(&car, spec, dt); n += netplay_meet(who + n);
+    n += rovers_meet(who + n); n += cops_meet(who + n); netplay_move(&car, spec, dt); n += netplay_meet(who + n);
     traffic_step(who, n, racing && !game_together(), dt);
 }
 
@@ -229,7 +229,7 @@ int main(void)
     game_init();
     start(); traffic_init(TRAFFIC, 22); fov = 1.05f;
 
-    static drawcar_t cars[RACERS + MAX_VISITORS + MAX_COPS + MAX_TRAFFIC + NUM_VEHICLES];
+    static drawcar_t cars[2 * RACERS + MAX_VISITORS + MAX_COPS + MAX_TRAFFIC + NUM_VEHICLES];
     hudinfo_t hi = { .note = "START: PAUSE AND CONTROLS", .note_t = 6 };
 #ifdef AUTOBENCH
     bench_start();                      /* make BENCH=1: goes straight into the benchmark */
@@ -331,7 +331,7 @@ int main(void)
 #ifndef COPS_RAM
 #define COPS_RAM 0
 #endif
-                if (cops_chase()) police_robot(&car, spec, COPS_RAM, &in, dt);
+                if (cops_chase() && !racing) police_robot(&car, spec, COPS_RAM, &in, dt);
 #endif
 #endif
                 if (game.mode == G_RESULTS || bench_race()) { race_autopilot(&in); in.nitro = false; }
@@ -349,7 +349,7 @@ int main(void)
             }
             if (!menu && bench_scene() < 0 && !grid && game_stuck(&car, &in, dt)) { game_back(&car); cam_h = car.h; }
             static float others[MAX_TRAFFIC][2]; int nother = 0;
-            if (racing) { static obstacle_t road[MAX_TRAFFIC]; int n; traffic_obstacles(road, &n); race_step(dt, road, n); }
+            if (racing) { static obstacle_t road[MAX_TRAFFIC + MAX_COPS]; int n; traffic_obstacles(road, &n); n += cops_obstacles(road + n); race_step(dt, road, n); }
             if (game_drives() && !game.quick && !extras && bench_scene() < 0) { traffic_positions(others, &nother); awards_drive(&car, dt, (const float (*)[2])others, nother); }
             if (extra_on(EXTRA_NITROUS) && bench_scene() < 0) car.nitro = 1;
             cops_step(&car, spec, false, dt); on_the_road(spec, racing, dt); cops_effects(dt);
@@ -378,7 +378,8 @@ int main(void)
         const car_t *closest = NULL; float cd = 60; int cv = 0;
         if (racing && !still) for (int k = 1; k < race.nr; k++) { float d = hypotf(race.r[k].c->x - car.x, race.r[k].c->z - car.z); if (d < cd) { cd = d; closest = race.r[k].c; cv = race.r[k].veh; } }
         if (derby.on && !still) for (int k = 1; k < DERBY_CARS; k++) { const car_t *c = derby.car[k].c; const float d = hypotf(c->x - car.x, c->z - car.z); if (d < cd && !derby.car[k].out) { cd = d; closest = c; cv = derby.car[k].veh; } }
-        if (!racing && !still) closest = cops_engine(&car, &cd, &cv);
+        if (!racing && !still) for (int k = 0; k < RACERS - 1; k++) { const cop_t *q = &rover[k]; const float d = hypotf(q->c.x - car.x, q->c.z - car.z); if (q->on && d < cd) { cd = d; closest = &q->c; cv = q->veh; } }
+        if (!still) { const car_t *c = cops_engine(&car, &cd, &cv); if (c) closest = c; }
         cops_sound(&car, cam_h, still || menu || hi.paused);
         sound_rival(closest, cv, cd, closest ? CLAMP(((closest->z - car.z) * sinf(cam_h) - (closest->x - car.x) * cosf(cam_h)) / (cd + 4), -1, 1) : 0);
         sound_radio(me.radio && !hi.paused && game.mode != G_SHOP && game.mode != G_HOME ? .09f + .055f * me.ride[me.cur].stereo : (game.mode == G_SHOP || game.mode == G_HOME) && !pull && !rev ? .16f : 0);
@@ -407,7 +408,7 @@ int main(void)
             pits_cars(cars, n);
         }
         if (game.mode == G_HOME) n = home_cars(cars);
-        else { if (!racing) n += cops_cars(cars + n); n += netplay_cars(cars + n, cam.x, cam.z); { const int k = n; n += traffic_draw(cars + n); if (extra_on(EXTRA_FOWL)) for (int i = k; i < n; i++) cars[i].fowl = cars[i].dark = true; } if (game_together()) n = in_reach(cars, n, &cam); }
+        else { if (!racing) n += rovers_cars(cars + n, theirs); n += cops_cars(cars + n); n += netplay_cars(cars + n, cam.x, cam.z); { const int k = n; n += traffic_draw(cars + n); if (extra_on(EXTRA_FOWL)) for (int i = k; i < n; i++) cars[i].fowl = cars[i].dark = true; } if (game_together()) n = in_reach(cars, n, &cam); }
         {   /* showers: a minute or so of rain, then a few dry ones; the benchmark stays dry so that its numbers compare */
             static float sky; if (!netplay.on || netplay.host) sky = 0; else if (fabsf(time + sky - netplay.sky) > 1.5f) sky = netplay.sky - time;      /* the host's weather */
             static float wet; const bool dry = bench_scene() >= 0 || (world_now != WORLD_CITY && world_now != WORLD_HILLS && world_now != WORLD_HIGHWAY && world_now != WORLD_AIRPORT) || (menu && game.mode != G_RESULTS);
