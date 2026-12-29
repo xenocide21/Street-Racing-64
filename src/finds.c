@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdio.h>
 #include "city.h"
+#include "demo.h"
 #include "finds.h"
 #include "game.h"
 #include "roads.h"
@@ -91,10 +92,11 @@ bool finds_step(const car_t *car, float dt)
         return false;
     }
     if (game.area != WORLD_CITY || car->y > city_height(car->x, car->z) + 3) return false;     /* on the bridge, over the street */
-    for (int k = 0; k < NUM_CASH; k++) if (!has(me.cash_found, k) && away2(car, CASH_AT[k]) < R2) {
+    for (int k = 0; k < NUM_CASH; k++) if (!has(me.cash_found, k) && (!DEMO || demo_cash(k)) && away2(car, CASH_AT[k]) < R2) {
         me.cash_found[k >> 3] |= 1 << (k & 7); int worth = k >= HIDDEN ? 1000 : 150 + k % 4 * 50, n = finds_cash(); me.cash += worth;
         if (n == NUM_CASH) { me.cash += ALL_CASH; sprintf(game.note, "ALL CASH FOUND: +$$%d", worth + ALL_CASH); }
-        else sprintf(game.note, "+$$%d   CASH %d OF %d", worth, n, NUM_CASH);
+        else if (DEMO && n >= DEMO_CASH) sprintf(game.note, "+$$%d   %d MORE " DEMO_SAYS, worth, NUM_CASH - DEMO_CASH);
+        else sprintf(game.note, "+$$%d   CASH %d OF %d", worth, n, DEMO ? DEMO_CASH : NUM_CASH);
         game.note_t = n == NUM_CASH ? 6 : 2.5f; pop.x = CASH_AT[k][0]; pop.z = CASH_AT[k][1]; pop.t = 1; pop.cash = true; sound_play(SND_BUY); return true;
     }
     for (int k = 0; k < NUM_TIPS; k++) if (!has(me.tips_found, k) && away2(car, TIP_AT[k]) < R2) {
@@ -117,7 +119,7 @@ int finds_holos(const car_t *car, holo_t *h, int max)
         return n;
     }
     if (game.area != WORLD_CITY) return n;
-    for (int k = 0; k < NUM_CASH && n < max; k++) if (!has(me.cash_found, k) && away2(car, CASH_AT[k]) < FAR2) h[n++] = holo(true, CASH_AT[k][0], CASH_AT[k][1], 0);
+    for (int k = 0; k < NUM_CASH && n < max; k++) if (!has(me.cash_found, k) && (!DEMO || demo_cash(k)) && away2(car, CASH_AT[k]) < FAR2) h[n++] = holo(true, CASH_AT[k][0], CASH_AT[k][1], 0);
     for (int k = 0; k < NUM_TIPS && n < max; k++) if (!has(me.tips_found, k) && away2(car, TIP_AT[k]) < FAR2) h[n++] = holo(false, TIP_AT[k][0], TIP_AT[k][1], 0);
     return n;
 }

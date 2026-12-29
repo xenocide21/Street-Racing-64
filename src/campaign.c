@@ -1,5 +1,6 @@
 #include <string.h>
 #include "campaign.h"
+#include "demo.h"
 #include "contest.h"
 #include "game.h"
 #include "hud.h"
@@ -49,7 +50,7 @@ bool campaign_goal(int k, int *now)
     return done;
 }
 
-int campaign_needs(venue_t v) { return v == ON_HILLS || v == AT_RALLY ? 2 : v == AT_AIRPORT ? 5 : 0; }
+int campaign_needs(venue_t v) { if (DEMO && (v == ON_HILLS || v == AT_RALLY || v == AT_AIRPORT)) return NOT_IN_DEMO; return v == ON_HILLS || v == AT_RALLY ? 2 : v == AT_AIRPORT ? 5 : 0; }
 bool campaign_open(venue_t v) { return at->chapter >= campaign_needs(v); }
 
 /* A goal can always be met with what the player drives: while it asks for more wins than there are open races left to win,
@@ -87,7 +88,7 @@ bool campaign_news(char *note)
     return false;
 }
 
-bool campaign_boss(void) { int done, n = campaign_goals(&done); return done == n; }
+bool campaign_boss(void) { if (DEMO && at->chapter) return false; int done, n = campaign_goals(&done); return done == n; }
 bool campaign_boss_takes(int cls, int tier) { const chapter_t *c = &CHAPTER[campaign_chapter()]; return (!c->cls || c->cls == cls) && tier >= c->tier; }
 
 void campaign_duel(unsigned seed)
@@ -123,7 +124,7 @@ int campaign_beaten(void)
     return slip;
 }
 
-bool campaign_intro_due(void) { return at->unseen || (!at->chapter && !at->met); }
+bool campaign_intro_due(void) { if (DEMO && at->chapter) return false; return at->unseen || (!at->chapter && !at->met); }
 void campaign_intro_seen(void) { at->unseen = 0; at->met = 1; news = 0; }        /* its page showed what was done already */
 
 /* ---------------------------------------------------------------- the pages */
@@ -142,6 +143,7 @@ static const char *boss_race(const chapter_t *c)
 
 void campaign_draw(int page)
 {
+    if (DEMO && page == PAGE_DEMO) { demo_draw(); return; }
     char b[96], m[24]; const bool out = page == PAGE_OUTRO; int ch = out ? at->chapter - 1 : campaign_chapter(); if (ch < 0) ch = 0;
     const chapter_t *c = &CHAPTER[ch]; const color_t gold = { 255, 206, 70, 255 };
     hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 232)); hud_box(0, 90, 320, 91, gold);

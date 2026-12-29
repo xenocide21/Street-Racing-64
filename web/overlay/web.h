@@ -4,3 +4,4 @@
 #include <stdarg.h>
 #include <stddef.h>
 char *vasnprintf(char *buf, size_t *n, const char *f, va_list a);
+int web_test(int k);

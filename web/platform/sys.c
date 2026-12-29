@@ -64,8 +64,10 @@ char *vasnprintf(char *buf, size_t *n, const char *f, va_list a)
 
 static float fps = 30, limit = 30;
 EM_ASYNC_JS(void, js_turn, (double ms), { await Module.turn(ms); });
+void demo_frame(void);
 void web_wait_for_turn(void)
 {
+    demo_frame();
     js_turn(1000 / limit); static double last; const double now = emscripten_get_now(); if (last && now > last) fps += (1000 / (now - last) - fps) * .1; last = now;
 }
 void display_set_fps_limit(float f) { limit = f; }
@@ -83,16 +85,19 @@ volatile uint32_t web_pi[8];
 static void keyboard(uint32_t k)
 {
     static float turn; const int way = !!(k & K_RIGHT) - !!(k & K_LEFT), up = !!(k & K_UP) - !!(k & K_DOWN); uint32_t b = 0;
+    /* what Enter and Escape mean goes by the page they were pressed on, for as long as they are held */
+    static uint32_t was, ok, back; if (k & ~was & K_OK) ok = cine_on() || (game.mode == G_FRONT && !game.page) ? OPX_BTN_START : OPX_BTN_SOUTH; if (k & ~was & K_BACK) back = wheel ? OPX_BTN_START : OPX_BTN_EAST; was = k;
+    if (k & K_OK && !(wheel && ok == OPX_BTN_SOUTH)) b |= ok; if (k & K_BACK) b |= back;
     in.lx = in.ly = in.lt = in.rt = 0;
     if (wheel) {
         /* a key is all or nothing: the wheel follows it, quicker back than out */
         const float to = way, step = (to == 0 || to * turn < 0 ? 7 : 3.6f) / 30; turn = turn < to ? fminf(to, turn + step) : fmaxf(to, turn - step); in.lx = turn * 32767;
         if (k & K_UP) in.rt = 65535; if (k & K_DOWN) in.lt = 65535;
         if (k & K_BRAKE) b |= OPX_BTN_L1; if (k & K_NITRO) b |= OPX_BTN_R1; if (k & K_MAP) b |= OPX_BTN_WEST; if (k & K_VIEW) b |= OPX_BTN_NORTH; if (k & K_BEHIND) b |= OPX_BTN_EAST; if (k & K_ACT) b |= OPX_BTN_SOUTH;
-        if (k & K_STEREO) b |= OPX_BTN_UP; if (k & (K_BACK | K_PAUSE)) b |= OPX_BTN_START;
+        if (k & K_STEREO) b |= OPX_BTN_UP; if (k & K_PAUSE) b |= OPX_BTN_START;
     } else {
         turn = 0; in.lx = way * 32767; in.ly = up * 32767;
-        if (k & K_OK) b |= cine_on() || (game.mode == G_FRONT && !game.page) ? OPX_BTN_START : OPX_BTN_SOUTH; if (k & K_BACK) b |= OPX_BTN_EAST; if (k & K_R) b |= OPX_BTN_R1; if (k & K_Z) in.lt = 65535; if (k & K_MAP) b |= OPX_BTN_WEST; if (k & K_VIEW) b |= OPX_BTN_NORTH; if (k & K_PAUSE) b |= OPX_BTN_START;
+        if (k & K_R) b |= OPX_BTN_R1; if (k & K_Z) in.lt = 65535; if (k & K_MAP) b |= OPX_BTN_WEST; if (k & K_VIEW) b |= OPX_BTN_NORTH; if (k & K_PAUSE) b |= OPX_BTN_START;
     }
     in.buttons = b;
 }
@@ -192,3 +197,6 @@ bool net_send(int to, const void *p, int n) { return false; }
 int net_recv(void *p, int n, int *from) { return 0; }
 uint8_t hang_seen;
 void hang_load(bool c) { }
+
+/* for tests: build.js --out DIR --define "START_AT=web_test(0)" --define "CASH=web_test(1)", then ?test=16,9000 */
+EM_JS(int, web_test, (int k), { return +((new URLSearchParams(location.search).get('test') || "").split(',')[k] || 0); });

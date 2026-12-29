@@ -1,4 +1,4 @@
-/* The save chip's 32 KB, kept by the browser. As a file they are what NetCart Desktop and flash cartridges call an .srm: the full game loads them. */
+/* The save chip's 32 KB, kept by the browser. As a file they are the .srm of NetCart Desktop: the full game loads it. */
 'use strict';
 function makeSave() {
   const KEY = 'street-racer-64-demo'; let bytes = null; const heard = [];
@@ -8,6 +8,7 @@ function makeSave() {
     store(b) { bytes = b; store(); heard.forEach(f => f()); },
     any() { return !!bytes && [4096, 8192].some(k => bytes[k] === 0x53 && bytes[k + 1] === 0x52); },
     onstore(f) { heard.push(f); },
-    file() { return new Blob([bytes], { type: 'application/octet-stream' }); }
+    /* one block with every kind of save memory a cartridge can have, the chip's 32 KB at 0x20800 and each word of four bytes turned round: how the emulator cores store them */
+    file() { const all = new Uint8Array(0x48800); for (let k = 0; k < bytes.length; k++) all[0x20800 + (k ^ 3)] = bytes[k]; return new Blob([all], { type: 'application/octet-stream' }); }
   };
 }

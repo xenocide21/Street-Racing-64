@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), zlib = req
 const root = path.resolve(__dirname, '..'), args = process.argv.slice(2), release = args.includes('--release'), defines = args.flatMap((a, k) => args[k - 1] === '--define' ? ['-D' + a] : []);
 const need = (name, probe) => { const d = process.env[name]; if (!d || !fs.existsSync(path.join(d, probe))) { console.error(`${name} must name the folder that has ${probe}`); process.exit(1); } return path.resolve(d); };
 const LD = need('LIBDRAGON', 'include/libdragon.h'), T3 = need('TINY3D', 'src/t3d/t3d.h'), emcc = process.env.EMSDK ? path.join(process.env.EMSDK, 'upstream/emscripten/emcc') : 'emcc';
-const out = path.join(__dirname, 'build'), dist = path.join(out, 'dist'), inc = path.join(out, 'inc'); for (const d of ['inc', 'src', 'o', 'tmp', 'gfx', 'audio', 'fonts', 'dist']) fs.mkdirSync(path.join(out, d), { recursive: true });
+const outAt = args.indexOf('--out'), out = outAt < 0 ? path.join(__dirname, 'build') : path.resolve(args[outAt + 1]), dist = path.join(out, 'dist'), inc = path.join(out, 'inc'); for (const d of ['inc', 'src', 'o', 'tmp', 'gfx', 'audio', 'fonts', 'dist']) fs.mkdirSync(path.join(out, d), { recursive: true });
 const write = (f, s) => { if (!fs.existsSync(f) || !fs.readFileSync(f).equals(Buffer.from(s))) fs.writeFileSync(f, s); };       /* only when it changed: the rest is built by age */
 const newer = (f, deps) => !fs.existsSync(f) || deps.some(d => fs.statSync(d).mtimeMs > fs.statSync(f).mtimeMs);
 /* what is written for the console's chips gets another text; it is an error if that text is not there any more */
@@ -29,7 +29,8 @@ for (const [from, to] of [[path.join(LD, 'include'), ''], [path.join(T3, 'src/t3
 for (const f of own) write(path.join(inc, f), fs.readFileSync(path.join(__dirname, 'overlay', f)));
 
 /* ---- C */
-const SOURCES = { 'opx.c': [['((volatile uint32_t*)0xA4600010)', 'web_pi'], ['((volatile uint32_t*)0xA4600024)', '(web_pi + 4)'], ['#include "opx.h"', '#include "opx.h"\nextern volatile uint32_t web_pi[8];\n#define opx_button_name opx_button_name_of_pad']], 'save.c': [['*(volatile uint32_t *)0xA4600010', '0']] };
+const SOURCES = { 'opx.c': [['((volatile uint32_t*)0xA4600010)', 'web_pi'], ['((volatile uint32_t*)0xA4600024)', '(web_pi + 4)'], ['#include "opx.h"', '#include "opx.h"\nextern volatile uint32_t web_pi[8];\n#define opx_button_name opx_button_name_of_pad']], 'pads.c': [['{ "START:", pads_key(OPX_BTN_START) }, {', '{ "START:", pads_key(OPX_BTN_START) }, { "STICK:", strcmp(pads_name(), "KEYBOARD") ? "STICK" : "ARROWS" }, {'], ['int k = 5, len = 0;', 'int k = 6, len = 0;'], ['for (k = 0; k < 5; k++)', 'for (k = 0; k < 6; k++)'], ['if (k < 5) { n += sprintf(out + n, k > 2 ?', 'if (k < 6) { n += sprintf(out + n, k > 3 ?']],        /* the keyboard has no stick */
+  'save.c': [['*(volatile uint32_t *)0xA4600010', '0']] };
 const units = [];
 for (const f of fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.c') && !['netcart.c', 'hang.c'].includes(f))) { let at = path.join(root, 'src', f); if (SOURCES[f]) { const to = path.join(out, 'src', f); write(to, patch(f, fs.readFileSync(at, 'utf8'), SOURCES[f])); at = to; } units.push(at); }
 for (const f of fs.readdirSync(path.join(__dirname, 'platform')).filter(f => f.endsWith('.c'))) units.push(path.join(__dirname, 'platform', f));
@@ -99,9 +100,11 @@ function carbits() {
   await pool(made);
   const parts = [...pack].map(([name, get]) => [name, get()]); let at = 8 + parts.length * 48; const head = Buffer.alloc(at); head.write('SRPK'); head.writeUInt32LE(parts.length, 4); const blobs = [head];
   parts.forEach(([name, b], k) => { head.write(name, 8 + k * 48, 39, 'latin1'); const pad = -at & 15; blobs.push(Buffer.alloc(pad), b); at += pad; head.writeUInt32LE(at, 48 + k * 48); head.writeUInt32LE(b.length, 52 + k * 48); at += b.length; });
-  const whole = Buffer.concat(blobs); fs.writeFileSync(path.join(dist, 'game.pack'), zlib.gzipSync(whole, { level: 9 }));
+  const whole = Buffer.concat(blobs); const zipped = zlib.gzipSync(whole, { level: 9 }); fs.writeFileSync(path.join(dist, 'game.pack'), zipped);
   const js = path.join(dist, 'game.js');
   if (newer(js, [...objects, __filename])) { fs.rmSync(js, { force: true }); try { execFileSync(emcc, [...objects, release ? '-O3' : '-O2', '-sASYNCIFY', '-sASYNCIFY_STACK_SIZE=65536', '-sSTACK_SIZE=1048576', '-sINITIAL_MEMORY=134217728', '-sMODULARIZE', '-sEXPORT_NAME=StreetRacer', '-sENVIRONMENT=web', '-sEXPORTED_FUNCTIONS=_main,_malloc,_web_pack', '-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,HEAPF32,callMain', '-sINVOKE_RUN=0', '-sEXIT_RUNTIME=0', ...(release ? [] : ['-g2']), '-o', js], { stdio: ['ignore', 'inherit', 'pipe'] }); } catch (e) { console.error(String(e.stderr).split('\n').map(l => l.slice(0, 300)).slice(0, 20).join('\n')); process.exit(1); } }
   const page = path.join(__dirname, 'page'); for (const f of fs.readdirSync(page)) fs.copyFileSync(path.join(page, f), path.join(dist, f));
+  for (const f of ['SairaStencilOne-Regular.ttf', 'Silkscreen-Regular.ttf', 'OFL-SairaStencilOne.txt', 'OFL-Silkscreen.txt']) fs.copyFileSync(path.join(root, 'assets/fonts', f), path.join(dist, f));
+  const index = path.join(dist, 'index.html'); fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace('<body>', `<body data-size="${zipped.length}">`));
   let sum = 0; for (const f of fs.readdirSync(dist)) { const n = fs.statSync(path.join(dist, f)).size; sum += n; console.log(String(n).padStart(9), f); } console.log(String(sum).padStart(9), 'in all; pack unpacked:', whole.length);
 })();
