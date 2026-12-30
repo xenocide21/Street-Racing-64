@@ -13,7 +13,7 @@ PLAIN = [UV[k] for k in ("dark", "grey", "amber", "white")]           # one colo
 class Body:
     weave = 0                               # texels a metre for a skin without a picture of its own: carbon fibre
     """faces per material and tag; paint and glass get smooth normals over shared corners. A tag marks what the game can leave out or move on its own"""
-    def __init__(self): self.f = {"paint": [], "window": [], "parts": []}; self.tag = 0; self.sides = None      # sides: tags for the left half (+x) and the right one
+    def __init__(self): self.f = {"paint": [], "window": [], "parts": []}; self.tag = 0; self.fixed = {}; self.sides = None      # sides: tags for the left half (+x) and the right one
 
     def quad(self, mat, a, b, c, d, uv=None, g=0, sym=True):
         name = mat; mat = (name, self.sides[0]) if self.sides else (name, self.tag) if self.tag else name
@@ -35,6 +35,10 @@ class Body:
             for q, uv, g, _ in faces:
                 P = np.array(q, float); n = np.cross(P[2] - P[0], P[3] - P[1])
                 for p in q: acc[key(p, g)] = acc.get(key(p, g), 0) + n
+        for (p, g), n in self.fixed.items():    # faces that say themselves how the light falls on them
+            for acc in sums.values():
+                for s in (1, -1):
+                    if key((s * p[0], p[1], p[2]), g) in acc: acc[key((s * p[0], p[1], p[2]), g)] = np.array((s * n[0], n[1], n[2]))
         for mat, faces in self.f.items():
             if not faces: continue
             faces = [f[:3] for f in sorted(faces, key=lambda f: f[3])]         # one side, then the other: neighbours share corners

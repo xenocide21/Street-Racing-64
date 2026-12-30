@@ -457,9 +457,9 @@ static color_t shown_paint(const look_t *l, float dx, float dz, float h)
    before its turn has come, a vehicle is drawn with the far one, and a part is left out. */
 typedef struct { uint16_t nmesh, batch, vert, idx; struct { uint8_t mat, tag, nbatch, first; } mesh[]; } piece_t;       /* where its batches and corners begin, in bytes, and its strips, in halfwords */
 typedef struct { uint16_t vert, idx, nv, ni; } bit_t;
-#define POOLS 5         /* rooms for pieces by size, the good models' first */
-static const uint8_t POOL_SIZE[POOLS] = { 7, 11, 16, 24, 20 }; static int pool_bytes[POOLS] = { 0, 0, 2784, 1392, 624 };
-#define PLACES (7 + 11 + 16 + 24 + 20)
+#define POOLS 6         /* rooms for pieces by size, the good models' first, then those for the largest parts, the fenders of the wide bodies */
+static const uint8_t POOL_SIZE[POOLS] = { 7, 5, 8, 16, 24, 20 }; static int pool_bytes[POOLS] = { 0, 0, 4704, 3104, 1392, 624 };
+#define PLACES (7 + 5 + 8 + 16 + 24 + 20)
 static T3DVertPacked *far_vert; static int16_t *far_idx; static batch_t *car_batch; static int bits_file; static uint32_t piece_table; static uint32_t frame_no; static int fetched;
 static struct { piece_t *p; int16_t id; uint32_t seen; } place_[PLACES]; static uint8_t place_of_piece[NUM_VEHICLES * PIECES];     /* 0: not there, or its place + 1; there is none */
 #define NO_PIECE 255
@@ -555,6 +555,7 @@ static void fit_out(kitted_t *o, const drawcar_t *d, bool now, bool tiny, bool m
     if (l->scoop && !mirror && !big) bolt(o, v, PIECE_SCOOP, now, CAR_OPEN[v].rear_engine ? rear_lid : TAG_HOOD, c & CARBON_SCOOP ? WITH_CARBON : 0);
     if ((l->trunk || (c & CARBON_TRUNK && CAR_OPEN[v].back == 1)) && CAR_OPEN[v].back) bolt(o, v, PIECE_TRUNK, now, CAR_OPEN[v].back == 2 ? TAG_TRUNK : 0, (c & CARBON_TRUNK ? WITH_CARBON : 0) | (CAR_OPEN[v].back == 1 ? OVER : 0));
     if (l->decal && !mirror) bolt(o, v, PIECE_DECAL + l->decal - 1, now, 0, OVER | 4);
+    if (l->decal > 1 && kit == 2 && !mirror) bolt(o, v, PIECE_DECAL + 3 + l->style % 5 * 2 + l->decal - 2, now, 0, OVER | 4);        /* and over its fenders */
     if (c & CARBON_HOOD && !(o->skip & BIT(TAG_HOOD))) o->carbon |= BIT(TAG_HOOD);
     if (c & CARBON_TRUNK && rear_lid) o->carbon |= BIT(TAG_TRUNK);
     if (o->carbon) o->mats |= BIT(3);

@@ -54,7 +54,8 @@ def dressed(v, front=None, rear=None, skirt=None, flare=None, far=False, drop=()
     """a vehicle on its wheels with parts by name, as front=3 or wing=1. open: 1 the doors, 2 the hood, 4 the trunk"""
     more.update({k: w for k, w in dict(front=front, rear=rear, skirt=skirt, flare=flare).items() if w is not None}); drop = set(drop) | ({1} if "mirror" in more else set()) | ({2} if "exhaust" in more or "rear" in more else set()) | ({3} if "wing" in more else set()) | ({4} if "hood" in more else set()) | ({5} if "trunk" in more and OPEN[v][9] == 0 else set()) | ({6} if open & 1 else set())
     T = [t for t in (resident(v * 2 + 1) if far else piece(v, 0)) if t[0][1] not in drop]
-    if "decal" in more: T += [((m[0], m[1] + OVER), c) for m, c in piece(v, P["PIECE_DECAL"] + more.pop("decal")) if m[1] not in drop]
+    if "decal" in more:
+        n = more.pop("decal"); T += [((m[0], m[1] + OVER), c) for n in ([n, 3 + flare * 2 + n - 1] if n and flare is not None else [n]) for m, c in piece(v, P["PIECE_DECAL"] + n) if m[1] not in drop]
     lid = {"hood": 4, "trunk": 5, "scoop": 4 if not OPEN[v][8] else 5, "wing": 5 if OPEN[v][9] == 0 else 0}
     for k, w in more.items(): T += [((m[0], (m[1] or lid.get(k, 0)) + (OVER if k in ("head", "tail") else PART)), c) for m, c in piece(v, P["PIECE_" + k.upper()] + w)]
     S = lambda n: [((m[0], m[1] + PART * 4), c) for m, c in piece(v, P["PIECE_SHOW"] + n)]

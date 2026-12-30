@@ -4,7 +4,7 @@ import numpy as np
 from types import SimpleNamespace as NS
 from car_body import Body, UV, lids, shape, track
 
-GROUPS = [("FRONT", 10), ("REAR", 10), ("SKIRT", 10), ("FLARE", 5), ("WING", 9), ("HOOD", 7), ("SCOOP", 1), ("TRUNK", 1), ("ROOF", 6), ("MIRROR", 3), ("HEAD", 4), ("TAIL", 4), ("EXHAUST", 6), ("VISOR", 2), ("DECAL", 3), ("SHOW", 9)]
+GROUPS = [("FRONT", 10), ("REAR", 10), ("SKIRT", 10), ("FLARE", 5), ("WING", 9), ("HOOD", 7), ("SCOOP", 1), ("TRUNK", 1), ("ROOF", 6), ("MIRROR", 3), ("HEAD", 4), ("TAIL", 4), ("EXHAUST", 6), ("VISOR", 2), ("DECAL", 13), ("SHOW", 9)]
 TAGS = MIRROR, EXHAUST, WING, HOOD, TRUNK, SIDE, LEFT, RIGHT = range(1, 9)
 STREET, WIDE = .06, .12             # how far the two tiers stick out
 
@@ -142,28 +142,100 @@ def skirt(q, k):
     return b
 
 
-def flare(q, k):
-    """arches with a flat face, for wheels that stand further out"""
-    b = Body(); at = q.at; r, wr = q.r, q.wr
-    if q.trike: return b
-    more, face, n, tilt, ends = [(0, .10, 7, 0, .12), (.01, .13, 5, .02, .16), (.0, .085, 7, .045, .20), (.02, .15, 6, .0, .34), (.01, .11, 6, .03, .02)][k]          # further out, how high the face, corners, how far its upper edge leans in, how far down it goes
+FENDER = [NS(out=.125, side=(1, .97, .50), lift=.022, ahead=.56, behind=.58),                     # round
+          NS(out=.135, side=(1, 1.0, .34), lift=.016, ahead=.46, behind=.50, crease=True),       # a flat face under a sharp line
+          NS(out=.125, side=(1, .95, .55), lift=.026, ahead=.78, behind=.95),                    # drawn out long, over the doors
+          NS(out=.145, side=(1, 1.0, .74), lift=.045, ahead=.54, behind=.56, slots=True),        # square shoulders, slots over the wheels
+          NS(out=.130, side=(1, .72, .30), lift=.010, ahead=.60, behind=.70)]                    # low, widest at the edge
+
+
+def fenders(q, k):
+    """The skin of the wide body, a fender for each axle: ribs from front to back, each four corners from the edge of the arch to the shoulder, (where, which way it faces).
+    It has a rib wherever the body has one and the same rows, pushed outwards and back to nothing at its ends and along the shoulder: so it lies over the body everywhere and there is no edge to be seen"""
+    f = FENDER[k]; zs = q.zs; S = [np.array(q.at(z), float) for z in zs]; N = [np.zeros((5, 3)) for _ in zs]; h = .41 * q.r / .37
+    for i in range(len(zs) - 1):            # which way the body itself faces at its corners, as its own smooth shading has it
+        for j in range(4):
+            a, b, c, d = S[i][j], S[i + 1][j], S[i + 1][j + 1], S[i][j + 1]; m = np.cross(c - a, d - b); N[i][j] += m; N[i + 1][j] += m; N[i + 1][j + 1] += m; N[i][j + 1] += m
+    def rib(z): i = min(max(next((i for i, v in enumerate(zs) if v <= z + 1e-6), len(zs) - 1), 1), len(zs) - 1); t = (zs[i - 1] - z) / (zs[i - 1] - zs[i]); return S[i - 1] + (S[i] - S[i - 1]) * t, N[i - 1] + (N[i] - N[i - 1]) * t
+    out = []
     for a in q.ax:
-        t = np.linspace(-ends, np.pi + ends, n); w = max(at(a)[1][0], at(a - r)[1][0], at(a + r)[1][0]) + .02 + more; ro = r + face; wi = w + .085 - tilt
-        P = lambda q_, R, x: (x, wr + np.sin(q_) * R, a + np.cos(q_) * R); B = .03
-        if k == 3:                          # squared off at the top corners
-            def P(q_, R, x, P=P):
-                s = 1 + (.10 if R > r + .01 else 0) * abs(np.sin(2 * q_)); return (x, wr + np.sin(q_) * R * s, a + np.cos(q_) * R * s)
-        for u, v in zip(t, t[1:]):
-            b.quad("paint", P(u, r, w + .085), P(v, r, w + .085), P(v, ro, wi), P(u, ro, wi), g=1); b.quad("paint", P(u, ro, wi), P(v, ro, wi), P(v, ro + B, w - .09), P(u, ro + B, w - .09), g=1); b.quad("paint", P(u, r, w - .09), P(v, r, w - .09), P(v, r, w + .085), P(u, r, w + .085), g=1)
-        for u, v in zip(t, t[1:]):          # their backs, where they stand above the body or hang below it
-            z = min(max(a + np.cos((u + v) / 2) * ro, q.R), q.F); c = at(z); x = w - .09; Y = wr + np.sin((u + v) / 2) * r
-            if Y + .16 > np.interp(x, [0, c[3][0], c[2][0]], [c[4][1], c[3][1], c[2][1]]) or min(P(u, r, 0)[1], P(v, r, 0)[1]) < c[0][1] + .02: b.quad("paint", P(v, r, x), P(u, r, x), P(u, ro + B, x), P(v, ro + B, x), g=1)
-        u, v = t[0], t[-1]                  # their lower ends
-        b.quad("paint", P(u, r, w - .09), P(u, r, w + .085), P(u, ro, wi), P(u, ro + B, w - .09), g=1); b.quad("paint", P(v, r, w + .085), P(v, r, w - .09), P(v, ro + B, w - .09), P(v, ro, wi), g=1)
-    if k in (1, 3) and q.wr < .45:          # bolts
-        for a in q.ax:
-            w = max(at(a)[1][0], at(a - r)[1][0], at(a + r)[1][0]) + .02 + more + .085 - tilt * .5 + .004
-            for t in np.linspace(.45, np.pi - .45, 4): y, z = wr + np.sin(t) * (r + face * .55), a + np.cos(t) * (r + face * .55); e = .017; b.quad("parts", (w, y - e, z + e), (w, y - e, z - e), (w, y + e, z - e), (w, y + e, z + e), UV["grey"])
+        fore, aft = min(a + h + f.ahead, q.F - .16), max(a - h - f.behind, q.R + .14); other = q.ax[1] if a == q.ax[0] else q.ax[0]; mid = (a + other) / 2
+        if a > other: aft = max(aft, mid)
+        else: fore = min(fore, mid)
+        def width(z): t = (z - a - h) / (fore - a - h) if z > a + h else (a - h - z) / (a - h - aft) if z < a - h else 0; t = min(1, max(0, t)); return (1 - t) ** 2 * (1 + 2 * t)
+        Z = [z for z in zs if aft - .001 < z < fore + .001]
+        for z in [fore, aft, a, *[e + (g - e) * t for e, g in ((a + h, fore), (a - h, aft)) for t in (.30, .64)], *[z for i in intakes(q) for z in i[2:4]]]:
+            if all(abs(z - o) > (.07 if z not in (fore, aft) else .001) for o in Z): Z.append(z)
+        Z.sort(reverse=True); w = max(q.at(z)[1][0] for z in (a, a - q.r, a + q.r)) + f.out; ribs = []
+        for z in Z:
+            s, m = rib(z); s = s[:4].copy(); g = width(z)
+            if abs(z - a) < h * .8: s[0][1] = q.wr + np.sqrt(q.r ** 2 - (z - a) ** 2); s[1][1] = max(s[1][1], s[0][1] + .03)
+            for j in range(3): s[j] += (max(0, w - s[1][0]) * f.side[j] * g + (s[1][0] - s[0][0]) * (j == 0) * g, f.lift * g * (0, .3, 1)[j], 0)
+            ribs.append([s, m[:4].copy()])
+        F = [[[np.zeros(3) for _ in range(4)] for _ in Z] for _ in range(2)]            # the second: above a crease
+        for i in range(len(Z) - 1):
+            for j in range(3):
+                A, B, C, D = ribs[i][0][j], ribs[i + 1][0][j], ribs[i + 1][0][j + 1], ribs[i][0][j + 1]; m = np.cross(C - A, D - B); part = int(j > 0 and hasattr(f, "crease"))
+                for x, y in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)): F[part][x][y] = F[part][x][y] + m
+        unit = lambda v: v / max(1e-9, np.linalg.norm(v)); L = len(Z) - 1
+        for part in F:                      # reflections that run on smoothly from rib to rib
+            for j in range(3):
+                row = [unit(ribs[i][1][j]) if i in (0, L) else unit(part[i][j]) for i in range(L + 1)]
+                for _ in range(2): row = [row[0], *[unit(row[i - 1] + 2 * row[i] + row[i + 1]) for i in range(1, L)], row[L]]
+                for i in range(L + 1): part[i][j] = row[i]
+        out.append([(ribs[i][0], [[unit(ribs[i][1][j] if i in (0, L) or j == 3 else F[p][i][j]) for j in range(4)] for p in range(2)]) for i in range(L + 1)])
+    return out
+
+
+def intakes(q):
+    """the openings some have in their sides: heights and lengths"""
+    return [(*v[5:9], v[4]) for v in q.p.get("add", ()) if v[0] == "dark" and v[2] and v[8] < 0 and v[4] > q.at(v[7])[1][0] - .08 and v[6] < q.at(v[7])[2][1] and v[8] - v[7] < .6]
+
+
+def patch(b, skin, z0, z1, u0, u1, off, uv, height=False, least=0):
+    """something dark let into the skin, from z0 forward to z1 and from row to row, or from height to height"""
+    Z = [s[0][2] for s, _ in skin]; Z = sorted({z0, z1, *[z for z in Z if z0 < z < z1]}, reverse=True)
+    def at(z, which):
+        i = min(max(next((i for i, (s, _) in enumerate(skin) if s[0][2] <= z), len(skin) - 1), 1), len(skin) - 1); (s, n), (t, m) = skin[i - 1], skin[i]; f = (s[0][2] - z) / (s[0][2] - t[0][2]); S = s + (t - s) * f
+        if height: u, v = [float(np.interp(v, S[:3, 1], (0, 1, 2))) for v in (u0, u1)]; u = (u, min(v, max(u, 1)), v)[which]          # bent where the skin is
+        else: u = (u0, u0, u1)[which]
+        j = min(2, int(u)); v = u - j; o = n[0][j] * (1 - f) + m[0][j] * f; o = S[j] * (1 - v) + S[j + 1] * v + o / np.linalg.norm(o) * off; return max(o[0], least), o[1], o[2]
+    for a, c in zip(Z, Z[1:]):
+        for lo in ((0, 1) if height else (1,)): b.quad("parts", at(a, lo), at(c, lo), at(c, lo + 1), at(a, lo + 1), uv)
+
+
+def band(b, q, k, skin, rows, off=0):
+    """that skin, or a sheet just over it: strips from lo to hi, both counted in rows and given for each z"""
+    z1, z0 = door(q.p, q.zs); crease = hasattr(FENDER[k], "crease")
+    for (s, n), (t, m) in zip(skin, skin[1:]):          # rib by rib and upwards: the strips run on and share their corners
+        z = (s[0][2] + t[0][2]) / 2; b.sides = (LEFT, RIGHT) if z0 < z < z1 else None         # what lies on a door goes with it
+        for lo, hi in rows:
+            part = int(crease and lo(z) >= 1); g = 1 + part
+            def at(s, n, u): j = min(2, int(u)); u -= j; v = n[part][j] * (1 - u) + n[part][j + 1] * u; v = v / np.linalg.norm(v); p = tuple(s[j] * (1 - u) + s[j + 1] * u + v * off); b.fixed[(p, g)] = v; return p
+            b.quad("paint", at(s, n, lo(s[0][2])), at(t, m, lo(t[0][2])), at(t, m, hi(t[0][2])), at(s, n, hi(s[0][2])), g=g)
+    b.sides = None
+
+
+def flare(q, k):
+    """the wide body: fenders that swell out of the car's own sides, for wheels that stand further out"""
+    b = Body()
+    if q.trike: return b
+    for a, skin in zip(q.ax, fenders(q, k)):
+        band(b, q, k, skin, [(lambda z, j=j: j, lambda z, j=j: j + 1) for j in range(3)])
+        inner = lambda p: (p[0] - .16, p[1], p[2])          # the edge turns in around the wheel and under the ends
+        E = [tuple(s[0]) for s, _ in skin if abs(s[0][2] - a) < .415 * q.r / .37 or s[0][0] > q.at(s[0][2])[0][0] + .035]
+        for u, v in zip(E, E[1:]): b.quad("paint", v, u, inner(u), inner(v), g=3)
+        for y0, y1, z0, z1, x in intakes(q):
+            if skin[-1][0][0][2] < z1 and z0 < skin[0][0][0][2]: patch(b, skin, max(z0, skin[-1][0][0][2]), min(z1, skin[0][0][0][2]), y0, y1, .028, UV["dark"], True, x + .006)          # over the box that is there
+        if hasattr(FENDER[k], "slots"): [patch(b, skin, a + z - .03, a + z + .03, 1.35, 1.95, .010, UV["dark"]) for z in (-.13, 0, .13)]
+    return b
+
+
+def stripes(q, k, which):
+    """the decals along the sides, on that skin"""
+    b = Body(); t = lambda z: min(1, max(0, (q.ax[0] + .55 - z) / (q.ax[0] - q.ax[1] + 1.45)))
+    if q.trike: return b
+    for skin in fenders(q, k): band(b, q, k, skin, [(lambda z: 0, lambda z: 1) if which else (lambda z: 1.30 + .18 * t(z), lambda z: 1.42 + .50 * t(z))], .012)
     return b
 
 
@@ -366,7 +438,7 @@ def decals(q):
     for a, c in zip(n, n[1:]): swings(d2, a, c); d2.quad("paint", side(a, .30 + .18 * tq(a)), side(c, .30 + .18 * tq(c)), side(c, .42 + .50 * tq(c)), side(a, .42 + .50 * tq(a)))
     for a, c in zip(zs, zs[1:]):
         s, t = at(a), at(c); o = lambda q_: (q_[0] + e, q_[1], q_[2]); swings(d3, a, c); d3.quad("paint", o(s[0]), o(t[0]), o(t[1]), o(s[1]))
-    return [d1, d2, d3]
+    return [d1, d2, d3, *[stripes(q, k, w) for k in range(5) for w in (0, 1)]]            # and the two on the sides for each wide body
 
 
 # ---------------------------------------------------------------- what is behind the doors and under the lids: only seen when they are open
