@@ -28,20 +28,20 @@ def over_of(card, more=None):
 def small(self, img, y, s, size=30, a=1.0): self.text(ImageDraw.Draw(img, "RGBA"), W // 2, y, s, self.font(PIXEL, size), (230, 230, 245, int(235 * a)), "ms", 1)
 
 def thirty(self, img, k, i, f, b):
-    if 3 <= b < 10.25:
-        j = int((b - 3) * 4 + 1e-6); q = (f - 3 * FB) % 12; maker, _, model = finale.GARAGE[j].partition(" "); self.band(img, 1130, 420, 1, 190); self.put(img, self.fitting(model, 118), W // 2, 1370, 1, 1 + .12 * max(0, 1 - q / 4)); small(self, img, 1260, maker, 40)
+    if 4 <= b < 11.25:
+        j = int((b - 4) * 4 + 1e-6); q = (f - 4 * FB) % 12; maker, _, model = finale.GARAGE[j].partition(" "); self.band(img, 1130, 420, 1, 190); self.put(img, self.fitting(model, 118), W // 2, 1370, 1, 1 + .12 * max(0, 1 - q / 4)); small(self, img, 1260, maker, 40)
         self.put(img, self.headline("%d/30" % (j + 2), 150, GOLD), W // 2, 480, 1, 1 + .08 * max(0, 1 - q / 4))
 ENGINES = ["V-TWIN", "INLINE FOUR", "FLAT FOUR", "ROTARY", "STRAIGHT SIX", "DIESEL", "V8", "V10", "V12"]; E0, EB = 1, 1.125
 def engines(self, img, k, i, f, b):
     if E0 <= b < E0 + 9 * EB: j = int((b - E0) / EB + 1e-6); q = ((b - E0) / EB - j) * EB * BAR; self.put(img, self.headline(str(j + 1), 300, GOLD), W // 2, 360, 1, 1 + .2 * (1 - ease(q / .14))); self.put(img, self.fitting(ENGINES[j], 120), W // 2, 1540, 1, 1 + .15 * (1 - ease(q / .14)))
 def wipe(self, got, u, i, f=0):
     """the same moment twice: as the console draws it, and in HD; the line between them moves"""
-    a, b = (self.full(g) for g in got); t = f / 30; x = int(W * (0 if t < 2.4 else ease((t - 2.4) / 1.2) if t < 4.4 else .5 + .32 * math.sin((t - 5.4) * 1.4) if t >= 5.4 else 1 - ease((t - 4.4) / 1.0) * .5))
+    a, b = (self.full(g, 1.0, -20) for g in got); t = f / 30; x = int(W * (0 if t < 2.4 else ease((t - 2.4) / 1.2) if t < 4.4 else .5 + .32 * math.sin((t - 5.4) * 1.4) if t >= 5.4 else 1 - ease((t - 4.4) / 1.0) * .5))
     img = a.copy(); img.paste(b.crop((0, 0, x, H)), (0, 0)); d = ImageDraw.Draw(img, "RGBA")
     if 0 < x < W: d.rectangle([x - 4, 0, x + 4, H], fill=(255, 255, 255, 255))
     y = 1420
-    if x > 420: self.text(d, max(20, x - 410), y, "HD PICTURE", self.font(PIXEL, 46), GOLD + (255,), "ls")
-    if x < W - 420: self.text(d, min(W - 20, x + 430) if x > 0 else W - 40, y, "ORIGINAL N64", self.font(PIXEL, 46), WHITE + (255,), "rs")
+    if x > 500: self.text(d, max(20, x - 490), y, "HD PICTURE", self.font(PIXEL, 58), GOLD + (255,), "ls")
+    if x < W - 400: self.text(d, min(W - 20, x + 390) if x > 0 else W - 40, y, "ORIGINAL", self.font(PIXEL, 58), WHITE + (255,), "rs")
     return img
 def places(self, img, k, i, f, b):
     if 1 <= b < 10: j = int(b - 1); self.put(img, self.headline("%d" % (j + 1), 190, GOLD), W // 2, 400, 1, 1 + .12 * (1 - ease((b - 1 - j) * 6)))
@@ -50,11 +50,11 @@ P = {"punch": 1, "loud": .7}; T = {"fit": 960, "top": 480, "zoom": 1.0}
 def films(d):
     s = d + "/score.wav"; two = lambda other, **k: {"two": other, "zoom": 1.0, **k}
     return {
-    "1-thirty-cars": Film("s1", W, H, 14, [(0, "morph0:26", 151 / 30, {"loud": .6, "to": 1.0}), (12, "morph0:26", 151 / 30 + 12 * BAR - .1, {"loud": 0, "flash": .6})], [(0, 1.5, "30 CARS|*ONE TAKE", "hook")] + [(k / 4, k / 4 + .25, t, "part") for k, t in enumerate(finale.PARTS)] + [(10.3, 11.9, "WHICH ONE IS YOURS?", "line")], (s, [(0, 8, 12), (12, 66.5, 2)]), over=over_of(end(12, 1, "PICK YOURS."), thirty), fade=(0, .4)),
+    "1-thirty-cars": Film("s1", W, H, 15, [(0, "morph0:26", 151 / 30 + 5 * BAR, {"loud": .6}), (1, "morph0:26", 151 / 30, {"loud": .6, "to": 1.0, "flash": .7}), (13, "morph0:26", 151 / 30 + 12 * BAR - .1, {"loud": 0, "flash": .6})], [(0, 1.96, "30 CARS|*ONE TAKE", "hook")] + [(1 + k / 4, k / 4 + 1.25, t, "part") for k, t in enumerate(finale.PARTS)] + [(11.3, 12.9, "WHICH ONE IS YOURS?", "line")], (s, [(0, 19, 1), (1, 8, 12), (13, 66.5, 2)]), over=over_of(end(13, 1, "PICK YOURS."), thirty), fade=(0, .4)),
     "2-now-get-home": Film("s2", W, H, 14, [(0, "hwy:2", 7, two("hwy:9", loud=.9)), (3, "chase:9", 11.2, two("chase:1", loud=.9)), (6, "ram:3", 3.2, two("ram:9", loud=1.1)), (9, "hwy:13", 12, two("hwy:9", loud=.9)), (12, "hwy:13", 17, {"loud": 0, "flash": .6})], [(0, 1.6, "YOU WON THE RACE.", "duo"), (1.7, 2.95, "*NOW GET HOME.", "duo"), (3.1, 5.9, "THEY HEARD YOU START", "duo"), (6.1, 8.9, "THEY DO NOT BRAKE", "duo"), (9.1, 11.9, "*COULD YOU LOSE THEM?", "duo")], (s, [(0, 34, 12), (12, 66.5, 2)]), over=over_of(end(12, 2, "OUTRUN THEM ALL.")), fade=(0, .4)),
     "3-low-society": Film("s3", W, H, 12, [(0, "show:29", D, {**P, "zoom": 1.2}), (2, "show:21", D + 2 * BAR, two("show:23", **P)), (4, "show:29", D + 4 * BAR, {**P, "zoom": 1.2}), (6, "show:21", D + 6 * BAR, two("show:23", **P)), (8, "show:30", D + 7 * BAR, {**P, "zoom": 1.2}), (9, "show:29", D + 7 * BAR, {**P, "zoom": 1.3}), (10, "show:29", D + 7 * BAR, {"loud": 0, "flash": .6})], [(0, 1.9, "AN N64 GAME|*WITH HYDRAULICS", "hook"), (2.05, 3.9, "ON EVERY BEAT", "duo"), (4.05, 5.9, "OPEN IT ALL UP", "line"), (6.05, 7.9, "*MAKE IT HOP", "duo")], (s, [(0, 42, 10), (10, 66.5, 2)]), over=over_of(end(10, 3, "MAKE IT DANCE.")), fade=(0, .4)),
     "4-nine-engines": Film("s4", W, H, 13.5, [(0, 85, 1.0, {"loud": 1.3})] + [(E0 + k * EB, 76 + k, .9, {**T, "loud": 1.5, "flash": .3}) for k in range(9)] + [(E0 + 9 * EB, 84, 1.6, {"loud": 0, "flash": .6})], [(0, .96, "WHICH ENGINE|*SOUNDS BEST?", "hook")], (s, [(E0 + 9 * EB, 66.5, 2.375)]), over=over_of(end(E0 + 9 * EB, 4, "TELL ME YOUR NUMBER."), engines), fade=(0, .4)),
-    "5-rust-bowl": Film("s5", W, H, 13, [(0, "derby:6", 5.6, {"loud": 1.3}), (2, "derby:6", 5.6 + 2 * BAR, two("derby:1", loud=1.4)), (5, "derby:1", 6.0, {"loud": 1.4, "slow": 2}), (7, "derby:6", 9.6, {"loud": 1.4}), (9, "derby:6", 9.6, two("derby:1", loud=1.4, slow=2)), (11, "derby:6", 9.5, {"loud": 0, "flash": .6})], [(0, 1.9, "8 CARS GO IN", "hook"), (2.05, 4.9, "*1 DRIVES OUT", "duo"), (5.05, 6.95, "EVERY DENT STAYS", "line"), (9.05, 10.95, "THE RUST BOWL", "duo")], (s, [(0, 22, 11), (11, 66.5, 2)]), over=over_of(end(11, 5, "BRING SOMETHING HEAVY.")), fade=(0, .4)),
+    "5-rust-bowl": Film("s5", W, H, 13, [(0, "derby:6", 5.6, {"loud": 1.3}), (2, "derby:6", 5.6 + 2 * BAR, two("derby:1", loud=1.4)), (5, "derby:1", 6.0, {"loud": 1.4, "slow": 2}), (7, "derby:6", 9.6, {"loud": 1.4}), (9, "derby:6", 9.6, two("derby:1", loud=1.4, slow=2)), (11, "derby:6", 9.5, {"loud": 0, "flash": .6})], [(0, 1.9, "8 CARS GO IN", "hook"), (2.05, 4.9, "*1 DRIVES OUT", "duo"), (5.05, 6.95, "HIT. REVERSE.|*REPEAT.", "hook"), (9.05, 10.95, "THE RUST BOWL", "duo")], (s, [(0, 22, 11), (11, 66.5, 2)]), over=over_of(end(11, 5, "BRING SOMETHING HEAVY.")), fade=(0, .4)),
     "6-original-vs-hd": Film("s6", W, H, 13, [(k, "hdcompare", .1, {"of": 89 + j, "draw": wipe, "loud": .8, "from": k}) for k, j in ((0, 0), (1.5, 1), (3, 2), (4.5, 3), (6, 4), (7.5, 5), (9, 6))] + [(10.5, 97, .2, {"loud": 0, "flash": .6})], [(0, 1.45, "THIS IS AN|*N64 GAME", "hook"), (1.55, 4.4, "SAME GAME.|*4X THE PICTURE.", "hook"), (4.6, 7.4, "ONE CARTRIDGE.|*28 MEGABYTES.", "hook"), (7.6, 10.4, "WHICH DO YOU PLAY?", "hook")], (s, [(0, 20, 7.5), (7.5, 27.5, 3), (10.5, 66.5, 2.5)]), over=over_of(end(10.5, 6, "PLAY IT YOUR WAY.")), fade=(0, .4)),
     "7-the-secret": Film("s7", W, H, 12, [(0, "fowlrun:27", 9.0, {"loud": .9}), (2, "fowlhwy:27", 8.6, {"loud": .9}), (5, "fowl:2", 8.0, {"loud": .9, "zoom": 1.25, "fit": 1200, "top": 420}), (7, "fowl:27", 9.0, {"loud": .9}), (10, "fowlhwy:27", 14, {"loud": 0, "flash": .6})], [(0, 1.9, "WE HID SOMETHING|*IN OUR N64 GAME", "hook"), (2.05, 4.9, "THOSE USED TO|*BE CARS", "hook"), (7.05, 9.9, "CAN YOU FIND|*HOW TO DO THIS?", "hook")], (s, [(0, 42, 10), (10, 66.5, 2)]), over=over_of(end(10, 7, "FIND THE ROOSTERS.")), fade=(0, .4)),
     }

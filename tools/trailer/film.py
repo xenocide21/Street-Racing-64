@@ -70,15 +70,13 @@ class Film:
         return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)
     def four(self, got, i, j, how):
         """four consoles, one after the other on the beat"""
-        W, H = self.W, self.H; img = Image.new("RGB", (W, H), (6, 3, 18)); tall = H > W
-        if tall: tw, th = W // 2, H // 2; at = [(0, 0), (tw, 0), (0, th), (tw, th)]
-        else: tw, th = W // 2, H // 2; at = [(0, 0), (tw, 0), (0, th), (tw, th)]
+        W, H = self.W, self.H; img = Image.blend(self.behind(got[0][min(j, len(got[0]) - 1)], .5), Image.new("RGB", (W, H), (6, 3, 18)), .35); th = H // 2; tw = th * 4 // 3; x0 = (W - 2 * tw) // 2; at = [(x0, 0), (x0 + tw, 0), (x0, th), (x0 + tw, th)]
         for q in range(4):
             since = i - 12 * q * how.get("build", 0)
             if since < 0: continue
-            g = got[q][min(j, len(got[q]) - 1)]; p = self.crop(g, tw - 6, th - 6, 1 + .10 * max(0, 1 - since / 6), 0, -4).point(self.LIFT)
+            g = got[q][min(j, len(got[q]) - 1)]; gh, gw = g.shape[:2]; p = Image.fromarray(g).resize((tw - 6, th - 6), Image.BICUBIC, box=(gw * 9 / 640, gh / 80, gw * 631 / 640, gh)).point(self.LIFT)
             if how.get("build") and since < 5: p = Image.blend(p, Image.new("RGB", p.size, (255, 250, 240)), .8 * (1 - since / 5))
-            img.paste(p, (at[q][0] + 3, at[q][1] + 3)); d = ImageDraw.Draw(img); c = (GOLD, RED, PINK, CYAN)[q]; d.rectangle([at[q][0] + 3, at[q][1] + th - 14, at[q][0] + tw - 4, at[q][1] + th - 4], fill=c)
+            img.paste(p, (at[q][0] + 3, at[q][1] + 3)); d = ImageDraw.Draw(img); c = (GOLD, RED, PINK, CYAN)[q]; d.rectangle([at[q][0] + 3, at[q][1] + th - 9, at[q][0] + tw - 4, at[q][1] + th - 4], fill=c)
         return img
     # ------------------------------------------------------------ letters
     _f, _w = {}, {}
