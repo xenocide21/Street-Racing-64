@@ -950,9 +950,9 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
 {
     fb = (fb + 1) % BUFFERS; frame_no++; fetched = 0; ncarmat = nquad = 0; rstats = (rstats_t){ 0 };
     if (ncars > MAX_CARS) ncars = MAX_CARS;
-    /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out */
-    float gpu = render_gpu_ms(); static uint32_t was; const uint32_t now = get_ticks_us(); const bool late = now - was > 38000; was = now;         /* the rest of the console may be what is behind */
-    detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 && !late ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
+    /* the budget is 33 ms, or 16 at 60 pictures a second. Quick to back off, slow to return, so nothing flickers in and out */
+    float gpu = render_gpu_ms(); static uint32_t was; const uint32_t now = get_ticks_us(); const float most = 33.3f * fminf(1, beat < .75f ? .5f : 1); const bool late = now - was > most * 1140; was = now;         /* the rest of the console may be what is behind */
+    detail = CLAMP(detail + (gpu > most * .915f ? -0.03f : gpu < most * .78f && !late ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
     const bool dry = world_now == WORLD_TRACK || world_now == WORLD_RALLY;
     const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */

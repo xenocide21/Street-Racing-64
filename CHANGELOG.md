@@ -7,6 +7,8 @@ Dates are US Pacific time.
 
 - **Your save comes along.** Money, rep, vehicles, parts, tunes and results from every version so far, 0.1 to 0.25, are carried over the first time you
   play. The old save stays where it was, so an older version of the game still finds it
+- **60 frames a second on an overclocked N64.** The game notices at the start when the console runs much faster than normal (NetCart Desktop: Console speed,
+  Overclocked N64) and then shows twice as many pictures, with the same cars, rivals, police and saves. A normal console stays at 30
 - **Every body kit comes in five styles**: APEX, NOMAD, CLUBMAN, RAZOR and VAPOR for the street, TITAN, SHOGUN, LEVIATHAN, HYDRA and OVERLORD for the wide body.
   Front bumper, rear bumper and side skirts are also sold one by one, to mix as you like. The kits you own stay as they are
 - **Wide bodies grow out of the car.** The fenders swell from the vehicle's own sides and run into its doors, bumpers and shoulders, a shape of its own for each of the

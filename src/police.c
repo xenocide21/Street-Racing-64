@@ -341,7 +341,7 @@ static void look(int k, const car_t *p)
 void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob, float dt)
 {
     road = ob; nroad = nob;
-    police.scan = SCAN_NONE; police.hits = 0; trail_add(p); const float before = police.heat; static int turn; turn++;
+    police.scan = SCAN_NONE; police.hits = 0; trail_add(p); const float before = police.heat; static float beats; const int was_turn = beats, turn = beats = fmodf(beats + beat, 9600); const bool fresh = turn != was_turn;        /* they look and think thirty times a second, however many pictures there are */
     const spot_t *spot; const int ns = police_spots(&spot); police.spot = -1;
     for (int k = 0; k < ns; k++) { rests[k] = fmaxf(0, rests[k] - dt); const float dx = p->x - spot[k].x, dz = p->z - spot[k].z; if (dx * dx + dz * dz < SPOT_R * SPOT_R && rests[k] <= 0 && fabsf(p->y - city_surface(spot[k].x, ON_GROUND, spot[k].z).y - spot[k].y) < 3) police.spot = k; }
 
@@ -361,14 +361,14 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
         if (q->on && !q->out) {        /* one that fell behind turns up elsewhere, where it is of use */
             if (chased() && q->called ? d > (streets.highway ? 380 : 260) || (q->wedged > 3 && !q->sees) : (k >= PATROLS && d > 90 && !q->sees) || (q->wedged > 5 && !q->sees)) { q->on = false; q->gone = COP_BACK - LEVEL[skill].again - (streets.highway ? 5 : 0); }
         }
-        if (!q->on && (chased() && q->called ? q->gone > COP_BACK : k < PATROLS) && (turn + k) % 4 == 0) { if (chased() && q->called) come_up(k, p, spec, streets.highway ? 130 : 110, streets.highway ? 280 : 220, 18); else come_up(k, p, spec, 150, 1e9f, rnd() * 300); }
+        if (!q->on && (chased() && q->called ? q->gone > COP_BACK : k < PATROLS) && fresh && (turn + k) % 4 == 0) { if (chased() && q->called) come_up(k, p, spec, streets.highway ? 130 : 110, streets.highway ? 280 : 220, 18); else come_up(k, p, spec, 150, 1e9f, rnd() * 300); }
         about += q->on && !q->out && (!chased() || q->called);
     }
     /* what they see: one of them looks each frame */
     bool seen = false; float near = 1e9f;
     for (int k = 0; k < MAX_COPS; k++) {
         cop_t *q = &police.cop[k]; q->touched = fmaxf(0, q->touched - dt); q->seen = fmaxf(0, q->seen - dt); if (!q->on || q->out) { q->sees = false; continue; }
-        if (turn % MAX_COPS == k) look(k, p);
+        if (fresh && turn % MAX_COPS == k) look(k, p);
         q->lost = q->sees ? 0 : q->lost + dt; near = fminf(near, hypotf(q->c.x - p->x, q->c.z - p->z)); seen |= q->lost < .5f;
     }
     /* the heat */
@@ -413,8 +413,8 @@ void police_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob,
         const float ex = c->x - p->x, ez = c->z - p->z, d = sqrtf(ex * ex + ez * ez); const bool hunts = chased() && q->called, comes = !chased() && q->answers; const float fast = hunts || comes ? pace : limit() * (streets.highway ? .62f : .48f);
         if (!q->out && !q->sees && d > (q->rail ? 150 : 175) && !(hunts && q->chasing && d < 240)) { if (q->chasing) find_way(q, hunts, gx, gz); rail(q, hunts || comes, gx, gz, chased() ? pace : fast, dt); was[k] = 0; continue; }
         if (q->rail) q->rail = false;
-        const float haste = !hunts ? 0 : LEVEL[skill].haste * (streets.highway ? clampf((d - 10) / 40, 0, 1) * (1 - .5f * clampf((d - 140) / 80, 0, 1)) : clampf((d - 20) / 70, 0, 1)); q->haste += (haste - q->haste) * fminf(1, 2.5f * dt); if ((turn + k) % 8 == 0) worn(q);
-        const bool think = (turn + k) & 1; const float dt2 = 2 * dt;        /* its driver decides in every other frame: that is quick enough, and there can be five */
+        const float haste = !hunts ? 0 : LEVEL[skill].haste * (streets.highway ? clampf((d - 10) / 40, 0, 1) * (1 - .5f * clampf((d - 140) / 80, 0, 1)) : clampf((d - 20) / 70, 0, 1)); q->haste += (haste - q->haste) * fminf(1, 2.5f * dt); if (fresh && (turn + k) % 8 == 0) worn(q);
+        const bool think = fresh && (turn + k) & 1; const float dt2 = 2 * dt / beat;        /* its driver decides in every other frame: that is quick enough, and there can be five */
         if (think || q->out) q->in = (carinput_t){ 0 };
         if (q->out) { q->in.handbrake = true; if (c->speed < .05f && fabsf(c->r) < .02f && c->hit <= 0) { c->vx = c->vz = c->r = 0; was[k] = 0; continue; } }
         else if (think) {
@@ -482,13 +482,13 @@ void rovers_go(void)
 }
 void rovers_step(car_t *p, const carspec_t *spec, const obstacle_t *ob, int nob, float dt)
 {
-    static int turn; turn++; road = ob; nroad = nob;
+    static float beats; const int was_turn = beats, turn = beats = fmodf(beats + beat, 9600); const bool fresh = turn != was_turn; road = ob; nroad = nob;
     for (int k = 0; k < RACERS - 1; k++) {
         cop_t *q = &rover[k]; car_t *c = &q->c; if (!q->on) continue;
         const float d = hypotf(c->x - p->x, c->z - p->z); q->gone += dt; if (d > 240 || (d > 110 && !police_line(p->x, p->y + 1, p->z, c->x, c->y + 1, c->z))) { q->on = false; continue; }
         if (q->called && (hypotf(c->x - home_x, c->z - home_z) < 45 || q->gone > 20)) { q->called = false; q->next = way_next(q->way, false, 0, 0); }
-        if ((turn + k) & 1) {
-            q->in = (carinput_t){ 0 }; const float ease = clampf((q->gone - 5) * .15f, 0, 1); cruise(q, q->called, home_x, home_z, streets.highway ? 58 - 16 * ease : 38 - 12 * ease, 2 * dt);
+        if (fresh && (turn + k) & 1) {
+            q->in = (carinput_t){ 0 }; const float ease = clampf((q->gone - 5) * .15f, 0, 1); cruise(q, q->called, home_x, home_z, streets.highway ? 58 - 16 * ease : 38 - 12 * ease, 2 * dt / beat);
             if (!q->on) { q->on = true; find_way(q, q->called, home_x, home_z); }           /* off the road, but in sight */
         }
         int n = dt * 60 + .5f; if (n < 1) n = 1;

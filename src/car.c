@@ -1,6 +1,8 @@
 #include <math.h>
 #include "car.h"
 
+float beat = 1;
+
 #define G 9.81f
 float car_gravity = 1, car_tough = 1;
 #define LF 1.22f            /* centre of mass to each axle */

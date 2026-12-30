@@ -118,4 +118,6 @@ float car_bump(car_t *a, const carspec_t *sa, car_t *b, const carspec_t *sb);
 
 #define CAR_HALF 0.92f      /* an ordinary car's size */
 #define CAR_LONG 2.14f
+/* How many thirtieths of a second a picture lasts: 1 on the console, about a half at 60 pictures a second (main.c). For what counts pictures instead of time */
+extern float beat;
 #endif

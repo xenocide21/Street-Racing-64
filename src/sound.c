@@ -137,15 +137,15 @@ static void loop(int ch, float v, float freq) { loop_wave(&wav[ch]->wave, ch, v,
 void sound_car(const car_t *c, int vehicle, float throttle, bool paused)
 {
     const int voice = VOICE[vehicle]; float m = paused ? 0 : far_vol, w[LOOPS], r = c->rpm; engine_mix(voice, r, w); my_engine(voice, w);
-    load += (throttle - load) * 0.25f;
+    load += (throttle - load) * 0.25f * beat;
     for (int k = 0; k < LOOPS; k++) {
         float v = sqrtf(w[k]) * (0.20f + 0.26f * load) * m;
         loop_wave(&mine[k].w, CH_ENGINE + k, v, CLAMP(22050.0f * far_pitch * r / loops[voice][k].rpm, 4000, 47000));
     }
     float want = c->slip * fminf(1, c->speed * 0.12f); if (want < 0.12f) want = 0;
-    skid += (want - skid) * 0.3f; loop(CH_SKID, skid * .30f * m, 19000 + 3500 * skid + c->speed * 40);
+    skid += (want - skid) * 0.3f * beat; loop(CH_SKID, skid * .30f * m, 19000 + 3500 * skid + c->speed * 40);
     float wd = fminf(1, c->speed / 60); wd *= wd * .55f * m; loop(CH_WIND, wd, 0);
-    nitro += ((c->nitro_on ? 1 : 0) - nitro) * 0.2f; loop(CH_NITRO, nitro * .34f * m, 0);
+    nitro += ((c->nitro_on ? 1 : 0) - nitro) * 0.2f * beat; loop(CH_NITRO, nitro * .34f * m, 0);
     static bool wrecked; if (c->wreck > 0 && !wrecked) { wav64_play(wav[CH_HIT], CH_HIT); mixer_ch_set_freq(CH_HIT, 9000); vol(CH_HIT, .8f * fminf(1, far_vol), .8f * fminf(1, far_vol)); }      /* long and deep */
     else if (c->wreck <= 0 && c->hit > hit + 1.5f) { float v = fminf(.68f, c->hit * .07f) * fminf(1, far_vol); wav64_play(wav[CH_HIT], CH_HIT); vol(CH_HIT, v, v); }
     hit = c->hit; wrecked = c->wreck > 0;

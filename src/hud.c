@@ -175,7 +175,7 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     sprintf(b, "%s", c->gear == 0 ? "R" : (char[]){ '0' + c->gear, 0 }); hud_text(F_HEAD, c->rpm > s->redline * .92f ? S_RED : S_BLUE, ALIGN_CENTER, cx, cy + 5, b);
 
     const int drift_y = game.mode == G_RACE ? 94 : game.done.t > 0 ? 130 : 76;          /* at the side, not over the car */
-    static float gone; if (c->lost) gone = 1.1f; else if (gone > 0) gone -= 1 / 30.0f;
+    static float gone; if (c->lost) gone = 1.1f; else if (gone > 0) gone -= beat / 30;
     if (c->wreck > 0) hud_text(F_BIG, S_RED, ALIGN_CENTER, 160, 214, "WRECKED");
     else if (gone > 0) hud_text(F_SMALL, S_RED, ALIGN_RIGHT, 302, drift_y, "DRIFT LOST");
     else if (c->drift_score > 20 && c->drift_end < 2.2f) {
