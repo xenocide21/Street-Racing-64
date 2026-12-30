@@ -6,9 +6,10 @@
 #include "traffic.h"
 
 #define SECONDS 5.0f
-#define SETTLE  (scene == 0 ? 2.5f : 0.5f)     /* not counted: start-up, and the jump to a new scene */
+#define SETTLE  (scene == 0 ? 2.5f : scene == BENCH_ROWS - 1 ? 1.5f : 0.5f)     /* not counted: start-up, and the jump to a new scene */
 
 #define HAIRPINS 87        /* the event run there: the Gripworks Challenge */
+#define WEST_SIDE (HWAY_EVENT + 1)      /* a race round the ring; its heaviest stretch is the long west side, with all of the city behind it, and here in full traffic */
 
 bench_row_t bench_row[BENCH_ROWS];
 static const struct { const char *name; int street, from, dir; bool alongx; float v; } SCENE[BENCH_ROWS] = {
@@ -21,13 +22,14 @@ static const struct { const char *name; int street, from, dir; bool alongx; floa
     { "NITROUS BLUR",         3, 4, -1, true,  60 },
     { "RACE, FOUR CARS",      0, 0,  1, false,  0 },
     { "RACEWAY, HAIRPINS",    0, 0,  1, false,  0 },
+    { "HIGHWAY, IN TRAFFIC",  0, 0,  1, false,  0 },
 };
 static int scene = -1; static bool finished; static float t, sum_f, sum_c, sum_g; static int n;
 
 void bench_start(void) { scene = 0; t = 0; n = 0; sum_f = sum_c = sum_g = 0; finished = false; for (int k = 0; k < BENCH_ROWS; k++) bench_row[k] = (bench_row_t){ .name = SCENE[k].name }; }
 void bench_stop(void) { scene = -1; finished = false; if (world_now != WORLD_CITY) render_world(WORLD_CITY); }
 int  bench_scene(void) { return scene; }
-bool bench_race(void) { return scene >= BENCH_ROWS - 2; }
+bool bench_race(void) { return scene >= BENCH_ROWS - 3; }
 bool bench_done(void) { return finished; }
 
 bool bench_step(car_t *c, carinput_t *in, float dt)
@@ -36,8 +38,8 @@ bool bench_step(car_t *c, carinput_t *in, float dt)
     int s = scene;
     if (bench_race()) {
         if (jumped) { 
-            const int e = s == BENCH_ROWS - 1 ? HAIRPINS : 0; render_world(e ? WORLD_TRACK : WORLD_CITY);
-            race_skill = SKILL_NORMAL; race_begin(e, c, &CAR_TUNES[TUNE_STOCK]); race.clock = -0.05f; traffic_init(e ? 0 : 6, 70); if (e) race_skip(1330);
+            const bool hw = s == BENCH_ROWS - 1; const int e = hw ? WEST_SIDE : s == BENCH_ROWS - 2 ? HAIRPINS : 0; render_world(hw ? WORLD_HIGHWAY : e ? WORLD_TRACK : WORLD_CITY);
+            race_skill = SKILL_NORMAL; race_begin(e, c, &CAR_TUNES[TUNE_STOCK]); race.clock = -0.05f; traffic_init(e ? 0 : 6, 70); if (e) race_skip(hw ? 1300 : 1330); if (hw) traffic_init(14, 30);
         }
     } else {
     float d = SCENE[s].v * t, o = SCENE[s].dir * d;

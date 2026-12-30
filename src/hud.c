@@ -171,7 +171,7 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, cx, cy + 34, me.set.mph ? "MPH" : "KM/H");
     sprintf(b, "%s", c->gear == 0 ? "R" : (char[]){ '0' + c->gear, 0 }); hud_text(F_HEAD, c->rpm > s->redline * .92f ? S_RED : S_BLUE, ALIGN_CENTER, cx, cy + 5, b);
 
-    const int drift_y = game.mode == G_RACE ? 94 : 76;          /* at the side, not over the car */
+    const int drift_y = game.mode == G_RACE ? 94 : game.done.t > 0 ? 130 : 76;          /* at the side, not over the car */
     static float gone; if (c->lost) gone = 1.1f; else if (gone > 0) gone -= 1 / 30.0f;
     if (c->wreck > 0) hud_text(F_BIG, S_RED, ALIGN_CENTER, 160, 214, "WRECKED");
     else if (gone > 0) hud_text(F_SMALL, S_RED, ALIGN_RIGHT, 302, drift_y, "DRIFT LOST");
@@ -189,7 +189,7 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
         hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 46, bench_row[bench_scene()].name);
     }
     if (bench_done()) {
-        hud_flat(); hud_box(20, 40, 300, 190, RGBA32(6, 8, 20, 225)); hud_box(20, 40, 300, 42, RGBA32(255, 206, 70, 255));
+        hud_flat(); hud_box(20, 40, 300, 194, RGBA32(6, 8, 20, 225)); hud_box(20, 40, 300, 42, RGBA32(255, 206, 70, 255));
         hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 60, "BENCHMARK");
         static const char *const H[] = { "FPS", "CPU", "MAX", "GPU", "MAX" }; static const int X[] = { 182, 210, 236, 264, 292 };
         for (int k = 0; k < 5; k++) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, X[k], 76, H[k]);
@@ -198,6 +198,6 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
             hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 28, y, w->name);
             for (int k = 0; k < 5; k++) { sprintf(b, "%.1f", v[k]); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, X[k], y, b); }
         }
-        hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 184, "TIMES IN MS.  START: BACK TO THE GAME");
+        hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 189, "TIMES IN MS.  START: BACK TO THE GAME");
     }
 }

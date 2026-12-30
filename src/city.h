@@ -18,7 +18,10 @@ typedef struct { float org[3], lo[3], hi[3], flip[4]; uint16_t mesh, nmesh, glow
 typedef struct { uint8_t mat, detail; /* ALWAYS... */ uint16_t nbatch, batch_hi, batch_lo; } cmesh_t;
 typedef struct { uint32_t vert, idx; uint16_t nv, ni; } batch_t;
 typedef struct { float x, y, z, size; uint8_t r, g, b, kind; } glow_t;      /* kind: 0 neon, 1 lamp, 2 aviation light, 3 signal for north-south streets, 4 for the others: r, g is then their junction */
-typedef struct { chunk_t *chunk; cmesh_t *mesh; rspq_block_t **block; int nchunk, nmesh; } pack_t;
+/* what a mesh takes up, and where all of its triangles turn their backs: where x <= out[0], x >= out[1], y <= out[2], y >= out[3], z <= out[4] and z >= out[5].
+   any: some are slanted, so this is not known. In the numbers of its vertices */
+typedef struct { int16_t lo[3], hi[3], out[6]; bool any; } side_t;
+typedef struct { chunk_t *chunk; cmesh_t *mesh; rspq_block_t **block; side_t *side; int nchunk, nmesh; } pack_t;
 
 typedef struct {
     pack_t p; glow_t *glow; float *foot;        /* the ground under each glow */

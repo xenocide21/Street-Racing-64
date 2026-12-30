@@ -564,8 +564,10 @@ static void begin_derby(int event, car_t *player, const carspec_t *spec)
     derby_begin(&EVENTS[event], player, spec, ++round * 7919 + event); race.state = RACE_GRID; race.clock = -4.2f;
 }
 
+static float lost[RACERS];              /* how long each has been far off its route, seconds */
 void race_begin(int event, car_t *player, const carspec_t *spec)
 {
+    memset(lost, 0, sizeof lost);
     ring_use(false); derby.on = pits.on = false; if (EVENTS[event].type == RT_DERBY) { begin_derby(event, player, spec); return; }
     const event_t *e = &EVENTS[event]; race.event = event; race.nfence = 0; course_use(layout_course(e->layout)); if (e->layout) build_track(e); else build(e);
     const race_field_t *f = &race_field; const int players = f->on ? f->players : 1;
@@ -688,9 +690,9 @@ void race_step(float dt, const obstacle_t *ob, int nob)
         /* badly lost, and out of the player's sight: put it back on the route */
         if ((r->stuck > 0 || fabsf(r->off) > 16) && !(pits.on && pits.car[k].state > PIT_CALLED)) {
             float dx = r->c->x - p->c->x, dz = r->c->z - p->c->z;
-            static float lost[RACERS]; lost[k] += dt;
+            lost[k] += dt;
             if (lost[k] > 6 && e->type != RT_OUTRUN && dx * dx + dz * dz > 90 * 90) { float x, z, h, n = r->c->nitro; race_point(r->at, &x, &z, &h); place_car(r->c, x, z, h); r->c->nitro = n; r->stuck = r->back = lost[k] = 0; }
-        }
+        } else lost[k] = fmaxf(0, lost[k] - 2 * dt);
     }
     if (race.state != RACE_GRID && !race_scored(e)) for (int a = 0; a < race.nr; a++) for (int b = a + 1; b < race.nr; b++) car_bump(race.r[a].c, race.r[a].spec, race.r[b].c, race.r[b].spec);
 }

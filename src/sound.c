@@ -7,9 +7,9 @@
 #include "city.h"
 #include "garage.h"
 
-enum { CH_ENGINE, CH_ENGINE_LAST = CH_ENGINE + 3, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_WHISTLE, CH_BLOW, CH_RADIO, CH_SIREN, CH_UI, CH_MUSIC, CH_MUSIC_RIGHT, NUM_CH };
+enum { CH_ENGINE, CH_ENGINE_LAST = CH_ENGINE + 3, CH_SKID, CH_WIND, CH_NITRO, CH_HIT, CH_SHIFT, CH_RIVAL, CH_WHISTLE, CH_BLOW, CH_RADIO, CH_SIREN, CH_HORN, CH_HORN_END, CH_UI, CH_MUSIC, CH_MUSIC_RIGHT, NUM_CH };
 static wav64_t *wav[NUM_CH], *flutter, *pssh;
-static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", NULL, "siren", "move", NULL, NULL };        /* the engines are below */
+static const char *const NAME[NUM_CH] = { NULL, NULL, NULL, NULL, "skid", "wind", "nitro", "crash", "shift", NULL, "whistle", "blowoff", NULL, "siren", NULL, NULL, "move", NULL, NULL };        /* the engines are below */
 static wav64_t *ui[NUM_SND];
 static const char *const UI_NAME[NUM_SND] = { "count", "go", "check", "move", "no", "buy", "win", "lose", "gun", "scan" };
 static float far_vol = 1, far_pitch = 1;
@@ -113,7 +113,7 @@ void sound_init(void)
 {
     audio_init(26000, 4); mixer_init(NUM_CH);
     for (int k = 0; k < NUM_CH; k++) {
-        mixer_ch_set_limits(k, 0, NAME[k] || k >= CH_MUSIC ? 32000 : 48000, 0); if (!NAME[k]) continue;
+        mixer_ch_set_limits(k, 0, NAME[k] || k >= CH_MUSIC ? 32000 : k == CH_HORN || k == CH_HORN_END ? 38000 : 48000, 0); if (!NAME[k]) continue;
         char b[40]; sprintf(b, "rom:/audio/%s.wav64", NAME[k]); wav[k] = load_ram(b);
         if (k < CH_HIT || k == CH_WHISTLE || k == CH_SIREN) wav64_set_loop(wav[k], true);
     }
@@ -180,6 +180,56 @@ void sound_turbo(float boost, float psi, float flow)
 }
 
 void sound_siren(float v, float side, float pitch) { loop(CH_SIREN, v, 11025 * pitch); if (v >= .004f) vol(CH_SIREN, v * (1 - .5f * side), v * (1 + .5f * side)); }
+
+/* The horn, from recordings of real ones: tools/gen_horns.py. A maker fits the same one to all of its vehicles, but a truck has an air horn, the old pickup
+   a hand-me-down that goes ahooga and the van a trumpet that plays a tune. Each is its start, a loop while the button is held, and its end with the echo;
+   the one of the player's vehicle is in memory. The loop must stay longer than the mixer's buffer (some 6000 samples): one that fits in whole is kept
+   there instead, and the wait for that, in the middle of a frame, stops the game (RSP crash in rspq_highpri_sync). */
+#define COUNT(a) (int)(sizeof(a) / sizeof(a[0]))
+enum { HORN_KAZE, HORN_NORDEN, HORN_BRANNOCK, HORN_ORYX, HORN_HALCYON, HORN_WASP, HORN_ALBARO, HORN_HOSHU, HORN_STRAUBEN, HORN_GALLUCCI, HORN_TRUCK, HORN_BIG, HORN_AHOOGA, HORN_TRUMPET, NUM_HORNS };
+static const uint8_t HORN[NUM_MAKES] = { [MAKE_KAZE] = HORN_KAZE, [MAKE_NORDEN] = HORN_NORDEN, [MAKE_BRANNOCK] = HORN_BRANNOCK, [MAKE_ORYX] = HORN_ORYX, [MAKE_HALCYON] = HORN_HALCYON,
+    [MAKE_WASP] = HORN_WASP, [MAKE_ALBARO] = HORN_ALBARO, [MAKE_HOSHU] = HORN_HOSHU, [MAKE_STRAUBEN] = HORN_STRAUBEN, [MAKE_GALLUCCI] = HORN_GALLUCCI };
+static int horn_of(int v) { return v == V_HAULMASTER ? HORN_TRUCK : v == V_IRONSIDE ? HORN_BIG : v == V_RANCHER ? HORN_AHOOGA : v == V_PARCEL ? HORN_TRUMPET : HORN[VEHICLES[v].make]; }
+static const struct { float up, s; } TUNE[] = { { 1, .13f }, { 1, .13f }, { 1, .13f }, { 1.335f, .30f }, { 1.682f, .22f }, { 1, .13f }, { 1, .13f }, { 1, .13f }, { 1.335f, .30f }, { 1.682f, .30f } };         /* up: against the trumpet's own note */
+static struct { uint32_t at, len, loop, tail; } horns[NUM_HORNS]; static struct { waveform_t w, end; int16_t *s; int file, which, note; float t, v; bool rests; } horn = { .which = -1, .t = -1 };
+
+static void horn_load(int which)
+{
+    if (!horn.s) {
+        horn.file = dfs_open("/horns.bin"); assertf(horn.file >= 0, "no horns.bin"); dfs_read(horns, 1, sizeof horns, horn.file);
+        uint32_t most = 0; for (int k = 0; k < NUM_HORNS; k++) if (horns[k].len + horns[k].tail > most) most = horns[k].len + horns[k].tail;
+        horn.s = memalign(16, 16 + most * 2);
+    }
+    for (int k = CH_HORN; k <= CH_HORN_END; k++) if (mixer_ch_playing(k)) mixer_ch_stop(k);         /* the mixer reads from the memory that is written over */
+    dfs_seek(horn.file, sizeof horns + horns[which].at * 2, SEEK_SET); dfs_read(horn.s, 1, (horns[which].len + horns[which].tail) * 2, horn.file); horn.which = which; horn.t = -1;
+    horn.w = (waveform_t){ .name = "horn", .bits = 16, .channels = 1, .frequency = 22050, .len = horns[which].len, .loop_len = horns[which].loop, .read = ram_read, .ctx = horn.s };
+    horn.end = (waveform_t){ .name = "horn's end", .bits = 16, .channels = 1, .frequency = 22050, .len = horns[which].tail, .read = ram_read, .ctx = horn.s + horns[which].len };
+}
+
+/* the horn of this vehicle while `on`; a short press still gives a whole beep, or the whole tune */
+void sound_horn(int vehicle, bool on, float dt)
+{
+    const int which = horn_of(vehicle); const float loud = .48f * fminf(1, far_vol); if (horn.which != which) horn_load(which);          /* not at the first press: it takes a few ms */
+    if (horn.t < 0) {
+        if (!on) horn.rests = false;
+        if (!on || horn.rests) return;
+        horn.t = 0; horn.note = 0; horn.v = 1; if (mixer_ch_playing(CH_HORN)) mixer_ch_stop(CH_HORN); mixer_ch_play(CH_HORN, &horn.w); mixer_ch_set_freq(CH_HORN, 22050); vol(CH_HORN, loud, loud); return;
+    }
+    horn.t += dt;
+    if (which == HORN_AHOOGA) { if (!mixer_ch_playing(CH_HORN)) { horn.t = -1; horn.rests = on; } else vol(CH_HORN, loud, loud); return; }        /* it needs a new push */
+    bool over = !on && horn.t > .11f;
+    if (which == HORN_TRUMPET) {
+        over = false;
+        if (horn.t >= TUNE[horn.note].s && !(on && horn.note == COUNT(TUNE) - 1)) {
+            if (horn.note == COUNT(TUNE) - 1) over = true;
+            else { horn.t -= TUNE[horn.note++].s; mixer_ch_stop(CH_HORN); mixer_ch_play(CH_HORN, &horn.w); mixer_ch_set_freq(CH_HORN, 22050 * TUNE[horn.note].up); }
+        }
+    }
+    if (over && horn.v == 1) { mixer_ch_play(CH_HORN_END, &horn.end); mixer_ch_set_freq(CH_HORN_END, 22050 * (which == HORN_TRUMPET ? TUNE[horn.note].up : 1)); vol(CH_HORN_END, loud, loud); }       /* it takes over within a frame or two */
+    if (over || horn.v < 1) horn.v -= dt * 20;
+    if (horn.v <= 0) { mixer_ch_stop(CH_HORN); horn.t = -1; horn.rests = on; } else vol(CH_HORN, loud * horn.v, loud * horn.v);
+}
+
 void sound_radio(float v) { radio_fill(); loop_wave(&radio.w, CH_RADIO, v, 0); }
 
 void sound_away(float v, float pitch) { far_vol = v; far_pitch = pitch; }

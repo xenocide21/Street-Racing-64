@@ -175,6 +175,12 @@ bool traffic_find_rival(float *x, float *z) { *x = cars[0].x; *z = cars[0].z; re
 /* more than the streets usually have are packed closer together: that is what heavy traffic is */
 void traffic_init(int n, float clear) { reach = n > 14 ? 215 : 290; for (int k = 0; k < LOOKS; k++) look_random(&looks[k], k * 77 + 5, 0); room = clear; seed = 12345; num = n > MAX_TRAFFIC ? MAX_TRAFFIC : n; memset(cars, 0, sizeof cars); hidden = false; }
 
+void traffic_more(int n)
+{
+    if (n > MAX_TRAFFIC) n = MAX_TRAFFIC; reach = 290; if (n <= num) return;
+    memset(cars + num, 0, (n - num) * sizeof *cars); if (num) { cars[num] = cars[0]; cars[0] = (tcar_t){ 0 }; } num = n;          /* the first place is the rival's */
+}
+
 /* is something in the car's way? returns how far ahead */
 static float ahead(const tcar_t *c, float x, float z)
 {
@@ -186,6 +192,7 @@ static float ahead(const tcar_t *c, float x, float z)
 
 void traffic_step(const meet_t *who, int nwho, bool racing, float dt)
 {
+    float who_s[nwho + 1], who_c[nwho + 1]; for (int o = 0; o < nwho; o++) if (who[o].siren) who_s[o] = sinf(who[o].c->h), who_c[o] = cosf(who[o].c->h);
     const car_t *me = who[0].c;
     static int tick; tick++; signal_time += dt; if (signal_time > 18000) signal_time = 0;
     for (int k = 0; k < num; k++) {
@@ -227,7 +234,7 @@ void traffic_step(const meet_t *who, int nwho, bool racing, float dt)
             }
             /* a siren that comes near, from behind or towards it */
             for (int o = 0; o < nwho; o++) if (who[o].siren) {
-                const car_t *q = who[o].c; const float x = c->x - q->x, z = c->z - q->z; if (x * x + z * z > 85 * 85) continue; const float s = sinf(q->h), k2 = cosf(q->h), f = x * s + z * k2;
+                const car_t *q = who[o].c; const float x = c->x - q->x, z = c->z - q->z; if (x * x + z * z > 85 * 85) continue; const float s = who_s[o], k2 = who_c[o], f = x * s + z * k2;
                 if (f > -8 && fabsf(x * k2 - z * s) < 9 + f * .2f) c->yield = 1.6f;
             }
             c->yield -= dt; c->over = CLAMP(c->over + (c->yield > 0 ? 1.5f : -.6f) * dt, 0, 1); if (c->yield > 0) want = fminf(want, HIGHWAY ? 17 : c->turning || c->ni < 0 ? want : 2.5f);

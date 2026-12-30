@@ -3,6 +3,37 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.26.0 (preview, not released): police in street races, and finishes that do not stop you
+
+- **Street races are against the law now.** That is every race at a hologram in the city, on the highway and on the hillside, rivals met in the traffic, the
+  bosses, and the special events Highway Speed Run and Outrun
+  - If a patrol is near when the race starts, the scanner says STREET RACE REPORTED, you gain some heat, and patrols come looking for you with lights and
+    sirens. Once one of them sees you, the chase is on. If nobody finds you within about half a minute, they stand down
+  - The chase goes on after the finish: lose them as always. If they catch you before the line, the race is lost and there is the usual small fine
+- **A street race ends without stopping you.** You keep the wheel, your rivals drive on down the road, the traffic comes back, and place, prize and rep show
+  for eight seconds at the right, under your cash. After a boss, the story goes on once that is gone and nobody is after you
+- **No police at the legal races**, which end with the results as before: the raceway, the airport, the rally park, the drift grounds, the Rust Bowl, endurance
+  races, sponsor races everywhere, the Street Cup and the other special events. None either in races for pink slips, time trials, Quickplay and online
+- As before, the police leave newcomers alone for their first two races, and POLICE in the options switches them off
+- The highway runs more smoothly with several police cars around you: the dotted way on the small map took too long to work out
+- **Patrols drive like everybody else until they are after you.** They stop behind a car that stands in the road and wait, where they used to ram it, and go
+  round it only once you are out of sight. They no longer drive in circles at a corner they had cut
+- **Landing on your roof in a chase is dangerous now.** The red bar fills while you roll if a police car that is still on its wheels is right there; it used to
+  empty instead. If they have crashed too, or are not close yet, you get away as before
+- **A horn**, on the left stick pressed in (L3), with a controller on an OPX. They are made from recordings of real horns: one
+  for each maker, air horns for the Haulmaster and the Ironside, an old ahooga for the Rancher, and the Parcel van's trumpet plays a tune
+- The overpass at the bridge: at both ends a wall stuck out into the street and could be seen from one side only
+- The benchmark has a tenth scene, HIGHWAY, IN TRAFFIC: the heaviest stretch of the ring, with a race and full traffic. The other nine are unchanged
+- **Faster on a real console, by our estimate.** The graphics chip used to stand still some sixty times a picture, at every change of material. Those
+  changes now travel with the triangles. In an emulator that times the console's chips the heavy scenes gain 1.5 to 4 frames a second
+- Reflections, small things and the distance now grow by themselves where there is time to spare. The game had measured its own work wrongly and kept them at
+  the least on a console
+- Walls, houses and fences that turn their backs to you or stand beside the picture are no longer worked on, and neighbouring surfaces share their set-up:
+  up to one more frame a second in the heavy scenes, by the same estimate. The picture is the same
+- Rivals are put back on the route only after six seconds off it in one go, not whenever such moments had added up to that
+- The benchmark cannot be started during a police chase any more
+- Saves from 0.25.0 and before carry over; nothing about them has changed
+
 ## 0.25.0 (2026-12-28, 44ad3ab): police, a rally park, endurance races, the Street Cup and time trials
 
 - **Mudhound Rally Park**, on the hillside: the raceway's idea on dirt. Drive in through the timber gate and pick a sponsor's race

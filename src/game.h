@@ -48,6 +48,8 @@ typedef struct {
     int pick;                   /* in the raceway's list, the Rust Bowl's, the Street Cup's or the speedway's */
     bool rally;                 /* that list is the rally park's */
     int bowl;                   /* which of the Rust Bowl's derbies this one is, from 1; 0: none of them */
+    bool street;                /* the race is one in the streets, against the law: the police come, and it ends without a stop */
+    struct { float t; int place, cash, rep; char name[32], more[32]; } done;       /* what a street race brought, at the side of the picture: seconds left of it. place 0: caught by the police */
     bool trial;                 /* the race is driven alone, for its medals: see race_trial */
     medal_t medal; int medal_pays, rep_medal;      /* a better medal than before, with this last run; and what it brought */
     float split, split_t;       /* a time trial, at the last checkpoint: seconds behind the best run; how long that stays up */
@@ -81,6 +83,7 @@ void game_init(void);
 bool game_step(car_t *car, joypad_buttons_t press, bool nitrous, int sx, int sy, float dt);
 bool game_drives(void);         /* the player has the wheel */
 void game_leave_race(void);
+void game_busted(void);         /* the police have stopped the player */
 void game_again(void);          /* the same race from its start */
 int game_races(void), game_race(int k);  /* the races on offer in this area: how many, and the k-th one's event */
 int game_race_holos(holo_t *h);     /* the race under way: what stands on its route. Room for 40 */

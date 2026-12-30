@@ -17,6 +17,7 @@ void sound_crash(float v, float far);    /* two others meet at v m/s, so far awa
 void sound_land(float v);                /* coming down after a leap, at v m/s */
 void sound_turbo(float boost, float psi, float flow);    /* boost 0..1 of psi; flow 0: the throttle is shut and it blows off */
 void sound_siren(float volume, float side, float pitch);        /* of the police; 0 is off */
+void sound_horn(int vehicle, bool on, float dt);        /* every maker has one of its own, a few vehicles too */
 void sound_radio(float volume);         /* the car stereo; 0 is off */
 void sound_rival(const car_t *rival, int vehicle, float dist, float side);      /* the nearest one's engine; NULL for none. side: +1 is right */
 #endif
