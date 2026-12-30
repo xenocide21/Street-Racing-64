@@ -443,6 +443,7 @@ int main(void)
             static float wet; const bool dry = bench_scene() >= 0 || (world_now != WORLD_CITY && world_now != WORLD_HILLS && world_now != WORLD_HIGHWAY && world_now != WORLD_AIRPORT) || (menu && game.mode != G_RESULTS);
             float want = dry || city_roofed(cam.x, cam.y, cam.z) ? 0 : CLAMP(sinf((time + sky) * .021f + SHOWER) * 2.4f - 1.3f, 0, .8f); wet = dry ? 0 : wet + (want - wet) * fminf(1, 4 * dt); render_rain(wet);
         }
+        render_title(game.mode == G_FRONT);
         render_scene(&cam, cars, n, time, blur);
         if (racing && race.lost) car.lost = true;
         hud_frame(); front_frame(); if (photo.on) hud_photo(photo.t, me.ride[me.cur].hydro, me.set.dpad); else hud_draw(&car, spec, &hi); car.lost = false;

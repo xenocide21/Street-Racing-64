@@ -17,6 +17,8 @@ Dates are US Pacific time.
 - **New parts for all thirty vehicles**: six hoods with vents, bulges, cowls and scoops, three roof scoops, mirrors, nine spoilers, eight designs of wheels, exhaust tips
   and side pipes, headlights and tail lights in four designs each, headlights in other colours (the light on the road changes, too), window visors, a
   sunroof, a glass roof and an open top
+- **The title music has a steady beat**: drums and bass strike together, the melody keeps one pattern from bar to bar, and it is twice as long, with a tune in its second half.
+  The title screen holds 30 frames a second with a car full of shop parts
 - **Carbon fibre** for the hood, trunk, spoiler, scoops, mirrors or the whole kit
 - **Four new shops, inside buildings.** Drive in as into a parking garage: BLACKWEAVE (hoods, scoops, mirrors, carbon), DEEP DISH (wheels, tyres, exhausts),
   HIGH BEAM (lights) and LOW SOCIETY (hydraulics). They are on the city map. No house was torn down for them

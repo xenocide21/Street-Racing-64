@@ -835,6 +835,7 @@ static uint16_t bmesh[NUM_MATS][MAX_VIS];
 static const float (*sight)[2]; static int nsight;
 void render_sight(const float (*xz)[2], int n) { sight = xz; nsight = n; }
 /* how far to draw: everything, what is mirrored in the road, and the small things. The fog closes in with it */
+static bool title_view; void render_title(bool on) { title_view = on; }
 static float reach = FAR_M, reach_wet = MIRROR_M, reach_small = DETAIL_M;
 void render_reach(float all, float mirrored, float small) { reach = all; reach_wet = mirrored; reach_small = small; }
 /* A film's black bars, above and below. The camera leaves out what is behind them, and they are painted over the rest.
@@ -974,6 +975,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */
     float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach * (dry ? .5f + .5f * detail : .8f + .2f * detail);
     if (city.above && city_aloft(cam->x, cam->y - .2f, cam->z)) far_m = fminf(far_m, ALOFT_M * (.7f + .3f * detail));       /* there is much more to see from a roof */
+    if (title_view) far_m *= .25f + .75f * detail;        /* one's own car, all dressed up, stands close to the camera there: the time for that comes from the houses farthest away */
     eye_y = cam->y; sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
     float fx = cam->tx - cam->x, fy = cam->ty - cam->y, fz = cam->tz - cam->z, fl = sqrtf(fx * fx + fy * fy + fz * fz), hl = sqrtf(fx * fx + fz * fz) + 1e-6f;
     cfx = fx / fl; cfy = fy / fl; cfz = fz / fl; crx = -fz / hl; crz = fx / hl;
