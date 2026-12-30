@@ -8,19 +8,19 @@ from film import *
 if __name__ == "__main__": film.DIR = sys.argv[1]
 GARAGE = """NORDEN N40|NORDEN N40 ESTATE|BRANNOCK RANCHER|BRANNOCK OUTLAW|WASP T3|HALCYON PARCEL|ALBARO GRILLO|ORYX TERRANE|HOSHU ARASHI|BRANNOCK HAULMASTER|NORDEN N60|BRANNOCK COPPERHEAD|HOSHU TANUKI|BRANNOCK RIDGEBACK|BRANNOCK VIGILANTE
 ORYX SANDSTORM|STRAUBEN KOMET|NORDEN KURIER|KAZE RONIN|BRANNOCK IRONSIDE|HOSHU YAMA|ORYX SIDEWINDER|STRAUBEN GIPFEL|GALLUCCI MASTINO|KAZE RAIJIN|ALBARO FRECCIA|HALCYON COMET GT|GALLUCCI TEMPESTA|GALLUCCI IMPERATORE""".replace("\n", "|").split("|")
-PARTS = ["RIMS|DEEP DISH", "WIDER TYRES|DEEP DISH", "BODY KIT|WIDEBODY", "CARBON HOOD|BLACKWEAVE", "GT WING|WIDEBODY", "HALO LIGHTS|HIGH BEAM", "TWIN PIPES|DEEP DISH", "TINTED GLASS|BASSLINE", "FRESH PAINT|CHROMA", "TRIBAL BLADES|CHROMA", "NEON|BASSLINE", "KAZE TENSHI|YOURS"]
+PARTS = ["RIMS|DEEP DISH", "WIDER TYRES|DEEP DISH", "BODY KIT|WIDEBODY", "CARBON HOOD|BLACKWEAVE", "GT WING|WIDEBODY", "HALO LIGHTS|HIGH BEAM", "TWIN PIPES|DEEP DISH", "TINTED GLASS|BASSLINE", "FRESH PAINT|CHROMA", "TRIBAL BLADES|CHROMA", "NEON|BASSLINE", "KAZE TENSHI|YOUR OWN"]
 F, B, L = {"flash": 0}, {"flash": .5}, {"loud": 1.4}
 MORPH = (8, "morph1100:25", 151 / 30, {"flash": .5, "loud": .55, "to": 1.0}); D = 58 / 30
 def dance(bar): return D + (bar - 42) * BAR
-CUT = [(0, 101, .3, {"loud": .4}), (1.5, "chase:2", 7.2), (2.25, "chase:9", 11.2), (3, "black", 0),
+CUT = [(0, 101, .3, {"loud": .4}), (1.5, "hwy:2", 7.6), (2.25, "chase:9", 11.2), (3, "black", 0),
        (4, 86, 3.3, {"zoom": 1.0, "loud": 1.2, "flash": 0}), (6, 87, .6, {"loud": 1.5}), (7, 88, .7, {"loud": 1.6}), MORPH,
        (20, 89, .8, B), (21, 90, .8), (22, 91, .8), (23, 92, .8), (24, 93, .8), (25, 94, .8), (26, 95, .8), (27, "derby:6", 6.4, L),
-       (28, 65, 1.6, B), (28.5, 67, .8), (29, "rally:13", 5), (29.5, 8, .4), (30, "derby:1", 6.0, L), (30.5, 53, .4, L), (31, 14, 1.0), (31.5, 61, 1.2), (32, 72, 1.0), (32.5, 54, .7, L), (33, 42, .5), (33.5, 49, 1.0),
-       (34, "chase:1", 8, {"flash": .5}), (35, "chase:9", 13.0), (36, "hwy:9", 5.2), (37, "hwy:2", 10.5), (37.5, "hwy:13", 12), (38, "ram:9", 9.0, {"slow": 2, "loud": 1.6}), (39, "ram:3", 5.0, {"slow": 2, "loud": 1.4}), (40, "chase:20", 11), (41, "hwy:13", 14.5),
+       (28, 73, 1.0, B), (28.5, 71, 1.0), (29, "rally:3", 11.0), (29.5, 60, .9), (30, "derby:1", 6.0, L), (30.5, 55, 1.5, L), (31, 64, .9), (31.5, 74, 1.6), (32, 65, 1.4), (32.5, 43, .8), (33, 52, 1.2, L), (33.5, 42, 2.2),
+       (34, "street:20", 5.4, {"flash": .5}), (35, "street:9", 6.4), (36, "hwy:9", 5.2), (37, "hwy:2", 10.5), (37.5, "hwy:13", 12), (38, "ram:9", 8.6, {"slow": 2, "loud": 1.6}), (39, "ram:3", 5.0, {"slow": 2, "loud": 1.4}), (40, "chase:9", 13), (41, "hwy:13", 14.5),
        (42, "show:24", dance(42), {"punch": 1, "loud": .5, "flash": .5}), (43, "show:21", dance(43), {"punch": 1, "loud": .5}), (44, "show:23", dance(44), {"punch": 1, "loud": .5}), (45, "show:21", dance(45), {"punch": 1, "loud": .7}), (46, "show:24", dance(46), {"punch": 1, "loud": .5}), (47, "show:23", dance(47), {"punch": 1, "loud": .5}), (48, "show:21", dance(48), {"punch": 1, "loud": .7}), (49, "show:24", dance(49), {"punch": 1, "loud": .7}),
        (50, "net", 3.0, {"build": 1, "flash": .5}), (52, "net", 9.0), (54, "net", 15.0),
-       (56, 101, 1.2, {"flash": .3, "loud": .4}), (57, 18, 1.0), (58, 85, 3.8), (59, "hall:12", 6), (60, 74, 1.4), (61, "show:24", 13.0), (62, 97, .4, {"flash": .5}), (63.5, 98, .5), (64.25, 99, .4, L), (65.25, 100, .6, {"loud": 1.6}), (66.25, "black", 0, F),
-       (66.5, 48, .5, {"flash": 1, "loud": 0, "zoom": 1.0, "to": 1.10}), (76, "black", 0, F), (76.25, "fowl", 1.0, {"flash": .4, "loud": 1.6})]
+       (56, 101, 1.2, {"flash": .3, "loud": .4}), (57, 62, .9), (58, 38, .2), (58.5, 36, .2), (59, "hall:12", 6), (60, 74, 1.4), (61, "show:24", 13.0), (62, 97, .4, {"flash": .5}), (63.5, 98, .5), (64.25, 99, .4, L), (65.25, 100, .6, {"loud": 1.6}), (66.25, "black", 0, F),
+       (66.5, 48, .5, {"flash": 1, "loud": 0, "zoom": 1.0, "to": 1.10}), (76, "black", 0, F), (76.25, "fowl:2", 8.6, {"flash": .4, "loud": 1.6})]
 SAY = [(.15, 1.45, "FIRST, YOU WOKE THE CITY UP.", "mid"), (1.55, 2.95, "THEN IT CAME AFTER YOU.", "mid"), (3.05, 3.95, "TONIGHT, IT IS YOURS.", "big"),
        (4.4, 5.9, "EVERY LEGEND STARTS STOCK", "mid")] + [(8 + k / 4, 8.25 + k / 4, s, "part") for k, s in enumerate(PARTS)] + [
        (18.35, 19.9, "THIRTY VEHICLES. ONE TAKE.", "mid")] + [(20.04 + k, 20.96 + k, s, "place") for k, s in enumerate(["THE CITY|WHERE IT ALL STARTS", "THE HILLSIDE|HAIRPINS IN THE DARK", "THE HIGHWAY|FLAT OUT, AROUND THE WHOLE MAP", "THE AIRPORT|RACE THE PLANES", "THE RACEWAY|IT CHANGES SHAPE", "THE CONTAINER YARD|MIND THE STEEL", "THE RALLY PARK|LEAVE THE ROAD", "THE RUST BOWL|EIGHT GO IN"])] + [

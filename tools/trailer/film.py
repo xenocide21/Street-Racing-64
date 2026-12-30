@@ -63,6 +63,7 @@ class Film:
         im = Image.fromarray(fr[fr.shape[0] // 30:]).resize((64, 48), Image.BILINEAR).filter(ImageFilter.GaussianBlur(4)); w, h = self.W, self.H; r = max(w / 64, h / 48); im = im.resize((int(64 * r), int(48 * r)), Image.BICUBIC); im = im.crop(((im.width - w) // 2, (im.height - h) // 2, (im.width - w) // 2 + w, (im.height - h) // 2 + h)); return im.point(lambda v: int(v * k))
     def tv(self, fr, top=None):
         img = self.behind(fr); w = min(self.W, self.H * 4 // 3); h = w * 3 // 4; fh, fw = fr.shape[:2]; p = Image.fromarray(fr).resize((w, h), Image.BICUBIC, box=(fw * 9 / 640, fh / 60, fw * 631 / 640, fh)).point(self.LIFT); img.paste(p, ((self.W - w) // 2, (self.H - h) // 2 if top is None else top)); return img
+    def square(self, fr, top, h, zoom=1.0): img = self.behind(fr, .6); img.paste(self.crop(fr, self.W, h, zoom).point(self.LIFT), (0, top)); return img
     def lights(self, t):
         w, h = self.W, self.H; gy, gx = np.mgrid[0:h // 8, 0:w // 8]; k = int(t * 10) % 4; a = np.zeros((h // 8, w // 8, 3), np.float32)
         for x, c, on in ((-6, (255, 24, 40), k in (0, 1)), (w // 8 + 6, (40, 80, 255), k in (2, 3))): d = np.hypot((gx - x) / 1.4, (gy - h / 16) / max(1, h / w)); a += np.exp(-d / (w / 46))[:, :, None] * np.array(c) * (1.0 if on else .10)
@@ -124,9 +125,9 @@ class Film:
             elif how == "low": self.put(img, self.fitting(s, 132, GOLD), W // 2, 925, a, slam)
             elif how == "place":
                 d = ImageDraw.Draw(img, "RGBA"); x = 90 - (1 - ease(q / .25)) * 160; self.band(img, 830, 230, a); d.rectangle([x, 880, x + 10, 1000], fill=GOLD + (int(255 * a),)); p = self.headline(lines[0], 96); self.put(img, p, x + 26 + p.width / 2 - 50, 926, a); d = ImageDraw.Draw(img, "RGBA")
-                self.text(d, x + 38, 1000, lines[1], self.font(PIXEL, 27), (230, 230, 245, int(255 * a)), sp=1)
+                self.text(d, x + 56, 1002, lines[1], self.font(PIXEL, 32), (230, 230, 245, int(255 * a)), sp=1)
             elif how == "part":         # what has just been fitted, and where from: right, small line above
-                y = 880 if not tall else 1330; a = min(1, .4 + q / .06) * ease(left / .06); self.band(img, y - 90, 230, a, 170); p = self.fitting(lines[0], 104 if not tall else 96, GOLD); self.put(img, p, W // 2, y + 28, a, 1 + .16 * (1 - ease(q / .12))); d = ImageDraw.Draw(img, "RGBA"); self.text(d, W // 2, y - 46, lines[1], self.font(PIXEL, 27 if not tall else 34), (225, 225, 245, int(255 * a)), "mm", 2)
+                y = 880 if not tall else 1330; a = min(1, .4 + q / .06) * ease(left / .06); self.band(img, y - 90, 230, a, 170); p = self.fitting(lines[0], 104 if not tall else 96, GOLD); self.put(img, p, W // 2, y + 28, a, 1 + .16 * (1 - ease(q / .12))); d = ImageDraw.Draw(img, "RGBA"); self.text(d, W // 2, y - 46, ("SHOP: " if lines[1] != "YOUR OWN" else "") + lines[1], self.font(PIXEL, 27 if not tall else 34), (225, 225, 245, int(255 * a)), "mm", 2)
             elif how == "duo": self.band(img, H // 2 - 190, 380, a, 210); self.put(img, self.fitting(s.lstrip("*"), 124, GOLD if s[0] == "*" else WHITE), W // 2, H // 2 + 10, a, slam)
             elif how in ("hook", "line", "tag"):
                 y = {"hook": 330, "line": 1330, "tag": 1500}[how]; size = {"hook": 122, "line": 104, "tag": 60}[how]
@@ -159,7 +160,7 @@ class Film:
             hh = self.H // 2; img = Image.new("RGB", (self.W, self.H)); [img.paste(self.crop(got[q][min(j, len(got[q]) - 1)], self.W, hh - 4, z).point(self.LIFT), (0, q * (hh + 4))) for q in range(2)]
         elif src == "hdcompare": img = how["draw"](self, [g_[min(j, len(g_) - 1)] for g_ in got], i / n, i)
         else:
-            g = got[min(j, len(got) - 1)]; img = self.tv(g, how.get("top")) if how.get("fit") == "tv" else self.full(g, z, how.get("cx", 0), how.get("cy", 0))
+            g = got[min(j, len(got) - 1)]; img = self.tv(g, how.get("top")) if how.get("fit") == "tv" else self.square(g, how["top"], how["fit"], z) if how.get("fit") else self.full(g, z, how.get("cx", 0), how.get("cy", 0))
         if self.over: img = self.over(self, img, k, i, f) or img
         self.say(img, f)
         flash = how.get("flash", .16 if k else 0)
