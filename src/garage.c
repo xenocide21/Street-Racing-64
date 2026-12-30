@@ -108,6 +108,8 @@ const char *ride_tier_name(int v, const ride_t *r) { return grade_name(ride_grad
 
 int score_looks(const ride_t *r)
 {
-    static const uint8_t KIT[] = { 0, 15, 34 }, WING[] = { 0, 7, 16 }, STEREO[] = { 0, 5, 10, 16 };
-    return KIT[r->kit % 3] + WING[r->wing % 3] + 7 * (r->scoop > 0) + 7 * r->wide + 6 * (r->rims > 0) + 5 * (r->tint > 0) + 14 * (r->neon > 0) + 10 * (r->decal > 0) + 9 * r->finish + STEREO[r->stereo & 3];
+    static const uint8_t KIT[] = { 0, 15, 34 }, WING[] = { 0, 7, 16, 8, 10, 18, 20, 23, 8, 12 }, STEREO[] = { 0, 5, 10, 16 }, HOOD[] = { 0, 5, 6, 7, 8, 10, 12 }, RIM[] = { 0, 5, 5, 6, 6, 7, 8, 9, 11 };
+    const int kit = KIT[r->kit % 3] + 2 * (r->kit ? r->style % 5 : 0), parts = (r->front > 1) + (r->rear > 1) + (r->skirt > 1); int carbon = 0; for (int k = 0; k < 6; k++) carbon += r->carbon >> k & 1;
+    return kit + (r->kit ? 2 : 5) * parts + WING[r->wing % 10] + 7 * (r->scoop > 0) + 7 * r->wide + 6 * (r->rims > 0) + 5 * (r->tint > 0) + 14 * (r->neon > 0) + 10 * (r->decal > 0) + 9 * r->finish + STEREO[r->stereo & 3]
+        + HOOD[r->hood % 7] + RIM[r->rim % 9] + 5 * carbon + 5 * (r->roof > 0) + 3 * (r->mirror > 0) + 4 * (r->head > 0) + 4 * (r->head_col > 0) + 4 * (r->tail > 0) + 3 * (r->exhaust > 0) + 2 * (r->visor > 0) + 5 * (r->hydro & 3);
 }

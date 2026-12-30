@@ -2,10 +2,10 @@
 #define SR_HUD_H
 #include <libdragon.h>
 #include "car.h"
-#define VERSION "0.26.0-preview6"        /* the newest entry in CHANGELOG.md */
+#define VERSION "0.26.0"        /* the newest entry in CHANGELOG.md */
 void hud_init(void);
 void hud_frame(void);          /* once a frame, before any text */
-void hud_photo(float t);        /* photo mode: nothing but how to use it, for the first seconds */
+void hud_photo(float t, bool hydro, bool dpad);        /* photo mode: nothing but how to use it, for the first seconds */
 typedef struct { bool paused, perf; float fps, cpu_ms, gpu_ms, frame_ms; const char *note; float note_t; } hudinfo_t;
 void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i);
 

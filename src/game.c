@@ -8,6 +8,7 @@
 #include "campaign.h"
 #include "cup.h"
 #include "city.h"
+#include "city_yards.h"
 #include "game.h"
 #include "derby_show.h"
 #include "finds.h"
@@ -87,10 +88,11 @@ static bool gather_races(void)
 static void gather_places(void)
 {
     static const uint8_t PAD[NUM_SHOPS] = { [SHOP_PERF] = PAD_PEAK, [SHOP_DEALER] = PAD_VISTA, [SHOP_BODY] = PAD_VINE, [SHOP_PAINT] = PAD_LACQUER, [SHOP_AUDIO] = PAD_OWL, [SHOP_TUNE] = PAD_BARN };
-    static const char *const NAME[NUM_SHOPS] = { [SHOP_PERF] = "PEAK POWER", [SHOP_DEALER] = "VISTA AUTO", [SHOP_BODY] = "VINE AND CO", [SHOP_PAINT] = "LACQUER", [SHOP_AUDIO] = "NIGHT OWL", [SHOP_TUNE] = "DYNO BARN" };
+    static const char *const NAME[NUM_SHOPS] = { [SHOP_PERF] = "PEAK POWER", [SHOP_DEALER] = "VISTA AUTO", [SHOP_BODY] = "VINE AND CO", [SHOP_PAINT] = "LACQUER", [SHOP_AUDIO] = "NIGHT OWL", [SHOP_TUNE] = "DYNO BARN" }; static const float YARD[][3] = { YARD_SHOPS };        /* the last ones are inside buildings of the city */
     const bool hills = on_hills(), city = in_city();
     for (int k = 0; k < NUM_SHOPS; k++) {
         place_t *p = &places[SHOP_PLACE + k]; *p = (place_t){ SHOPS[k].name, SHOPS[k].what, SHOPS[k].icon, -1, k, SHOPS[k].x, SHOPS[k].z, 3.14159f, SHOPS[k].color };
+        if (k >= SHOP_CARBON) { const float *y = YARD[k - SHOP_CARBON]; p->x = y[0]; p->z = y[1]; p->h = y[2]; p->gone = !city; continue; }
         if (hills) { p->name = NAME[k]; road_pad(PAD[k], &p->x, &p->z, &p->h); }
         p->gone = on_highway() || on_airport();
     }
@@ -273,6 +275,9 @@ void game_init(void)
 #endif
 #ifdef RIDE
     me.cur = RIDE; me.ride[RIDE].own = 1;
+#endif
+#ifdef DRESS     /* for tests: what the vehicle wears, as in -DDRESS="r->kit=1;r->hood=2" */
+    { ride_t *r = &me.ride[me.cur]; DRESS; }
 #endif
 #ifdef WITH_RADIO  /* for tests: the radio plays */
     me.ride[me.cur].stereo = 3; me.radio = 1;
@@ -724,7 +729,6 @@ bool game_camera(const car_t *car, float time, camera_t *cam)
     if (game.mode == G_FRONT) { front_camera(car, time, cam); return true; }
     if (game.mode != G_SHOP) return false;
     if (shop_tuning()) { dyno_camera(car, time, cam); return true; }
-    float a = car->h + .42f + .38f * sinf(time * .3f), s = sinf(a), c = cosf(a), side = 2.5f;      /* aim beside the car: the menu is on the left */
-    *cam = (camera_t){ car->x + s * 7.1f, car->y + 1.75f + .35f * sinf(time * .21f), car->z + c * 7.1f, car->x - c * side, car->y + .72f, car->z + s * side, .95f, 0 };
+    static float was; int veh; ride_t r; shop_preview(&veh, &r); shop_camera(car, veh, time, CLAMP(time - was, 0, .1f), cam); was = time;
     return true;
 }

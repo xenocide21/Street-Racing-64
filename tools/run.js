@@ -28,9 +28,9 @@ function png(file, w, h, rgba) {
   const p = M.stringToNewUTF8("/rom/game.z64");
   if (M._or_need_fullpath()) M._or_load(p, 0, 0); else { const d = M._malloc(rom.length); M.HEAPU8.set(rom, d); M._or_load(p, d, rom.length); }
   if (M._nc_enable) M._nc_enable(0);
-  // OPX=host.js of NetCart Desktop (desktop/opx/): a gamepad on a virtual OPX. In the script, opx: ["L3"] and lx, rt (0 to 1) are its buttons, stick and trigger
+  // OPX=host.js of NetCart Desktop (desktop/opx/): a gamepad on a virtual OPX. In the script, opx: ["L3"] and lx, rt (0 to 1) are its buttons, stick and trigger; opx2, lx2, rt2 those of a second one, with PAD2=its name
   const PADS = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "BACK", "START", "L3", "R3", "UP", "DOWN", "LEFT", "RIGHT"], host = process.env.OPX && new (require(path.resolve(process.env.OPX)).OpxHost)({ Module: M });
-  const gamepad = { index: 0, id: process.env.PAD || "Xbox 360 Controller (XInput STANDARD GAMEPAD)", standard: true, motors: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ v: 0, p: false })) };
+  const gamepad = { index: 0, id: process.env.PAD || "Xbox 360 Controller (XInput STANDARD GAMEPAD)", standard: true, motors: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ v: 0, p: false })) }, second = { ...structuredClone(gamepad), index: 1, id: process.env.PAD2 };
   // SRAM=file: the cartridge's save memory, loaded from the file if it exists and written back at the end
   const sram = process.env.SRAM;
   if (sram && fs.existsSync(sram)) M.HEAPU8.set(fs.readFileSync(sram).subarray(0, M._or_sram_size()), M._or_sram());
@@ -62,9 +62,12 @@ function png(file, w, h, rgba) {
       if (s.opx) PADS.forEach((b, k) => { const p = s.opx.includes(b); gamepad.buttons[k] = { v: +p, p }; });
       if ("lx" in s) gamepad.axes[0] = s.lx;
       if ("rt" in s) gamepad.buttons[7] = { v: s.rt, p: s.rt > 0 };
+      if (s.opx2) PADS.forEach((b, k) => { const p = s.opx2.includes(b); second.buttons[k] = { v: +p, p }; });
+      if ("lx2" in s) second.axes[0] = s.lx2;
+      if ("rt2" in s) second.buttons[7] = { v: s.rt2, p: s.rt2 > 0 };
       if (s.shot) shot = s.shot;
     }
-    if (host) { host.setPads([gamepad], f * 1000 / 60); host.publish(); host.feedback(); }
+    if (host) { host.setPads(process.env.PAD2 ? [gamepad, second] : [gamepad], f * 1000 / 60); host.publish(); host.feedback(); }
     M._or_run();
     if (process.env.AUDIO) audio.push(Buffer.from(M.HEAPU8.slice(M._or_audio(), M._or_audio() + M._or_audio_frames() * 4)));
     M._or_audio_clear();

@@ -28,7 +28,7 @@
 static const color_t GOLD = { 255, 206, 70, 255 };
 static const char *const PLACE[] = { "", "1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH" };
 static sprite_t *icons[6];
-static void load_icons(void) { static const char *const N[6] = { "rom:/gfx/icons.sprite", "rom:/gfx/icons2.sprite", "rom:/gfx/icons3.sprite", "rom:/gfx/icons4.sprite", "rom:/gfx/icons5.sprite", "rom:/gfx/icons6.sprite" }; if (!icons[0]) for (int k = 0; k < 6; k++) icons[k] = sprite_load(N[k]); }
+static void load_icons(void) { static const char *const N[7] = { "rom:/gfx/icons.sprite", "rom:/gfx/icons2.sprite", "rom:/gfx/icons3.sprite", "rom:/gfx/icons4.sprite", "rom:/gfx/icons5.sprite", "rom:/gfx/icons6.sprite", "rom:/gfx/icons7.sprite" }; if (!icons[0]) for (int k = 0; k < 7; k++) icons[k] = sprite_load(N[k]); }
 
 static const char *clock_(char *b, float t) { if (t <= 0) return "--:--.-"; int d = t * 100 + .5f; sprintf(b, "%d:%02d.%02d", d / 6000, d / 100 % 60, d % 100); return b; }
 const char *ui_clock(char *b, float t) { return clock_(b, t); }

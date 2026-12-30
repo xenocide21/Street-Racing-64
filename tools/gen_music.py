@@ -2,7 +2,7 @@
 """Composes the music of the opening film and of the title screen, with the film's thunder, rain and impacts already in it, so
 that they fall exactly on the cuts (numpy only). Writes assets/audio/film.wav and assets/audio/title.wav, stereo.
 The film's cuts lie on this music's beats: src/cine.c counts in the same bars."""
-import os, wave
+import os, sys, wave
 import numpy as np
 SR = 44100; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "audio"); rng = np.random.default_rng(1247)
 BEAT = 60 / 128; BAR = 4 * BEAT; STEP = BEAT / 4; T0 = 8.0                 # bar 0 starts eight seconds in
@@ -182,18 +182,26 @@ def film():
     dry = S.x.copy(); S.x[:] = 0; S.room(3.0); S.x += dry
     return S.x
 
-# ================================================================ the title screen: the film's key, at rest. Eight bars that go round
+# ================================================================ the title screen: the film's key, at rest. Sixteen bars that go round
 def title():
+    """One pulse for all: kick and bass strike together, the arpeggio goes up and down its chord every two beats and starts on the root with every bar, and
+    nothing changes its pattern but the fills at the end of each half. The tune comes in with the second half and lands on the beats."""
     global T0
-    keep, T0 = T0, 0.0; S = Song(8 * BAR); L = dict(loop=True)
-    for b, (r, ch) in enumerate([(0, (0, 7, 12, 15, 19)), (0, (0, 7, 12, 14, 19)), (-4, (0, 7, 12, 16, 19)), (-2, (0, 7, 12, 16, 21))] * 2):
-        if b % 2 == 0 or True: S.put(bar(b) - .25, pad([E2 + r + n for n in ch], BAR + .5, 900, .5), .24, 0, .5, **L)
-        for q in (0, 3, 6, 10, 11, 14): S.put(bar(b, q), bass(E1 + 12 + r, .2, 1.0, 520), .30, **L)
-        beat(S, b, "x.......x.x....." if b % 4 < 3 else "x.......x.x..x..", "....x.......x...", ".......x......x." if b % 2 else "", "x.x.x.x.x.x.x.x.", "..............x.", .50, True)
+    keep, T0 = T0, 0.0; S = Song(16 * BAR); L = dict(loop=True); minor, major = (0, 7, 12, 15, 19), (0, 7, 12, 16, 19)
+    chords = [(0, minor), (0, minor), (-4, major), (-2, major)] * 4
+    for b, (r, ch) in enumerate(chords):
+        if b in (0, 8): S.put(bar(b), CRASH, .16, .2, .3, **L)
+        if b % 4 != 1:                      # the first chord is held for two bars
+            n = 2 if b % 4 == 0 else 1; S.put(bar(b), pad([E2 + r + k for k in ch], n * BAR + .12, 1000, .12), .25, 0, .35, **L)
+        fill = b % 8 == 7; beat(S, b, "x.......x.x....." if not fill else "x.......x.x.x...", "....x.......x..." if not fill else "....x.......x.xx", "", "x.x.x.x.x.x.x.x.", "..............x." if not fill else "", .52, True)
+        for q in range(0, 16, 2): S.put(bar(b, q), bass(E1 + 12 + r + (12 if q == 14 else 0), .2, 1.0, 560), .34 if q in (0, 8, 10) else .21, **L)
         for q in range(16):
-            n = ch[(q * 3 + b) % 5]; S.put(bar(b, q), stab([E2 + 12 + r + n], .22, 1300 + 900 * np.sin(np.pi * (b * 16 + q) / 128), 10), .085, (-1) ** q * .5, .7, **L)
-        if b in (3, 7): S.put(bar(b, 8), lead(E2 + 19, 1.0, 1), .07, .2, .9, **L)
-    S.room(2.4, True); T0 = keep; return S.x
+            n = ch[(0, 1, 2, 3, 4, 3, 2, 1)[q % 8]]; S.put(bar(b, q), stab([E2 + 12 + r + n], .20, 1500 + 700 * np.sin(np.pi * (b + q / 16) / 8) ** 2, 11), (.125, .07, .09, .07)[q % 4], .22 if q % 8 > 3 else -.22, .30, **L)
+    # the tune: step, midi over E2, length in steps
+    for b, notes in {8: ((0, 19, 6), (8, 24, 4), (12, 22, 4)), 9: ((0, 19, 12),), 10: ((0, 20, 6), (8, 24, 4), (12, 27, 4)), 11: ((0, 26, 8), (8, 22, 8)),
+                     12: ((0, 19, 6), (8, 24, 4), (12, 26, 4)), 13: ((0, 27, 12),), 14: ((0, 27, 4), (4, 26, 4), (8, 24, 8)), 15: ((0, 22, 8), (8, 26, 8))}.items():
+        for q, n, d in notes: S.put(bar(b, q), lead(E2 + n, round(d * STEP * .97, 3)), .10, 0, .45, **L)
+    S.room(1.6, True); T0 = keep; return S.x
 
 # at the rate the game mixes at, played one to one: any other rate is resampled, which folds the cymbals down into a hiss
 def save(name, x, sr=26000, gain=1.0, air=.6):
@@ -202,4 +210,5 @@ def save(name, x, sr=26000, gain=1.0, air=.6):
     w = wave.open(os.path.join(OUT, name + ".wav"), "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(sr); w.writeframes((out * 32767).astype("<i2").tobytes()); print(name, "%.2f s" % (m / sr), "rms %.3f" % np.sqrt((out ** 2).mean()))
 
 if __name__ == "__main__":
-    save("film", film(), gain=.72); save("title", title(), gain=.8, air=.3)
+    if "title" not in sys.argv[1:]: save("film", film(), gain=.72)              # "title" alone leaves the film's as it is: its noise falls differently on every machine
+    save("title", title(), gain=.8, air=.3)
