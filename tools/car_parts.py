@@ -4,7 +4,7 @@ import numpy as np
 from types import SimpleNamespace as NS
 from car_body import Body, UV, plate_top, lamp, lens, lids, shape, track
 
-GROUPS = [("FRONT", 10), ("REAR", 10), ("SKIRT", 10), ("FLARE", 5), ("WING", 9), ("HOOD", 7), ("SCOOP", 1), ("TRUNK", 1), ("ROOF", 6), ("MIRROR", 3), ("HEAD", 4), ("TAIL", 4), ("EXHAUST", 6), ("VISOR", 2), ("DECAL", 13), ("SHOW", 9), ("GRAPHIC", 12)]
+GROUPS = [("FRONT", 10), ("REAR", 10), ("SKIRT", 10), ("FLARE", 5), ("WING", 9), ("HOOD", 7), ("SCOOP", 1), ("TRUNK", 1), ("ROOF", 6), ("MIRROR", 3), ("HEAD", 4), ("TAIL", 4), ("EXHAUST", 6), ("VISOR", 2), ("DECAL", 13), ("SHOW", 9), ("GRAPHIC", 12), ("FLAREFAR", 5), ("GRAPHICFAR", 6)]
 TAGS = MIRROR, EXHAUST, WING, HOOD, TRUNK, SIDE, LEFT, RIGHT, HEAD, TAIL, UNDER = range(1, 12)
 STREET, WIDE = .06, .12             # how far the two tiers stick out
 
@@ -237,6 +237,26 @@ def flare(q, k):
     return b
 
 
+def far(q):
+    """the same vehicle as its far model has it, with fewer ribs"""
+    f = NS(**vars(q)); f.near = q; f.zs, f.at = shape(q.p, False); return f
+
+
+def coarse(q, k):
+    """those fenders with six ribs each, for a car some way off"""
+    h = .41 * q.r / .37; out = []
+    for a, skin in zip(q.ax, fenders(q, k)):
+        keep = {0, len(skin) - 1} | {min(range(len(skin)), key=lambda i: abs(skin[i][0][0][2] - z)) for z in (a + h, a + h * .62, a, a - h * .62, a - h)}; out.append([skin[i] for i in sorted(keep)])
+    return out
+
+
+def flare_far(q, k):
+    b = Body()
+    if q.trike: return b
+    for skin in coarse(q, k): band(b, q, k, skin, [(lambda z, j=j: j, lambda z, j=j: j + 1) for j in range(3)])
+    b.sides = None; return b
+
+
 def stripes(q, k, which):
     """the decals along the sides, on that skin"""
     b = Body(); t = lambda z: min(1, max(0, (q.ax[0] + .55 - z) / (q.ax[0] - q.ax[1] + 1.45)))
@@ -453,26 +473,27 @@ def decals(q):
     return [d1, d2, d3, *[stripes(q, k, w) for k in range(5) for w in (0, 1)]]            # and the two on the sides for each wide body
 
 
-def graphic(q, k):
+def graphic(q, k, few=False):
     """where the pictures of tools/gen_decals.py go: 0 the body as sold, 1 to 5 the fenders of the wide bodies, 6 to 11 the hoods. All are laid on straight from the side or from above, so
-    that a picture runs on from one of them to the next"""
+    that a picture runs on from one of them to the next. few: all in one piece for the far model, as sold or with the fenders of wide body k"""
     b = Body(); e = .008; ribs = [q.at(z) for z in q.zs]; lo, hi = min(s[0][1] for s in ribs), max(s[2][1] for s in ribs); inside = lambda t: .6 + 30.8 * float(np.clip(t, 0, 1))
     aside = lambda p: (.5 + 127 * float(np.clip((q.F - p[2]) / (q.F - q.R), 0, 1)), inside((hi - p[1]) / (hi - lo)))
     def lay(P, uv, **kw): b.quad("graphic", *P, tuple(uv(p) for p in P), **kw)
     hood, lid = lids(q.p); z0 = q.cabin[0][0]; W = max([s[3][0] for s, z in zip(ribs, q.zs) if z >= z0 - .001] or [1]); ahead = lambda p: (.6 + 62.8 * float(np.clip((q.F - p[2]) / (q.F - z0), 0, 1)), 32 + inside(p[0] / W))
-    if 1 <= k <= 5:
+    if 1 <= k <= 5 and not (few and q.trike):
         if q.trike: return b
-        for skin in fenders(q, k - 1): band(b, q, k - 1, skin, [(lambda z, j=j: j, lambda z, j=j: j + 1) for j in (0, 1)], e, "graphic", aside)
-        return b
+        for skin in coarse(q.near, k - 1) if few else fenders(q, k - 1): band(b, q, k - 1, skin, [(lambda z, j=j: j, lambda z, j=j: j + 1) for j in (0, 1)], e, "graphic", aside)
+        if not few: return b
     if k > 5:
         if not hood or q.F - z0 < .3: return b
         s = Body(); pt, on, Z, F = hood_sheet(s, q, k - 5); up = lambda p: (p[0], p[1] + e, p[2])
         for a, c in zip(Z, Z[1:]):
             for f, n in zip(F, F[1:]): lay([up(p) for p in (pt(a, n), pt(c, n), pt(c, f), pt(a, f))], ahead, g=1)
         return b
-    zd1, zd0 = door(q.p, q.zs)
+    zd1, zd0 = door(q.p, q.zs) if not few else (-9, 9); skins = coarse(q.near, k - 1) if few and k and not q.trike else []
     for s, t in zip(ribs, ribs[1:]):
-        z = (s[0][2] + t[0][2]) / 2; is_door = zd0 < z < zd1; b.sides = (LEFT, RIGHT) if is_door else None; b.tag = UNDER if not is_door and covered(q, s[0][2], t[0][2]) else 0; o = lambda p: (p[0] + e, p[1], p[2])
+        if any(skin[-1][0][0][2] - .02 < t[0][2] and s[0][2] < skin[0][0][0][2] + .02 for skin in skins): continue
+        z = (s[0][2] + t[0][2]) / 2; is_door = zd0 < z < zd1; b.sides = (LEFT, RIGHT) if is_door else None; b.tag = UNDER if not few and not is_door and covered(q, s[0][2], t[0][2]) else 0; o = lambda p: (p[0] + e, p[1], p[2])
         for j in (0, 1): lay([o(s[j]), o(t[j]), o(t[j + 1]), o(s[j + 1])], aside, g=2)
     b.sides = None; up = lambda p: (p[0], p[1] + e, p[2]); top = lambda z0, z1, w: (lambda p: (64.6 + 62.8 * float(np.clip((z1 - p[2]) / (z1 - z0), 0, 1)), 32 + inside(p[0] / w)))
     if q.F - z0 >= .3:
@@ -587,5 +608,5 @@ def show(q, k):
 
 def parts(p):
     """all of them, in the order of GROUPS"""
-    q = facts(p); d = decals(q); make = dict(FRONT=front, REAR=rear, SKIRT=skirt, FLARE=flare, WING=wing, HOOD=hood, SCOOP=lambda q, k: scoop(q), TRUNK=lambda q, k: trunk(q), ROOF=roof, MIRROR=mirror, HEAD=head, TAIL=tail, EXHAUST=exhaust, VISOR=visor, DECAL=lambda q, k: d[k], SHOW=show, GRAPHIC=graphic)
+    q = facts(p); d = decals(q); make = dict(FRONT=front, REAR=rear, SKIRT=skirt, FLARE=flare, WING=wing, HOOD=hood, SCOOP=lambda q, k: scoop(q), TRUNK=lambda q, k: trunk(q), ROOF=roof, MIRROR=mirror, HEAD=head, TAIL=tail, EXHAUST=exhaust, VISOR=visor, DECAL=lambda q, k: d[k], SHOW=show, GRAPHIC=graphic, FLAREFAR=flare_far, GRAPHICFAR=lambda q, k: graphic(far(q), k, True))
     return [(name, k, make[name](q, k)) for name, n in GROUPS for k in range(n)]

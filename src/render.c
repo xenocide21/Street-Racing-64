@@ -578,13 +578,14 @@ static void fit_out(kitted_t *o, const drawcar_t *d, bool now, bool tiny, bool m
     if (front >= 0 && nose) bolt(o, v, PIECE_FRONT + front, now, 0, body);
     if (rear >= 0) { if (rump) bolt(o, v, PIECE_REAR + rear, now, 0, body); o->skip |= BIT(TAG_EXHAUST); }
     if (skirt >= 0) bolt(o, v, PIECE_SKIRT + skirt, now, 0, body);
-    if (kit == 2) { const int n = o->n; bolt(o, v, PIECE_FLARE + l->style % 5, now, 0, body); if (o->n > n && !d->open) o->skip |= BIT(TAG_UNDER); }
+    if (kit == 2) { const int n = o->n; bolt(o, v, (plain && !mirror && (l->decal < 2 || l->decal >= DECAL_PICTURE) ? PIECE_FLAREFAR : PIECE_FLARE) + l->style % 5, now, 0, body); if (o->n > n && !d->open) o->skip |= BIT(TAG_UNDER); }
     if (l->wing) { bolt(o, v, PIECE_WING + l->wing - 1, now, l->wing == 8 ? 0 : rear_lid, c & CARBON_WING ? WITH_CARBON : 0); o->skip |= BIT(TAG_WING); }
     if (l->hood && !plain && FITS(HOOD)) { const int n = o->n; bolt(o, v, PIECE_HOOD + l->hood, now, TAG_HOOD, c & CARBON_HOOD ? WITH_CARBON : 0); if (o->n > n) { o->skip |= BIT(TAG_HOOD); o->b[n].stripes = 1; } }
     if (l->scoop && !mirror && !big) bolt(o, v, PIECE_SCOOP, now, CAR_OPEN[v].rear_engine ? rear_lid : TAG_HOOD, c & CARBON_SCOOP ? WITH_CARBON : 0);
     if ((l->trunk || (c & CARBON_TRUNK && CAR_OPEN[v].back == 1)) && CAR_OPEN[v].back) bolt(o, v, PIECE_TRUNK, now, CAR_OPEN[v].back == 2 ? TAG_TRUNK : 0, (c & CARBON_TRUNK ? WITH_CARBON : 0) | (CAR_OPEN[v].back == 1 ? OVER : 0));
     if (l->decal >= DECAL_PICTURE) {         /* a picture: over the body, the fenders and whichever hood it has */
-        if (!mirror && !big) { bolt(o, v, PIECE_GRAPHIC, now, 0, OVER | 4 | PICTURE); if (kit == 2) bolt(o, v, PIECE_GRAPHIC + 1 + l->style % 5, now, 0, OVER | 4 | PICTURE); if (o->skip & BIT(TAG_HOOD)) bolt(o, v, PIECE_GRAPHIC + 5 + l->hood, now, TAG_HOOD, OVER | 4 | PICTURE); }
+        if (!mirror && !big && plain) bolt(o, v, PIECE_GRAPHICFAR + (kit == 2 ? 1 + l->style % 5 : 0), now, 0, OVER | 4 | PICTURE);
+        else if (!mirror && !big) { bolt(o, v, PIECE_GRAPHIC, now, 0, OVER | 4 | PICTURE); if (kit == 2) bolt(o, v, PIECE_GRAPHIC + 1 + l->style % 5, now, 0, OVER | 4 | PICTURE); if (o->skip & BIT(TAG_HOOD)) bolt(o, v, PIECE_GRAPHIC + 5 + l->hood, now, TAG_HOOD, OVER | 4 | PICTURE); }
     } else if (l->decal && !mirror) bolt(o, v, PIECE_DECAL + l->decal - 1, now, 0, OVER | 4);
     if (l->decal > 1 && l->decal < DECAL_PICTURE && kit == 2 && !mirror) bolt(o, v, PIECE_DECAL + 3 + l->style % 5 * 2 + l->decal - 2, now, 0, OVER | 4);        /* and over its fenders */
     if (c & CARBON_HOOD && !(o->skip & BIT(TAG_HOOD))) o->carbon |= BIT(TAG_HOOD);
@@ -671,28 +672,36 @@ static T3DMat4FP *lid_matrix(const drawcar_t *d, int tag, const float *at, const
     return car_matrix(p[0], p[1], p[2], &q, 1, 1, NULL);
 }
 
+#define DRESSED(l) ((l)->kit || (l)->hood || (l)->wing || (l)->front || (l)->decal)
 static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mirror)
 {
     uint32_t cull = mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
     static bool sparse; if (detail < .5f) sparse = true; else if (detail > .8f) sparse = false;          /* when time is short, a reflection is that of the car without its parts */
     bool on[MAX_CARS], plain[MAX_CARS], fitted[MAX_CARS], tiny[MAX_CARS], behind[MAX_CARS]; uint8_t rimmed[MAX_CARS]; float dist[MAX_CARS], fwd[MAX_CARS], aside[MAX_CARS]; color_t paint[MAX_CARS]; int nwheel[MAX_CARS]; unsigned mats = 7;
+    /* In a pack of dressed-up cars the nearest two are drawn as ever. The others count as further off than they are, the more so the more cars are nearer */
+    float seems[MAX_CARS]; int pack[8], packed = 0;
+    for (int k = 0; k < n; k++) {
+        const drawcar_t *d = &cars[k]; const float dx = d->x - cx, dz = d->z - cz; dist[k] = seems[k] = sqrtf(dx * dx + dz * dz); if (d->player || d->keep || d->far || dist[k] > 60 || !DRESSED(d->look)) continue;
+        int i = packed < 8 ? packed++ : 8; for (; i > 0 && dist[pack[i - 1]] > dist[k]; i--) if (i < 8) pack[i] = pack[i - 1]; if (i < 8) pack[i] = k;
+    }
+    for (int i = 2; i < packed; i++) seems[pack[i]] *= 1 + .35f * (i - 1);
     for (int k = 0; k < n; k++) {
         const drawcar_t *d = &cars[k];
-        float dx = d->x - cx, dz = d->z - cz; dist[k] = sqrtf(dx * dx + dz * dz);
+        const float dx = d->x - cx, dz = d->z - cz;
         T3DVec3 c = { { (d->x - sx) * UNITS, (mirror ? 2 * under[k].y - d->y - 0.7f : d->y + 0.7f) * UNITS, (d->z - sz) * UNITS } };
         on[k] = !d->fowl && !(mirror && d->rig) && dist[k] < (!mirror ? 230 : d->player || d->keep ? 60 : 63 * detail - 25) && t3d_frustum_vs_sphere(&vp.viewFrustum, &c, 3.0f * UNITS);
         if (!d->player && !d->keep && !mirror && dist[k] < 2.7f && fabsf(d->y + .8f - eye_y) < 1.7f) on[k] = false;       /* the camera is inside it */
         if (!on[k]) continue;
         const bool close = d->player || d->keep; const look_t *worn = d->look;
-        plain[k] = d->far || mirror || dist[k] > (close ? 45 : 5 + 14 * detail); fitted[k] = !d->far && dist[k] < (mirror ? (sparse ? 0 : 20) : close ? 45 : 25 + 20 * detail);
+        plain[k] = d->far || mirror || seems[k] > (close ? 45 : 5 + 14 * detail); fitted[k] = !d->far && seems[k] < (mirror ? (sparse ? 0 : 20) : close ? 45 : 25 + 20 * detail);
         kitted_t *o = &kitted[k]; o->n = 0; o->skip = o->carbon = o->open = 0; o->mats = 7; (void)worn;
         o->near = plain[k] ? NULL : car_piece(d->veh, PIECE_NEAR, close); if (!o->near) plain[k] = true;
         /* from right behind a car nobody sees its front bumper, nor its rear one from right in front */
         fwd[k] = -(dx * sinf(d->h) + dz * cosf(d->h)); aside[k] = dx * cosf(d->h) - dz * sinf(d->h); const bool level = fabsf(aside[k]) < .95f && !d->open && d->y < under[k].y + .3f;
-        if (fitted[k]) { fit_out(o, d, close, !plain[k] && dist[k] < (close ? 30 : 6 + 9 * detail), mirror, !close && !mirror && dist[k] > 11 + 16 * detail, !(level && fwd[k] < -3), !(level && fwd[k] > 3)); mats |= o->mats; }
+        if (fitted[k]) { fit_out(o, d, close, !plain[k] && seems[k] < (close ? 30 : 6 + 9 * detail), mirror, !close && !mirror && seems[k] > 11 + 16 * detail, !(level && fwd[k] < -3), !(level && fwd[k] > 3)); mats |= o->mats; }
         /* and far down the road it is one small thing, without passes and wheels of its own */
-        if ((tiny[k] = !close && !d->rig && !d->open && d->crush_front + d->crush_rear <= 0 && dist[k] > (mirror ? 22 : 30 + 26 * detail))) { fitted[k] = false; o->mats = 1; o->n = 0; }
-        rimmed[k] = tiny[k] || (mirror && sparse) ? 0 : worn->rim && !d->far && (close || dist[k] < 7 + 16 * detail) ? worn->rim : 0;
+        if ((tiny[k] = !close && !d->rig && !d->open && d->crush_front + d->crush_rear <= 0 && (dist[k] > (mirror ? 22 : 30 + 26 * detail) || (dist[k] > 28 && seems[k] > 60)))) { fitted[k] = false; o->mats = 1; o->n = 0; }
+        rimmed[k] = tiny[k] || (mirror && sparse) ? 0 : worn->rim && !d->far && (close || seems[k] < 7 + 16 * detail) ? worn->rim : 0;
         if (rimmed[k]) mats |= BIT(rimmed[k] < 5 ? 5 : 6);
         paint[k] = shown_paint(d->look, dx, dz, d->h);
         const ground_t *g = mirror ? &under[k] : NULL; frame_t b, q; frame(&b, d->h, d->tpitch, d->troll); frame(&q, d->h, d->pitch + d->tpitch, d->roll + d->troll);
@@ -778,7 +787,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
             }
             from_behind = false;
             if (rim_pass == p) {
-                PRIM(l->rims); const int wheel = !rimmed[k] && !d->player && !d->keep && dist[k] > 6 + 14 * detail ? MODEL_ROUGH : mirror && sparse ? MODEL_ROUGH : MODEL_WHEEL + rimmed[k] + (d->player && stands && !mirror ? 9 : 0);
+                PRIM(l->rims); const int wheel = !rimmed[k] && !d->player && !d->keep && seems[k] > 6 + 14 * detail ? MODEL_ROUGH : mirror && sparse ? MODEL_ROUGH : MODEL_WHEEL + rimmed[k] + (d->player && stands && !mirror ? 9 : 0);
                 for (int w = 0; w < nwheel[k]; w++) if (wheel_mat[k][w]) { t3d_matrix_set(wheel_mat[k][w], true); model_mesh(wheel, m, ~0u); }
             }
             if (m == M_PARTS) {

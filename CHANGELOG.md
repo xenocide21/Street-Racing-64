@@ -21,6 +21,7 @@ Dates are US Pacific time.
   The title screen holds 30 frames a second with a car full of shop parts
 - **Dressed-up cars cost far less time to draw**: what the body hides is left out, and in a hurry the wet road reflects a car without its shop parts
 - **Smoother in heavy traffic**: cars far down the road are drawn with simple models, and when time is short small things in the distance give way sooner
+- **Several dressed-up cars together run smoother**: the nearest two are drawn as ever, those further ahead with simpler fenders, decals and wheels. Online with friends this shows most
 - Your car stereo no longer plays quietly under the title music
 - **Seventeen new decals** at CHROMA: hot rod and ghost flames, lightning, a thunderstorm, tribal and tribal blades, claw marks, tiger, camo, splatter, a checkered
   flag, shattered glass, a circuit board, stars, breakers, scallops and halftone. They run along both sides, over the doors and wide fenders, and across the hood, roof and
