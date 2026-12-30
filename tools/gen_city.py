@@ -81,13 +81,25 @@ def V(x, y, z, u=0, v=0, c=GREY, lit=1.0):
     """a vertex; its colour is multiplied by the baked light (lit = how much of it)"""
     return [x, y, z, u, v, (*c, 255), (0, 1, 0), lit]
 
-def ground(ch, mat, x0, z0, x1, z1, y=0.0, step=9.0, uv=None, c=GREY, cols=None):
+def on_bends(a, b, o):
+    """from a to b by way of the lines where the game keeps a height, so that what is drawn is as high as what one drives on"""
+    v = o + GRID * np.arange(np.ceil((a - o + .8) / GRID), np.floor((b - o - .8) / GRID) + 1); return np.array([a, *v, b])
+
+def finer(xs, zs, most=.32):
+    """a sheet of ground with twice the corners, where its squares are twisted so much that two triangles would lie well above or below the ground in them"""
+    h = ground_at(*np.meshgrid(xs, zs))
+    if np.abs(h[1:, 1:] - h[1:, :-1] - h[:-1, 1:] + h[:-1, :-1]).max() < most: return xs, zs
+    half = lambda v: np.sort(np.concatenate([v, (np.array(v[1:]) + v[:-1]) / 2])); return half(xs), half(zs)[::1 if zs[0] < zs[-1] else -1]
+
+def ground(ch, mat, x0, z0, x1, z1, y=0.0, step=9.0, uv=None, c=GREY, cols=None, bends=False):
     """flat rectangle seen from above"""
     nx = cols or max(1, int(round((x1 - x0) / step))); nz = max(1, int(round((z1 - z0) / step)))
     uv = uv or (lambda x, z: ((x - x0) * 4, (z - z0) * 4))
     xs, zs = np.linspace(x0, x1, nx + 1), np.linspace(z1, z0, nz + 1)
+    if bends: nx, nz, xs, zs = *(len(v) - 1 for v in (on_bends(x0, x1, G0X), on_bends(z0, z1, G0Z))), on_bends(x0, x1, G0X), on_bends(z0, z1, G0Z)[::-1]
     if nx > 12:
-        mid = xs[nx // 2]; ground(ch, mat, x0, z0, mid, z1, y, step, uv, c); ground(ch, mat, mid, z0, x1, z1, y, step, uv, c); return
+        mid = xs[nx // 2]; ground(ch, mat, x0, z0, mid, z1, y, step, uv, c, bends=bends); ground(ch, mat, mid, z0, x1, z1, y, step, uv, c, bends=bends); return
+    if bends: xs, zs = finer(xs, zs)
     ch.mesh(mat).grid([[V(x, y, z, *uv(x, z), c) for x in xs] for z in zs])
 
 def wall(ch, mat, p0, p1, y0, y1, uv, c0, c1, lit=(1, 1), detail=False, n=1, level=None, tile=0):
@@ -354,7 +366,7 @@ def lot(ch, L):
             while e < NI and e - a < 7 and G[b, e] == G[b, a]: e += 1
             mat = "grass" if G[b, a] else "bays" if b in (0, NJ - 1) else "dirt" if L["at"] == (2, 4) else "asph"; y = CURB if G[b, a] else 0; c = (70, 130, 80) if G[b, a] else (206, 150, 108) if mat == "dirt" else GREY; ox, oz = (xs[a] // 8) * 8, (zs[b] // 8) * 8
             uv = (lambda x, z: ((x - xs[a]) * 11.85, (z - zs[b]) * 4)) if mat == "bays" else (lambda x, z: ((x - ox) * 4, (z - oz) * 4))
-            ch.mesh(mat).grid([[V(x, y, z, *uv(x, z), c) for x in xs[a:e + 1]] for z in (zs[b + 1], zs[b])]); a = e
+            X, Z = finer(xs[a:e + 1], (zs[b + 1], zs[b])); [ch.mesh(mat).grid([[V(x, y, z, *uv(x, z), c) for x in X[k:k + 9]] for z in Z]) for k in range(0, len(X) - 1, 8)]; a = e
     at = lambda a, b: 0 <= a < NI and 0 <= b < NJ and G[b, a]
     for b in range(NJ):                       # the kerb round the grass
         for a in range(NI):
@@ -377,7 +389,7 @@ def block(i, j):
     if (i, j) in PARK:
         ch = Chunk(f"park{i}{j}"); pavement(ch, x0, z0, x1, z0 + WALK, "n"); pavement(ch, x0, z1 - WALK, x1, z1, "s")
         pavement(ch, x0, z0 + WALK, x0 + WALK, z1 - WALK, "w"); pavement(ch, x1 - WALK, z0 + WALK, x1, z1 - WALK, "e")
-        ground(ch, "grass", x0 + WALK, z0 + WALK, x1 - WALK, z1 - WALK, CURB, 11, c=(70, 130, 80))
+        ground(ch, "grass", x0 + WALK, z0 + WALK, x1 - WALK, z1 - WALK, CURB, 11, c=(70, 130, 80), bends=True)
         for k in range(26):
             x, z = rng.uniform(x0 + 3, x1 - 3), rng.uniform(z0 + 3, z1 - 3)
             if abs(x - cxm) > 9 and abs(z - czm) > 7: tree(ch, x, z)
@@ -404,14 +416,14 @@ def block(i, j):
         an = np.linspace(0, np.pi / 2, 9); P = lambda t, r: (cx - sx * r * np.cos(t), cz - sz * r * np.sin(t))
         if sx * sz < 0: an = an[::-1]
         for ro, rin, mat, col in ((ri, ri - WALK, "walk", (215, 215, 220)), (ri - WALK, 12, "grass", (70, 130, 80))):
-            rows = [[V(*np.insert(P(t, ro), 1, CURB), *(np.array(P(t, ro)) - (X, Z)) * (8 if mat == "walk" else 4), col) for t in an], [V(*np.insert(P(t, rin), 1, CURB), *(np.array(P(t, rin)) - (X, Z)) * (8 if mat == "walk" else 4), col) for t in an]]
+            rows = [[V(*np.insert(P(t, r), 1, CURB), *(np.array(P(t, r)) - (X, Z)) * (8 if mat == "walk" else 4), col) for t in an] for r in np.linspace(ro, rin, 2 if mat == "walk" else 5)]
             ch.mesh(mat).grid(face_up(rows))
         rows = [[V(*np.insert(P(t, ri), 1, y), c=(150, 150, 156)) for t in an] for y in (0, CURB)]
         ch.mesh("flat").grid(rows)
         q = sorted((X + sx * 26, X + sx * ri)); r_ = sorted((Z + sz * 26, Z + sz * ri))
         lo, hi = (wz0, wz1) if a == 0 else (ez0, ez1)
         if 0 < hi - lo < 12:                  # too little room for a house beside it: this one reaches the row behind, or there would be a way in between
-            u0, u1 = sorted((X + sx * WALK, q[0] if a == 0 else q[1])); ground(ch, "grass", u0, lo, u1, hi, CURB, 14, c=(70, 130, 80)); r_ = [lo, r_[1]] if b == 1 else [r_[0], hi]
+            u0, u1 = sorted((X + sx * WALK, q[0] if a == 0 else q[1])); ground(ch, "grass", u0, lo, u1, hi, CURB, 14, c=(70, 130, 80), bends=True); r_ = [lo, r_[1]] if b == 1 else [r_[0], hi]
         building(ch, q[0], r_[0], q[1], r_[1], ("w" if a == 0 else "e") + ("n" if b == 0 else "s"), dist)
         for t in (.25, .5, .75): lx, lz = P(t * np.pi / 2, ri - 1); lamp(ch, lx, lz, -sx * np.cos(t * np.pi / 2), -sz * np.sin(t * np.pi / 2))
         for t in (.15, .38, .62, .85): tree(ch, *P(t * np.pi / 2, ri - 9))
@@ -535,7 +547,7 @@ def way_out():
     zc, zd = ZS[5] + hwz(5), ZS[6] - hwz(6); g = Chunk("way1g"); e2 = Chunk("way1e"); mouth = (deck_plan.LOOP_X - 8, deck_plan.LOOP_X + 8); dist = district(230, 300)
     pavement(g, x0, zc, X, zc + WALK, "n"); pavement(e2, X, zc, x1, zc + WALK, "n"); pavement(g, x0, zc + WALK, x0 + WALK, zd - WALK, "w"); pavement(e2, x1 - WALK, zc + WALK, x1, zd - WALK, "e")
     pavement(g, x0, zd - WALK, mouth[0], zd, "s"); pavement(g, mouth[1], zd - WALK, X, zd, "s"); pavement(e2, X, zd - WALK, x1, zd, "s")
-    for q in ((x0 + WALK, zc + WALK, ex, zd - 34), (x0 + WALK, zd - 34, mouth[0], zd - WALK), (mouth[1], zd - 34, ex, zd - WALK)): ground(g, "grass", *q, CURB, 11, c=(70, 130, 80))
+    for q in ((x0 + WALK, zc + WALK, ex, zd - 34), (x0 + WALK, zd - 34, mouth[0], zd - WALK), (mouth[1], zd - 34, ex, zd - WALK)): ground(g, "grass", *q, CURB, 11, c=(70, 130, 80), bends=True)
     ground(g, "asph", mouth[0], zd - 34, mouth[1], zd + .01, -.02, 8)
     row(e2, zc + WALK, zd - WALK, lambda a, b: building(e2, ex, a, x1 - WALK, b, "ew" + ("n" if a < zc + 6 else "") + ("s" if b > zd - 6 else ""), dist), dist)
     for k in range(400):
@@ -780,7 +792,7 @@ def cut(at):
                 if v1 - v0 < 5: a, b = (min(a, u0), b) if v0 == u0 else (a, max(b, u1)); continue        # too small for a house
                 n = (v0, r[1], v1, r[3]) if ns else (r[0], v0, r[2], v1); lost = {(True, True): "e", (True, False): "w", (False, True): "s", (False, False): "n"}[ns, v0 == u0]
                 buildings.append(dict(ch=q["ch"], r=n, h=q["h"], front=q["front"].replace(lost, ""), dist=q["dist"], fac=q["fac"], tint=q["tint"], half=True)); rects.append(n)
-        out = {"n": z0 + WALK, "s": z1 - WALK, "w": x0 + WALK, "e": x1 - WALK}[s]; inn = {"n": Z0, "s": Z1, "w": X0, "e": X1}[s]; q0, q1 = sorted((out, inn)); floor = (a, q0, b, q1) if ns else (q0, a, q1, b); ground(ch, "asph", *floor, CURB, 7, uv=tile, c=FLOOR); ch.floors.append(floor)
+        out = {"n": z0 + WALK, "s": z1 - WALK, "w": x0 + WALK, "e": x1 - WALK}[s]; inn = {"n": Z0, "s": Z1, "w": X0, "e": X1}[s]; q0, q1 = sorted((out, inn)); floor = (a, q0, b, q1) if ns else (q0, a, q1, b); ground(ch, "asph", *floor, CURB, 7, uv=tile, c=FLOOR, bends=True); ch.floors.append(floor)
         ways.append((s, (a + b) / 2)); d = {"n": -1, "s": 1, "w": -1, "e": 1}[s]; P = (lambda t, o: (t, out + d * o)) if ns else (lambda t, o: (out + d * o, t)); right = (s in "se") == ns; L, R_ = (a, b) if (s in "sw") else (b, a)
         # over the way in, for whoever comes along the street: a sign for a garage, a cable with lamps for an alley
         col = (70, 190, 255) if kind == "garage" else SODIUM; mx = (a + b) / 2
@@ -799,7 +811,7 @@ def cut(at):
         else:
             x, z = P(mx, -6); ch.glows.append((x, 5.6, z, SODIUM, 2.4, 1)); light(x, 4.6, z, SODIUM, 1.3, 9)
             for u, v in ((L, R_), (R_, L)): wall(ch, "flat", P(u, -6), P(v, -6), 5.85, 5.93, (0, 0, 0, 0), (40, 38, 46), (40, 38, 46), (.4, .4))
-    ground(ch, "asph", X0, Z0, X1, Z1, CURB, 7, uv=tile, c=FLOOR); w, l = X1 - X0, Z1 - Z0
+    ground(ch, "asph", X0, Z0, X1, Z1, CURB, 7, uv=tile, c=FLOOR, bends=True); w, l = X1 - X0, Z1 - Z0
     clear = lambda x, z, m: all(abs((x if s in "ns" else z) - c) > m for s, c in ways)
     # the hiding spot: as far from the ways in as it gets
     best = max(((x, z) for x in np.linspace(X0 + 7, X1 - 7, 9) for z in np.linspace(Z0 + 7, Z1 - 7, 9)), key=lambda p: min(abs((p[0] if s in "ns" else p[1]) - c) for s, c in ways)); shop = kind == "shop"
@@ -841,7 +853,7 @@ def cut(at):
                 e = k
                 while free[e] and e - k < 8: e += 1
                 a, b = u0 + k * 2.7, u0 + e * 2.7; q = {"n": (a, Z0, b, Z0 + 5.4), "s": (a, Z1 - 5.4, b, Z1), "w": (X0, a, X0 + 5.4, b), "e": (X1 - 5.4, a, X1, b)}[s]
-                uv = (lambda x, z, a=a, z_=q[1]: ((x - a) * 11.85, (z - z_) * 4)) if s in "ns" else (lambda x, z, a=a, x_=q[0]: ((z - a) * 11.85, (x - x_) * 4)); ground(ch, "bays", *q, CURB + .02, 7, uv=uv); k = e
+                uv = (lambda x, z, a=a, z_=q[1]: ((x - a) * 11.85, (z - z_) * 4)) if s in "ns" else (lambda x, z, a=a, x_=q[0]: ((z - a) * 11.85, (x - x_) * 4)); ground(ch, "bays", *q, CURB + .02, 7, uv=uv, bends=True); k = e
     else:
         x, z = X0 + w / 2, Z0 + l / 2; ch.glows.append((x, 7.2, z, SODIUM, 3.0, 1)); light(x, 5.6, z, SODIUM, 1.7, 16); light(best[0], 4, best[1], (120, 220, 190), .9, 10)
         for k in range(60):                     # rubbish containers and crates along the walls
@@ -929,7 +941,7 @@ if __name__ == "__main__":
     for sg, X, g in ((-1, XS[0] - O, GATES["w"]), (1, XS[-1] + O, GATES["e"])):      # with a gap for the street that goes on, and an end to that
         for z0, z1 in ((ZS[0] - 60, g - GATE_HALF), (g + GATE_HALF, ZS[-1] + 60)): rects.append((min(X, X + sg * 62), z0, max(X, X + sg * 62), z1))
         rects.append((min(X + sg * 58, X + sg * 78), g - 20, max(X + sg * 58, X + sg * 78), g + 20))
-    world.write(world.World(chunks=chunks, lights=lights, rects=rects, circles=circles, HM=HM, OPEN=OPEN | (LIFT > 0), CM=CM, x0=GX0, z0=GZ0, xs=XS, zs=ZS, height=ground_at, always=("sea", "span"), shown=SHOWN, lift=LIFT, tops=TOPS, aloft=("yards",)), ROOT + "/assets/data/city.bin")
+    world.write(world.World(chunks=chunks, lights=lights, rects=rects, circles=circles, HM=HM, OPEN=OPEN | (LIFT > 0), CM=CM, x0=GX0, z0=GZ0, xs=XS, zs=ZS, height=ground_at, always=("sea", "span"), shown=SHOWN, lift=LIFT, tops=TOPS, aloft=("yards",), paved=tuple(f"yard{i}{j}" for i, j in CUTS)), ROOT + "/assets/data/city.bin")
 
     with open(ROOT + "/src/city_yards.h", "w") as f:
         f.write("/* made by tools/gen_city.py: the roofs of the parking garages, as in OVER in streets.c, and the hiding spots in the yards of the city */\n#define GARAGE_ROOFS " + ", ".join("{ %.2ff, %.2ff, %.2ff, %.2ff, %.1ff, %.1ff }" % (*q, ROOM, TOP) for q in YARDS) + "\n#define YARD_SPOTS " + ", ".join("{ %.1ff, %.1ff, 0 }" % q[:2] for q in SPOTS) + "\n/* where a vehicle stands in the shops inside the buildings, and which way it points */\n#define YARD_SHOPS " + ", ".join("{ %.1ff, %.1ff, %.4ff }" % INSHOPS[k] for k in range(len(INSHOPS))) + "\n")

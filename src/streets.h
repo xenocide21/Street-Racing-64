@@ -45,6 +45,7 @@ float city_ceiling(float x, float y, float z);      /* how high one can be there
 float city_floor(float y);                          /* the storey of the garage that is under something at this height */
 ground_t drift_surface(float x, float y, float z);  /* city_surface() of the drift grounds; needs no world in memory */
 float city_height(float x, float z);                /* of the road, without the kerb */
+float grass_below(float x, float z);                /* how much lower than city_surface() the grass beside a race track is drawn */
 bool city_aloft(float x, float y, float z);         /* up on a roof of the city, or in the air as high as one */
 void street_near(float x, float z, float *sx, float *sz, float *h);  /* the nearest place on a street of the city, in the right-hand lane, and the way it goes */
 ground_t city_surface(float x, float y, float z);   /* what a car stands on */

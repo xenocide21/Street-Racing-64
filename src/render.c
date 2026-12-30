@@ -201,10 +201,10 @@ void fx_smoke(float x, float y, float z, float vx, float vy, float vz, float siz
 void fx_skid(int w, float x, float y, float z, float dx, float dz, float s)
 {
     if (s <= 0.05f) { pen[w].down = false; return; }
-    if (!pen[w].down) { pen[w].x = x; pen[w].y = city_surface(x, y, z).y; pen[w].z = z; pen[w].down = true; return; }
+    if (!pen[w].down) { pen[w].x = x; pen[w].y = city_surface(x, y, z).y - grass_below(x, z); pen[w].z = z; pen[w].down = true; return; }
     float ex = x - pen[w].x, ez = z - pen[w].z;
     if (ex * ex + ez * ez < 1.2f) return;
-    ground_t g = city_surface(x, y, z);
+    ground_t g = city_surface(x, y, z); g.y -= grass_below(x, z);
     skid[w][skid_at[w]] = (typeof(skid[0][0])){ pen[w].x, pen[w].y, pen[w].z, x, g.y, z, dx * 0.12f, (g.gx * dx + g.gz * dz) * 0.12f, dz * 0.12f, s };
     skid_at[w] = (skid_at[w] + 1) % MAX_SKID; pen[w].x = x; pen[w].y = g.y; pen[w].z = z;
 }
@@ -1031,7 +1031,12 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         }
         rstats.reflected++;
     }
-    for (int k = 0; k < ncars; k++) under[k] = city_surface(cars[k].x, cars[k].y, cars[k].z);
+    static drawcar_t stood[MAX_CARS];
+    for (int k = 0; k < ncars; k++) {
+        stood[k] = cars[k]; under[k] = city_surface(cars[k].x, cars[k].y, cars[k].z);
+        if (cars[k].y < city_height(cars[k].x, cars[k].z) + 1) { const float low = grass_below(cars[k].x, cars[k].z); stood[k].y -= low; under[k].y -= low; }
+    }
+    cars = stood;
     city_pass(ORDER, sizeof ORDER, mat_mirror, mat_m[fb]);
     for (int k = 0; k < ncars; k++) if (cars[k].player) find_lamps(&cars[k], vis, nvis);
     if (!dry) draw_cars(cars, ncars, cam->x, cam->z, true);
@@ -1160,7 +1165,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         float at[2][3]; if (fabsf(face) > .05f) lamps_at(d, face < 0, at);
         /* the glare stands a little nearer to the eye than the lamp, and smaller by as much: or the body would cut a piece off it */
         const float len = sqrtf(d2 + (cam->y - d->y - head) * (cam->y - d->y - head)) + .1f, near = fminf(.55f, len * .2f), less = 1 - near / len;
-        #define GLARE(X, Y, Z, W, H, C) do { const float gx = X, gy = Y, gz = Z; billboard(gx - dx / len * near, gy + (cam->y - gy) / len * near, gz - dz / len * near, (W) * less, (H) * less, C, 32); } while (0)
+        #define GLARE(X, Y, Z, W, H, C) do { const float gx = X, gy = Y, gz = Z; billboard(gx + (cam->x - gx) / len * near, gy + (cam->y - gy) / len * near, gz + (cam->z - gz) / len * near, (W) * less, (H) * less, C, 32); } while (0)
         for (int side = -1; side <= 1; side += 2) {
             const float *l = at[side > 0], by = d->y + tanf(d->tpitch + d->pitch) * tail + d->lift;
             if (face > 0.05f && d->flare > 0) GLARE(l[0] + s * .1f, l[1], l[2] + c * .1f, d->flare, d->flare, rgba(LAMP(255, 238, 205), .8f * face));

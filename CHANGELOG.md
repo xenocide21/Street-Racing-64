@@ -13,7 +13,7 @@ Dates are US Pacific time.
   five styles. Stripes, side intakes and opening doors follow them
 - **Lamps that belong to the car.** Headlights and tail lights follow the body and run round its corners, every bumper ends right under them, and the glow of the
   brake lights sits on the lenses, however the car leans or hops
-- **Rounder wheels and wheel arches** on every vehicle
+- **Rounder wheels and wheel arches** on every vehicle, and they stand on what is drawn under them: no more wheels sunk into the floors of parking garages, or cars hovering over the grass beside a race track
 - **New parts for all thirty vehicles**: six hoods with vents, bulges, cowls and scoops, three roof scoops, mirrors, nine spoilers, eight designs of wheels, exhaust tips
   and side pipes, headlights and tail lights in four designs each, headlights in other colours (the light on the road changes, too), window visors, a
   sunroof, a glass roof and an open top
