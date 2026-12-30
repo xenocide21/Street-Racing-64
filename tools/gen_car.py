@@ -10,7 +10,7 @@ import car_parts
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); SC = 64
 from car_parts import TAGS, door
-TAG_MIRROR, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE = range(1, 7)        # what the game leaves out when a shop has fitted another, moves or opens
+TAG_MIRROR, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE = range(1, 7); TAG_HEAD, TAG_TAIL = 9, 10        # what the game leaves out when a shop has fitted another, moves or opens
 
 def car(p, hi):
     """p: the shape; hi: seen up close (round arches, window frames) or a cheaper one"""
@@ -57,7 +57,7 @@ def car(p, hi):
         A_, D_ = dn(A, gap + .03), dn(D, gap + .03); b.tag = TAG_SIDE if hi else 0; b.quad("paint", A_, D_, D, A, g=9); b.tag = 0; b.quad("paint", m(A_), A_, A, m(A), g=9, sym=False); b.quad("paint", D_, m(D_), m(D), D, g=9, sym=False)
     # lamps, grille, plates
     e_ = .014; fw, fy, fz = S[0][2][0], S[0][3][1], F + e_; L = p["lamp"]; hx, tx = p.get("headx", .40), p.get("tailx", .42)
-    lamp(b, p, True, "parts", UV[p.get("head", "head")]); lamp(b, p, False, "parts", UV[p.get("tail", "tail")])
+    b.tag = TAG_HEAD; lamp(b, p, True, "parts", UV[p.get("head", "head")], fine=hi); b.tag = TAG_TAIL; lamp(b, p, False, "parts", UV[p.get("tail", "tail")], fine=hi); b.tag = 0
     gw, g0, g1 = p.get("grille", (.5, .03, .20)); g0 += p["sill"]; g1 += p["sill"]; low = lens(p, True)[0]
     if fw * gw > fw * hx - .02: g1 = min(g1, low - .015); g0 = min(g0, g1 - .05)          # under the lamps, not across them
     # how wide, from where to where above the sill
@@ -338,4 +338,4 @@ open(ROOT + "/src/car_sizes.h", "w").write("#include <stdint.h>\n/* made by tool
     + "/* the middle of a head lamp and of a tail lamp: x, y, z */\nstatic const float __attribute__((unused)) CAR_LAMPS[][2][3] = {\n" + "\n".join("    { { %.3ff, %.3ff, %.3ff }, { %.3ff, %.3ff, %.3ff } }," % tuple(glows(p)) for p in VEHICLES.values()) + "\n};\n"
     + "/* what opens, in metres: the hinges of the doors (x, y, z), of the hood (y, z) and of the trunk's lid (y, z); 1 for doors that go up, 1 for an engine in the back, and what is at the back: 0 a lid, 1 a window, 2 a load bed */\nstatic const struct { float door[3], hood[2], trunk[2]; uint8_t up, rear_engine, back; } __attribute__((unused)) CAR_OPEN[] = {\n" + "\n".join("    { { %.3ff, %.3ff, %.3ff }, { %.3ff, %.3ff }, { %.3ff, %.3ff }, %d, %d, %d }," % car_parts.hinges(p) for p in VEHICLES.values()) + "\n};\n")
 open(ROOT + "/src/car_parts.h", "w").write("#ifndef SR_CAR_PARTS_H\n#define SR_CAR_PARTS_H\n/* made by tools/gen_car.py: the pieces of carbits.bin for each vehicle, its good model and then what the shops bolt on, and the kinds of those */\nenum { PIECE_NEAR, "
-    + ", ".join("PIECE_%s = %d" % (g, FIRST[g]) for g, _ in car_parts.GROUPS) + ", PIECES = %d };\nenum { " % NP + ", ".join("FIT_" + g for g, _ in car_parts.GROUPS) + " };\nenum { TAG_MIRROR = %d, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE, TAG_LEFT, TAG_RIGHT };        /* pieces of the good model that make way for others */\nenum { SHOW_CABIN, SHOW_DOORS, SHOW_FRONT, SHOW_REAR, SHOW_LINER, SHOW_ENGINE, SHOW_STEREO };      /* what is seen when something is open: PIECE_SHOW and on; three stereos */\n#define MAT_STRIPE %d                /* in a piece: paint in the decal's colour */\n#endif\n" % (TAG_MIRROR, STRIPE))
+    + ", ".join("PIECE_%s = %d" % (g, FIRST[g]) for g, _ in car_parts.GROUPS) + ", PIECES = %d };\nenum { " % NP + ", ".join("FIT_" + g for g, _ in car_parts.GROUPS) + " };\nenum { TAG_MIRROR = %d, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE, TAG_LEFT, TAG_RIGHT, TAG_HEAD, TAG_TAIL };        /* pieces of the good model that make way for others */\nenum { SHOW_CABIN, SHOW_DOORS, SHOW_FRONT, SHOW_REAR, SHOW_LINER, SHOW_ENGINE, SHOW_STEREO };      /* what is seen when something is open: PIECE_SHOW and on; three stereos */\n#define MAT_STRIPE %d                /* in a piece: paint in the decal's colour */\n#endif\n" % (TAG_MIRROR, STRIPE))

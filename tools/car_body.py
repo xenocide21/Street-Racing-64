@@ -5,7 +5,7 @@ from mesh import Mesh
 
 UV = dict(head=(0, 0, 32, 16), tail=(32, 0, 64, 16), grille=(0, 16, 32, 32), plate=(32, 16, 64, 32), wheel=(0, 32, 32, 64),
           dark=(34, 34, 46, 46), grey=(50, 34, 62, 46), amber=(34, 50, 46, 62), white=(50, 50, 62, 62),
-          head1=(2, 1, 16, 15), headbar=(52, 52, 60, 60), tail1=(33, 1, 47, 15), tailbar=(33, 2, 35, 13))
+          head1=(2, 1, 16, 15), headbar=(0, 0, 32, 16), tail1=(33, 1, 47, 15), tailbar=(33, 2, 35, 13))
 
 PLAIN = [UV[k] for k in ("dark", "grey", "amber", "white")]           # one colour: corners can be shared
 
@@ -110,17 +110,39 @@ def lens(p, front, shop=False):
     else: T = p.get("tails", (.08, .24)); y0, y1 = top - T[1], top - T[0]; x0 = c[2][0] * p.get("tailx", .42)
     high = y1 > top; x = (c[2][0] * .99,) * 2 if high else (edge(c, y0), edge(c, y1)); return y0, y1, x0, x, not high and p.get("head" if front else "tail") != "head1"
 
-def lamp(b, p, front, mat, uv, shop=False):
-    """that glass: flat on the nose or the tail, then round the corner and a little way along the side"""
-    y0, y1, x0, x, wrap = lens(p, front, shop); zs, at = shape(p, True); E, s, near = (p["front"], 1, zs[1]) if front else (p["rear"], -1, zs[-2]); e = .016; Z = E + s * e; m = min(.10, abs(near - E) * .8)
-    flat = max(.05, x[0] - x0); cut = uv[2] - (uv[2] - uv[0]) * m / (flat + m) if wrap else uv[2]
-    if not front: cut = uv[0] + uv[2] - cut
-    o = e if wrap else 0; a, c, d, f = (x0, y0, Z), (x[0] + o, y0, Z), (x[1] + o, y1, Z), (x0 + .012, y1, Z)
-    b.quad(mat, *((a, c, d, f) if front else (c, a, f, d)), (uv[0], uv[1], cut, uv[3]) if front else (cut, uv[1], uv[2], uv[3]), g=40)
-    if wrap:
-        A, B = at(E), at(near); z = E - s * m; k = m / abs(near - E); R = [tuple(np.array(v) + (np.array(w) - v) * k) for v, w in zip(A, B)]
-        P, Q = (edge(R, y0) + e, y0, z), (edge(R, y1) + e, y1, z); b.quad(mat, *((c, P, Q, d) if front else (P, c, d, Q)), (cut, uv[1], uv[2], uv[3]) if front else (uv[0], uv[1], cut, uv[3]), g=41)
+def side_at(A, B, y, t):
+    """how wide the body really is there, t of the way from rib A to rib B: its faces are two triangles each, split one way on the left and the other way on the right, so the wider of both"""
+    out = 0
+    for k in range(3):
+        a, b, c, d = [(v[1], u, v[0]) for v, u in ((A[k], 0), (B[k], 1), (B[k + 1], 1), (A[k + 1], 0))]
+        for T in ((a, b, d), (b, c, d), (a, b, c), (a, c, d)):
+            M = np.array([[v[0] for v in T], [v[1] for v in T], [1, 1, 1]], float)
+            if abs(np.linalg.det(M)) > 1e-9:
+                w = np.linalg.solve(M, [y, t, 1])
+                if min(w) > -1e-6: out = max(out, float(np.dot(w, [v[2] for v in T])))
+    return out
 
+def lamp(b, p, front, mat, uv, shop=False, fine=True):
+    """that glass: flat on the nose or the tail, then round the corner and a little way along the side"""
+    y0, y1, x0, x, wrap = lens(p, front, shop); wrap = wrap and fine; zs, at = shape(p, True); E, s, near = (p["front"], 1, zs[1]) if front else (p["rear"], -1, zs[-2]); e = .016; Z = E + s * e; m = min(.08, abs(near - E) * .8)
+    flat = max(.05, x[0] - x0); o = e if wrap else 0; U = lambda d: uv[0] + (uv[2] - uv[0]) * d / (flat + m * wrap); r3 = (0, .5, 1) if wrap else (0, 1); A, B = at(E), at(near)
+    def out(t, r):                          # its corners round the side: on the body, which is not flat there, and as far out as it takes for no paint to come through in between
+        y = y0 + (y1 - y0) * r; w = x[0] + (x[1] - x[0]) * r; return (max(w, side_at(A, B, y, .35 * m / abs(near - E))) if wrap else w) + o if t == 0 else side_at(A, B, y, m * t / abs(near - E)) + e
+    grow = 0
+    if wrap:
+        for t in (.25, .5, .75, 1):
+            for r in np.linspace(0, 1, 9):
+                k = min(1, int(r * 2)); v = r * 2 - k; X = [out(0, r3[k]) * (1 - v) + out(0, r3[k + 1]) * v, out(1, r3[k]) * (1 - v) + out(1, r3[k + 1]) * v]
+                grow = max(grow, (side_at(A, B, y0 + (y1 - y0) * r, m * t / abs(near - E)) + .006 - X[0] - (X[1] - X[0]) * t) / t)
+    if DEBUG: print(p["front"], front, "grows", round(grow, 3), "from the corner", round(out(1, .5) - out(0, .5), 3))
+    for r, q in zip(r3, r3[1:]):
+        ya, yb = y0 + (y1 - y0) * r, y0 + (y1 - y0) * q; va, vb = uv[3] + (uv[1] - uv[3]) * r, uv[3] + (uv[1] - uv[3]) * q
+        def face(L, R, ua, ub, g):          # each an x and a z at both heights, from the middle of the car outwards
+            P = ((L[0], ya, L[2]), (R[0], ya, R[2]), (R[1], yb, R[2]), (L[1], yb, L[2])); b.quad(mat, *(P if front else (P[1], P[0], P[3], P[2])), (ua, vb, ub, va) if front else (uv[0] + uv[2] - ub, vb, uv[0] + uv[2] - ua, va), g=40 if L[2] == Z and R[2] == Z else 41)
+        face((x0 + .012 * r, x0 + .012 * q, Z), (out(0, r), out(0, q), Z), U(0), U(flat) if wrap else uv[2], 40)
+        if wrap: face((out(0, r), out(0, q), Z), (out(1, r) + grow, out(1, q) + grow, E - s * m), U(flat), uv[2], 41)
+
+DEBUG = False
 def glows(p):
     """the middle of a head lamp and of a tail lamp: x, height, z"""
     out = []

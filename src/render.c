@@ -563,8 +563,9 @@ static void fit_out(kitted_t *o, const drawcar_t *d, bool now, bool tiny, bool m
     if (l->roof) bolt(o, v, PIECE_ROOF + l->roof - 1, now, 0, (c & CARBON_SCOOP ? WITH_CARBON : 0) | (l->roof > 3 ? OVER : 0));
     if (!tiny) return;
     if (l->mirror && !(d->open & OPEN_DOORS)) { bolt(o, v, PIECE_MIRROR + l->mirror - 1, now, 0, c & CARBON_MIRROR ? WITH_CARBON : 0); o->skip |= BIT(TAG_MIRROR); }
-    if (l->head || l->head_col.a) bolt(o, v, PIECE_HEAD + (l->head ? l->head - 1 : 0), now, 0, OVER);
-    if (l->tail) bolt(o, v, PIECE_TAIL + l->tail - 1, now, 0, OVER);
+    /* these take the place of the lamps it came with, which lie on the very same spot */
+    int had = o->n; if (l->head || l->head_col.a) bolt(o, v, PIECE_HEAD + (l->head ? l->head - 1 : 0), now, 0, OVER); if (o->n > had) o->skip |= BIT(TAG_HEAD);
+    had = o->n; if (l->tail) bolt(o, v, PIECE_TAIL + l->tail - 1, now, 0, OVER); if (o->n > had) o->skip |= BIT(TAG_TAIL);
     if (l->exhaust || rear >= 0) { bolt(o, v, PIECE_EXHAUST + l->exhaust, now, 0, 0); o->skip |= BIT(TAG_EXHAUST); }
     if (l->visor && !(d->open & OPEN_DOORS)) bolt(o, v, PIECE_VISOR + l->visor - 1, now, 0, 0);
     if (!d->open || !o->near) return;

@@ -205,7 +205,7 @@ static const sight_t SIGHT[] = {
 static int sees(void)
 {
     static const uint8_t PART_SEE[NUM_PARTS] = { [PART_ENGINE] = SEE_ENGINE, [PART_TURBO] = SEE_ENGINE, [PART_TYRES] = SEE_WHEEL, [PART_BRAKES] = SEE_WHEEL, [PART_WEIGHT] = SEE_ALL, [PART_NITROUS] = SEE_REAR, [PART_GEARBOX] = SEE_SIDE, [PART_SUSPENSION] = SEE_WHEEL };
-    int n; return shop == SHOP_DEALER ? SEE_ALL : shop == SHOP_PERF ? PART_SEE[row] : rows(&n)[row].see;
+    int n; return shop == SHOP_DEALER || shop == SHOP_TUNE ? SEE_ALL : shop == SHOP_PERF ? PART_SEE[row] : rows(&n)[row].see;
 }
 /* what is opened to show it */
 int shop_opens(void)

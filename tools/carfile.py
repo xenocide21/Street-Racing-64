@@ -52,7 +52,7 @@ def hinged(T, v, tag, how):
 
 def dressed(v, front=None, rear=None, skirt=None, flare=None, far=False, drop=(), rim=0, wide=0, open=0, sound=0, **more):
     """a vehicle on its wheels with parts by name, as front=3 or wing=1. open: 1 the doors, 2 the hood, 4 the trunk"""
-    more.update({k: w for k, w in dict(front=front, rear=rear, skirt=skirt, flare=flare).items() if w is not None}); drop = set(drop) | ({1} if "mirror" in more else set()) | ({2} if "exhaust" in more or "rear" in more else set()) | ({3} if "wing" in more else set()) | ({4} if "hood" in more else set()) | ({5} if "trunk" in more and OPEN[v][9] == 0 else set()) | ({6} if open & 1 else set())
+    more.update({k: w for k, w in dict(front=front, rear=rear, skirt=skirt, flare=flare).items() if w is not None}); drop = set(drop) | ({9} if "head" in more else set()) | ({10} if "tail" in more else set()) | ({1} if "mirror" in more else set()) | ({2} if "exhaust" in more or "rear" in more else set()) | ({3} if "wing" in more else set()) | ({4} if "hood" in more else set()) | ({5} if "trunk" in more and OPEN[v][9] == 0 else set()) | ({6} if open & 1 else set())
     T = [t for t in (resident(v * 2 + 1) if far else piece(v, 0)) if t[0][1] not in drop]
     if "decal" in more:
         n = more.pop("decal"); T += [((m[0], m[1] + OVER), c) for n in ([n, 3 + flare * 2 + n - 1] if n and flare is not None else [n]) for m, c in piece(v, P["PIECE_DECAL"] + n) if m[1] not in drop]

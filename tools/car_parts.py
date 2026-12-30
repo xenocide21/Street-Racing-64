@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 from car_body import Body, UV, plate_top, lamp, lens, lids, shape, track
 
 GROUPS = [("FRONT", 10), ("REAR", 10), ("SKIRT", 10), ("FLARE", 5), ("WING", 9), ("HOOD", 7), ("SCOOP", 1), ("TRUNK", 1), ("ROOF", 6), ("MIRROR", 3), ("HEAD", 4), ("TAIL", 4), ("EXHAUST", 6), ("VISOR", 2), ("DECAL", 13), ("SHOW", 9)]
-TAGS = MIRROR, EXHAUST, WING, HOOD, TRUNK, SIDE, LEFT, RIGHT = range(1, 9)
+TAGS = MIRROR, EXHAUST, WING, HOOD, TRUNK, SIDE, LEFT, RIGHT, HEAD, TAIL = range(1, 11)
 STREET, WIDE = .06, .12             # how far the two tiers stick out
 
 LAMP = [(x, y, x + 32, y + 16) for y in range(0, 64, 16) for x in (0, 32)]          # the pictures of lamps.ci4.png: four heads, then four tails
@@ -295,7 +295,10 @@ def sheet(b, q, span, F, height=lambda f, v: 0):
     def pt(z, f): x, y = surface(q, z, f); return (x, y + height(f, V(z)), z)
     for a, c in zip(Z, Z[1:]):
         for f, n in zip(F, F[1:]): b.quad("stripe" if S[0] - .001 < (f + n) / 2 < S[1] else "paint", pt(a, n), pt(c, n), pt(c, f), pt(a, f), g=1)
-    return pt
+    def on(z, f):                           # a point on the sheet as it is drawn, flat between its corners
+        i = min(max(1, sum(o > z + 1e-6 for o in Z)), len(Z) - 1); j = min(max(1, sum(o < f - 1e-6 for o in F)), len(F) - 1); t = (Z[i - 1] - z) / (Z[i - 1] - Z[i]); u = (f - F[j - 1]) / (F[j] - F[j - 1])
+        A, B, C, D = [np.array(pt(Z[m], F[n])) for m in (i - 1, i) for n in (j - 1, j)]; return tuple((A * (1 - u) + B * u) * (1 - t) + (C * (1 - u) + D * u) * t)
+    return pt, on, Z, F
 
 
 def hood(q, k):
@@ -309,15 +312,18 @@ def hood(q, k):
          lambda f, v: n * .038 * S(v, .50, .72) * (1 - S(v, .74, .98)) * (f < .55),                                    # EXTRACTOR
          lambda f, v: 0][k]
     F = [(0, 1), (0, 1), (0, .40, .50, 1), (0, .22, .42, 1), (0, .14, .30, .55, 1), (0, .48, .60, 1), (0, 1)][k]
-    pt = sheet(b, q, L, F, H); at = lambda v: z1 + (z0 - z1) * v
-    def slot(f0, f1, v0, v1, uv=dark, up=.005):    # lies on the sheet
-        o = lambda p: (p[0], p[1] + up, p[2]); b.quad("parts", o(pt(at(v0), f0)), o(pt(at(v0), f1)), o(pt(at(v1), f1)), o(pt(at(v1), f0)), uv, g=0)
+    pt, on, Zs, Fs = sheet(b, q, L, F, H); at = lambda v: z1 + (z0 - z1) * v
+    def slot(f0, f1, v0, v1, uv=dark, up=.014):    # lies on the sheet, bent wherever that is
+        o = lambda z, f: (lambda p: (p[0], p[1] + up, p[2]))(on(z, f)); za, zb = at(v0), at(v1); Z = [za, *[z for z in Zs if zb + .01 < z < za - .01], zb]; F = [f0, *[f for f in Fs if f0 + .015 < f < f1 - .015], f1]
+        U = lambda f: uv[0] + (uv[2] - uv[0]) * (f - f0) / (f1 - f0); V = lambda z: uv[3] + (uv[1] - uv[3]) * (za - z) / (za - zb)
+        for a, c in zip(Z, Z[1:]):
+            for f, n in zip(F, F[1:]): b.quad("parts", o(a, f), o(a, n), o(c, n), o(c, f), uv if uv == dark else (U(f), V(c), U(n), V(a)), g=0)
     if k == 1: [slot(.34, .74, v, v + .055) for v in (.42, .54, .66)]
     if k == 2:                              # its open end, towards the windscreen
         a, c, z = pt(z0, 0), pt(z0, .40), z0 - .004; y = surface(q, z0, 0)[1]; b.quad("parts", (c[0], y - .01, z), (0, y - .01, z), (0, a[1], z), (c[0], c[1], z), dark)
     if k == 3: slot(.55, .85, .60, .66); slot(.55, .85, .72, .78)
     if k == 4:                              # two nostrils at the front of the ridges
-        for v0, v1 in ((.10, .20),): slot(.24, .60, v0, v1, dark, .006)
+        for v0, v1 in ((.10, .20),): slot(.24, .60, v0, v1, dark)
         slot(.30, .56, .70, .76)
     if k == 5: slot(.06, .46, .40, .52, grille); slot(.62, .86, .55, .62); slot(.62, .86, .68, .75)
     if k == 6:                              # SHAKER: a box of its own through the lid
