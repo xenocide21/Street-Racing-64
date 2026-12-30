@@ -22,6 +22,9 @@ Dates are US Pacific time.
 - **Dressed-up cars cost far less time to draw**: what the body hides is left out, and in a hurry the wet road reflects a car without its shop parts
 - **Smoother in heavy traffic**: cars far down the road are drawn with simple models, and when time is short small things in the distance give way sooner
 - Your car stereo no longer plays quietly under the title music
+- **Seventeen new decals** at CHROMA: hot rod and ghost flames, lightning, a thunderstorm, tribal and tribal blades, claw marks, tiger, camo, splatter, a checkered
+  flag, shattered glass, a circuit board, stars, breakers, scallops and halftone. They run along both sides, over the doors and wide fenders, and across the hood, roof and
+  trunk of all thirty vehicles, in any decal colour. Rivals wear them, too
 - **Carbon fibre** for the hood, trunk, spoiler, scoops, mirrors or the whole kit
 - **Four new shops, inside buildings.** Drive in as into a parking garage: BLACKWEAVE (hoods, scoops, mirrors, carbon), DEEP DISH (wheels, tyres, exhausts),
   HIGH BEAM (lights) and LOW SOCIETY (hydraulics). They are on the city map. No house was torn down for them

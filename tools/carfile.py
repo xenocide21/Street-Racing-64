@@ -35,7 +35,7 @@ def piece(v, k):
     n, a, b, c = struct.unpack(">4H", BITS[at:at + 8])
     for j in range(n):
         mat, tag, bn, b0 = BITS[at + 8 + 4 * j:at + 12 + 4 * j]
-        for q in range(b0, b0 + bn): vv, i, nv, ni = struct.unpack(">4H", BITS[at + a + 8 * q:at + a + 8 * q + 8]); _batch(BITS, at + b, at + c * 2, vv, i, nv, ni, ("stripe" if mat == 250 else MATS[mat], tag & 63), out)
+        for q in range(b0, b0 + bn): vv, i, nv, ni = struct.unpack(">4H", BITS[at + a + 8 * q:at + a + 8 * q + 8]); _batch(BITS, at + b, at + c * 2, vv, i, nv, ni, ("stripe" if mat == 250 else "graphic" if mat == 251 else MATS[mat], tag & 63), out)
     return out
 
 def points(T): return np.array([[c[0] for c in t] for _, t in T], float).reshape(-1, 3, 3) / 64

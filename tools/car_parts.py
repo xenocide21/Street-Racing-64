@@ -4,7 +4,7 @@ import numpy as np
 from types import SimpleNamespace as NS
 from car_body import Body, UV, plate_top, lamp, lens, lids, shape, track
 
-GROUPS = [("FRONT", 10), ("REAR", 10), ("SKIRT", 10), ("FLARE", 5), ("WING", 9), ("HOOD", 7), ("SCOOP", 1), ("TRUNK", 1), ("ROOF", 6), ("MIRROR", 3), ("HEAD", 4), ("TAIL", 4), ("EXHAUST", 6), ("VISOR", 2), ("DECAL", 13), ("SHOW", 9)]
+GROUPS = [("FRONT", 10), ("REAR", 10), ("SKIRT", 10), ("FLARE", 5), ("WING", 9), ("HOOD", 7), ("SCOOP", 1), ("TRUNK", 1), ("ROOF", 6), ("MIRROR", 3), ("HEAD", 4), ("TAIL", 4), ("EXHAUST", 6), ("VISOR", 2), ("DECAL", 13), ("SHOW", 9), ("GRAPHIC", 12)]
 TAGS = MIRROR, EXHAUST, WING, HOOD, TRUNK, SIDE, LEFT, RIGHT, HEAD, TAIL, UNDER = range(1, 12)
 STREET, WIDE = .06, .12             # how far the two tiers stick out
 
@@ -210,7 +210,7 @@ def patch(b, skin, z0, z1, u0, u1, off, uv, height=False, least=0):
         for lo in ((0, 1) if height else (1,)): b.quad("parts", at(a, lo), at(c, lo), at(c, lo + 1), at(a, lo + 1), uv)
 
 
-def band(b, q, k, skin, rows, off=0):
+def band(b, q, k, skin, rows, off=0, mat="paint", uv=None):
     """that skin, or a sheet just over it: strips from lo to hi, both counted in rows and given for each z"""
     z1, z0 = door(q.p, q.zs); crease = hasattr(FENDER[k], "crease")
     for (s, n), (t, m) in zip(skin, skin[1:]):          # rib by rib and upwards: the strips run on and share their corners
@@ -218,7 +218,7 @@ def band(b, q, k, skin, rows, off=0):
         for lo, hi in rows:
             part = int(crease and lo(z) >= 1); g = 1 + part
             def at(s, n, u): j = min(2, int(u)); u -= j; v = n[part][j] * (1 - u) + n[part][j + 1] * u; v = v / np.linalg.norm(v); p = tuple(s[j] * (1 - u) + s[j + 1] * u + v * off); b.fixed[(p, g)] = v; return p
-            b.quad("paint", at(s, n, lo(s[0][2])), at(t, m, lo(t[0][2])), at(t, m, hi(t[0][2])), at(s, n, hi(s[0][2])), g=g)
+            P = at(s, n, lo(s[0][2])), at(t, m, lo(t[0][2])), at(t, m, hi(t[0][2])), at(s, n, hi(s[0][2])); b.quad(mat, *P, uv and tuple(uv(p) for p in P), g=g)
     b.sides = None
 
 
@@ -307,10 +307,8 @@ def sheet(b, q, span, F, height=lambda f, v: 0):
     return pt, on, Z, F
 
 
-def hood(q, k):
-    b = Body(); L = lids(q.p)[0]
-    if not L: return b
-    z1, z0 = L; grille = UV["grille"]; dark = UV["dark"]; S = lambda v, a, c: float(np.clip((v - a) / (c - a), 0, 1)); bump = lambda v: np.sin(np.pi * np.clip(v, 0, 1)) ** .6 if 0 < v < 1 else 0; n = 1 if z1 - z0 > .7 else .6
+def hood_sheet(b, q, k):
+    L = lids(q.p)[0]; z1, z0 = L; S = lambda v, a, c: float(np.clip((v - a) / (c - a), 0, 1)); bump = lambda v: np.sin(np.pi * np.clip(v, 0, 1)) ** .6 if 0 < v < 1 else 0; n = 1 if z1 - z0 > .7 else .6
     H = [lambda f, v: 0, lambda f, v: 0,
          lambda f, v: n * .065 * S(v, .25, .95) * (f < .45),                                        # COWL
          lambda f, v: n * .050 * bump(v * 1.02) * (1 if f < .28 else 0),                                              # BULGE
@@ -318,7 +316,13 @@ def hood(q, k):
          lambda f, v: n * .038 * S(v, .50, .72) * (1 - S(v, .74, .98)) * (f < .55),                                    # EXTRACTOR
          lambda f, v: 0][k]
     F = [(0, 1), (0, 1), (0, .40, .50, 1), (0, .22, .42, 1), (0, .14, .30, .55, 1), (0, .48, .60, 1), (0, 1)][k]
-    pt, on, Zs, Fs = sheet(b, q, L, F, H); at = lambda v: z1 + (z0 - z1) * v
+    return sheet(b, q, L, F, H)
+
+
+def hood(q, k):
+    b = Body(); L = lids(q.p)[0]
+    if not L: return b
+    z1, z0 = L; grille = UV["grille"]; dark = UV["dark"]; n = 1 if z1 - z0 > .7 else .6; pt, on, Zs, Fs = hood_sheet(b, q, k); at = lambda v: z1 + (z0 - z1) * v
     def slot(f0, f1, v0, v1, uv=dark, up=.014):    # lies on the sheet, bent wherever that is
         o = lambda z, f: (lambda p: (p[0], p[1] + up, p[2]))(on(z, f)); za, zb = at(v0), at(v1); Z = [za, *[z for z in Zs if zb + .01 < z < za - .01], zb]; F = [f0, *[f for f in Fs if f0 + .015 < f < f1 - .015], f1]
         U = lambda f: uv[0] + (uv[2] - uv[0]) * (f - f0) / (f1 - f0); V = lambda z: uv[3] + (uv[1] - uv[3]) * (za - z) / (za - zb)
@@ -449,6 +453,39 @@ def decals(q):
     return [d1, d2, d3, *[stripes(q, k, w) for k in range(5) for w in (0, 1)]]            # and the two on the sides for each wide body
 
 
+def graphic(q, k):
+    """where the pictures of tools/gen_decals.py go: 0 the body as sold, 1 to 5 the fenders of the wide bodies, 6 to 11 the hoods. All are laid on straight from the side or from above, so
+    that a picture runs on from one of them to the next"""
+    b = Body(); e = .008; ribs = [q.at(z) for z in q.zs]; lo, hi = min(s[0][1] for s in ribs), max(s[2][1] for s in ribs); inside = lambda t: .6 + 30.8 * float(np.clip(t, 0, 1))
+    aside = lambda p: (.5 + 127 * float(np.clip((q.F - p[2]) / (q.F - q.R), 0, 1)), inside((hi - p[1]) / (hi - lo)))
+    def lay(P, uv, **kw): b.quad("graphic", *P, tuple(uv(p) for p in P), **kw)
+    hood, lid = lids(q.p); z0 = q.cabin[0][0]; W = max([s[3][0] for s, z in zip(ribs, q.zs) if z >= z0 - .001] or [1]); ahead = lambda p: (.6 + 62.8 * float(np.clip((q.F - p[2]) / (q.F - z0), 0, 1)), 32 + inside(p[0] / W))
+    if 1 <= k <= 5:
+        if q.trike: return b
+        for skin in fenders(q, k - 1): band(b, q, k - 1, skin, [(lambda z, j=j: j, lambda z, j=j: j + 1) for j in (0, 1)], e, "graphic", aside)
+        return b
+    if k > 5:
+        if not hood or q.F - z0 < .3: return b
+        s = Body(); pt, on, Z, F = hood_sheet(s, q, k - 5); up = lambda p: (p[0], p[1] + e, p[2])
+        for a, c in zip(Z, Z[1:]):
+            for f, n in zip(F, F[1:]): lay([up(p) for p in (pt(a, n), pt(c, n), pt(c, f), pt(a, f))], ahead, g=1)
+        return b
+    zd1, zd0 = door(q.p, q.zs)
+    for s, t in zip(ribs, ribs[1:]):
+        z = (s[0][2] + t[0][2]) / 2; is_door = zd0 < z < zd1; b.sides = (LEFT, RIGHT) if is_door else None; b.tag = UNDER if not is_door and covered(q, s[0][2], t[0][2]) else 0; o = lambda p: (p[0] + e, p[1], p[2])
+        for j in (0, 1): lay([o(s[j]), o(t[j]), o(t[j + 1]), o(s[j + 1])], aside, g=2)
+    b.sides = None; up = lambda p: (p[0], p[1] + e, p[2]); top = lambda z0, z1, w: (lambda p: (64.6 + 62.8 * float(np.clip((z1 - p[2]) / (z1 - z0), 0, 1)), 32 + inside(p[0] / w)))
+    if q.F - z0 >= .3:
+        for s, t in zip(ribs, ribs[1:]):
+            if t[0][2] > z0 - .001: b.tag = HOOD if hood and hood[1] < (s[0][2] + t[0][2]) / 2 < hood[0] else 0; lay([up(p) for p in (s[3], t[3], t[4], s[4])], ahead, g=1)
+    if lid:
+        b.tag = TRUNK; w = max(s[3][0] for s, z in zip(ribs, q.zs) if z <= lid[0] + .001)
+        for s, t in zip(ribs, ribs[1:]):
+            if s[0][2] < lid[0] + .001: lay([up(p) for p in (s[3], t[3], t[4], s[4])], top(q.R, lid[0], w), g=1)
+    b.tag = 0; (_, _, _), (z1, y1, w1), (z2, y2, w2), _ = q.cabin; rf = lambda x, y, z, w: (x, y + .025 * (1 - x / w) + e, z); lay([rf(w1, y1, z1, w1), rf(w2, y2, z2, w2), rf(0, y2, z2, w2), rf(0, y1, z1, w1)], top(z2, z1, max(w1, w2)), g=3)
+    return b
+
+
 # ---------------------------------------------------------------- what is behind the doors and under the lids: only seen when they are open
 def door(p, zs):
     """from which rib to which"""
@@ -550,5 +587,5 @@ def show(q, k):
 
 def parts(p):
     """all of them, in the order of GROUPS"""
-    q = facts(p); d = decals(q); make = dict(FRONT=front, REAR=rear, SKIRT=skirt, FLARE=flare, WING=wing, HOOD=hood, SCOOP=lambda q, k: scoop(q), TRUNK=lambda q, k: trunk(q), ROOF=roof, MIRROR=mirror, HEAD=head, TAIL=tail, EXHAUST=exhaust, VISOR=visor, DECAL=lambda q, k: d[k], SHOW=show)
+    q = facts(p); d = decals(q); make = dict(FRONT=front, REAR=rear, SKIRT=skirt, FLARE=flare, WING=wing, HOOD=hood, SCOOP=lambda q, k: scoop(q), TRUNK=lambda q, k: trunk(q), ROOF=roof, MIRROR=mirror, HEAD=head, TAIL=tail, EXHAUST=exhaust, VISOR=visor, DECAL=lambda q, k: d[k], SHOW=show, GRAPHIC=graphic)
     return [(name, k, make[name](q, k)) for name, n in GROUPS for k in range(n)]

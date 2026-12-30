@@ -414,6 +414,29 @@ static T3DMat4FP *car_matrix(float x, float y, float z, const frame_t *a, float 
     return o;
 }
 
+/* The decals that are pictures (tools/gen_decals.py), 4 KB each: only those last seen are in memory */
+static const char *const DECAL_FILE[] = { "flames", "ghost", "lightning", "storm", "tribal", "blades", "claws", "tiger", "splatter", "checkers", "shards", "camo", "circuit", "stars", "waves", "scallops", "halftone" };
+#define SHEETS 6
+static struct { sprite_t *s; int decal; uint32_t seen; } sheet_[SHEETS];
+static uint32_t frame_no;
+static sprite_t *decal_sheet(int decal)
+{
+    int k = 0; for (int i = 0; i < SHEETS; i++) { if (sheet_[i].decal == decal) { k = i; break; } if (sheet_[i].seen < sheet_[k].seen) k = i; }
+    if (sheet_[k].decal != decal) {
+        if (sheet_[k].s && sheet_[k].seen + BUFFERS + 1 > frame_no) return sheet_[k].s;          /* more of them at once than there is room for */
+        if (sheet_[k].s) sprite_free(sheet_[k].s);
+        char b[16]; sprintf(b, "d_%s", DECAL_FILE[(decal - DECAL_PICTURE) % (int)(sizeof(DECAL_FILE) / sizeof(DECAL_FILE[0]))]); sheet_[k].s = tex(b); sheet_[k].decal = decal;
+    }
+    sheet_[k].seen = frame_no; return sheet_[k].s;
+}
+/* what a picture's colour runs into at its edge: flames burn darker and purer there, the others are only a little darker. The texture is half as bright there, so this is twice as far away */
+static color_t decal_edge(color_t c, int decal)
+{
+    const int hot = decal < DECAL_PICTURE + 4, top = c.r > c.g ? c.r > c.b ? c.r : c.b : c.g > c.b ? c.g : c.b; int v[3] = { c.r, c.g, c.b };
+    for (int i = 0; i < 3; i++) { int edge = hot ? v[i] >= top - 12 ? v[i] * 7 / 8 : v[i] * 3 / 10 : v[i] * 2 / 3; edge = 2 * edge - v[i]; v[i] = edge < 0 ? 0 : edge; }
+    return RGBA32(v[0], v[1], v[2], 255);
+}
+
 static void car_material(int m, color_t paint, uint32_t cull)
 {
     rdpq_sync_pipe();
@@ -427,9 +450,10 @@ static void car_material(int m, color_t paint, uint32_t cull)
         rdpq_mode_fog(RDPQ_FOG_STANDARD);
         if (m == M_WINDOW) rdpq_mode_combiner(RDPQ_COMBINER2((TEX0, 0, PRIM_ALPHA, 0), (0, 0, 0, 1), (PRIM, 0, SHADE, COMBINED), (0, 0, 0, 1)));       /* the glass's own colour, and as much of the reflection as its alpha says */
         else if (m == M_PAINT) rdpq_mode_combiner(RDPQ_COMBINER1((PRIM, 0, SHADE, TEX0), (0, 0, 0, 1)));
+        else if (m == MAT_GRAPHIC) { rdpq_mode_combiner(RDPQ_COMBINER2((PRIM, ENV, TEX0, ENV), (0, 0, 0, TEX0), (COMBINED, 0, SHADE, 0), (0, 0, 0, COMBINED))); rdpq_mode_alphacompare(120); }          /* from the edge's colour to the full one */
         else rdpq_mode_combiner(RDPQ_COMBINER2((TEX0, 0, SHADE, 0), (0, 0, 0, 1), (COMBINED, 0, PRIM, 0), (0, 0, 0, 1)));      /* the glass and the wheels have colours too */
     rdpq_mode_end();
-    texture(spr[m], false);
+    if (m != MAT_GRAPHIC) texture(spr[m], false);
     rdpq_set_prim_color(paint);
     t3d_state_set_drawflags(T3D_FLAG_DEPTH | T3D_FLAG_SHADED | T3D_FLAG_TEXTURED | cull);
 }
@@ -462,7 +486,7 @@ typedef struct { uint16_t vert, idx, nv, ni; } bit_t;
 #define POOLS 6         /* rooms for pieces by size, the good models' first, then those for the largest parts, the fenders of the wide bodies */
 static const uint8_t POOL_SIZE[POOLS] = { 7, 5, 8, 16, 24, 20 }; static int pool_bytes[POOLS] = { 0, 0, 5264, 3296, 1392, 624 };
 #define PLACES (7 + 5 + 8 + 16 + 24 + 20)
-static T3DVertPacked *far_vert; static int16_t *far_idx; static batch_t *car_batch; static int bits_file; static uint32_t piece_table; static uint32_t frame_no; static int fetched;
+static T3DVertPacked *far_vert; static int16_t *far_idx; static batch_t *car_batch; static int bits_file; static uint32_t piece_table; static int fetched;
 static struct { piece_t *p; int16_t id; uint32_t seen; } place_[PLACES]; static uint8_t place_of_piece[NUM_VEHICLES * PIECES];     /* 0: not there, or its place + 1; there is none */
 #define NO_PIECE 255
 
@@ -532,7 +556,7 @@ bool vehicle_rear_engine(int v) { return CAR_OPEN[v].rear_engine; }
 /* ---- what is bolted on to a car, and which of its own faces make way */
 #define BIT(t) (1u << (t))
 #define MAX_BITS 22
-enum { WITH_CARBON = 1, OVER = 2 };          /* made of carbon fibre; a thin sheet that lies on the body */
+enum { WITH_CARBON = 1, OVER = 2, PICTURE = 8 };          /* made of carbon fibre; a thin sheet that lies on the body; one with a picture on it */
 typedef struct { const piece_t *p; uint8_t tag, how, stripes, mats; } bolt_t;      /* tag: what it goes along with when that opens; mats: the passes it takes part in */
 typedef struct { bolt_t b[MAX_BITS]; int n; const piece_t *near; unsigned skip, carbon, mats, open; T3DMat4FP *lid[TAG_RIGHT + 1]; } kitted_t;     /* mats: which passes it takes part in */
 static kitted_t kitted[MAX_CARS];
@@ -540,7 +564,7 @@ static kitted_t kitted[MAX_CARS];
 static void bolt(kitted_t *o, int veh, int n, bool now, int tag, int how)
 {
     const piece_t *p = o->n < MAX_BITS ? car_piece(veh, n, now) : NULL; if (!p) return;
-    unsigned mats = how & WITH_CARBON ? BIT(3) : 0; for (int k = 0; k < p->nmesh; k++) mats |= BIT(p->mesh[k].mat == M_PARTS ? 2 : p->mesh[k].mat == M_WINDOW ? 1 : p->mesh[k].mat == M_LAMPS ? 4 : 0);
+    unsigned mats = how & WITH_CARBON ? BIT(3) : how & PICTURE ? BIT(7) : 0; for (int k = 0; !(how & PICTURE) && k < p->nmesh; k++) mats |= BIT(p->mesh[k].mat == M_PARTS ? 2 : p->mesh[k].mat == M_WINDOW ? 1 : p->mesh[k].mat == M_LAMPS ? 4 : 0);
     o->b[o->n++] = (bolt_t){ p, tag, how, 0, mats }; o->mats |= mats;
 }
 
@@ -559,8 +583,10 @@ static void fit_out(kitted_t *o, const drawcar_t *d, bool now, bool tiny, bool m
     if (l->hood && !plain && FITS(HOOD)) { const int n = o->n; bolt(o, v, PIECE_HOOD + l->hood, now, TAG_HOOD, c & CARBON_HOOD ? WITH_CARBON : 0); if (o->n > n) { o->skip |= BIT(TAG_HOOD); o->b[n].stripes = 1; } }
     if (l->scoop && !mirror && !big) bolt(o, v, PIECE_SCOOP, now, CAR_OPEN[v].rear_engine ? rear_lid : TAG_HOOD, c & CARBON_SCOOP ? WITH_CARBON : 0);
     if ((l->trunk || (c & CARBON_TRUNK && CAR_OPEN[v].back == 1)) && CAR_OPEN[v].back) bolt(o, v, PIECE_TRUNK, now, CAR_OPEN[v].back == 2 ? TAG_TRUNK : 0, (c & CARBON_TRUNK ? WITH_CARBON : 0) | (CAR_OPEN[v].back == 1 ? OVER : 0));
-    if (l->decal && !mirror) bolt(o, v, PIECE_DECAL + l->decal - 1, now, 0, OVER | 4);
-    if (l->decal > 1 && kit == 2 && !mirror) bolt(o, v, PIECE_DECAL + 3 + l->style % 5 * 2 + l->decal - 2, now, 0, OVER | 4);        /* and over its fenders */
+    if (l->decal >= DECAL_PICTURE) {         /* a picture: over the body, the fenders and whichever hood it has */
+        if (!mirror && !big) { bolt(o, v, PIECE_GRAPHIC, now, 0, OVER | 4 | PICTURE); if (kit == 2) bolt(o, v, PIECE_GRAPHIC + 1 + l->style % 5, now, 0, OVER | 4 | PICTURE); if (o->skip & BIT(TAG_HOOD)) bolt(o, v, PIECE_GRAPHIC + 5 + l->hood, now, TAG_HOOD, OVER | 4 | PICTURE); }
+    } else if (l->decal && !mirror) bolt(o, v, PIECE_DECAL + l->decal - 1, now, 0, OVER | 4);
+    if (l->decal > 1 && l->decal < DECAL_PICTURE && kit == 2 && !mirror) bolt(o, v, PIECE_DECAL + 3 + l->style % 5 * 2 + l->decal - 2, now, 0, OVER | 4);        /* and over its fenders */
     if (c & CARBON_HOOD && !(o->skip & BIT(TAG_HOOD))) o->carbon |= BIT(TAG_HOOD);
     if (c & CARBON_TRUNK && rear_lid) o->carbon |= BIT(TAG_TRUNK);
     if (o->carbon) o->mats |= BIT(3);
@@ -706,14 +732,14 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         for (int r = 0; r < 2; r++) { float a = o + (r ? .22f : -.22f); rig_mat[r + 1] = car_matrix(d->x + s * a, y - .01f, d->z + c * a, &f, 1, 1, NULL); }
     }
     static float turned; static bool stands; if (!mirror) for (int k = 0; k < n; k++) if (cars[k].player) { stands = cars[k].spin_r == turned; turned = cars[k].spin_r; }        /* the player's: then there is time to look at it, and to draw it */
-    static const uint8_t PASS[] = { M_PAINT, M_WINDOW, M_PARTS, M_CARBON, M_LAMPS, M_RIMSA, M_RIMSB };
+    static const uint8_t PASS[] = { M_PAINT, M_WINDOW, M_PARTS, M_CARBON, M_LAMPS, M_RIMSA, M_RIMSB, MAT_GRAPHIC };
     const color_t WHITE = RGBA32(255, 255, 255, 255); int lit = -1;
     #define PRIM(c) (t3d_tri_sync(), rdpq_sync_pipe(), rdpq_set_prim_color(c))
-    for (int p = 0; p < 7; p++) {
+    for (int p = 0; p < 8; p++) {
         const int m = PASS[p], face = m == M_CARBON ? M_PAINT : m; if (!(mats >> p & 1)) continue;        /* carbon fibre: faces that would be painted, in another skin */
         const bool shiny = m == M_PAINT || m == M_WINDOW;
         if (shiny) t3d_state_set_vertex_fx(T3D_VERTEX_FX_SPHERICAL_UV, 32, 32);
-        bool first = true; int slid = 0;
+        bool first = true; int slid = 0, shown = 0;
         for (int k = 0; k < n; k++) {
             if (!on[k] || !body_mat[k]) continue;
             const drawcar_t *d = &cars[k]; const look_t *l = d->look; const kitted_t *o = &kitted[k]; const int rim_pass = !rimmed[k] ? 2 : rimmed[k] < 5 ? 5 : 6;
@@ -721,10 +747,12 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
             if (tiny[k] && p) continue;
             float scroll = (d->x + d->z) * 1.1f + d->h * 14.0f + 3200.0f;
             if (first) car_material(m, paint[k], cull);
-            first = false; const color_t tone = m == M_PAINT ? paint[k] : m == M_WINDOW ? l->tint : m == M_LAMPS && l->head_col.a ? l->head_col : WHITE;
+            const color_t tone = m == M_PAINT ? paint[k] : m == M_WINDOW ? l->tint : m == M_LAMPS && l->head_col.a ? l->head_col : m == MAT_GRAPHIC ? l->decal_col : WHITE;
             rdpq_set_prim_color(tone);
+            if (m == MAT_GRAPHIC) { if (l->decal != shown) { rdpq_sync_tile(); rdpq_sync_load(); texture(decal_sheet(shown = l->decal), false); } rdpq_set_env_color(decal_edge(l->decal_col, l->decal)); }
             if (shiny && (d->player || slid)) { int s = d->player ? (int)scroll & 31 : 0; slid = s; rdpq_set_tile_size(TILE0, s, 0, s + 32, 32); }        /* slides the reflections along the body */
-            if (lit != d->player) { lit = d->player; light_car(lit); }
+            if (lit != d->player || (m == MAT_GRAPHIC && first)) { lit = d->player; light_car(lit); if (m == MAT_GRAPHIC) t3d_light_set_ambient((uint8_t[]){ 142, 142, 168, 255 }); }       /* foil mirrors nothing, so it gets more light */
+            first = false;
             from_behind = behind[k];
             if (tiny[k]) { t3d_matrix_set(body_mat[k], true); model_mesh(MODEL_TINY + d->veh, M_PAINT, ~0u); }
             else if (o->mats >> p & 1) for (int g = 0; g <= TAG_RIGHT; g++) {         /* the body, then whatever is open, each where its hinge has taken it */
@@ -733,18 +761,18 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
                 t3d_matrix_set(g ? o->lid[g] : body_mat[k], true);
                 const unsigned want = m == M_CARBON ? own & o->carbon : m == M_PAINT ? own & ~o->carbon : own;
                 if (m == M_PARTS) t3d_state_set_depth_offset(o->near ? -24 : -12);
-                if (want && m != M_LAMPS) { if (o->near) piece_mesh(o->near, face, want); else if (!g) model_mesh(d->veh * MODELS + MODEL_FAR, face, want); }
+                if (want && m != M_LAMPS && m != MAT_GRAPHIC) { if (o->near) piece_mesh(o->near, face, want); else if (!g) model_mesh(d->veh * MODELS + MODEL_FAR, face, want); }
                 if (m == M_PARTS) t3d_state_set_depth_offset(0);
                 for (int i = 0; i < o->n; i++) {
                     const bolt_t *b = &o->b[i]; if (!(b->mats >> p & 1)) continue; const bool decal = b->how & 4; if (face == M_PAINT && !decal && (b->how & WITH_CARBON) != (m == M_CARBON) && !b->stripes) continue;
-                    const unsigned tags = (b->tag ? BIT(b->tag) & all ? ~0u : 0 : all) & (decal ? ~(o->skip & BIT(TAG_HOOD)) : ~0u); if (!tags) continue;
-                    if (decal && m != M_PAINT) continue;
-                    if (b->how & OVER) t3d_state_set_depth_offset(m == M_LAMPS ? -20 : -12); else if (m == M_PARTS) t3d_state_set_depth_offset(-6);
-                    if (decal) PRIM(l->decal_col);
+                    const unsigned tags = b->tag ? BIT(b->tag) & all ? ~0u : 0 : all & (decal ? ~(o->skip & (BIT(TAG_HOOD) | BIT(TAG_UNDER))) : ~0u); if (!tags) continue;
+                    if (decal && m != (b->how & PICTURE ? MAT_GRAPHIC : M_PAINT)) continue;
+                    if (b->how & OVER) t3d_state_set_depth_offset(m == M_LAMPS ? -20 : m == MAT_GRAPHIC ? -11 : -12); else if (m == M_PARTS) t3d_state_set_depth_offset(b->stripes ? -16 : -6);          /* a hood's slots, over any decal */
+                    if (decal && !(b->how & PICTURE)) PRIM(l->decal_col);
                     if (face != M_PAINT || decal || !(b->how & WITH_CARBON) == (m == M_PAINT)) piece_mesh(b->p, face, tags);
                     if (b->stripes && l->decal == 1 && m == M_PAINT) { PRIM(l->decal_col); piece_mesh(b->p, MAT_STRIPE, tags); PRIM(tone); }
                     else if (b->stripes && l->decal != 1 && !(b->how & WITH_CARBON) == (m == M_PAINT) && face == M_PAINT) piece_mesh(b->p, MAT_STRIPE, tags);
-                    if (decal) PRIM(tone);
+                    if (decal && !(b->how & PICTURE)) PRIM(tone);
                     if (b->how & OVER || m == M_PARTS) { t3d_tri_sync(); t3d_state_set_depth_offset(0); }
                 }
             }
@@ -763,6 +791,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
             t3d_tri_sync(); rdpq_sync_pipe();
         }
         if (shiny) { t3d_tri_sync(); t3d_state_set_vertex_fx(T3D_VERTEX_FX_NONE, 0, 0); }
+        if (m == MAT_GRAPHIC) light_car(false);
     }
 }
 

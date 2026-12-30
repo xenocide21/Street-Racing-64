@@ -39,7 +39,7 @@ static const shade_t NEON[] = { { "NONE", { 0, 0, 0, 0 } }, { "BLUE", { 40, 110,
 
 void look_of(look_t *l, const ride_t *r)
 {
-    *l = (look_t){ .paint = PICK(PAINT, r->paint), .decal_col = PICK(PAINT, r->decal_col), .rims = PICK(RIM, r->rims), .tint = PICK(TINT, r->tint), .neon = PICK(NEON, r->neon), .decal = r->decal & 3, .kit = r->kit % 3, .wing = r->wing % 3, .scoop = r->scoop & 1, .wide = r->wide % 3, .stereo = r->stereo & 3, .head_col = PICK(LAMP, r->head_col), .carbon = r->carbon };
+    *l = (look_t){ .paint = PICK(PAINT, r->paint), .decal_col = PICK(PAINT, r->decal_col), .rims = PICK(RIM, r->rims), .tint = PICK(TINT, r->tint), .neon = PICK(NEON, r->neon), .decal = r->decal % DECAL_KINDS, .kit = r->kit % 3, .wing = r->wing % 3, .scoop = r->scoop & 1, .wide = r->wide % 3, .stereo = r->stereo & 3, .head_col = PICK(LAMP, r->head_col), .carbon = r->carbon };
     l->wing = r->wing % 10; l->style = r->style % 5; l->front = r->front % 12; l->rear = r->rear % 12; l->skirt = r->skirt % 12; l->hood = r->hood % 7; l->trunk = r->trunk & 1; l->roof = r->roof % 7; l->mirror = r->mirror % 4; l->head = r->head % 5; l->tail = r->tail % 5;
     l->exhaust = r->exhaust % 6; l->visor = r->visor % 3; l->rim = r->rim % 9;
     color_t c = l->paint; l->paint2 = c;
@@ -54,7 +54,7 @@ void look_random(look_t *l, unsigned seed, int style)
 #ifdef BARE
     style = 0;
 #endif
-    if (style) { r.decal = R(4); r.decal_col = R(COUNT(PAINT)); if (r.decal_col == r.paint) r.decal = 0; r.rims = R(COUNT(RIM)); r.tint = R(3); r.wide = R(style + 1) % 3; r.wing = R(3) ? 1 + R(3 + style * 2) : 0; r.kit = style > 1 ? 1 + R(2) : R(2); r.scoop = !R(3); r.neon = R(3) < style ? 1 + R(COUNT(NEON) - 1) : 0; r.finish = style == 3 ? R(3) : 0;
+    if (style) { r.decal = R(4); if (r.decal && seed >> 5 & 3) r.decal = DECAL_PICTURE + (seed >> 9) % (DECAL_KINDS - DECAL_PICTURE); r.decal_col = R(COUNT(PAINT)); if (r.decal_col == r.paint) r.decal = 0; r.rims = R(COUNT(RIM)); r.tint = R(3); r.wide = R(style + 1) % 3; r.wing = R(3) ? 1 + R(3 + style * 2) : 0; r.kit = style > 1 ? 1 + R(2) : R(2); r.scoop = !R(3); r.neon = R(3) < style ? 1 + R(COUNT(NEON) - 1) : 0; r.finish = style == 3 ? R(3) : 0;
         r.style = R(5); if (!R(3)) r.front = 2 + R(5) + 5 * (r.kit == 2); if (!R(3)) r.rear = 2 + R(5) + 5 * (r.kit == 2); if (r.kit && !R(4)) r.skirt = 2 + R(5) + 5 * (r.kit == 2);
         if (R(4) < style) { r.hood = 1 + R(6); r.scoop = 0; } if (R(5) < style) r.carbon |= CARBON_HOOD; if (R(8) < style) r.carbon |= CARBON_TRUNK; if (R(6) < style) r.carbon |= CARBON_WING; if (R(12) < style) r.carbon |= CARBON_KIT;
         r.rim = R(9); if (R(6) < style) r.head_col = 1 + R(COUNT(LAMP) - 1); r.tail = R(5); r.exhaust = R(6); if (!R(4)) r.roof = 1 + R(4); if (!R(4)) r.mirror = 1 + R(3); }
@@ -65,7 +65,7 @@ void look_random(look_t *l, unsigned seed, int style)
 /* ---------------------------------------------------------------- what is for sale */
 typedef struct { const char *name; uint8_t v; int price; short rep; } opt_t;       /* v: what goes into the save */
 /* where the camera looks from */
-enum { SEE_ALL, SEE_FRONT, SEE_REAR, SEE_SIDE, SEE_WHEEL, SEE_HOOD, SEE_ROOF, SEE_HEAD, SEE_TAIL, SEE_GLASS, SEE_NEON, SEE_MIRROR, SEE_WING, SEE_EXHAUST, SEE_ENGINE, SEE_STEREO, SEE_PIPES };
+enum { SEE_ALL, SEE_FRONT, SEE_REAR, SEE_SIDE, SEE_WHEEL, SEE_HOOD, SEE_ROOF, SEE_HEAD, SEE_TAIL, SEE_GLASS, SEE_NEON, SEE_MIRROR, SEE_WING, SEE_EXHAUST, SEE_ENGINE, SEE_STEREO, SEE_PIPES, SEE_DECAL };
 typedef struct {
     const char *name, *line; uint8_t field, see;    /* where it goes in a ride_t */
     const opt_t *opt; const shade_t *shade; int n, price, rep;       /* named choices, or colours, which all cost the same but the first */
@@ -81,7 +81,10 @@ static const opt_t KITS[] = { { "STOCK", 0, 0, 0 }, { "STREET 1: APEX", 8, 1400,
 static const opt_t BUMPERS[] = { TEN_STYLES(600) }, SKIRTS[] = { TEN_STYLES(400) };
 static const opt_t WINGS[] = { { "NONE", 0, 0, 0 }, { "LIP", 1, 500, 0 }, { "DUCKTAIL", 3, 650, 0 }, { "ROOF SPOILER", 8, 700, 0 }, { "STREET WING", 4, 950, 10 }, { "SHARK FINS", 9, 1200, 25 }, { "GT WING", 2, 1800, 40 }, { "DRAG WING", 5, 2200, 70 }, { "DOUBLE DECK", 6, 2900, 110 }, { "GT PRO", 7, 3800, 180 } };
 static const opt_t TYRES[] = { { "STOCK", 0, 0, 0 }, { "WIDE", 1, 900, 0 }, { "SUPER WIDE", 2, 2600, 60 } };
-static const opt_t EFFECTS[] = { { "GLOSS", 0, 0, 0 }, { "PEARL", 1, 1600, 30 }, { "COLOUR SHIFT", 2, 4200, 100 } }, DECALS[] = { { "NONE", 0, 0, 0 }, { "RACING STRIPES", 1, 400, 0 }, { "SIDE FLASH", 2, 700, 10 }, { "TWO TONE", 3, 900, 20 } };
+static const opt_t EFFECTS[] = { { "GLOSS", 0, 0, 0 }, { "PEARL", 1, 1600, 30 }, { "COLOUR SHIFT", 2, 4200, 100 } }, DECALS[] = { { "NONE", 0, 0, 0 }, { "RACING STRIPES", 1, 400, 0 }, { "SIDE FLASH", 2, 700, 10 }, { "TWO TONE", 3, 900, 20 },
+    /* pictures, in the order of DECAL_FILE in src/render.c */
+    { "SCALLOPS", 19, 900, 0 }, { "HOT ROD FLAMES", 4, 1200, 0 }, { "GHOST FLAMES", 5, 1300, 15 }, { "LIGHTNING", 6, 1200, 0 }, { "THUNDERSTORM", 7, 1400, 20 }, { "TRIBAL", 8, 1200, 0 }, { "TRIBAL BLADES", 9, 1400, 25 }, { "CLAW MARKS", 10, 1100, 10 },
+    { "TIGER", 11, 1300, 30 }, { "SPLATTER", 12, 1000, 0 }, { "CHECKERED FLAG", 13, 1200, 15 }, { "SHATTERED", 14, 1500, 40 }, { "CAMO", 15, 1300, 30 }, { "CIRCUIT BOARD", 16, 1600, 50 }, { "STARS", 17, 1000, 0 }, { "BREAKERS", 18, 1500, 40 }, { "HALFTONE", 20, 1400, 35 } };
 static const opt_t STEREOS[] = { { "NONE", 0, 0, 0 }, { "SPEAKERS", 1, 600, 0 }, { "SUBWOOFER", 2, 1700, 20 }, { "SHOW SYSTEM", 3, 4500, 90 } }, VISORS[] = { { "NONE", 0, 0, 0 }, { "DARK", 1, 180, 0 }, { "SMOKED", 2, 180, 0 } };
 static const opt_t SUNROOFS[] = { { "NONE", 0, 0, 0 }, { "SUNROOF", 4, 800, 0 }, { "PANORAMA", 5, 1700, 30 }, { "OPEN TOP", 6, 1300, 15 } }, ROOF_SCOOPS[] = { { "NONE", 0, 0, 0 }, { "RALLY", 1, 650, 0 }, { "LOW", 2, 650, 0 }, { "TWIN", 3, 1100, 40 } };
 static const opt_t HOODS[] = { { "FACTORY", 0, 0, 0 }, { "VENTED", 1, 700, 0 }, { "COWL", 2, 900, 0 }, { "POWER BULGE", 3, 950, 10 }, { "RAM AIR", 4, 1300, 25 }, { "EXTRACTOR", 5, 1700, 50 }, { "SHAKER", 6, 2400, 90 } };
@@ -103,8 +106,8 @@ static const row_t BODY[] = {
 }, PAINTS[] = {
     { "PAINT", "SIXTEEN COLOURS", F(paint), SEE_ALL, SHADES(PAINT, 250, 0) },
     { "EFFECT", "PAINT THAT CATCHES LIGHT", F(finish), SEE_ALL, OPT(EFFECTS) },
-    { "DECAL", "CUT TO FIT YOUR VEHICLE", F(decal), SEE_ALL, OPT(DECALS) },
-    { "DECAL COLOUR", "", F(decal_col), SEE_ALL, SHADES(PAINT, 100, 0) },
+    { "DECAL", "CUT TO FIT YOUR VEHICLE", F(decal), SEE_DECAL, OPT(DECALS) },
+    { "DECAL COLOUR", "", F(decal_col), SEE_DECAL, SHADES(PAINT, 100, 0) },
     { "RIM COLOUR", "WHEELS IN ANOTHER COLOUR", F(rims), SEE_WHEEL, SHADES(RIM, 450, 0) },
 }, AUDIO[] = {
     { "WINDOW TINT", "GLASS IN ANOTHER COLOUR", F(tint), SEE_GLASS, SHADES(TINT, 350, 0) },
@@ -165,6 +168,7 @@ static void fit(ride_t *r, int veh, const row_t *w, int o)
     if (w->bit) { *f = v ? *f | w->bit : *f & ~w->bit; if (w->bit == CARBON_TRUNK && vehicle_back(veh) == 2) r->trunk = v; }
     else if (w->field == F(kit)) { r->kit = v >> 3; r->style = v & 7; }
     else *f = v;
+    if (w->field == F(decal) && v && r->decal_col % COUNT(PAINT) == r->paint % COUNT(PAINT)) r->decal_col = r->paint % COUNT(PAINT) == 4 ? 0 : 4;          /* in the paint's own colour nobody would see it */
 }
 
 float shop_to100(const carspec_t *s)
@@ -197,6 +201,7 @@ static void look(void)          /* works out what the choice under the cursor wo
 /* ---- the camera goes to what is being changed */
 typedef struct { float turn, dist, up, at[3], fov; } sight_t;     /* round the vehicle from its nose, how far from what it looks at, how much higher; that, in halves and lengths of the vehicle: left, up in metres, forward */
 static const sight_t SIGHT[] = {
+    [SEE_DECAL] = { .85f, 7.4f, 2.1f, { 0, .62f, .12f }, .95f },         /* a side and the hood */
     [SEE_ALL] = { .55f, 9.0f, 1.5f, { 0, .72f, 0 }, .95f }, [SEE_FRONT] = { .5f, 4.6f, .7f, { 0, .42f, .95f }, .9f }, [SEE_REAR] = { 2.65f, 4.8f, .75f, { 0, .48f, -.95f }, .9f }, [SEE_SIDE] = { 1.2f, 8.2f, .9f, { .6f, .45f, 0 }, .95f },
     [SEE_WHEEL] = { 1.05f, 2.7f, .30f, { 1, .34f, .62f }, .9f }, [SEE_HOOD] = { .4f, 4.4f, 1.8f, { 0, .85f, .55f }, .9f }, [SEE_ROOF] = { .6f, 5.0f, 2.2f, { 0, 1.25f, 0 }, .9f }, [SEE_HEAD] = { .42f, 3.0f, .35f, { .25f, .55f, .97f }, .85f },
     [SEE_TAIL] = { 2.75f, 3.5f, .75f, { 0, .75f, -.95f }, .85f }, [SEE_GLASS] = { 1.0f, 5.6f, .7f, { .5f, .95f, -.05f }, .9f }, [SEE_NEON] = { .9f, 8.4f, 1.6f, { 0, .25f, 0 }, .95f }, [SEE_MIRROR] = { .75f, 2.8f, .45f, { .9f, 1.0f, .3f }, .8f },

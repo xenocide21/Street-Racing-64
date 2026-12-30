@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Models the vehicles by lofting body sections. Writes assets/data/cars.bin and carbits.bin.
 Metres here, 1/64 m in the file; +z is forward, y up, wheels stand on y = 0."""
+from multiprocessing import Pool
 import os, struct, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -330,11 +331,14 @@ def tiny(p):
 
 NP = 1 + sum(n for _, n in car_parts.GROUPS)        # pieces a vehicle: the good model, then the parts
 Body.weave = 64; near, far_, bolt = [], [], []; about = []
-for n, p in VEHICLES.items():
-    far_.append(car(p, False)); near.append(car(p, True)); bolt.append([b.meshes() for _, _, b in car_parts.parts(p)])
+def make(n): p = VEHICLES[n]; return car(p, False), car(p, True), [b.meshes() for _, _, b in car_parts.parts(p)]
+with Pool() as pool: made = pool.map(make, VEHICLES, chunksize=1)          # half a minute instead of two
+for (n, p), (f, m, b) in zip(VEHICLES.items(), made):
+    far_.append(f); near.append(m); bolt.append(b)
     about.append((*p["axles"], track(p), int(p.get("wheel", .31) * 1000), 1 if p.get("trike") else 0, lamps(p)))
 STRIPE = 250                                # not a material of the renderer: paint in the decal's colour
-def entries(M, pk): return [(STRIPE if mat == "stripe" else MAT[mat], tag, *pk.mesh(M[k], (0, 0, 0), SC)) for k in M for mat, tag in [k if isinstance(k, tuple) else (k, 0)]]
+GRAPHIC = 251                               # one of the pictures of tools/gen_decals.py
+def entries(M, pk): return [(STRIPE if mat == "stripe" else GRAPHIC if mat == "graphic" else MAT[mat], tag, *pk.mesh(M[k], (0, 0, 0), SC)) for k in M for mat, tag in [k if isinstance(k, tuple) else (k, 0)]]
 def corners(M): return np.array([v[:3] for m in M.values() for s in m.patches for v in s[0]])
 def piece(M):
     """a model on its own: meshes, batches, corners and strips, all counted from its start (piece_t in src/render.c)"""
@@ -374,4 +378,4 @@ open(ROOT + "/src/car_sizes.h", "w").write("#include <stdint.h>\n/* made by tool
     + "/* the middle of a head lamp and of a tail lamp: x, y, z */\nstatic const float __attribute__((unused)) CAR_LAMPS[][2][3] = {\n" + "\n".join("    { { %.3ff, %.3ff, %.3ff }, { %.3ff, %.3ff, %.3ff } }," % tuple(glows(p)) for p in VEHICLES.values()) + "\n};\n"
     + "/* what opens, in metres: the hinges of the doors (x, y, z), of the hood (y, z) and of the trunk's lid (y, z); 1 for doors that go up, 1 for an engine in the back, and what is at the back: 0 a lid, 1 a window, 2 a load bed */\nstatic const struct { float door[3], hood[2], trunk[2]; uint8_t up, rear_engine, back; } __attribute__((unused)) CAR_OPEN[] = {\n" + "\n".join("    { { %.3ff, %.3ff, %.3ff }, { %.3ff, %.3ff }, { %.3ff, %.3ff }, %d, %d, %d }," % car_parts.hinges(p) for p in VEHICLES.values()) + "\n};\n")
 open(ROOT + "/src/car_parts.h", "w").write("#ifndef SR_CAR_PARTS_H\n#define SR_CAR_PARTS_H\n/* made by tools/gen_car.py: the pieces of carbits.bin for each vehicle, its good model and then what the shops bolt on, and the kinds of those */\nenum { PIECE_NEAR, "
-    + ", ".join("PIECE_%s = %d" % (g, FIRST[g]) for g, _ in car_parts.GROUPS) + ", PIECES = %d };\nenum { " % NP + ", ".join("FIT_" + g for g, _ in car_parts.GROUPS) + " };\nenum { TAG_MIRROR = %d, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE, TAG_LEFT, TAG_RIGHT, TAG_HEAD, TAG_TAIL, TAG_UNDER };        /* pieces of the good model that make way for others */\nenum { SHOW_CABIN, SHOW_DOORS, SHOW_FRONT, SHOW_REAR, SHOW_LINER, SHOW_ENGINE, SHOW_STEREO };      /* what is seen when something is open: PIECE_SHOW and on; three stereos */\n#define MAT_STRIPE %d                /* in a piece: paint in the decal's colour */\n#define TAG_HIDDEN %d                /* added to the tag of faces that nobody sees from behind: from where |x| < BEHIND_X + BEHIND_MORE * (BEHIND_Z - z), z < BEHIND_Z and BEHIND_LOW < y < BEHIND_HIGH + .3 * (BEHIND_Z - z) */\n#define BEHIND_X %.2ff\n#define BEHIND_MORE %.2ff\n#define BEHIND_Z %.2ff\n#define BEHIND_LOW %.2ff\n#define BEHIND_HIGH %.2ff\n#endif\n" % (TAG_MIRROR, STRIPE, HIDDEN, *BEHIND))
+    + ", ".join("PIECE_%s = %d" % (g, FIRST[g]) for g, _ in car_parts.GROUPS) + ", PIECES = %d };\nenum { " % NP + ", ".join("FIT_" + g for g, _ in car_parts.GROUPS) + " };\nenum { TAG_MIRROR = %d, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE, TAG_LEFT, TAG_RIGHT, TAG_HEAD, TAG_TAIL, TAG_UNDER };        /* pieces of the good model that make way for others */\nenum { SHOW_CABIN, SHOW_DOORS, SHOW_FRONT, SHOW_REAR, SHOW_LINER, SHOW_ENGINE, SHOW_STEREO };      /* what is seen when something is open: PIECE_SHOW and on; three stereos */\n#define MAT_STRIPE %d                /* in a piece: paint in the decal's colour */\n#define MAT_GRAPHIC 251               /* and the picture that is its decal (tools/gen_decals.py) */\n#define TAG_HIDDEN %d                /* added to the tag of faces that nobody sees from behind: from where |x| < BEHIND_X + BEHIND_MORE * (BEHIND_Z - z), z < BEHIND_Z and BEHIND_LOW < y < BEHIND_HIGH + .3 * (BEHIND_Z - z) */\n#define BEHIND_X %.2ff\n#define BEHIND_MORE %.2ff\n#define BEHIND_Z %.2ff\n#define BEHIND_LOW %.2ff\n#define BEHIND_HIGH %.2ff\n#endif\n" % (TAG_MIRROR, STRIPE, HIDDEN, *BEHIND))

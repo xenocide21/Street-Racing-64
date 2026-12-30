@@ -5,6 +5,8 @@
 #include "car.h"
 
 /* what the shops did to a vehicle, ready to draw */
+#define DECAL_PICTURE 4             /* the first decal that is a picture */
+#define DECAL_KINDS (DECAL_PICTURE + 17)
 typedef struct {
     color_t paint, paint2;      /* the second shows at a glancing angle; the same for plain paint */
     color_t decal_col, rims, tint, neon;        /* neon: alpha 0 for none */

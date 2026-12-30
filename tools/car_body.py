@@ -33,7 +33,7 @@ class Body:
         name = mat; mat = (name, self.sides[0]) if self.sides else (name, self.tag) if self.tag else name
         self.f.setdefault(mat, []).append(([a, b, c, d], uv, g, 0)); mat = (name, self.sides[1]) if self.sides else mat; self.f.setdefault(mat, [])
         if sym:
-            m = lambda p: (-p[0], p[1], p[2]); u = uv and (uv[2], uv[1], uv[0], uv[3])
+            m = lambda p: (-p[0], p[1], p[2]); u = uv and ((uv[1], uv[0], uv[3], uv[2]) if isinstance(uv[0], tuple) else (uv[2], uv[1], uv[0], uv[3]))          # a texel for each corner, or a rectangle
             self.f[mat].append(([m(b), m(a), m(d), m(c)], u, g, 1))
 
     def box(self, x0, x1, y0, y1, z0, z1, mat="paint", sym=True, uv=None, bottom=True):
@@ -62,7 +62,7 @@ class Body:
         for mat, faces in split.items():
             if not faces: continue
             faces = [f[:3] for f in sorted(faces, key=lambda f: f[3])]         # one side, then the other: neighbours share corners
-            acc = sums[name(mat)]; painted = name(mat) in ("paint", "stripe")
+            acc = sums[name(mat)]; painted = name(mat) in ("paint", "stripe", "graphic")
             m = Mesh(); shared, strips = {}, []; vs = []
             def flush():
                 nonlocal shared, strips, vs
@@ -72,10 +72,11 @@ class Body:
                 if len(vs) + 4 > 60 or sum(map(len, strips)) + 4 > 150: flush()
                 idx = []
                 for k, p in enumerate(q):
-                    flat = uv in PLAIN; kk = (key(p, g), uv, k if uv and not flat else 0)
+                    flat = uv in PLAIN; each = uv and isinstance(uv[0], tuple); kk = (key(p, g), uv[k], 0) if each else (key(p, g), uv, k if uv and not flat else 0)
                     if kk not in shared:
                         n = acc[key(p, g)]; ao = np.interp(p[1], [.1, .45, .8], [.42, .8, 1]) if painted else 1
-                        u = (uv[0] + 6 if flat else uv[0] if k in (0, 3) else uv[2]) if uv else self.weave * (p[0] + p[1]); v = (uv[1] + 6 if flat else uv[3] if k in (0, 1) else uv[1]) if uv else self.weave * (p[2] + p[1])
+                        u = (0 if each else uv[0] + 6 if flat else uv[0] if k in (0, 3) else uv[2]) if uv else self.weave * (p[0] + p[1]); v = (0 if each else uv[1] + 6 if flat else uv[3] if k in (0, 1) else uv[1]) if uv else self.weave * (p[2] + p[1])
+                        if each: u, v = uv[k]
                         shared[kk] = len(vs); vs.append([*p, u, v, (int(255 * ao),) * 3 + (255,), n])
                     idx.append(shared[kk])
                 if strips and strips[-1][-2:] == idx[:2]: strips[-1] += [idx[3], idx[2]]
