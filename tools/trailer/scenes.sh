@@ -21,7 +21,8 @@ hall)  F="$R -DLIVE_PARTS=2 -DLIVE=OUTDOORS -DLIVE_BASE=230 -DSPOT=61.75,26,0 -D
 fowl)  F="$C -DRIDE=V_TENSHI -DLIVE_PARTS=3 -DLIVE=OUTDOORS -DLIVE_BASE=1 -DTRAFFIC=26 -DSPOT=3,196,3.1416 '-DLIVE_DRESS=HERO;extras=1u<<EXTRA_FOWL'" ;;
 fowlrun) F="$C -DRIDE=V_TENSHI -DLIVE_PARTS=3 -DLIVE=OUTDOORS -DLIVE_BASE=1 -DTRAFFIC=26 -DSPOT=3,196,3.1416 '-DLIVE_PATH={3,100,17},{3,20,18},{3,-60,19},{3,-160,19}' '-DLIVE_DRESS=HERO;extras=1u<<EXTRA_FOWL'" ;;
 takes) F="-DTRAILER" ;;
-net?)  V=(V_TENSHI V_VIGILANTE V_RONIN V_KOMET); L=("HERO;" "r->paint=7;r->decal=4;r->decal_col=4;r->hood=6;r->wide=2;r->rim=2;r->rims=2;r->kit=2;r->wing=3;r->neon=6;" "r->paint=9;r->decal=18;r->decal_col=8;r->kit=2;r->style=4;r->wide=2;r->wing=6;r->rim=2;r->neon=2;r->finish=1;" "r->paint=1;r->decal=6;r->decal_col=8;r->kit=2;r->style=2;r->wide=2;r->wing=7;r->hood=5;r->rim=8;r->rims=2;r->neon=1;")
+net?)  V=(V_TENSHI V_GRILLO V_ESTATE V_NORDEN)        # all of one class and tier: only then they are offered the same races
+       L=("HERO;" "r->paint=7;r->decal=4;r->decal_col=4;r->hood=6;r->wide=2;r->rim=2;r->rims=2;r->kit=2;r->wing=3;r->neon=6;" "r->paint=9;r->decal=18;r->decal_col=8;r->kit=2;r->style=4;r->wide=2;r->wing=6;r->rim=2;r->neon=2;r->finish=1;" "r->paint=1;r->decal=6;r->decal_col=8;r->kit=2;r->style=2;r->wide=2;r->wing=7;r->hood=5;r->rim=8;r->rims=2;r->neon=1;")
        n=${1#net}; F="-DTRAILER_NET -DNETCHECK -DAUTOPILOT -DCITY_AT=0 -DRIDE=${V[$n]} '-DDRESS=${L[$n]}'" ;;
 *) echo "morph show street hwyrace chase hwy ram hide3 derby rally pits hall cup pinks"; exit 1 ;;
 esac

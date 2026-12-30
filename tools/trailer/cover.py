@@ -4,7 +4,7 @@ python3 cover.py FOLDER out.jpg [source second]"""
 import os, sys
 import film
 from film import *
-FOLDER, OUT = sys.argv[1:3]; SRC, AT = (sys.argv[3], float(sys.argv[4])) if len(sys.argv) > 4 else ("hwy:2", 12.0)
+FOLDER, OUT = sys.argv[1:3]; SRC, AT = (sys.argv[3], float(sys.argv[4])) if len(sys.argv) > 4 else ("hwy:2", 10.6)
 film.DIR = FOLDER; W, H = 1920, 1080; F = Film("cover", W, H, 1, [(0, "black", 0)], [], None); UP = 14           # 240ths of the game's picture that the frame is moved up, for more sky
 fr = F.cut_frames(int(SRC) if SRC.isdigit() else SRC, AT, 0, 1)[0]
 im = ImageEnhance.Color(ImageEnhance.Contrast(F.crop(fr, W, H, 1.0, 0, -UP).filter(ImageFilter.UnsharpMask(3, 60, 2)).point(F.LIFT)).enhance(1.15)).enhance(1.3)

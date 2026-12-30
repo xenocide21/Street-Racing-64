@@ -48,7 +48,7 @@ def over(self, img, k, i, f):
         LOGO = LOGO or Image.open(DIR_() + "/logo.png").convert("RGBA"); w = 1180; p = LOGO.resize((w, w * LOGO.height // LOGO.width), Image.LANCZOS); hit = f - 3192; self.put(img, p, W // 2, 350, 1, 1 + .30 * (1 - ease(q / .18)) + .004 * q)
         if q > 1.6: self.put(img, self.headline("THE CITY IS YOURS.", 84), W // 2, 680, ease((q - 1.6) / .15), 1 + .2 * (1 - ease((q - 1.6) / .15)))
         if q > 3.2: self.put(img, self.headline("VERSION 1.0  OUT NOW", 104, GOLD), W // 2, 800, ease((q - 3.2) / .15), 1 + .2 * (1 - ease((q - 3.2) / .15)))
-        if q > 4.8: self.text(ImageDraw.Draw(img, "RGBA"), W // 2, 918, "XENOCIDE21.ITCH.IO/STREET-RACER-64", self.font(PIXEL, 44), (255, 255, 255, int(255 * ease((q - 4.8) / .3))), "ms", 1)
+        if q > 4.8: self.text(ImageDraw.Draw(img, "RGBA"), W // 2, 918, "FREE AT XENOCIDE21.ITCH.IO/STREET-RACER-64", self.font(PIXEL, 44), (255, 255, 255, int(255 * ease((q - 4.8) / .3))), "ms", 1)
         if q > 6: [self.text(ImageDraw.Draw(img, "RGBA"), W // 2, 988 + 34 * n, s, self.font(PIXEL, 20), (205, 205, 228, int(230 * ease((q - 6) / .5))), "ms", 0, 2) for n, s in enumerate(SMALL)]
         if b > 75.4: img = Image.blend(img, Image.new("RGB", img.size), ease((b - 75.4) / .6))
     return img

@@ -25,20 +25,20 @@ def find(name):
     for d in (DIR, DIR + "/s"):             # the sharp recordings, else the quick ones for trying out
         if os.path.exists(f"{d}/{name}.json"): return f"{d}/{name}"
     raise FileNotFoundError(name)
-def source(src):
-    """where a source is recorded, its rows, and the row at which it begins"""
-    if src in _rows: return _rows[src]
+def source(src, only=None):
+    """where a source is recorded, its rows, and the row at which it begins; only: look in this folder and no other"""
+    if (src, only) in _rows: return _rows[src, only]
     if isinstance(src, int):
         best = None
-        for d in (DIR + "/s", DIR):
+        for d in ((DIR + "/s", DIR) if only is None else (DIR + only,)):
             for j in sorted(glob.glob(d + "/t*.json"), key=os.path.getmtime):
                 rows = json.load(open(j)); i = next((k for k, r in enumerate(rows) if r["take"] == src), None)
                 if i is not None: best = (j[:-5], rows, i)
         if not best: raise FileNotFoundError("take %d" % src)
-        _rows[src] = best
-    elif src.startswith("net"): p = find("net-" + src[3]); _rows[src] = (p, json.load(open(p + ".json")), 0)
-    else: p = find("L-" + src.replace(":", "-")); rows = json.load(open(p + ".json")); _rows[src] = (p, rows, -rows[0]["frame"])
-    return _rows[src]
+        _rows[src, only] = best
+    elif src.startswith("net"): p = find("net-" + src[3]); _rows[src, only] = (p, json.load(open(p + ".json")), 0)
+    else: p = find("L-" + src.replace(":", "-")) if only is None else DIR + only + "/L-" + src.replace(":", "-"); rows = json.load(open(p + ".json")); _rows[src, only] = (p, rows, -rows[0]["frame"])
+    return _rows[src, only]
 def net_at(i, a):
     """the picture of console i, a seconds after the race began, by the clock they share"""
     p, d, _ = source("net%d" % i); t0 = dict(d["marks"])["race"] + a * 1000; return min(range(len(d["rows"])), key=lambda k: abs(d["rows"][k][0] - t0))
@@ -121,7 +121,7 @@ class Film:
             if not b0 - 1e-6 <= b < b1 - 1e-6: continue
             q, left = (b - b0) * BAR, (b1 - b) * BAR; a = min(1, .35 + q / .10) * ease(left / .12); slam = 1 + .28 * (1 - ease(q / .15)) + .012 * q; lines = s.split("|")
             if how in ("big", "high"): self.put(img, self.fitting(s, 112), W // 2, H // 2 + 10 if how == "big" else 190, a, slam)
-            elif how == "mid": self.put(img, self.fitting(s, 84), W // 2, H // 2 + 310, min(ease(q / .5), ease(left / .3)), 1 + .02 * q)
+            elif how == "mid": self.put(img, self.fitting(s, 84), W // 2, H // 2 + 410, min(ease(q / .5), ease(left / .3)), 1 + .02 * q)
             elif how == "low": self.put(img, self.fitting(s, 132, GOLD), W // 2, 925, a, slam)
             elif how == "place":
                 d = ImageDraw.Draw(img, "RGBA"); x = 90 - (1 - ease(q / .25)) * 160; self.band(img, 830, 230, a); d.rectangle([x, 880, x + 10, 1000], fill=GOLD + (int(255 * a),)); p = self.headline(lines[0], 96); self.put(img, p, x + 26 + p.width / 2 - 50, 926, a); d = ImageDraw.Draw(img, "RGBA")
@@ -146,7 +146,7 @@ class Film:
         if how.get("two"): return [self.cut_frames(s_, a, i1, n1) for s_ in (src, how["two"])]
         return self.cut_frames(src, a, i1, n1)
     def cut_frames(self, src, a, i, n, only=None):
-        p, rows, i0 = source(src); p = p if only is None else DIR + only + "/" + os.path.basename(p); first = i0 + int(round(a * 30)) + i; last = len(rows)
+        p, rows, i0 = source(src, only); first = i0 + int(round(a * 30)) + i; last = len(rows)
         if isinstance(src, int): last = i0 + sum(1 for r in rows if r["take"] == src)
         first = min(first, last - 1); return frames(p, first, max(1, min(n, last - first)))
     def paint(self, k, i, j, got):
@@ -158,7 +158,7 @@ class Film:
         elif src == "net": img = self.four(got, i, j, how)
         elif how.get("two"):
             hh = self.H // 2; img = Image.new("RGB", (self.W, self.H)); [img.paste(self.crop(got[q][min(j, len(got[q]) - 1)], self.W, hh - 4, z).point(self.LIFT), (0, q * (hh + 4))) for q in range(2)]
-        elif src == "hdcompare": img = how["draw"](self, [g_[min(j, len(g_) - 1)] for g_ in got], i / n, i)
+        elif src == "hdcompare": img = how["draw"](self, [g_[min(j, len(g_) - 1)] for g_ in got], i / n, i, f)
         else:
             g = got[min(j, len(got) - 1)]; img = self.tv(g, how.get("top")) if how.get("fit") == "tv" else self.square(g, how["top"], how["fit"], z) if how.get("fit") else self.full(g, z, how.get("cx", 0), how.get("cy", 0))
         if self.over: img = self.over(self, img, k, i, f) or img
@@ -203,8 +203,9 @@ class Film:
             g = how.get("loud", 1.0); d = (self.starts[k + 1] - self.starts[k]) / 30
             if not g or src in ("black", "lights"): continue
             if src == "hdcompare": src = how["of"]
-            if src == "net": continue
-            p, rows, i0 = source(src); at = rows[min(len(rows) - 1, max(0, i0 + int(round(a * 30))))]["at"] - 2 * 735; x = wav(p + ".wav")[max(0, at):max(0, at) + int(d * SR)].copy(); e = min(len(x), 600)
+            if src == "net": p, rows, i0 = source("net0"); at = rows["rows"][net_at(0, a)][1]
+            else: p, rows, i0 = source(src); at = rows[min(len(rows) - 1, max(0, i0 + int(round(a * 30))))]["at"] - 2 * 735
+            x = wav(p + ".wav")[max(0, at):max(0, at) + int(d * SR)].copy(); e = min(len(x), 600)
             if not e: continue
             if how.get("slow", 1) > 1: m = len(x) // 2; x = np.stack([np.interp(np.arange(2 * m) / 2, np.arange(m), x[:m, c]) for c in (0, 1)], 1)
             x[:e] *= np.linspace(0, 1, e)[:, None]; x[-e:] *= np.linspace(1, 0, e)[:, None]; rms = np.sqrt((x ** 2).mean()) + 1e-4; x *= g * min(6, .10 / rms); i = int(self.starts[k] / 30 * SR); x = x[:n - i]; game[i:i + len(x)] += x
@@ -216,7 +217,10 @@ class Film:
         globals()['CUR'] = self
         with Pool(4) as p:
             for s in p.imap_unordered(_segment, segs): print(s, end=" ", flush=True)
-        mix = f"{DIR}/seg/{self.name}.wav"; self.sound(mix); lst = f"{DIR}/seg/{self.name}.txt"; open(lst, "w").write("".join(f"file '{self.name}-{s:03d}.mp4'\n" for s in allsegs))
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-i", lst, "-i", mix, "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-shortest", out], check=True); print(out)
+        mix = f"{DIR}/seg/{self.name}.wav"; self.sound(mix); gain = -14 - loudness(mix); lst = f"{DIR}/seg/{self.name}.txt"; open(lst, "w").write("".join(f"file '{self.name}-{s:03d}.mp4'\n" for s in allsegs))
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-i", lst, "-i", mix, "-af", "volume=%.2fdB,alimiter=limit=0.87:level=false:attack=2:release=60" % gain, "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-shortest", out], check=True); print(out)
+def loudness(p):
+    """in LUFS; YouTube plays everything at -14"""
+    e = subprocess.run(["ffmpeg", "-hide_banner", "-i", p, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr; return float(e[e.rindex("I:") + 2:].split()[0])
 def wav(p):
     with wave.open(p) as w: return np.frombuffer(w.readframes(w.getnframes()), np.int16).reshape(-1, 2).astype(np.float32) / 32768
