@@ -6,7 +6,7 @@ import sys
 import film
 from film import *
 import finale
-W, H = 1080, 1920
+W, H = 1080, 1920; film.PEAK = .7
 def end(b, n, hook):
     """what each of them ends with: the logo and where to get it, over the last picture; b its bar"""
     return {"at": b, "hook": hook, "n": n}
@@ -56,7 +56,7 @@ def films(d):
     "4-nine-engines": Film("s4", W, H, 13.5, [(0, 85, 1.0, {"loud": 1.3})] + [(E0 + k * EB, 76 + k, .9, {**T, "loud": 1.5, "flash": .3}) for k in range(9)] + [(E0 + 9 * EB, 84, 1.6, {"loud": 0, "flash": .6})], [(0, .96, "WHICH ENGINE|*SOUNDS BEST?", "hook")], (s, [(E0 + 9 * EB, 66.5, 2.375)]), over=over_of(end(E0 + 9 * EB, 4, "TELL ME YOUR NUMBER."), engines), fade=(0, .4)),
     "5-rust-bowl": Film("s5", W, H, 13, [(0, "derby:6", 5.6, {"loud": 1.3}), (2, "derby:6", 5.6 + 2 * BAR, two("derby:1", loud=1.4)), (5, "derby:1", 6.0, {"loud": 1.4, "slow": 2}), (7, "derby:6", 9.6, {"loud": 1.4}), (9, "derby:6", 9.6, two("derby:1", loud=1.4, slow=2)), (11, "derby:6", 9.5, {"loud": 0, "flash": .6})], [(0, 1.9, "8 CARS GO IN", "hook"), (2.05, 4.9, "*1 DRIVES OUT", "duo"), (5.05, 6.95, "HIT. REVERSE.|*REPEAT.", "hook"), (9.05, 10.95, "THE RUST BOWL", "duo")], (s, [(0, 22, 11), (11, 66.5, 2)]), over=over_of(end(11, 5, "BRING SOMETHING HEAVY.")), fade=(0, .4)),
     "6-original-vs-hd": Film("s6", W, H, 13, [(k, "hdcompare", .1, {"of": 89 + j, "draw": wipe, "loud": .8, "from": k}) for k, j in ((0, 0), (1.5, 1), (3, 2), (4.5, 3), (6, 4), (7.5, 5), (9, 6))] + [(10.5, 97, .2, {"loud": 0, "flash": .6})], [(0, 1.45, "THIS IS AN|*N64 GAME", "hook"), (1.55, 4.4, "SAME GAME.|*4X THE PICTURE.", "hook"), (4.6, 7.4, "ONE CARTRIDGE.|*28 MEGABYTES.", "hook"), (7.6, 10.4, "WHICH DO YOU PLAY?", "hook")], (s, [(0, 20, 7.5), (7.5, 27.5, 3), (10.5, 66.5, 2.5)]), over=over_of(end(10.5, 6, "PLAY IT YOUR WAY.")), fade=(0, .4)),
-    "7-the-secret": Film("s7", W, H, 12, [(0, "fowlrun:27", 9.0, {"loud": .9}), (2, "fowlhwy:27", 8.6, {"loud": .9}), (5, "fowl:2", 8.0, {"loud": .9, "zoom": 1.25, "fit": 1200, "top": 420}), (7, "fowl:27", 9.0, {"loud": .9}), (10, "fowlhwy:27", 14, {"loud": 0, "flash": .6})], [(0, 1.9, "WE HID SOMETHING|*IN OUR N64 GAME", "hook"), (2.05, 4.9, "THOSE USED TO|*BE CARS", "hook"), (7.05, 9.9, "CAN YOU FIND|*HOW TO DO THIS?", "hook")], (s, [(0, 42, 10), (10, 66.5, 2)]), over=over_of(end(10, 7, "FIND THE ROOSTERS.")), fade=(0, .4)),
+    "7-the-secret": Film("s7", W, H, 12, [(0, "fowlrun:27", 9.0, {"loud": .9}), (2, "fowlhwy:27", 8.6, {"loud": .9}), (5, "fowl:2", 8.0, {"loud": .9, "zoom": 1.25, "fit": 1200, "top": 420}), (7, "fowlhwy:27", 12.6, {"loud": .9}), (10, "fowlhwy:27", 14, {"loud": 0, "flash": .6})], [(0, 1.9, "WE HID SOMETHING|*IN OUR N64 GAME", "hook"), (2.05, 4.9, "THOSE USED TO|*BE CARS", "hook"), (7.05, 9.9, "CAN YOU FIND|*HOW TO DO THIS?", "hook")], (s, [(0, 42, 10), (10, 66.5, 2)]), over=over_of(end(10, 7, "FIND THE ROOSTERS.")), fade=(0, .4)),
     }
 if __name__ == "__main__":
     film.DIR = finale.film.DIR = sys.argv[1]; pick = [a for a in sys.argv[2:] if a[0] != "-"]; os.makedirs(film.DIR + "/shorts", exist_ok=True)

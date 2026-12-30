@@ -14,6 +14,8 @@ def ease(x): x = min(max(x, 0), 1); return x * x * (3 - 2 * x)
 
 # ================================================================ footage
 DIR = "."
+PEAK = .87  # highest sample; the shorts set it lower
+AAC = "-c:a aac -b:a 384k -aac_coder fast -aac_pns 0 -aac_is 0 -aac_tns 0".split()  # the defaults put noise and clicks on the drum hits
 _size, _rows, _takes = {}, {}, {}
 def size(p):
     if p not in _size: _size[p] = tuple(int(v) for v in subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", p], capture_output=True, text=True).stdout.strip().split(","))
@@ -216,7 +218,7 @@ class Film:
         with Pool(4) as p:
             for s in p.imap_unordered(_segment, segs): print(s, end=" ", flush=True)
         mix = f"{DIR}/seg/{self.name}.wav"; self.sound(mix); gain = -14 - loudness(mix); lst = f"{DIR}/seg/{self.name}.txt"; open(lst, "w").write("".join(f"file '{self.name}-{s:03d}.mp4'\n" for s in allsegs))
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-i", lst, "-i", mix, "-af", "volume=%.2fdB,alimiter=limit=0.87:level=false:attack=2:release=60" % gain, "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", "-shortest", out], check=True); print(out)
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-i", lst, "-i", mix, "-af", "volume=%.2fdB,alimiter=limit=%.2f:level=false:attack=2:release=60" % (gain, PEAK), "-c:v", "copy", *AAC, "-movflags", "+faststart", "-shortest", out], check=True); print(out)
 def loudness(p):
     """in LUFS; YouTube plays everything at -14"""
     e = subprocess.run(["ffmpeg", "-hide_banner", "-i", p, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr; return float(e[e.rindex("I:") + 2:].split()[0])
