@@ -5,6 +5,27 @@
 
 city_t city;
 
+/* see side_t. Before the indices are converted */
+static void mesh_sides(side_t *s, const batch_t *b, int n, const T3DVertPacked *vert, const int16_t *idx)
+{
+    *s = (side_t){ { 32767, 32767, 32767 }, { -32768, -32768, -32768 }, { 32767, -32768, 32767, -32768, 32767, -32768 } };
+    for (; n--; b++) {
+        const T3DVertPacked *v = vert + b->vert; const int16_t *q[3] = { 0 }; int at = 0;
+        #define POS(j) ((j) & 1 ? v[(j) >> 1].posB : v[(j) >> 1].posA)
+        int x0 = s->lo[0], y0 = s->lo[1], z0 = s->lo[2], x1 = s->hi[0], y1 = s->hi[1], z1 = s->hi[2];
+        for (int j = 0; j < b->nv; j++) { const int16_t *p = POS(j); const int x = p[0], y = p[1], z = p[2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+        s->lo[0] = x0; s->lo[1] = y0; s->lo[2] = z0; s->hi[0] = x1; s->hi[1] = y1; s->hi[2] = z1;
+        for (int k = 0; k < b->ni && !s->any; k++) {
+            const int raw = (uint16_t)idx[b->idx + k]; if (raw & 0x8000) at = k;
+            q[0] = q[1]; q[1] = q[2]; q[2] = POS(raw & 0x7fff); if (k - at < 2) continue;
+            const int16_t *a = q[0], *c = q[1], *d = q[2]; if ((k - at) & 1) { a = q[1]; c = q[0]; }
+            int i = a[0] == c[0] && a[0] == d[0] ? 0 : a[1] == c[1] && a[1] == d[1] ? 1 : a[2] == c[2] && a[2] == d[2] ? 2 : 3; if (i == 3) { s->any = true; continue; }
+            const int u = (i + 1) % 3, w = (i + 2) % 3, turn = (c[u] - a[u]) * (d[w] - a[w]) - (c[w] - a[w]) * (d[u] - a[u]); if (!turn) continue;
+            int16_t *o = &s->out[i * 2 + (turn < 0)]; if (turn > 0 ? a[i] < *o : a[i] > *o) *o = a[i];
+        }
+    }
+}
+
 /* turns a pack's meshes into display lists: load up to 70 vertices, draw their strips, repeat */
 void pack_load(pack_t *p, const uint32_t *f, const uint32_t *off)
 {
@@ -14,6 +35,7 @@ void pack_load(pack_t *p, const uint32_t *f, const uint32_t *off)
     batch_t *batch = (batch_t *)(base + off[2]);
     T3DVertPacked *vert = (T3DVertPacked *)(base + off[3]);
     int16_t *idx = (int16_t *)(base + off[4]);
+    p->side = malloc(p->nmesh * sizeof *p->side); for (int m = 0; m < p->nmesh; m++) mesh_sides(&p->side[m], &batch[p->mesh[m].batch_hi << 16 | p->mesh[m].batch_lo], p->mesh[m].nbatch, vert, idx);
     for (unsigned k = 0; k < f[3]; k++) t3d_indexbuffer_convert(idx + batch[k].idx, batch[k].ni);
     data_cache_hit_writeback(vert, f[4] * sizeof(T3DVertPacked));
     data_cache_hit_writeback(idx, f[5] * 2);
@@ -67,7 +89,7 @@ static void world_load(int which)
     if (FILES[which].map) { int f = dfs_open(FILES[which].map), n = dfs_size(f); dfs_close(f); maps[which] = sprite_load_buf(read_file(FILES[which].map, false), n); }
     cities[which] = city; plans[which] = streets;
 }
-static void world_drop(int which) { pack_t *p = &cities[which].p; for (int m = 0; m < p->nmesh; m++) rspq_block_free(p->block[m]); free(p->block); }
+static void world_drop(int which) { pack_t *p = &cities[which].p; for (int m = 0; m < p->nmesh; m++) rspq_block_free(p->block[m]); free(p->block); free(p->side); }
 
 bool city_here(int which) { return FILES[which].area < 0 || FILES[which].area == area_now; }
 /* brings in the area that this world belongs to. Nothing on the way to the screen may still use the old one */

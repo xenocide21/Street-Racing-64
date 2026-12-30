@@ -8,7 +8,7 @@
 #define FULL_PRESS 200          /* of 255: a thumb need not press as hard as it can for full gas */
 #define HOLD .25f               /* s: port 1 can be a frame behind, and there the triggers are Z and R */
 
-static int slot = -1; static carinput_t now; static float touched; static uint32_t down, fresh;     /* buttons, and those just pressed */
+static int slot = -1; static carinput_t now; static float touched; static uint32_t down, fresh;     /* the pad in use; its buttons, and those just pressed */
 static bool plain;              /* A, B and START are called just that */
 bool pads_driving;
 
@@ -23,10 +23,36 @@ bool pads_driving;
 /* the part of a trigger or a stick beyond its slack, 0 to 1 */
 static float past(float v, float slack) { return v <= slack ? 0 : fminf(1, (v - slack) / (1 - slack)); }
 
-static float trigger(uint32_t axis, uint32_t button)
+static float trigger(int s, uint32_t axis, uint32_t button)
 {
-    if (opx_get_device_info(slot)->axes & axis) return past(opx_get_axis(slot, axis) / 65535.0f, .06f);
-    return opx_get_button(slot, button);
+    if (opx_get_device_info(s)->axes & axis) return past(opx_get_axis(s, axis) / 65535.0f, .06f);
+    return opx_get_button(s, button);
+}
+#define GAS(s) trigger(s, OPX_AXIS_RT, OPX_BTN_R2)
+#define BRAKE(s) trigger(s, OPX_AXIS_LT, OPX_BTN_L2)
+
+/* the buttons, with the triggers and the right stick as such */
+static uint32_t buttons(int s)
+{
+    const int rx = opx_get_axis(s, OPX_AXIS_RX), ry = opx_get_axis(s, OPX_AXIS_RY), half = 16384;
+    return (opx_get_device(s)->pad.buttons & 0xffff) | (GAS(s) > .5f) * B_RT | (BRAKE(s) > .5f) * B_LT | (ry > half) * B_RUP | (ry < -half) * B_RDOWN | (rx < -half) * B_RLEFT | (rx > half) * B_RRIGHT;
+}
+/* how far its stick or a trigger is moved */
+static float moved(int s) { return fmaxf(past(abs(opx_get_axis(s, OPX_AXIS_LX)) / 32767.0f, .15f), fmaxf(GAS(s), BRAKE(s))); }
+static bool is_ours(int s) { return opx_get_n64_port(s) == 1 && opx_get_device_info(s)->type == OPX_TYPE_GAMEPAD; }
+
+/* Several gamepads can be player 1's: the one in use counts, with its own layout and names. Another takes over with a button
+   while this one has none held (its stick may drift), or with its stick or a trigger while this one is at rest */
+static void pick(void)
+{
+    static uint32_t held[OPX_SLOTS]; uint32_t bits[OPX_SLOTS] = { 0 }; int to = slot >= 0 && is_ours(slot) ? slot : -1;
+    for (int s = 0; s < OPX_SLOTS; s++) if (is_ours(s)) { bits[s] = buttons(s); if (to < 0) to = s; }
+    if (to >= 0 && !bits[to]) {
+        const bool rests = moved(to) <= 0; const int from = to;
+        for (int s = 0; s < OPX_SLOTS; s++) if (s != from && is_ours(s) && (bits[s] & ~held[s] || (rests && moved(s) > .1f))) { to = s; break; }
+    }
+    if (to != slot && slot >= 0 && opx_get_device_info(slot)) opx_set_rumble(slot, 0, 0);
+    slot = to; down = to < 0 ? 0 : bits[to]; fresh = to < 0 ? 0 : down & ~held[to]; memcpy(held, bits, sizeof held);
 }
 
 /* by how hard it is pressed, if the controller measures that */
@@ -50,23 +76,20 @@ bool pads_pressure(void) { return pads_on() && opx_get_pressure(slot, OPX_PRESSU
 void pads_poll(float dt)
 {
     if (!opx_detect()) { slot = -1; return; }
-    opx_poll(); slot = -1; touched -= dt; now = (carinput_t){ 0 };
-    for (int s = 0; s < OPX_SLOTS && slot < 0; s++) if (opx_get_n64_port(s) == 1 && opx_get_device_info(s)->type == OPX_TYPE_GAMEPAD) slot = s;
-    if (slot < 0) { touched = 0; down = 0; return; }
+    opx_poll(); touched -= dt; now = (carinput_t){ 0 }; pick();
+    if (slot < 0) { touched = 0; return; }
     plain = !strcmp(pads_key(choose()), "A") && !strcmp(pads_key(back()), "B") && !strcmp(pads_key(OPX_BTN_START), "START");
 
     const float x = opx_get_axis(slot, OPX_AXIS_LX) / 32767.0f, a = past(fabsf(x), .15f), turn = .45f * a + .55f * a * a;      /* the N64 stick's curve */
-    const float gas = trigger(OPX_AXIS_RT, OPX_BTN_R2), brake = trigger(OPX_AXIS_LT, OPX_BTN_L2);
-    const int rx = opx_get_axis(slot, OPX_AXIS_RX), ry = opx_get_axis(slot, OPX_AXIS_RY), half = 16384; const bool soft = pads_pressure();
-    const uint32_t was = down;
-    down = (opx_get_device(slot)->pad.buttons & 0xffff) | (gas > .5f) * B_RT | (brake > .5f) * B_LT | (ry > half) * B_RUP | (ry < -half) * B_RDOWN | (rx < -half) * B_RLEFT | (rx > half) * B_RRIGHT;
-    fresh = down & ~was;
+    const float gas = GAS(slot), brake = BRAKE(slot); const bool soft = pads_pressure();
     now.steer = x < 0 ? turn : -turn;
     now.throttle = soft ? fmaxf(gas, button(OPX_BTN_SOUTH, OPX_PRESSURE_SOUTH)) : gas;
     now.brake = soft ? fmaxf(brake, button(OPX_BTN_WEST, OPX_PRESSURE_WEST)) : brake;
     now.handbrake = down & OPX_BTN_L1; now.nitro = down & OPX_BTN_R1; now.up = fresh & OPX_BTN_L1;
     if (turn > 0 || now.throttle > 0 || now.brake > 0 || down) touched = HOLD;
 }
+
+bool pads_horn(void) { return slot >= 0 && down & OPX_BTN_L3; }
 
 /* what the controller's buttons are on an N64 one */
 static joypad_buttons_t as_n64(uint32_t b, bool driving)
@@ -87,6 +110,8 @@ void pads_buttons(joypad_buttons_t *held, joypad_buttons_t *pressed, bool drivin
     pads_driving = driving; if (!pads_on() || touched <= 0) return;
     *held = as_n64(down, driving); *pressed = as_n64(fresh, driving);
 }
+
+bool pads_open(void) { return pads_on() && touched > 0 && (fresh & OPX_BTN_L1); }
 
 const char *pads_text(const char *s, bool driving)
 {

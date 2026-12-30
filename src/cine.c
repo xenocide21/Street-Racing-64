@@ -63,16 +63,16 @@ typedef struct {
 enum { L_STOCK, L_PURPLE, L_SEDAN, L_MUSCLE, L_WIDE, L_EXOTIC, L_TUNER, L_BLACK, L_WHITE, L_DEMO, NUM_LOOKS };
 static const look_t LOOK[NUM_LOOKS] = {
     #define C(r, g, b) { r, g, b, 255 }
-    [L_STOCK]  = { .paint = C(150, 154, 164), .paint2 = C(150, 154, 164), .decal_col = C(255, 255, 255), .rims = C(150, 150, 160), .tint = C(255, 255, 255) },
-    [L_PURPLE] = { .paint = C(70, 34, 150), .paint2 = C(210, 60, 190), .decal_col = C(230, 230, 245), .rims = C(255, 255, 255), .tint = C(110, 90, 160), .neon = C(170, 40, 255), .decal = 2, .kit = 1, .wing = 2, .wide = 1 },
-    [L_SEDAN]  = { .paint = C(28, 60, 130), .paint2 = C(70, 130, 220), .decal_col = C(255, 255, 255), .rims = C(210, 215, 230), .tint = C(90, 90, 110), .kit = 1, .wing = 1, .wide = 1 },
-    [L_MUSCLE] = { .paint = C(190, 18, 24), .paint2 = C(190, 18, 24), .decal_col = C(245, 245, 245), .rims = C(230, 230, 235), .tint = C(80, 80, 90), .decal = 1, .scoop = 1, .wide = 2 },
-    [L_WIDE]   = { .paint = C(238, 116, 18), .paint2 = C(255, 190, 60), .decal_col = C(20, 20, 26), .rims = C(70, 70, 80), .tint = C(70, 70, 84), .neon = C(255, 110, 20), .decal = 3, .kit = 2, .wing = 2, .scoop = 1, .wide = 2 },
-    [L_EXOTIC] = { .paint = C(225, 186, 22), .paint2 = C(255, 220, 80), .decal_col = C(20, 20, 26), .rims = C(60, 60, 70), .tint = C(60, 60, 74), .wing = 1, .wide = 1 },
-    [L_TUNER]  = { .paint = C(20, 170, 205), .paint2 = C(120, 70, 230), .decal_col = C(250, 250, 255), .rims = C(255, 255, 255), .tint = C(100, 120, 190), .neon = C(30, 190, 255), .decal = 3, .kit = 2, .wing = 2, .scoop = 1, .wide = 2 },
-    [L_BLACK]  = { .paint = C(26, 27, 36), .paint2 = C(70, 40, 100), .decal_col = C(220, 24, 40), .rims = C(255, 70, 60), .tint = C(60, 60, 70), .neon = C(255, 30, 50), .decal = 2, .kit = 2, .wing = 2, .wide = 2 },
-    [L_WHITE]  = { .paint = C(225, 228, 238), .paint2 = C(170, 200, 255), .decal_col = C(225, 30, 60), .rims = C(255, 196, 84), .tint = C(70, 70, 84), .neon = C(60, 120, 255), .decal = 1, .kit = 1, .wing = 2, .wide = 1 },
-    [L_DEMO]   = { .paint = C(110, 215, 40), .paint2 = C(40, 200, 160), .decal_col = C(24, 24, 34), .rims = C(80, 80, 90), .tint = C(80, 80, 96), .neon = C(60, 255, 90), .decal = 2, .kit = 1, .wing = 1, .wide = 1 },
+    [L_STOCK]  = { .paint = C(150, 154, 164), .paint2 = C(150, 154, 164), .decal_col = C(255, 255, 255), .rims = C(150, 150, 160), .tint = { 104, 128, 150, 200 } },
+    [L_PURPLE] = { .paint = C(70, 34, 150), .paint2 = C(210, 60, 190), .decal_col = C(230, 230, 245), .rims = C(255, 255, 255), .tint = { 27, 22, 44, 150 }, .neon = C(170, 40, 255), .decal = 2, .kit = 1, .wing = 2, .wide = 1 },
+    [L_SEDAN]  = { .paint = C(28, 60, 130), .paint2 = C(70, 130, 220), .decal_col = C(255, 255, 255), .rims = C(210, 215, 230), .tint = { 22, 22, 31, 150 }, .kit = 1, .wing = 1, .wide = 1 },
+    [L_MUSCLE] = { .paint = C(190, 18, 24), .paint2 = C(190, 18, 24), .decal_col = C(245, 245, 245), .rims = C(230, 230, 235), .tint = { 20, 20, 26, 150 }, .decal = 1, .scoop = 1, .wide = 2 },
+    [L_WIDE]   = { .paint = C(238, 116, 18), .paint2 = C(255, 190, 60), .decal_col = C(20, 20, 26), .rims = C(70, 70, 80), .tint = { 17, 17, 25, 150 }, .neon = C(255, 110, 20), .decal = 3, .kit = 2, .wing = 2, .scoop = 1, .wide = 2 },
+    [L_EXOTIC] = { .paint = C(225, 186, 22), .paint2 = C(255, 220, 80), .decal_col = C(20, 20, 26), .rims = C(60, 60, 70), .tint = { 15, 15, 22, 150 }, .wing = 1, .wide = 1 },
+    [L_TUNER]  = { .paint = C(20, 170, 205), .paint2 = C(120, 70, 230), .decal_col = C(250, 250, 255), .rims = C(255, 255, 255), .tint = { 25, 30, 51, 150 }, .neon = C(30, 190, 255), .decal = 3, .kit = 2, .wing = 2, .scoop = 1, .wide = 2 },
+    [L_BLACK]  = { .paint = C(26, 27, 36), .paint2 = C(70, 40, 100), .decal_col = C(220, 24, 40), .rims = C(255, 70, 60), .tint = { 15, 15, 21, 150 }, .neon = C(255, 30, 50), .decal = 2, .kit = 2, .wing = 2, .wide = 2 },
+    [L_WHITE]  = { .paint = C(225, 228, 238), .paint2 = C(170, 200, 255), .decal_col = C(225, 30, 60), .rims = C(255, 196, 84), .tint = { 17, 17, 25, 150 }, .neon = C(60, 120, 255), .decal = 1, .kit = 1, .wing = 2, .wide = 1 },
+    [L_DEMO]   = { .paint = C(110, 215, 40), .paint2 = C(40, 200, 160), .decal_col = C(24, 24, 34), .rims = C(80, 80, 90), .tint = { 20, 20, 28, 150 }, .neon = C(60, 255, 90), .decal = 2, .kit = 1, .wing = 1, .wide = 1 },
 };
 
 /* ================================================================ the film: After Midnight */

@@ -39,6 +39,16 @@ float city_height(float x, float z)
     return ((h[0] * (1 - u) + h[1] * u) * (1 - v) + (h[w] * (1 - u) + h[w + 1] * u) * v) * (1 / 128.0f);
 }
 
+/* grass is drawn a hand below the road, so that it never pokes through that: without this whatever is on it would float */
+float grass_below(float x, float z)
+{
+    if (!streets.wall || streets.dirt) return 0;
+    const float a = (x - streets.x0) * .5f - .5f, b = (z - streets.z0) * .5f - .5f; const int i = floorf(a), j = floorf(b); if (i < 0 || j < 0 || i + 1 >= streets.gw || j + 1 >= streets.gh) return 0;
+    const float u = a - i, v = b - j; float on = 0;
+    for (int c = 0; c < 4; c++) { const int k = (j + (c >> 1)) * streets.gw + i + (c & 1); if (streets.raised[k >> 3] >> (7 - (k & 7)) & 1) on += (c & 1 ? u : 1 - u) * (c >> 1 ? v : 1 - v); }
+    return .11f * fmaxf(0, 2 * on - 1);
+}
+
 /* ---- roofs. A box ends at its roof, and whoever is above it can land there, drive about and drop off the edge.
    A roof is this high (1/128 m); below 0 it follows the ground, so many above it; NO_ROOF goes on for ever: the walls round the city, and towers nobody gets up to. */
 #define NO_ROOF 32767
@@ -102,10 +112,10 @@ static bool on_deck(float x, float y, float z, deck_t *d)
 /* what is under a car over a street or a lot at height y, whose ground is g: the highest roof below it, or the ground, and the room above */
 static void roofs(float x, float y, float z, ground_t *g)
 {
-    const float road = g->y;
+    const float paved = g->kind ? .125f : 0, road = g->y - paved;         /* roofs are measured from the street, not from a floor that lies higher */
     for (int k = 0; k < OVERS; k++) {
         if (x < OVER[k].x0 || x > OVER[k].x1 || fabsf(z - OVER[k].z) > OVER[k].half) continue;
-        if (y > road + OVER[k].top - STEP_UP) { g->y = road + OVER[k].top; g->kind = 0; } else g->room = OVER[k].room;
+        if (y > road + OVER[k].top - STEP_UP) { g->y = road + OVER[k].top; g->kind = 0; } else g->room = OVER[k].room - paved;
     }
     if (y < road + .5f) return;                 /* on the road: no roof is that low */
     const int a = (int)((x - streets.x0) / 32.0f), b = (int)((z - streets.z0) / 32.0f); if (a < 0 || b < 0 || a >= streets.qw || b >= streets.qh) return;

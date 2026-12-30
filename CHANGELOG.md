@@ -3,6 +3,67 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.26.0 (2026-12-30, 935bcce): ten shops full of new parts, police in street races, and finishes that do not stop you
+
+- **Your save comes along.** Money, rep, vehicles, parts, tunes and results from every version so far, 0.1 to 0.25, are carried over the first time you
+  play. The old save stays where it was, so an older version of the game still finds it
+- **Every body kit comes in five styles**: APEX, NOMAD, CLUBMAN, RAZOR and VAPOR for the street, TITAN, SHOGUN, LEVIATHAN, HYDRA and OVERLORD for the wide body.
+  Front bumper, rear bumper and side skirts are also sold one by one, to mix as you like. The kits you own stay as they are
+- **Wide bodies grow out of the car.** The fenders swell from the vehicle's own sides and run into its doors, bumpers and shoulders, a shape of its own for each of the
+  five styles. Stripes, side intakes and opening doors follow them
+- **Lamps that belong to the car.** Headlights and tail lights follow the body and run round its corners, every bumper ends right under them, and the glow of the
+  brake lights sits on the lenses, however the car leans or hops
+- **Rounder wheels and wheel arches** on every vehicle, and they stand on what is drawn under them: no more wheels sunk into the floors of parking garages, or cars hovering over the grass beside a race track
+- **New parts for all thirty vehicles**: six hoods with vents, bulges, cowls and scoops, three roof scoops, mirrors, nine spoilers, eight designs of wheels, exhaust tips
+  and side pipes, headlights and tail lights in four designs each, headlights in other colours (the light on the road changes, too), window visors, a
+  sunroof, a glass roof and an open top
+- **The title music has a steady beat**: drums and bass strike together, the melody keeps one pattern from bar to bar, and it is twice as long, with a tune in its second half.
+  The title screen holds 30 frames a second with a car full of shop parts
+- **Dressed-up cars cost far less time to draw**: what the body hides is left out, and in a hurry the wet road reflects a car without its shop parts
+- **Smoother in heavy traffic**: cars far down the road are drawn with simple models, and when time is short small things in the distance give way sooner
+- **Several dressed-up cars together run smoother**: the nearest two are drawn as ever, those further ahead with simpler fenders, decals and wheels. Online with friends this shows most
+- Your car stereo no longer plays quietly under the title music
+- **Seventeen new decals** at CHROMA: hot rod and ghost flames, lightning, a thunderstorm, tribal and tribal blades, claw marks, tiger, camo, splatter, a checkered
+  flag, shattered glass, a circuit board, stars, breakers, scallops and halftone. They run along both sides, over the doors and wide fenders, and across the hood, roof and
+  trunk of all thirty vehicles, in any decal colour. Rivals wear them, too
+- **Carbon fibre** for the hood, trunk, spoiler, scoops, mirrors or the whole kit
+- **Four new shops, inside buildings.** Drive in as into a parking garage: BLACKWEAVE (hoods, scoops, mirrors, carbon), DEEP DISH (wheels, tyres, exhausts),
+  HIGH BEAM (lights) and LOW SOCIETY (hydraulics). They are on the city map. No house was torn down for them
+- **Hydraulics** in three tiers, for 40, 160 and 400 rep. Stand still, hold Z and move the stick: BASIC goes up and down, INTERMEDIATE lifts either end or
+  side, ADVANCED each corner, and R makes it hop
+- **Doors, hoods and trunks open in photo mode**, on the D-pad (or L, with the D-pad layout), with seats, an engine and your stereo inside; D-pad right poses the hydraulics
+- **In a shop the camera goes to what you are changing**, and the hood or the trunk opens for engine parts and stereos
+- **Window tint shows**: darker glass that still catches the light, and two more colours
+- **A cleaner picture**: the glow of headlights is no longer cut in half by the nose, grilles have clean edges, and the dot pattern on smooth surfaces is gone
+- Rivals wear the new parts as well
+- **Street races are against the law now.** That is every race at a hologram in the city, on the highway and on the hillside, rivals met in the traffic, the
+  bosses, and the special events Highway Speed Run and Outrun
+  - If a patrol is near when the race starts, the scanner says STREET RACE REPORTED, you gain some heat, and patrols come looking for you with lights and
+    sirens. Once one of them sees you, the chase is on. If nobody finds you within about half a minute, they stand down
+  - The chase goes on after the finish: lose them as always. If they catch you before the line, the race is lost and there is the usual small fine
+- **A street race ends without stopping you.** You keep the wheel, your rivals drive on down the road, the traffic comes back, and place, prize and rep show
+  for eight seconds at the right, under your cash. After a boss, the story goes on once that is gone and nobody is after you
+- **No police at the legal races**, which end with the results as before: the raceway, the airport, the rally park, the drift grounds, the Rust Bowl, endurance
+  races, sponsor races everywhere, the Street Cup and the other special events. None either in races for pink slips, time trials, Quickplay and online
+- As before, the police leave newcomers alone for their first two races, and POLICE in the options switches them off
+- The highway runs more smoothly with several police cars around you: the dotted way on the small map took too long to work out
+- **Patrols drive like everybody else until they are after you.** They stop behind a car that stands in the road and wait, where they used to ram it, and go
+  round it only once you are out of sight. They no longer drive in circles at a corner they had cut
+- **Landing on your roof in a chase is dangerous now.** The red bar fills while you roll if a police car that is still on its wheels is right there; it used to
+  empty instead. If they have crashed too, or are not close yet, you get away as before
+- **A horn**, on the left stick pressed in (L3), with a controller on an OPX. They are made from recordings of real horns: one
+  for each maker, air horns for the Haulmaster and the Ironside, an old ahooga for the Rancher, and the Parcel van's trumpet plays a tune
+- The overpass at the bridge: at both ends a wall stuck out into the street and could be seen from one side only
+- The benchmark has a tenth scene, HIGHWAY, IN TRAFFIC: the heaviest stretch of the ring, with a race and full traffic. The other nine are unchanged
+- **Faster on a real console, by our estimate.** The graphics chip used to stand still some sixty times a picture, at every change of material. Those
+  changes now travel with the triangles. In an emulator that times the console's chips the heavy scenes gain 1.5 to 4 frames a second
+- Reflections, small things and the distance now grow by themselves where there is time to spare. The game had measured its own work wrongly and kept them at
+  the least on a console
+- Walls, houses and fences that turn their backs to you or stand beside the picture are no longer worked on, and neighbouring surfaces share their set-up:
+  up to one more frame a second in the heavy scenes, by the same estimate. The picture is the same
+- Rivals are put back on the route only after six seconds off it in one go, not whenever such moments had added up to that
+- The benchmark cannot be started during a police chase any more
+
 ## 0.25.0 (2026-12-28, 44ad3ab): police, a rally park, endurance races, the Street Cup and time trials
 
 - **Mudhound Rally Park**, on the hillside: the raceway's idea on dirt. Drive in through the timber gate and pick a sponsor's race

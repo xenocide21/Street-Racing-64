@@ -9,7 +9,8 @@ Done things move to `CHANGELOG.md`.
 - [x] The same check for the city, the hillside, the highway, the airport and the raceway (0.20.0)
 - [x] Fenders that let the front tires through (0.20.0)
 - [x] Level lots for the shops, holes at the bridge and in the corners by the bay, texts that ran together (0.21.0)
-- [ ] Go through every body kit, wing and decal on every vehicle by eye: shape, and how it sits
+- [ ] Go through every kit, part and decal on every vehicle by eye: shape, and how it sits. Many new ones since 0.26.0
+- [ ] 0.26.0: what the new parts cost and the rep they need, hydraulics on a real pad
 
 ## Drift maps
 
@@ -37,11 +38,14 @@ Done things move to `CHANGELOG.md`.
 - [ ] The medal times: worked out by driving every race with the computer at the wheel, not yet by a person
 - [ ] The four difficulty levels: is each a real step, and is EXTREME fair?
 - [ ] Are the chapters' stories and names right?
+- [ ] Police in street races (0.26.0): do they come often enough, and can they still be shaken off after a finish?
 
 ## Release
 
 - [x] The manual and the itch.io page for 0.24.0: special events, pink slips, difficulty, the derby
 - [x] The manual and the itch.io page for 0.25.0: police, rally park, endurance races, Street Cup, time trials
+- [x] The manual and the itch.io page for 0.26.0: body parts, the four new shops, hydraulics, police in street races
+- [ ] A build of 0.26.0 with extra time measuring stopped with an RSP crash in the opening film, in the emulator (frame 1900); the plain builds of 0.25.0 and 0.26.0 play it through. A clue: a short sound loop that fits whole into the mixer's buffer stops the game the same way (see the horns in `src/sound.c`)
 - [ ] Bug reports from the itch.io page
 - [x] Controller layouts: steer with the D-pad, L as a second Z (0.23.0)
 - [x] The itch.io downloads with the newest NetCart Desktop, also for Windows (0.20.0 with NetCart Desktop 0.3.1)

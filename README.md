@@ -4,7 +4,7 @@
 
 An open-world night-time street racer for the Nintendo 64, built with libdragon and Tiny3D.
 Drive round a night city, enter races at the holograms, challenge rivals you meet in the traffic, and spend what you win
-at six shops. The Expansion Pak is required. Progress is saved in the cartridge's SRAM (256 kbit).
+at ten shops. The Expansion Pak is required. Progress is saved in the cartridge's SRAM (256 kbit).
 
 **[Trailer](https://www.youtube.com/watch?v=owLewSaHIzU)** ([the first one](https://www.youtube.com/watch?v=tFgTnHNGQLE)) · **[Manual (PDF)](manual/StreetRacer64-Manual.pdf)** · **[ROM](builds/street_racing_64.z64)** · [Version history](CHANGELOG.md)
 
@@ -57,6 +57,7 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
   second 5, third costs 2 and fourth 5. The most points at the end take the cup.
 - **The Rust Bowl**: demolition derbies at any time, behind a gate in the city between REDLINE and YOUR GARAGE. Eight cars, one keeps rolling;
   four derbies for every class and tier, each harder than the one before.
+- **Street races are illegal**: hologram races in the city, on the highway and on the hillside, duels, bosses, Highway Speed Run and Outrun. Patrols near the start hear of them and come looking, a chase goes on after the finish, and the race ends without a stop: the reward shows at the right while you drive on. Sponsor races, purpose-built tracks, the Street Cup and pink-slip races have no police and end with the results panel (`in_the_street()` in `src/game.c` decides).
 - **Police**: speed where one of the four patrols sees it and a chase begins. The traffic makes way for their sirens, and patrols you pass join in. Lose them, then sit under the dome of a hiding spot (parking garages, alleys, forest tracks,
   hangars) until the heat bar is empty, or wreck their cars: they take damage, yours does not. More come the longer it lasts. Getting away pays rep, being
   caught costs a fine. It can be turned off in the options.
@@ -69,8 +70,10 @@ To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart
   C, B, A and S, with front, rear or all-wheel drive. Fully tuned, a vehicle is about level with one a tier up. S is about status: hardly quicker than A, and very expensive.
   Parts take a C to C+ and B (the first car on to B+), a B to B+, A and A+, an A to A+ and an S to S+.
 - **Sound**: nine kinds of engine, from a V-twin to a V12. A turbo brings a whistle, a blow-off valve and a boost gauge.
-- **Shops**: REDLINE (eight performance parts), WIDEBODY (kits, wings, scoops, tyres), CHROMA (paint, effects, decals,
-  rims), BASSLINE (tint, neon and a stereo that plays music as you drive), MOTOR ROW and DIALED IN.
+- **Shops**: REDLINE (eight performance parts), WIDEBODY (ten body kits, bumpers, skirts, spoilers, tyres), CHROMA (paint, effects, decals,
+  rims), BASSLINE (tint, window visors, sunroofs, neon and a stereo that plays music as you drive), MOTOR ROW and DIALED IN. Four more
+  are inside buildings, which you drive into like a parking garage: BLACKWEAVE (hoods, scoops, mirrors, carbon fibre), DEEP DISH (wheels, tyres,
+  exhausts), HIGH BEAM (head and tail lights) and LOW SOCIETY (hydraulics).
 - **Tuning**: DIALED IN sets a vehicle up for each kind of race or your own way. AUTO picks the best setup for the parts you
   own and the race you enter; CUSTOM is yours and is saved with the vehicle. Better parts open more settings: suspension
   (camber, ride height, then sway bars, then caster and stiffness), brakes (bias, then ABS, then traction control, each
@@ -94,6 +97,8 @@ to SRAM 256 kbit. Up to 0.23.0 the opening film froze it; 0.23.1 fixed that. Rep
 | A / B | Gas / brake, then reverse |
 | Z (D-PAD layout: also L) | Handbrake: tap it while turning to start a drift, then hold the gas and steer to shape it. Turning alone never starts one. In a drag race: shift up |
 | R | Nitrous |
+| Standing still, hold Z and move the stick | Hydraulics, once fitted. R with it: all the way up, with the ADVANCED set it hops |
+| In photo mode, D-pad | Left: doors, up: hood, down: trunk, right: hydraulics. L goes through them one by one |
 | C up / C down | Change camera / look back |
 | D-pad up | Stereo on or off, once you have bought one. With the D-PAD layout: in the pause menu's options |
 | L | Frame counter. With the D-PAD layout: in the pause menu's options |
@@ -110,6 +115,7 @@ modern controller has a layout of its own. Without an OPX it is always the one a
 | Right / left trigger | Gas / brake, then reverse, by how far they are pulled |
 | Left stick | Steer |
 | LB / RB | Handbrake, in a drag race shift up / nitrous |
+| Left stick, pressed in | Horn: one for each maker, a few vehicles have their own |
 | A | Enter the race or shop you are standing at, or challenge a rival |
 | X or Back | City map |
 | Y / B | Change camera / look back |
@@ -126,7 +132,7 @@ A slide counts when it ends cleanly; hitting anything loses it at once.
 
 ## Benchmark
 
-It drives the same nine scenes every time (about 45 seconds), the last in the raceway's hairpins, and shows, for each one, the frame rate and the
+It drives the same ten scenes every time (about 50 seconds), the last ones in the raceway's hairpins and in the traffic on the highway's west side, and shows, for each one, the frame rate and the
 average and longest CPU and graphics time in milliseconds. A frame has 33.3 ms. Graphics time covers the RSP and
 RDP together, from the start of a frame until its last pixel. If it goes over budget the game lowers its detail by
 itself; the frame counter (L) shows by how much.
@@ -162,7 +168,10 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 ## Checking without a console
 
 - `node tools/run.js <n64.js> street_racing_64.z64 <output folder> <script.json>` plays a ROM in NetCart's reference
-  emulator with scripted input, saves screenshots and prints live numbers from the game.
+  emulator with scripted input, saves screenshots and prints live numbers from the game. `OPX=<NetCart>/desktop/opx/host.js` gives it a
+  gamepad on a virtual OPX, for the script's `opx` buttons.
+- `python3 tools/gen_horns.py listen.wav` makes the horns from the recordings in `tools/horns`, which are in the public domain (CC0), by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com),
+  and a file with all of them to listen to.
 - `tools/handling.c` measures the driving model on a PC:
   `cc -O2 -Isrc tools/handling.c src/car.c -lm -o handling && ./handling`
 
@@ -170,12 +179,14 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
   a card with B for the next. With `-DSPECIAL_THERE` it opens where it belongs instead, as the Dirt Rally at the rally park. `tools/contestsim.c` runs the events on a PC and prints how they end
 - `tools/copsim.c` runs whole police chases on a PC, in any area, with a robot that runs, rams, stops or hides, and prints how they end; its `spots` measures the
   room at every hiding spot. `make DEFS="-DCOPS_NOW"` starts a chase at once, `-DCOPS_NOW=5` with that many cars; with `-DAUTOPILOT` the computer drives
-  away from them, with `-DCOPS_RAM=1` at them. The rules are in `src/police.c`, what one sees and hears in `src/police_show.c`; `CUTS` in `tools/gen_city.py`
+  away from them, with `-DCOPS_RAM=1` at them. Its `race` drives every street race of an area with the police about (`NOCOPS=1` without, to compare), its `park` leaves the car standing on the road and counts the patrols that hit it or drive in circles, its `flip` puts the player on the roof whenever they are near, and in the ROM `-DCOPS_AFTER=0 -DCOPS_EAR=2000` with `-DSTART_RACE` has every street race reported. The rules are in `src/police.c`, what one sees and hears in `src/police_show.c`; `CUTS` in `tools/gen_city.py`
   has the garages and alleys, `HIDES` in `tools/hill_plan.py` the forest tracks, `src/spots.h` the places at the airport
 - `tools/derbysim.c` runs whole demolition derbies on a PC and prints how long they last, who wins and why
 - `tools/racesim.c` runs every race on a PC with every vehicle and level of parts its tier allows and prints times, places
   and knocks into walls, racers and traffic, on any difficulty: run it before and after a change to how rivals drive; the command is at the top of the file. `tools/gen_races.py` makes the races.
   With `MEDALS=src/medal_table.h` it works out the times for the medals (about ten seconds): do that after adding races or changing how vehicles drive
+- `tools/check_saves.c` loads a save of every older version and compares all that was in it: run it after any change to `src/save.h` or `ride_t`
+- `tools/look_car.py` draws any vehicle with any parts on a PC. The parts are in `tools/car_parts.py`, the bodies in `tools/car_body.py`
 - `python3 tools/check_car.py` and `python3 tools/check_world.py` look for see-through places in the vehicles and in the areas; run
   them after a change to a `tools/gen_*.py`
 - `make DEFS="-DCINE_AT=29.5"` begins the opening film there; `-DNO_FILM` goes straight to the title
@@ -196,7 +207,7 @@ the scripts in `tools/` (needs Python 3 with numpy and Pillow).
 shots with vehicles, cues and camera splines. `game.c` decides what is going on (city, map, shop, race, results), `race.c` has the events, their routes and the
 rivals, `chapters.c` the campaign's chapters and bosses, `campaign.c` how far the player is, `garage.c` the vehicles and what each part does, `tune.c` the settings and profiles, `tuner.c` the tuning shop and the dyno, `shop.c` what is for sale and how it looks, `nav.c` finds
 the way through the streets, `save.c` the profile, `ui.c` those screens and `hud.c` the dials. `streets.c` is the ground and the walls,
-`track.c` the sections and layouts of the raceway and the rally park, `roads.c` the roads of the hillside, the highway and the airport, `sound.c` every sound, `gen_audio.py` and `gen_engines.py` what they are made of, `gen_hills.py` the hillside, `gen_rally.py` the rally park (`python3 tools/gen_rally.py plan.png` draws its plan), `gen_highway.py` and `highway_plan.py` the highway, `gen_airport.py` and `airport_plan.py` the airport, `gen_drift.py` and `drift_plan.py` the drift grounds, `awards.c` the achievements, `world_map.py` the map of everything, `deck_plan.py` the bridge out of the city, and `tools/world.py` bakes them all. `streets.c`, `track.c`, `car.c`, `garage.c`,
+`track.c` the sections and layouts of the raceway and the rally park, `roads.c` the roads of the hillside, the highway and the airport, `sound.c` every sound, `gen_audio.py` and `gen_engines.py` what they are made of, `gen_hills.py` the hillside, `gen_rally.py` the rally park (`python3 tools/gen_rally.py plan.png` draws its plan), `gen_highway.py` and `highway_plan.py` the highway, `gen_airport.py` and `airport_plan.py` the airport, `gen_decals.py` the pictures among the decals (it needs scipy; `car_parts.py` lays them over the cars), `gen_drift.py` and `drift_plan.py` the drift grounds, `awards.c` the achievements, `world_map.py` the map of everything, `deck_plan.py` the bridge out of the city, and `tools/world.py` bakes them all. `streets.c`, `track.c`, `car.c`, `garage.c`,
 `race.c`, `pits.c`, `chapters.c` and `nav.c` make no N64 calls, so they can be tested on a PC.
 
 ## Notes for whoever changes the renderer
@@ -222,4 +233,9 @@ the way through the streets, `save.c` the profile, `ui.c` those screens and `hud
 ## Credits
 
 Fonts: Saira Stencil One and Silkscreen, both under the SIL Open Font License (texts in `assets/fonts`).
+Horn recordings: Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), in the public domain (CC0).
 All car makes, brands and shops are invented.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The fonts and the horn recordings named above are not covered by it; they keep their own terms.

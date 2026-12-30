@@ -173,7 +173,7 @@ strip()
 
 # ---------------------------------------------------------------- the apron and the other paved places
 def pave(mat, x0, z0, x1, z1):
-    xs = np.linspace(x0, x1, max(2, int(round((x1 - x0) / 16)) + 1)); zs = np.linspace(z0, z1, max(2, int(round((z1 - z0) / 16)) + 1)); c = dict(apron=(186, 190, 204), bays=(190, 192, 204), asph=(190, 192, 204), walk=(190, 186, 180))[mat]; per = dict(apron=4, bays=32 / 2.7, asph=5, walk=8)[mat]; y = .1 if mat == "walk" else 0; gone = np.zeros((len(zs) - 1, len(xs) - 1), bool)
+    xs = np.linspace(x0, x1, max(2, int(round((x1 - x0) / 16)) + 1)); zs = np.linspace(z0, z1, max(2, int(round((z1 - z0) / 16)) + 1)); c = dict(apron=(186, 190, 204), bays=(190, 192, 204), asph=(190, 192, 204), walk=(190, 186, 180))[mat]; per = dict(apron=4, bays=32 / 2.7, asph=5, walk=8)[mat]; y = 0; gone = np.zeros((len(zs) - 1, len(xs) - 1), bool)
     for j in range(len(zs) - 1):
         for i in range(len(xs) - 1):                       # nothing under the buildings
             q = [(xs[i] + (xs[i + 1] - xs[i]) * a, zs[j] + (zs[j + 1] - zs[j]) * b) for a in (.02, .5, .98) for b in (.02, .5, .98)]; gone[j, i] = all(any(abs(p[0] - b[0]) < b[2] / 2 and abs(p[1] - b[1]) < b[3] / 2 for b in TERMINAL + [h for k, h in enumerate(HANGARS) if k != DRIVE_THROUGH] + CARGO) for p in q)
@@ -187,7 +187,7 @@ def pave(mat, x0, z0, x1, z1):
                     while e < min(i + 6, len(xs) - 1) and not gone[b, e]: e += 1
                     ox, oz = np.floor(xs[a] / 32) * 32, np.floor(zs[b] / 32) * 32; at((xs[a] + xs[e]) / 2, (zs[b] + zs[b + 1]) / 2).mesh(mat).grid(face_up([[V(x, y, z, (x - ox) * per, (z - oz) * (6.4 if mat == "bays" else per), c) for x in xs[a:e + 1]] for z in zs[b:b + 2]])); a = e
 for p in PAVED: pave(*p)
-long_wall("kerb", (-260, 326), (260, 326), -.1, .1, 4, 20, 28)
+long_wall("kerb", (-260, 326), (260, 326), -.1, .02, 4, 20, 28)
 def wander(points, c=(255, 206, 60)):
     for a, b in zip(points, points[1:]): paint(a, b, .3, c)
 for x, z, h in PLANES[:8]: d = 1 if h == 90 else -1; wander([(x - d * 40, 28), (x - d * 40, z), (x, z)])            # the way in for the airliners

@@ -25,11 +25,13 @@ bool pads_analog(void);                 /* its triggers have a way to go; Switch
 const char *pads_key(uint32_t button);  /* what is printed on an OPX_BTN_... */
 /* the N64 buttons that this controller's stand for now, held and just pressed; as they were if nothing is touched */
 void pads_buttons(joypad_buttons_t *held, joypad_buttons_t *pressed, bool driving);
+bool pads_open(void);           /* photo mode: the button that stands for L, just pressed */
 /* a text that names N64 buttons, with this controller's names if there is one; until the next call */
 const char *pads_text(const char *s, bool driving);
 /* the same for "A:", "B:", "START:", "PRESS START" and "PRESS A", which mean one thing everywhere; hud_text() does this itself */
 const char *pads_hint(const char *s);
 extern bool pads_driving;               /* the player drives, as pads_buttons() was told: not in a menu */
 bool pads_drive(carinput_t *in);        /* fills in pedals and steering; false: nothing touched, in is as it was */
+bool pads_horn(void);                   /* the left stick is pressed in: only these controllers have a horn */
 void pads_rumble(float heavy, float light);     /* 0 to 1, until the next call */
 #endif

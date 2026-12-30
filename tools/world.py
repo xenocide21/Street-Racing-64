@@ -111,7 +111,7 @@ def write(W, path):
         for (mat, det), m in c.m.items():       # which chunk, and what kind of ground, is where
             if mat not in GROUND or c.name in W.always or c.name in W.shown: continue
             if det == 2: continue                   # seen from afar only
-            kind = {"walk": 1, "grass": 2}.get(mat, 0)
+            kind = {"walk": 1, "grass": 2}.get(mat, 0); paved = c.name in getattr(W, "paved", ()) and mat == "asph"        # floors as high as a pavement
             for vl, st in m.patches:
                 for s in st:
                     for i0, i1, i2 in zip(s, s[1:], s[2:]):
@@ -119,9 +119,9 @@ def write(W, path):
                         if (q1 <= q0).any(): continue
                         W.CM[s_] = np.where(blocks[s_] < 0, c.id, W.CM[s_])
                         if kind == 1: PH[s_] = 9
-                        if kind and not given:
+                        if (kind or paved) and not given:
                             xx, zz = np.meshgrid(np.arange(q0[0], q1[0]) + .5, np.arange(q0[1], q1[1]) + .5); e = [(T[(k + 1) % 3][0] - T[k][0]) * (zz - T[k][1]) - (T[(k + 1) % 3][1] - T[k][1]) * (xx - T[k][0]) for k in range(3)]
-                            e = np.array(e); raised[s_][(e.min(0) >= -1e-6) | (e.max(0) <= 1e-6)] = kind
+                            e = np.array(e); raised[s_][(e.min(0) >= -1e-6) | (e.max(0) <= 1e-6)] = kind or 1
         for m in c.m.values():                  # up onto the hills
             for vl, _ in m.patches:
                 hs = H(np.array([v[0] for v in vl]), np.array([v[2] for v in vl])) if c.name not in W.always else np.zeros(len(vl))

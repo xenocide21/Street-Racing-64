@@ -23,6 +23,7 @@
 #include "cine.h"
 #include "hang.h"
 #include "police.h"
+#include "lowride.h"
 
 #ifndef TRAFFIC
 #define TRAFFIC 14
@@ -97,9 +98,9 @@ static void smoke_and_marks(const carinput_t *in, float dt)
 /* the traffic, and in a shared city the other players */
 static void on_the_road(const carspec_t *spec, bool racing, float dt)
 {
-    static meet_t who[RACERS + MAX_VISITORS + MAX_COPS]; int n = 1; who[0] = (meet_t){ &car, spec, true, true };
+    static meet_t who[2 * RACERS + MAX_VISITORS + MAX_COPS]; int n = 1; who[0] = (meet_t){ &car, spec, true, true };
     if (racing) for (int k = 1; k < race.nr; k++) who[n++] = (meet_t){ race.r[k].c, race.r[k].spec, !race.r[k].remote, race.r[k].human };
-    n += cops_meet(who + n); netplay_move(&car, spec, dt); n += netplay_meet(who + n);
+    n += rovers_meet(who + n); n += cops_meet(who + n); netplay_move(&car, spec, dt); n += netplay_meet(who + n);
     traffic_step(who, n, racing && !game_together(), dt);
 }
 
@@ -144,9 +145,17 @@ static camera_t chase(bool back, float dt)
 static float crash_t;
 
 /* photo mode: the camera leaves the car and flies about near it */
-static struct { bool on; float t, x, y, z, h, tilt; int zoom; } photo;
+static struct { bool on; float t, x, y, z, h, tilt; int zoom, open, pose; } photo;
 static void photo_step(joypad_inputs_t j, joypad_buttons_t p, float dt)
 {
+    /* doors, hood and trunk; the hydraulics. L goes through them all, for those who look round with the D-pad */
+    const int had = photo.open * 8 + photo.pose;
+    if (p.l || pads_open()) { static const uint8_t NEXT[8] = { 1, 2, 4, 7, 7, 7, 7, 0 }; photo.open = NEXT[photo.open]; }
+    if (!me.set.dpad) {
+        photo.open ^= p.d_left * OPEN_DOORS | p.d_up * OPEN_HOOD | p.d_down * OPEN_TRUNK;
+        if (p.d_right && me.ride[me.cur].hydro) { static const uint8_t POSES[4] = { 1, 2, 4, 5 }; photo.pose = (photo.pose + 1) % POSES[me.ride[me.cur].hydro]; }
+    }
+    if (had != photo.open * 8 + photo.pose) sound_play(SND_MOVE);
     if (me.set.dpad) { if (j.btn.d_left || j.btn.d_right) j.stick_x = j.btn.d_right ? 60 : -60; if (j.btn.d_up || j.btn.d_down) j.stick_y = j.btn.d_up ? 60 : -60; }
     photo.t += dt; if (p.a) { photo.zoom = (photo.zoom + 1) % 3; sound_play(SND_MOVE); }
     photo.h -= stick(j.stick_x) * 1.6f * dt; photo.tilt = CLAMP(photo.tilt + stick(j.stick_y) * 1.2f * dt, -1.1f, .8f);
@@ -218,7 +227,13 @@ int main(void)
 #endif
     assertf(is_memory_expanded(), "This game needs the Expansion Pak");
     dfs_init(DFS_DEFAULT_LOCATION); asset_init_compression(2);
-    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, FILTERS_RESAMPLE_ANTIALIAS);
+    display_init(RESOLUTION_320x240, DEPTH_16_BPP, 3, GAMMA_NONE, 
+#ifdef NO_DEDITHER
+        FILTERS_RESAMPLE_ANTIALIAS
+#else
+        FILTERS_RESAMPLE_ANTIALIAS_DEDITHER       /* the VI smooths out the dots of the 16-bit picture */
+#endif
+        );
     display_set_fps_limit(30);
     rdpq_init(); joypad_init();
 #ifdef LOG
@@ -229,12 +244,12 @@ int main(void)
     game_init();
     start(); traffic_init(TRAFFIC, 22); fov = 1.05f;
 
-    static drawcar_t cars[RACERS + MAX_VISITORS + MAX_COPS + MAX_TRAFFIC + NUM_VEHICLES];
+    static drawcar_t cars[2 * RACERS + MAX_VISITORS + MAX_COPS + MAX_TRAFFIC + NUM_VEHICLES];
     hudinfo_t hi = { .note = "START: PAUSE AND CONTROLS", .note_t = 6 };
 #ifdef AUTOBENCH
     bench_start();                      /* make BENCH=1: goes straight into the benchmark */
 #endif
-    bool lined_up = false;
+    bool lined_up = false, low = false;      /* low: the stick works the hydraulics */
 #if !defined(START_AT) && !defined(START_RACE) && !defined(START_DERBY) && !defined(AUTOBENCH) && !defined(SPOT) && !defined(NO_FILM)
     if (hang_seen & HANG_FILM) { front_place(&car); traffic_init(TRAFFIC, 40); front_reveal(false); } else cine_start(CINE_FILM);
 #endif
@@ -280,7 +295,7 @@ int main(void)
             case PAUSE_AGAIN: game_again(); break;
             case PAUSE_LEAVE: game_leave_race(); break;
             case PAUSE_START: if (cops_chase()) { strcpy(game.note, "LOSE THE POLICE FIRST"); game.note_t = 3; } else if (game.area != WORLD_CITY) { game_arrive(&car); cam_h = car.h; } else start(); break;
-            case PAUSE_BENCH: if (game.online) break; from_title = false; view = 0; game_go(WORLD_CITY); bench_start(); break;
+            case PAUSE_BENCH: if (game.online) break; if (cops_chase()) { strcpy(game.note, "LOSE THE POLICE FIRST"); game.note_t = 3; break; } from_title = false; view = 0; game_go(WORLD_CITY); bench_start(); break;
             case PAUSE_TITLE: game_title(); break;
             default: break;
             }
@@ -295,6 +310,16 @@ int main(void)
         /* the D-pad layout: it steers, and L is a second Z. What those did otherwise is in the options */
         const bool pad = me.set.dpad; static float pad_steer; const int dir = pad ? j.btn.d_left - j.btn.d_right : 0; pad_steer = still || menu ? 0 : dpad_steer(pad_steer, dir, dt);
         const bool pedals = bench_scene() < 0 && pads_drive(&own);
+        {   /* what is open, and the hydraulics: for the eye only */
+            const int hydro = me.ride[me.cur].hydro; const bool shopping = game.mode == G_SHOP && !hi.paused; int v; ride_t r;
+            low = false; open_set(photo.on ? photo.open : shopping ? shop_opens() : 0); open_step(dt);
+            if (photo.on) hydro_hold(hydro, photo.pose, dt);
+            else if (shopping && shop_shows_hydro()) { shop_preview(&v, &r); hydro_show(r.hydro, now * 1e-6f, dt); }
+            else if (!hi.paused) {
+                low = hydro && game.mode == G_FREE && !still && bench_scene() < 0 && fabsf(car.speed) < 1.2f && car.wreck <= 0 && (pedals ? own.handbrake && own.throttle < .1f && own.brake < .1f : j.btn.z && !j.btn.a && !j.btn.b);
+                hydro_drive(hydro, low, stick(j.stick_x), stick(j.stick_y), low && (pedals ? own.nitro : j.btn.r), dt);
+            }
+        }
         if (p.l && !photo.on && !pad) front_perf = !front_perf;
         hi.perf = front_perf;
         if (!menu && p.c_up) view = (view + 1) % 3;
@@ -303,6 +328,7 @@ int main(void)
         carinput_t in = { .steer = pad && fabsf(pad_steer) > fabsf(stick(j.stick_x)) ? pad_steer : -stick(j.stick_x), .throttle = j.btn.a, .brake = j.btn.b, .handbrake = j.btn.z || (pad && j.btn.l), .nitro = j.btn.r };
         if (pedals) { if (pad && fabsf(pad_steer) > fabsf(own.steer)) own.steer = pad_steer; in = own; }
         if (menu || hi.paused) in = (carinput_t){ 0 };
+        if (low) in = (carinput_t){ .handbrake = true };
         /* a city with others in it never stands still: reading the map or a menu, the player pulls up */
         const bool city = game_together() && netplay.on && world_now == game.area;
         if (city && (game.mode == G_MAP || game.mode == G_RACEWAY || game.mode == G_BOWL || game.mode == G_CUP || game.mode == G_ENDURO || game.mode == G_STORY || (hi.paused && game.mode == G_FREE))) {
@@ -331,7 +357,7 @@ int main(void)
 #ifndef COPS_RAM
 #define COPS_RAM 0
 #endif
-                if (cops_chase()) police_robot(&car, spec, COPS_RAM, &in, dt);
+                if (cops_chase() && !racing) police_robot(&car, spec, COPS_RAM, &in, dt);
 #endif
 #endif
                 if (game.mode == G_RESULTS || bench_race()) { race_autopilot(&in); in.nitro = false; }
@@ -349,7 +375,7 @@ int main(void)
             }
             if (!menu && bench_scene() < 0 && !grid && game_stuck(&car, &in, dt)) { game_back(&car); cam_h = car.h; }
             static float others[MAX_TRAFFIC][2]; int nother = 0;
-            if (racing) { static obstacle_t road[MAX_TRAFFIC]; int n; traffic_obstacles(road, &n); race_step(dt, road, n); }
+            if (racing) { static obstacle_t road[MAX_TRAFFIC + MAX_COPS]; int n; traffic_obstacles(road, &n); n += cops_obstacles(road + n); race_step(dt, road, n); }
             if (game_drives() && !game.quick && !extras && bench_scene() < 0) { traffic_positions(others, &nother); awards_drive(&car, dt, (const float (*)[2])others, nother); }
             if (extra_on(EXTRA_NITROUS) && bench_scene() < 0) car.nitro = 1;
             cops_step(&car, spec, false, dt); on_the_road(spec, racing, dt); cops_effects(dt);
@@ -378,10 +404,13 @@ int main(void)
         const car_t *closest = NULL; float cd = 60; int cv = 0;
         if (racing && !still) for (int k = 1; k < race.nr; k++) { float d = hypotf(race.r[k].c->x - car.x, race.r[k].c->z - car.z); if (d < cd) { cd = d; closest = race.r[k].c; cv = race.r[k].veh; } }
         if (derby.on && !still) for (int k = 1; k < DERBY_CARS; k++) { const car_t *c = derby.car[k].c; const float d = hypotf(c->x - car.x, c->z - car.z); if (d < cd && !derby.car[k].out) { cd = d; closest = c; cv = derby.car[k].veh; } }
-        if (!racing && !still) closest = cops_engine(&car, &cd, &cv);
+        if (!racing && !still) for (int k = 0; k < RACERS - 1; k++) { const cop_t *q = &rover[k]; const float d = hypotf(q->c.x - car.x, q->c.z - car.z); if (q->on && d < cd) { cd = d; closest = &q->c; cv = q->veh; } }
+        if (!still) { const car_t *c = cops_engine(&car, &cd, &cv); if (c) closest = c; }
+        static bool horned; if (pads_on()) horned = true; if (horned)          /* no memory for it without such a controller */
+            sound_horn(me.cur, pads_horn() && !still && !menu && !hi.paused && (game_drives() || game.mode == G_RACE) && bench_scene() < 0 && !cine_on(), dt);
         cops_sound(&car, cam_h, still || menu || hi.paused);
         sound_rival(closest, cv, cd, closest ? CLAMP(((closest->z - car.z) * sinf(cam_h) - (closest->x - car.x) * cosf(cam_h)) / (cd + 4), -1, 1) : 0);
-        sound_radio(me.radio && !hi.paused && game.mode != G_SHOP && game.mode != G_HOME ? .09f + .055f * me.ride[me.cur].stereo : (game.mode == G_SHOP || game.mode == G_HOME) && !pull && !rev ? .16f : 0);
+        sound_radio(me.radio && !hi.paused && game.mode != G_FRONT && game.mode != G_SHOP && game.mode != G_HOME ? .09f + .055f * me.ride[me.cur].stereo : (game.mode == G_SHOP || game.mode == G_HOME) && !pull && !rev ? .16f : 0);
         mixer_try_play();
 
         const float time_now = get_ticks_us() * 1e-6f; camera_t cam; if (photo.on) cam = photo_camera(); else if (!game_camera(&car, time_now, &cam) && !crash_camera(hi.paused ? 0 : real, &cam)) cam = chase(j.btn.c_down && !menu, dt);
@@ -393,6 +422,7 @@ int main(void)
         cars[n++] = (drawcar_t){ .veh = veh, .look = &mine, .x = car.x, .y = car.y, .z = car.z, .h = car.h, .pitch = car.pitch, .roll = car.roll, .tpitch = car.tpitch, .troll = car.troll, .steer = car.steer, .spin_f = car.spin_f, .spin_r = car.spin_r,
                                  .brake = in.brake || in.handbrake, .nitro = car.nitro_on, .player = true, .beam = .62f };
         car_flipped(&car, &cars[0].x, &cars[0].y, &cars[0].z, &cars[0].troll);
+        lowride_pose(&cars[0]); if (game.mode == G_SHOP && shop_lamps_off()) { cars[0].dark = true; cars[0].beam = 0; }
         if (tested) dyno_pose(&cars[0], time_now);
         if (derby.on) { derby_worn(&cars[0], 0); n += derby_cars(cars + n); }
         if (!racing || derby.on) styled = -1;
@@ -407,15 +437,16 @@ int main(void)
             pits_cars(cars, n);
         }
         if (game.mode == G_HOME) n = home_cars(cars);
-        else { if (!racing) n += cops_cars(cars + n); n += netplay_cars(cars + n, cam.x, cam.z); { const int k = n; n += traffic_draw(cars + n); if (extra_on(EXTRA_FOWL)) for (int i = k; i < n; i++) cars[i].fowl = cars[i].dark = true; } if (game_together()) n = in_reach(cars, n, &cam); }
+        else { if (!racing) n += rovers_cars(cars + n, theirs); n += cops_cars(cars + n); n += netplay_cars(cars + n, cam.x, cam.z); { const int k = n; n += traffic_draw(cars + n); if (extra_on(EXTRA_FOWL)) for (int i = k; i < n; i++) cars[i].fowl = cars[i].dark = true; } if (game_together()) n = in_reach(cars, n, &cam); }
         {   /* showers: a minute or so of rain, then a few dry ones; the benchmark stays dry so that its numbers compare */
             static float sky; if (!netplay.on || netplay.host) sky = 0; else if (fabsf(time + sky - netplay.sky) > 1.5f) sky = netplay.sky - time;      /* the host's weather */
             static float wet; const bool dry = bench_scene() >= 0 || (world_now != WORLD_CITY && world_now != WORLD_HILLS && world_now != WORLD_HIGHWAY && world_now != WORLD_AIRPORT) || (menu && game.mode != G_RESULTS);
             float want = dry || city_roofed(cam.x, cam.y, cam.z) ? 0 : CLAMP(sinf((time + sky) * .021f + SHOWER) * 2.4f - 1.3f, 0, .8f); wet = dry ? 0 : wet + (want - wet) * fminf(1, 4 * dt); render_rain(wet);
         }
+        render_title(game.mode == G_FRONT);
         render_scene(&cam, cars, n, time, blur);
         if (racing && race.lost) car.lost = true;
-        hud_frame(); front_frame(); if (photo.on) hud_photo(photo.t); else hud_draw(&car, spec, &hi); car.lost = false;
+        hud_frame(); front_frame(); if (photo.on) hud_photo(photo.t, me.ride[me.cur].hydro, me.set.dpad); else hud_draw(&car, spec, &hi); car.lost = false;
         if (bench_scene() >= 0) game.fade = 0;
         ui_fade();
         if (game.online) race.r[0].in = in;
