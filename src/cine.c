@@ -323,7 +323,7 @@ bool cine_frame(float dt)
 {
     /* The film keeps time with its music, and glides back when the two drift apart: a console's sound and processor run on
      * different clocks, and in an emulator they can differ by seconds over the length of the film. */
-    const uint32_t tick = get_ticks_us(); float step = (tick - began) * 1e-6f; began = tick; if (beat < .75f && fabsf(step - 1 / 60.0f) < .004f) step = 1 / 60.0f;
+    const uint32_t tick = get_ticks_us(); float step = (tick - began) * 1e-6f; began = tick;
     const float heard = reel == FILM ? sound_film_time() : -1; if (heard >= 0) { const float off = heard + CINE_AT - now - step; step = fabsf(off) > .4f ? step + off : step + off * .08f; }
 #ifdef TRAILER
     step = 1 / 30.0f;                           /* a picture is a thirtieth of a second, however long it took */

@@ -440,7 +440,7 @@ static T3DMat4FP *body_mat[MAX_CARS], *wheel_mat[MAX_CARS][4];
 enum { MODEL_NEAR, MODEL_FAR, MODELS };
 #define MODEL_RIG   (NUM_VEHICLES * MODELS)       /* the dyno's */
 #define MODEL_DRUM  (MODEL_RIG + 1)
-#define MODEL_WHEEL (MODEL_RIG + 2)
+#define MODEL_WHEEL (MODEL_RIG + 2)        /* nine of them, and the same nine rounder */
 
 /* paint that changes colour as you walk round it */
 static color_t shown_paint(const look_t *l, float dx, float dz, float h)
@@ -458,7 +458,7 @@ static color_t shown_paint(const look_t *l, float dx, float dz, float h)
 typedef struct { uint16_t nmesh, batch, vert, idx; struct { uint8_t mat, tag, nbatch, first; } mesh[]; } piece_t;       /* where its batches and corners begin, in bytes, and its strips, in halfwords */
 typedef struct { uint16_t vert, idx, nv, ni; } bit_t;
 #define POOLS 6         /* rooms for pieces by size, the good models' first, then those for the largest parts, the fenders of the wide bodies */
-static const uint8_t POOL_SIZE[POOLS] = { 7, 5, 8, 16, 24, 20 }; static int pool_bytes[POOLS] = { 0, 0, 4704, 3104, 1392, 624 };
+static const uint8_t POOL_SIZE[POOLS] = { 7, 5, 8, 16, 24, 20 }; static int pool_bytes[POOLS] = { 0, 0, 4848, 3120, 1392, 624 };
 #define PLACES (7 + 5 + 8 + 16 + 24 + 20)
 static T3DVertPacked *far_vert; static int16_t *far_idx; static batch_t *car_batch; static int bits_file; static uint32_t piece_table; static uint32_t frame_no; static int fetched;
 static struct { piece_t *p; int16_t id; uint32_t seen; } place_[PLACES]; static uint8_t place_of_piece[NUM_VEHICLES * PIECES];     /* 0: not there, or its place + 1; there is none */
@@ -578,6 +578,20 @@ static void fit_out(kitted_t *o, const drawcar_t *d, bool now, bool tiny, bool m
 }
 
 /* the two strongest street lights over the player's car; worked out once a frame */
+/* a crash makes a car shorter: its body's axes and where they start */
+static void crushed(const drawcar_t *d, const chunk_t *m, frame_t *q, float *at)
+{
+    if (d->crush_front + d->crush_rear <= 0) return;
+    const float n = m->hi[2], t = -m->lo[2], shorter = 1 - (n * d->crush_front + t * d->crush_rear) / (n + t), go = n * (1 - d->crush_front - shorter);
+    for (int i = 0; i < 3; i++) { at[i] += q->f[i] * go; q->f[i] *= shorter; }
+}
+/* where a car's lamps are, the right one and the left one, however it leans, dives or stands on its hydraulics */
+static void lamps_at(const drawcar_t *d, bool rear, float out[2][3])
+{
+    frame_t q; frame(&q, d->h, d->pitch + d->tpitch, d->roll + d->troll); float at[3] = { d->x, d->y + d->lift, d->z }; crushed(d, &cars_pack.chunk[d->veh * MODELS], &q, at); const float *l = CAR_LAMPS[d->veh][rear];
+    for (int s = 0; s < 2; s++) for (int i = 0; i < 3; i++) out[s][i] = at[i] + q.l[i] * (s ? l[0] : -l[0]) + q.u[i] * l[1] + q.f[i] * l[2];
+}
+
 static T3DVec3 lamp_dir[2]; static uint8_t lamp_col[2][4];
 static void find_lamps(const drawcar_t *d, const int *vis, int nvis)
 {
@@ -648,7 +662,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         #define FLIP(px, py, pz) (g ? 2 * (g->y + g->gx * ((px) - d->x) + g->gz * ((pz) - d->z)) - (py) : (py))
         /* the axles, half the track, the wheel's size and whether there is only one behind come with the model */
         const chunk_t *m = &cars_pack.chunk[d->veh * MODELS]; float at0[3] = { d->x, d->y + d->lift, d->z };
-        if (d->crush_front + d->crush_rear > 0) { const float n = m->hi[2], t = -m->lo[2], shorter = 1 - (n * d->crush_front + t * d->crush_rear) / (n + t), go = n * (1 - d->crush_front - shorter); for (int i = 0; i < 3; i++) { at0[i] += q.f[i] * go; q.f[i] *= shorter; } }
+        crushed(d, m, &q, at0);
         body_mat[k] = car_matrix(at0[0], FLIP(at0[0], at0[1], at0[2]), at0[2], &q, 1, 1, g); const look_t *l = d->look;
         float rad = m->glow * .001f, wide = 1 + .28f * l->wide + (rad > .37f ? .25f : 0), track = m->org[2] + (l->kit == 2 ? .075f : 0);
         nwheel[k] = m->nglow ? 3 : 4;
@@ -674,6 +688,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         rig_mat[0] = car_matrix(d->x + s * o, y, d->z + c * o, &f, 1, 1, NULL); frame(&f, d->h, d->drum, 0);
         for (int r = 0; r < 2; r++) { float a = o + (r ? .22f : -.22f); rig_mat[r + 1] = car_matrix(d->x + s * a, y - .01f, d->z + c * a, &f, 1, 1, NULL); }
     }
+    static float turned; static bool stands; if (!mirror) for (int k = 0; k < n; k++) if (cars[k].player) { stands = cars[k].spin_r == turned; turned = cars[k].spin_r; }        /* the player's: then there is time to look at it, and to draw it */
     static const uint8_t PASS[] = { M_PAINT, M_WINDOW, M_PARTS, M_CARBON, M_LAMPS, M_RIMSA, M_RIMSB };
     const color_t WHITE = RGBA32(255, 255, 255, 255); int lit = -1;
     #define PRIM(c) (t3d_tri_sync(), rdpq_sync_pipe(), rdpq_set_prim_color(c))
@@ -714,7 +729,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
                 }
             }
             if (rim_pass == p) {
-                PRIM(l->rims); const int wheel = MODEL_WHEEL + rimmed[k];
+                PRIM(l->rims); const int wheel = MODEL_WHEEL + rimmed[k] + (d->player && stands && !mirror ? 9 : 0);
                 for (int w = 0; w < nwheel[k]; w++) if (wheel_mat[k][w]) { t3d_matrix_set(wheel_mat[k][w], true); model_mesh(wheel, m, ~0u); }
             }
             if (m == M_PARTS) {
@@ -950,9 +965,9 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
 {
     fb = (fb + 1) % BUFFERS; frame_no++; fetched = 0; ncarmat = nquad = 0; rstats = (rstats_t){ 0 };
     if (ncars > MAX_CARS) ncars = MAX_CARS;
-    /* the budget is 33 ms, or 16 at 60 pictures a second. Quick to back off, slow to return, so nothing flickers in and out */
-    float gpu = render_gpu_ms(); static uint32_t was; const uint32_t now = get_ticks_us(); const float most = 33.3f * fminf(1, beat < .75f ? .5f : 1); const bool late = now - was > most * 1140; was = now;         /* the rest of the console may be what is behind */
-    detail = CLAMP(detail + (gpu > most * .915f ? -0.03f : gpu < most * .78f && !late ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
+    /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out */
+    float gpu = render_gpu_ms(); static uint32_t was; const uint32_t now = get_ticks_us(); const bool late = now - was > 38000; was = now;         /* the rest of the console may be what is behind */
+    detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 && !late ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
     const bool dry = world_now == WORLD_TRACK || world_now == WORLD_RALLY;
     const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */
@@ -1034,9 +1049,9 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         }
     }
     for (int k = 0; k < ncars && !dry; k++) {
-        const drawcar_t *d = &cars[k]; float s = sinf(d->h), c = cosf(d->h);
-        float dx = d->x - cam->x, dz = d->z - cam->z; if (d->dark || dx * dx + dz * dz > 110 * 110) continue;
-        for (int side = -1; side <= 1; side += 2) billboard(d->x - s * 2.2f + c * .6f * side, under[k].y - 1.3f, d->z - c * 2.2f - s * .6f * side, 0.4f, 1.3f, rgba(255, 30, 24, d->brake ? .75f : .34f), 32);
+        const drawcar_t *d = &cars[k]; const float dx = d->x - cam->x, dz = d->z - cam->z; if (d->dark || dx * dx + dz * dz > 110 * 110) continue;
+        float at[2][3]; lamps_at(d, true, at);
+        for (int side = 0; side < 2; side++) billboard(at[side][0], under[k].y - 1.3f, at[side][2], 0.4f, 1.3f, rgba(255, 30, 24, d->brake ? .75f : .34f), 32);
     }
     if (nquad > q0) { quads_mode(spr_glow, true, 0); quads_flush(q0); quads_done(); }
 
@@ -1139,18 +1154,18 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
                 billboard(x, up + tanf(d->troll) * .36f * side, w, z, z, side > 0 ? rgba(255, 30, 36, lit ? 1 : .55f) : rgba(50, 90, 255, lit ? 1 : .6f), 32); if (lit) billboard(x, up, w, .34f, .28f, rgba(255, 235, 245, .9f), 32);
             }
         }
-        float nose = m->hi[2] + .05f, tail = -m->lo[2] + .08f, hw, head = m->flip[0], rear = m->flip[1], up = rear - .74f;
+        const float tail = -m->lo[2] + .08f, head = m->flip[0], up = m->flip[1] - .74f;
         float face = -(dx * s + dz * c) / (sqrtf(d2) + .1f);            /* +1: it is coming at us */
-        hw = m->flip[face > 0 ? 2 : 3];
+        float at[2][3]; if (fabsf(face) > .05f) lamps_at(d, face < 0, at);
         /* the glare stands a little nearer to the eye than the lamp, and smaller by as much: or the body would cut a piece off it */
         const float len = sqrtf(d2 + (cam->y - d->y - head) * (cam->y - d->y - head)) + .1f, near = fminf(.55f, len * .2f), less = 1 - near / len;
         #define GLARE(X, Y, Z, W, H, C) do { const float gx = X, gy = Y, gz = Z; billboard(gx - dx / len * near, gy + (cam->y - gy) / len * near, gz - dz / len * near, (W) * less, (H) * less, C, 32); } while (0)
         for (int side = -1; side <= 1; side += 2) {
-            float ox = c * hw * side, oz = -s * hw * side, oy = tanf(d->troll + d->roll) * hw * side + d->lift, tip = -tanf(d->tpitch + d->pitch), fy = d->y + tip * nose + oy, by = d->y - tip * tail + oy;
-            if (face > 0.05f && d->flare > 0) GLARE(d->x + s * (nose + .1f) + ox, fy + head, d->z + c * (nose + .1f) + oz, d->flare, d->flare, rgba(LAMP(255, 238, 205), .8f * face));
-            if (face > 0.05f) GLARE(d->x + s * nose + ox, fy + head, d->z + c * nose + oz, .85f, .85f, rgba(LAMP(255, 246, 220), .95f * face));
+            const float *l = at[side > 0], by = d->y + tanf(d->tpitch + d->pitch) * tail + d->lift;
+            if (face > 0.05f && d->flare > 0) GLARE(l[0] + s * .1f, l[1], l[2] + c * .1f, d->flare, d->flare, rgba(LAMP(255, 238, 205), .8f * face));
+            if (face > 0.05f) GLARE(l[0], l[1], l[2], .85f, .85f, rgba(LAMP(255, 246, 220), .95f * face));
             else if (face < -0.05f) {
-                GLARE(d->x - s * tail + ox, by + rear, d->z - c * tail + oz, d->brake ? .62f : .40f, d->brake ? .5f : .32f, rgba(255, 34, 26, (d->brake ? .95f : .5f) * -face));
+                GLARE(l[0], l[1], l[2], d->brake ? .62f : .40f, d->brake ? .5f : .32f, rgba(255, 34, 26, (d->brake ? .95f : .5f) * -face));
                 if (d->nitro && side > 0) { float f = .30f + .14f * sinf(time * 90); billboard(d->x - s * (tail + .1f) + c * .33f, by + .23f + up * .6f, d->z - c * (tail + .1f) - s * .33f, f + .22f, f + .16f, rgba(70, 130, 255, .95f), 32); billboard(d->x - s * (tail + .1f) + c * .33f, by + .23f + up * .6f, d->z - c * (tail + .1f) - s * .33f, f * .6f, f * .5f, rgba(225, 240, 255, 1), 32); }
             }
         }

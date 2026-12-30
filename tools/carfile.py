@@ -65,7 +65,7 @@ def dressed(v, front=None, rear=None, skirt=None, flare=None, far=False, drop=()
     if open & 6: T += [t for t in S(4) if open & (2 if t[0][1] & 15 == 4 else 4)] + (S(5) if open & (4 if OPEN[v][8] else 2) else []) + (S(5 + sound) if sound and open & (2 if OPEN[v][8] else 4) else [])
     for tag, bit in ((4, 2), (5, 4), (7, 1), (8, 1)):
         if open & bit: M = [t for t in T if t[0][1] & 15 == tag]; T = [t for t in T if t[0][1] & 15 != tag] + hinged(M, v, tag, 1)
-    a0, a1, half, rad, trike = measures(v); rad /= 1000; w_ = 1 + .28 * wide + (.25 if rad > .37 else 0); half += .075 if flare is not None else 0; W = resident(WHEEL + rim)
+    a0, a1, half, rad, trike = measures(v); rad /= 1000; w_ = 1 + .28 * wide + (.25 if rad > .37 else 0); half += .075 if flare is not None else 0; W = resident(WHEEL + rim + 9)
     for w in range(3 if trike else 4):
         s = -1 if w & 1 else 1; o = a1 if w > 1 else a0; x = -.1 * w_ if trike and w == 2 else half
         for m, c in W: T.append((m, [(tuple((np.array(q[0]) / 64 * [s * w_, rad / .31, s * rad / .31] + [s * x, rad, o]) * 64), q[1], q[2], q[3]) for q in c]))

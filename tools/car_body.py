@@ -77,7 +77,7 @@ def shape(p, hi):
     """the body's outline: the z of every rib, and a function giving the rib's points from sill to centre line"""
     F, Rr, ax = p["front"], p["rear"], p["axles"]; wr = p.get("wheel", .31); r = wr + .06; q = r / .37
     arches = ax if not p.get("trike") else ()
-    arch = [-.41, -.33, -.17, .17, .33, .41] if hi else [-.40, -.27, .27, .40]
+    arch = [-.41, -.35, -.255, -.135, 0, .135, .255, .35, .41] if hi else [-.40, -.27, .27, .40]
     zs = sorted({F, F - .16, *[c + a * q for c in arches for a in arch], 0.0, Rr + .14, Rr, *([.45, -.45] if hi else [])}, reverse=True)
     if hi:                                  # and one where each lid ends
         for z in [l[k] for l, k in zip(lids(p), (1, 0)) if l]: zs = sorted([o for o in zs if abs(o - z) > .05 or o in (F, F - .16, Rr) or any(abs(abs(o - c) - .41 * q) < .001 for c in arches)] + [z], reverse=True)
@@ -96,3 +96,35 @@ def shape(p, hi):
         def room(z): c = section(z); return float(np.interp(x, [0, c[3][0], c[2][0], c[1][0]], [c[4][1], c[3][1], c[2][1], c[1][1]])) - wr - np.sqrt(wr * wr - (z - a) ** 2)
         for _ in range(12): rise[a] += max(0.0, .085 - min(room(a + d * wr) for d in np.linspace(-.6, .6, 7)))
     return zs, section
+
+
+def edge(c, y): return float(np.interp(y, [v[1] for v in c[:4]], [v[0] for v in c[:4]]))          # how wide a rib is at that height
+
+def lens(p, front, shop=False):
+    """a lamp's glass, on the body's own surface: how high it begins and ends, where it begins and ends on the flat of the nose or tail, and whether it runs on round the corner"""
+    zs, at = shape(p, True); c = at(p["front"] if front else p["rear"]); top = c[3][1]
+    if front:
+        a, h = p["lamp"]; y1 = min(top - a, top - .014); y0 = y1 - h
+        if shop: y0 = max(y1 - max(h, .085), min(y0, p["sill"] + .13))       # the shop's are at least this tall, and every bumper ends where they begin
+        x0 = c[2][0] * p.get("headx", .40)
+    else: T = p.get("tails", (.08, .24)); y0, y1 = top - T[1], top - T[0]; x0 = c[2][0] * p.get("tailx", .42)
+    high = y1 > top; x = (c[2][0] * .99,) * 2 if high else (edge(c, y0), edge(c, y1)); return y0, y1, x0, x, not high and p.get("head" if front else "tail") != "head1"
+
+def lamp(b, p, front, mat, uv, shop=False):
+    """that glass: flat on the nose or the tail, then round the corner and a little way along the side"""
+    y0, y1, x0, x, wrap = lens(p, front, shop); zs, at = shape(p, True); E, s, near = (p["front"], 1, zs[1]) if front else (p["rear"], -1, zs[-2]); e = .016; Z = E + s * e; m = min(.10, abs(near - E) * .8)
+    flat = max(.05, x[0] - x0); cut = uv[2] - (uv[2] - uv[0]) * m / (flat + m) if wrap else uv[2]
+    if not front: cut = uv[0] + uv[2] - cut
+    o = e if wrap else 0; a, c, d, f = (x0, y0, Z), (x[0] + o, y0, Z), (x[1] + o, y1, Z), (x0 + .012, y1, Z)
+    b.quad(mat, *((a, c, d, f) if front else (c, a, f, d)), (uv[0], uv[1], cut, uv[3]) if front else (cut, uv[1], uv[2], uv[3]), g=40)
+    if wrap:
+        A, B = at(E), at(near); z = E - s * m; k = m / abs(near - E); R = [tuple(np.array(v) + (np.array(w) - v) * k) for v, w in zip(A, B)]
+        P, Q = (edge(R, y0) + e, y0, z), (edge(R, y1) + e, y1, z); b.quad(mat, *((c, P, Q, d) if front else (P, c, d, Q)), (cut, uv[1], uv[2], uv[3]) if front else (uv[0], uv[1], cut, uv[3]), g=41)
+
+def glows(p):
+    """the middle of a head lamp and of a tail lamp: x, height, z"""
+    out = []
+    for front in (True, False): y0, y1, x0, x, wrap = lens(p, front); out += [(x0 + sum(x) / 2) / 2, (y0 + y1) / 2, p["front"] + .03 if front else p["rear"] - .03]
+    return out
+
+def plate_top(p, rw): T = p.get("tails", (.08, .24)); return T[1] + .02 if T[1] > .14 and T[0] > 0 and rw * p.get("tailx", .42) < .24 else .15         # how far below the deck: under lamps that reach across

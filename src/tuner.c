@@ -136,7 +136,7 @@ static void graph(float x, float y, float w, float h)
 static void live_screen(void)
 {
     char b[48]; hud_flat(); hud_box(12, 12, 196, 230, DARK); hud_box(12, 12, 196, 14, GOLD);
-    hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 20, 29, "DYNO"); if (state == PULL && get_ticks_ms() / 267 & 1) { hud_flat(); hud_box(156, 20, 162, 26, RGBA32(255, 50, 50, 255)); } hud_text(F_SMALL, state == PULL ? S_RED : S_DIM, ALIGN_RIGHT, 188, 27, state == PULL ? "LIVE" : state == READY ? "GET READY" : "DONE");
+    hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 20, 29, "DYNO"); static int blink; if (state == PULL && blink++ & 8) { hud_flat(); hud_box(156, 20, 162, 26, RGBA32(255, 50, 50, 255)); } hud_text(F_SMALL, state == PULL ? S_RED : S_DIM, ALIGN_RIGHT, 188, 27, state == PULL ? "LIVE" : state == READY ? "GET READY" : "DONE");
     sprintf(b, "%d", (int)whp); hud_text(F_BIG, S_GOLD, ALIGN_RIGHT, 76, 56, b); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 80, 56, "HP");
     sprintf(b, "%d", (int)wtq); hud_text(F_BIG, S_BLUE, ALIGN_RIGHT, 156, 56, b); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 160, 56, "LB-FT");
     float t = rpm / spec.redline; hud_flat(); hud_box(20, 64, 188, 71, RGBA32(40, 46, 70, 255)); hud_box(20, 64, 20 + 168 * fminf(1, t), 71, t > .93f ? RGBA32(255, 70, 60, 255) : t > .75f ? GOLD : CYAN);

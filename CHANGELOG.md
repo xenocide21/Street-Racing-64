@@ -7,12 +7,13 @@ Dates are US Pacific time.
 
 - **Your save comes along.** Money, rep, vehicles, parts, tunes and results from every version so far, 0.1 to 0.25, are carried over the first time you
   play. The old save stays where it was, so an older version of the game still finds it
-- **60 frames a second on an overclocked N64.** The game notices at the start when the console runs much faster than normal (NetCart Desktop: Console speed,
-  Overclocked N64) and then shows twice as many pictures, with the same cars, rivals, police and saves. A normal console stays at 30
 - **Every body kit comes in five styles**: APEX, NOMAD, CLUBMAN, RAZOR and VAPOR for the street, TITAN, SHOGUN, LEVIATHAN, HYDRA and OVERLORD for the wide body.
   Front bumper, rear bumper and side skirts are also sold one by one, to mix as you like. The kits you own stay as they are
 - **Wide bodies grow out of the car.** The fenders swell from the vehicle's own sides and run into its doors, bumpers and shoulders, a shape of its own for each of the
   five styles. Stripes, side intakes and opening doors follow them
+- **Lamps that belong to the car.** Headlights and tail lights follow the body and run round its corners, every bumper ends right under them, and the glow of the
+  brake lights sits on the lenses, however the car leans or hops
+- **Rounder wheels and wheel arches** on every vehicle
 - **New parts for all thirty vehicles**: six hoods with vents, bulges, cowls and scoops, three roof scoops, mirrors, nine spoilers, eight designs of wheels, exhaust tips
   and side pipes, headlights and tail lights in four designs each, headlights in other colours (the light on the road changes, too), window visors, a
   sunroof, a glass roof and an open top

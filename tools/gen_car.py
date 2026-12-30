@@ -5,7 +5,7 @@ import os, struct, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mesh import Mesh, Packer, MAT
-from car_body import Body, UV, lids, shape, track
+from car_body import Body, UV, glows, plate_top, lamp, lens, lids, shape, track
 import car_parts
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); SC = 64
@@ -57,12 +57,14 @@ def car(p, hi):
         A_, D_ = dn(A, gap + .03), dn(D, gap + .03); b.tag = TAG_SIDE if hi else 0; b.quad("paint", A_, D_, D, A, g=9); b.tag = 0; b.quad("paint", m(A_), A_, A, m(A), g=9, sym=False); b.quad("paint", D_, m(D_), m(D), D, g=9, sym=False)
     # lamps, grille, plates
     e_ = .014; fw, fy, fz = S[0][2][0], S[0][3][1], F + e_; L = p["lamp"]; hx, tx = p.get("headx", .40), p.get("tailx", .42)
-    b.quad("parts", (fw * hx, fy - L[0] - L[1], fz), (fw * 1.0, fy - L[0] - L[1] + .02, fz - .03), (fw * .98, fy - L[0] + .01, fz - .03), (fw * (hx + .02), fy - L[0], fz), UV[p.get("head", "head")])
-    gw, g0, g1 = p.get("grille", (.5, .03, .20)); g0 += p["sill"]; g1 += p["sill"]     # how wide, from where to where above the sill
+    lamp(b, p, True, "parts", UV[p.get("head", "head")]); lamp(b, p, False, "parts", UV[p.get("tail", "tail")])
+    gw, g0, g1 = p.get("grille", (.5, .03, .20)); g0 += p["sill"]; g1 += p["sill"]; low = lens(p, True)[0]
+    if fw * gw > fw * hx - .02: g1 = min(g1, low - .015); g0 = min(g0, g1 - .05)          # under the lamps, not across them
+    # how wide, from where to where above the sill
     b.quad("parts", (-fw * gw, g0, fz), (fw * gw, g0, fz), (fw * gw * .92, g1, fz), (-fw * gw * .92, g1, fz), UV["grille"], sym=False)
     rw, ry, rz = S[-1][2][0], S[-1][3][1], Rr - e_; T = p.get("tails", (.08, .24))
-    b.quad("parts", (rw * .99, ry - T[1], rz + .02), (rw * tx, ry - T[1], rz), (rw * tx, ry - T[0], rz), (rw * .99, ry - T[0], rz + .02), UV[p.get("tail", "tail")])
-    b.quad("parts", (.24, ry - .27, rz), (-.24, ry - .27, rz), (-.24, ry - .15, rz), (.24, ry - .15, rz), UV["plate"], sym=False)
+    pt = plate_top(p, rw)
+    b.quad("parts", (.24, ry - pt - .12, rz), (-.24, ry - pt - .12, rz), (-.24, ry - pt, rz), (.24, ry - pt, rz), UV["plate"], sym=False)
     b.quad("parts", (rw * .9, p["sill"], rz), (-rw * .9, p["sill"], rz), (-rw * .9, p["sill"] + .13, rz), (rw * .9, p["sill"] + .13, rz), UV["dark"], sym=False)
     if "bed" in p:                          # a pickup's load bed: a dark floor inside painted walls
         z0b, z1b, wb, yb = p["bed"]; bf = .05 if hi else .02; b.quad("parts", (-wb, yb + bf, z0b), (wb, yb + bf, z0b), (wb, yb + bf, z1b), (-wb, yb + bf, z1b), UV["dark"], sym=False)
@@ -222,16 +224,22 @@ VEHICLES = dict(
         add=[("dark", True, False, -.94, .94, .05, .09, 2.02, 2.46), ("dark", True, True, .88, 1.02, .30, .66, -.88, -.42), ("dark", True, True, .52, .57, .92, 1.18, -2.14, -1.96), ("paint", True, False, -.98, .98, 1.17, 1.215, -2.34, -1.92), ("paint", True, True, .95, .99, 1.04, 1.30, -2.36, -1.90), ("paint", True, False, -.02, .02, 1.00, 1.17, -2.10, -.50), ("dark", True, False, -.70, .70, .06, .22, -2.30, -2.10), ("grey", True, True, .06, .18, .56, .68, -2.26, -2.18)]),
 )
 
-def wheel():
-    m = Mesh(); n = 12; r, w = .31, .20; an = np.linspace(0, 2 * np.pi, n + 1); W = (255, 255, 255, 255); D = (150, 150, 150, 255)
-    rows = [[[x, r * np.cos(a), r * np.sin(a), 40, 40, D, (0, np.cos(a), np.sin(a))] for a in an] for x in (0, w)]
-    for part in (slice(0, 7), slice(6, 13)): m.grid([rows[0][part], rows[1][part]])
-    ring = [[w, r * np.cos(a), r * np.sin(a), 16 + 15.4 * np.sin(a), 48 - 15.4 * np.cos(a), W, (1, 0, 0)] for a in an[:-1]]
-    order = [0]; lo, hi = 1, n - 1
+ROUND = 16, 20                              # corners of a wheel on the move, and of one that stands still to be looked at
+def fan(n):
+    """a disc of so many corners as one strip"""
+    out, lo, hi = [0], 1, n - 1
     while lo <= hi:
-        order.append(lo); lo += 1
-        if lo <= hi: order.append(hi); hi -= 1
-    m.add(ring, [order]); m.add([[0, *v[1:3], 40, 40, (110, 110, 110, 255), (-1, 0, 0)] for v in reversed(ring)], [order]); return {"parts": m}      # and the side towards the car
+        out.append(lo); lo += 1
+        if lo <= hi: out.append(hi); hi -= 1
+    return out
+
+def wheel(n):
+    m = Mesh(); r, w = .31, .20; an = np.linspace(0, 2 * np.pi, n + 1); W = (255, 255, 255, 255); D = (150, 150, 150, 255)
+    rows = [[[x, r * np.cos(a), r * np.sin(a), 40, 40, D, (0, np.cos(a), np.sin(a))] for a in an] for x in (0, w)]
+    for part in (slice(0, n // 2 + 1), slice(n // 2, n + 1)): m.grid([rows[0][part], rows[1][part]])
+    ring = [[w, r * np.cos(a), r * np.sin(a), 16 + 15.4 * np.sin(a), 48 - 15.4 * np.cos(a), W, (1, 0, 0)] for a in an[:-1]]
+    order = fan(n)
+    m.add(ring, [order]); m.add([[0, *v[1:3], 40, 40, (110, 110, 110, 255), (-1, 0, 0)] for v in reversed(ring[::2])], [fan(n // 2)]); return {"parts": m}      # and the side towards the car
 
 def plate(m, a, b, c, d, col, uv=(40, 40), n=None):
     """a flat piece in one colour, seen from the side it runs anticlockwise on"""
@@ -272,21 +280,17 @@ def drum():
 
 def lamps(p):
     """height of the head and tail lamps, how far out each is: for the glows"""
-    zs, sec = shape(p, True); f, e = sec(p["front"]), sec(p["rear"]); L, T = p["lamp"], p.get("tails", (.08, .24)); hx = p.get("headx", .40)
-    return f[3][1] - L[0] - L[1] / 2, e[3][1] - (T[0] + T[1]) / 2, f[2][0] * (hx + 1) / 2, e[2][0] * (p.get("tailx", .42) + 1) / 2
+    zs, sec = shape(p, True); f, e = sec(p["front"]), sec(p["rear"]); g = glows(p); return g[1], g[4], g[0], g[3]
 
-def rim(k):
+def rim(k, n):
     """a wheel with one of the shop's rims: the tyre's side, and the rim set back in it. Four to a picture"""
-    m = Mesh(); n = 12; r, w = .31, .20; an = np.linspace(0, 2 * np.pi, n + 1); mat = "rimsa" if k < 4 else "rimsb"; u0, v0 = 32 * (k & 1), 16 * (k & 2); W = (255, 255, 255, 255); D = (150, 150, 150, 255); T = (u0 + 1, v0 + 1)
+    m = Mesh(); r, w = .31, .20; an = np.linspace(0, 2 * np.pi, n + 1); mat = "rimsa" if k < 4 else "rimsb"; u0, v0 = 32 * (k & 1), 16 * (k & 2); W = (255, 255, 255, 255); D = (150, 150, 150, 255); T = (u0 + 1, v0 + 1)
     rows = [[[x, r * np.cos(a), r * np.sin(a), *T, D, (0, np.cos(a), np.sin(a))] for a in an] for x in (0, w)]
-    for part in (slice(0, 7), slice(6, 13)): m.grid([rows[0][part], rows[1][part]])
+    for part in (slice(0, n // 2 + 1), slice(n // 2, n + 1)): m.grid([rows[0][part], rows[1][part]])
     R1 = .245; deep = (.030, .055, .020, .040, .070, .030, .050, .015)[k]; pt = lambda R, x, a, c: [x, R * np.cos(a), R * np.sin(a), u0 + 16 + 15.4 * np.sin(a) * R / r, v0 + 16 - 15.4 * np.cos(a) * R / r, c, (1, 0, 0)]
-    for part in (an[:7], an[6:]): m.grid([[pt(R1, w, a, W) for a in part], [pt(r, w, a, W) for a in part]][::-1]); m.grid([[pt(R1, w, a, (170, 170, 170, 255)) for a in part], [pt(R1 * .96, w - deep, a, (110, 110, 110, 255)) for a in part]])
-    order = [0]; lo, hi = 1, n - 1
-    while lo <= hi:
-        order.append(lo); lo += 1
-        if lo <= hi: order.append(hi); hi -= 1
-    m.add([pt(R1 * .96, w - deep, a, W) for a in an[:-1]], [order]); m.add([[0, r * np.cos(a), r * np.sin(a), *T, (110, 110, 110, 255), (-1, 0, 0)] for a in an[:-1][::-1]], [order]); return {mat: m}
+    for part in (an[:n // 2 + 1], an[n // 2:]): m.grid([[pt(R1, w, a, W) for a in part], [pt(r, w, a, W) for a in part]][::-1]); m.grid([[pt(R1, w, a, (170, 170, 170, 255)) for a in part], [pt(R1 * .96, w - deep, a, (110, 110, 110, 255)) for a in part]])
+    order = fan(n)
+    m.add([pt(R1 * .96, w - deep, a, W) for a in an[:-1]], [order]); m.add([[0, r * np.cos(a), r * np.sin(a), *T, (110, 110, 110, 255), (-1, 0, 0)] for a in an[:-1:2][::-1]], [fan(n // 2)]); return {mat: m}
 
 NP = 1 + sum(n for _, n in car_parts.GROUPS)        # pieces a vehicle: the good model, then the parts
 Body.weave = 64; near, far_, bolt = [], [], []; about = []
@@ -313,7 +317,7 @@ if "-v" in sys.argv:
 pk = Packer(); mr, ch = [], []
 for v in range(len(VEHICLES)):
     P = corners(near[v]); ch.append((P.min(0), P.max(0), len(mr), 0, about[v])); e = entries(far_[v], pk); ch.append((P.min(0), P.max(0), len(mr), len(e), about[v])); mr += e
-for M in [rig(), drum(), wheel()] + [rim(k) for k in range(8)]: P = corners(M); e = entries(M, pk); ch.append((P.min(0), P.max(0), len(mr), len(e), (0, 0, 0, 0, 0, (0, 0, 0, 0)))); mr += e
+for M in [rig(), drum(), *[M for r in ROUND for M in [wheel(r)] + [rim(k, r) for k in range(8)]]]: P = corners(M); e = entries(M, pk); ch.append((P.min(0), P.max(0), len(mr), len(e), (0, 0, 0, 0, 0, (0, 0, 0, 0)))); mr += e
 sec = [b"".join(struct.pack(">3f3f3f4fHHHH", f, r, t, *a, *b, *lit, m0, mn, rad, tri) for a, b, m0, mn, (f, r, t, rad, tri, lit) in ch), b"".join(struct.pack(">BBHHH", m, t, bn, b0 >> 16, b0 & 65535) for m, t, b0, bn in mr),
        b"".join(struct.pack(">IIHH", v, x, n, c) for v, n, x, c in pk.batches), bytes(pk.verts), pk.idx_bytes()]
 head = [0x53523144, len(ch), len(mr), len(pk.batches), len(pk.verts) // 32, len(pk.idx)]; off = (4 * (len(head) + 8) + 15) & ~15; offs = []; body = b""
@@ -331,6 +335,7 @@ for i, (n, p) in enumerate(VEHICLES.items()):
     fits.append(sum(1 << j for j, (g, m) in enumerate(car_parts.GROUPS) if any(M for M in bolt[i][FIRST[g] - 1:][:m])))
 open(ROOT + "/src/car_sizes.h", "w").write("#include <stdint.h>\n/* made by tools/gen_car.py: half the width, nose and tail of every vehicle in metres and how far out its tyres reach, as sold, with a street kit and with a wide body */\nstatic const float __attribute__((unused)) CAR_SIZE[][3][4] = {\n" + "\n".join(rows) + "\n};\n"
     + "/* which kinds of parts (FIT_...) there are for it */\nstatic const uint32_t __attribute__((unused)) CAR_FITS[] = { " + ", ".join("0x%x" % f for f in fits) + " };\n"
+    + "/* the middle of a head lamp and of a tail lamp: x, y, z */\nstatic const float __attribute__((unused)) CAR_LAMPS[][2][3] = {\n" + "\n".join("    { { %.3ff, %.3ff, %.3ff }, { %.3ff, %.3ff, %.3ff } }," % tuple(glows(p)) for p in VEHICLES.values()) + "\n};\n"
     + "/* what opens, in metres: the hinges of the doors (x, y, z), of the hood (y, z) and of the trunk's lid (y, z); 1 for doors that go up, 1 for an engine in the back, and what is at the back: 0 a lid, 1 a window, 2 a load bed */\nstatic const struct { float door[3], hood[2], trunk[2]; uint8_t up, rear_engine, back; } __attribute__((unused)) CAR_OPEN[] = {\n" + "\n".join("    { { %.3ff, %.3ff, %.3ff }, { %.3ff, %.3ff }, { %.3ff, %.3ff }, %d, %d, %d }," % car_parts.hinges(p) for p in VEHICLES.values()) + "\n};\n")
 open(ROOT + "/src/car_parts.h", "w").write("#ifndef SR_CAR_PARTS_H\n#define SR_CAR_PARTS_H\n/* made by tools/gen_car.py: the pieces of carbits.bin for each vehicle, its good model and then what the shops bolt on, and the kinds of those */\nenum { PIECE_NEAR, "
     + ", ".join("PIECE_%s = %d" % (g, FIRST[g]) for g, _ in car_parts.GROUPS) + ", PIECES = %d };\nenum { " % NP + ", ".join("FIT_" + g for g, _ in car_parts.GROUPS) + " };\nenum { TAG_MIRROR = %d, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE, TAG_LEFT, TAG_RIGHT };        /* pieces of the good model that make way for others */\nenum { SHOW_CABIN, SHOW_DOORS, SHOW_FRONT, SHOW_REAR, SHOW_LINER, SHOW_ENGINE, SHOW_STEREO };      /* what is seen when something is open: PIECE_SHOW and on; three stereos */\n#define MAT_STRIPE %d                /* in a piece: paint in the decal's colour */\n#endif\n" % (TAG_MIRROR, STRIPE))

@@ -278,7 +278,7 @@ bool shop_step(joypad_buttons_t p, bool nitrous, int dx, int dy, float dt)
     if (shop == SHOP_TUNE) return tuner_step(p, nitrous, dx, dy, dt);
     int n = shop == SHOP_PERF ? NUM_PARTS : NUM_VEHICLES; const row_t *w = NULL;
     if (shop != SHOP_PERF && shop != SHOP_DEALER) w = rows(&n);
-    if (message && (message_t -= beat / 30) <= 0) message = NULL;
+    if (message && (message_t -= 1 / 30.0f) <= 0) message = NULL;
     if (shop == SHOP_DEALER && (dx || dy)) {
         int list[NUM_VEHICLES], at, kind = VEHICLES[row].kind, count = lot(kind, list, &at);
         if (dx) { lot((kind + dx + NUM_KINDS) % NUM_KINDS, list, &at); row = list[0]; } else row = list[(at + dy + count) % count];

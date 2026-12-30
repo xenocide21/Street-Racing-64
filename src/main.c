@@ -92,7 +92,7 @@ static void smoke_and_marks(const carinput_t *in, float dt)
         float o = rand() & 1 ? .72f : -.72f, q = (rand() % 100) * .01f;
         fx_smoke(car.x - s * 1.4f + c * o, car.y + .1f, car.z - c * 1.4f - s * o, car.vx * .25f + (q - .5f) * 1.6f, .5f + q * .5f, car.vz * .25f - (q - .5f) * 1.6f, .38f, .75f + q * .4f, dust);
     }
-    if (car.hit > 5) for (int k = 0; k < (beat < .75f ? 1 : 2); k++) { float q = (rand() % 100) * .01f - .5f, r = (rand() % 100) * .01f - .5f; fx_smoke(car.hx, car.y + .5f, car.hz, car.vx * .5f + q * 9, 2.5f + r * 3, car.vz * .5f + r * 9, .08f, .28f, RGBA32(255, 200, 90, 255)); }
+    if (car.hit > 5) for (int k = 0; k < 2; k++) { float q = (rand() % 100) * .01f - .5f, r = (rand() % 100) * .01f - .5f; fx_smoke(car.hx, car.y + .5f, car.hz, car.vx * .5f + q * 9, 2.5f + r * 3, car.vz * .5f + r * 9, .08f, .28f, RGBA32(255, 200, 90, 255)); }
 }
 
 /* the traffic, and in a shared city the other players */
@@ -210,20 +210,6 @@ static void report(const car_t *car, hudinfo_t *hi, float cpu, float time)
     data_cache_hit_writeback((void *)&tele, sizeof tele);
 }
 
-/* An emulator can run the console's processors faster (NetCart Desktop: "Overclocked N64") while its timer keeps the right time. Then there is room for 60 pictures
-   a second. 40000 instructions take 20000 ticks of the timer on a console, and a third of that at three times the speed. */
-static bool quick;
-static bool fast_console(void)
-{
-#ifdef __mips__
-    uint32_t n = 20000; disable_interrupts(); const uint32_t from = TICKS_READ();
-    asm volatile (".set push\n.set noreorder\n.balign 32\n1: bnez %0, 1b\n addiu %0, %0, -1\n.set pop" : "+r"(n));
-    const uint32_t took = TICKS_READ() - from; enable_interrupts(); return took < 10000;
-#else
-    return false;
-#endif
-}
-
 int main(void)
 {
     save_detect();                      /* before the kernel: see there */
@@ -248,7 +234,7 @@ int main(void)
         FILTERS_RESAMPLE_ANTIALIAS_DEDITHER       /* the VI smooths out the dots of the 16-bit picture */
 #endif
         );
-    quick = fast_console(); display_set_fps_limit(quick ? 60 : 30);
+    display_set_fps_limit(30);
     rdpq_init(); joypad_init();
 #ifdef LOG
     timer_init();
@@ -270,7 +256,6 @@ int main(void)
     float acc = 0, time = 0, blur = 0; uint32_t prev = get_ticks_us();
     for (;;) {
         uint32_t now = get_ticks_us(); float dt = fminf((now - prev) * 1e-6f, 0.1f); prev = now;
-        if (quick) { if (fabsf(dt - 1 / 60.0f) < .004f) dt = 1 / 60.0f; beat = CLAMP(dt * 30, .25f, 1); }         /* the pictures come evenly, even if this loop does not */
         joypad_poll(); pads_poll(dt);
         joypad_inputs_t j = joypad_get_inputs(JOYPAD_PORT_1); joypad_buttons_t p = joypad_get_buttons_pressed(JOYPAD_PORT_1);
         { joypad_buttons_t held = j.btn; pads_buttons(&held, &p, (game.mode == G_FREE || game.mode == G_RACE) && !hi.paused && !cine_on() && bench_scene() < 0 && !bench_done()); j.btn = held; }
@@ -382,7 +367,7 @@ int main(void)
                     if (lined_up && drag) { float t = car.rpm / spec->redline; car_call(&car, t < LAUNCH_LO ? CALL_EARLY : t > LAUNCH_HI ? CALL_LATE : CALL_PERFECT); if (car.call == CALL_LATE) car.shift = .35f; }      /* too much: the wheels spin */
                     lined_up = false;
                 }
-                if (!grid) for (acc += dt; acc >= STEP * .999f; acc -= STEP) {
+                if (!grid) for (acc += dt; acc >= STEP; acc -= STEP) {
                     ground_t g = city_surface(car.x, car.y, car.z);
                     car_step(&car, spec, &in, ground_grip(g.kind), &g, solid_collide, STEP);
                     in.up = false;

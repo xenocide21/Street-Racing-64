@@ -2,7 +2,7 @@
 The numbers of the parts are those of src/car_parts.h, which gen_car.py writes. The first style of either kit is the one the game began with."""
 import numpy as np
 from types import SimpleNamespace as NS
-from car_body import Body, UV, lids, shape, track
+from car_body import Body, UV, plate_top, lamp, lens, lids, shape, track
 
 GROUPS = [("FRONT", 10), ("REAR", 10), ("SKIRT", 10), ("FLARE", 5), ("WING", 9), ("HOOD", 7), ("SCOOP", 1), ("TRUNK", 1), ("ROOF", 6), ("MIRROR", 3), ("HEAD", 4), ("TAIL", 4), ("EXHAUST", 6), ("VISOR", 2), ("DECAL", 13), ("SHOW", 9)]
 TAGS = MIRROR, EXHAUST, WING, HOOD, TRUNK, SIDE, LEFT, RIGHT = range(1, 9)
@@ -23,7 +23,7 @@ def path(q, front):
     """from the middle out and back to the wheel arch: x, z and which way is out"""
     if front: E, s, end = q.F, 1, q.ax[0] + q.r + .05 if not q.trike else q.F - .5; w0 = q.fw
     else: E, s, end = q.R, -1, q.ax[1] - q.r - .05 if not q.trike else q.R + .10; w0 = q.rw
-    out = [(0, E, 0, 1), (w0 * .55, E, 0, 1), (w0 * .92, E, .5, .9)]; c = E - s * .16
+    out = [(0, E, 0, 1), (w0 * .55, E, 0, 1), (w0 * .93, E, .25, 1), (w0, E, .8, .7)]; c = E - s * .16
     if (c - end) * s > .06: out.append((q.at(c)[1][0], c, .95, .3))
     out.append((q.at(end)[1][0] + .012, end, 1, 0)); return out, s
 
@@ -46,7 +46,7 @@ def out_at(prof, y): return float(np.interp(y, [a for a, _ in prof], [o for _, o
 def mouth(b, q, front, prof, pts, sym, uv=UV["grille"], rim=.024, proud=.020, mat="paint"):
     """an opening with a rim that stands proud: pts are its corners (x, y) anticlockwise as seen from in front of it, from the lower one nearest x = 0 or, across the middle, from the left"""
     E, s = (q.F, 1) if front else (q.R, -1); w0 = q.fw if front else q.rw
-    def z(x, y, more): o = out_at(prof, y); k = float(np.interp(abs(x), [w0 * .55, w0 * .92], [1, .9])); return E + s * (o * k + more)
+    def z(x, y, more): o = out_at(prof, y); k = float(np.interp(abs(x), [w0 * .93, w0], [1, .7])); return E + s * (o * k + more)
     c = np.mean(pts, 0)
     def grown(v, d): t = np.array(v) - c; return tuple(c + t + np.sign(t) * d)
     ring = lambda d, more: [(x, y, z(x, y, more)) for x, y in (grown(v, d) for v in pts)]
@@ -74,7 +74,7 @@ def skirt_ends(q): return (q.ax[0] - q.r - .06, q.ax[1] + q.r + .06) if not q.tr
 def front(q, k):
     b = Body(); d = STREET if k < 5 else WIDE; sill = q.sill
     if k in (0, 5): old_lower(b, q, .05 + .06 * (k > 4), 0); return b
-    lo = sill - (.055 if k < 5 else .075); lo = max(lo, .055); hi = max(q.fy - q.p["lamp"][0] - q.p["lamp"][1] - .002, sill + .15); h = hi - lo; w = q.fw; Y = lambda t: lo + h * t
+    lo = sill - (.055 if k < 5 else .075); lo = max(lo, .055); hi = lens(q.p, True, True)[0] - .002; h = hi - lo; w = q.fw; Y = lambda t: lo + h * t
     prof = [(lo, d * .85), (Y(.14), d + .012), (Y(.80), d * .85), (hi, .018)]
     if k in (3, 8): prof = [(lo, d + .03), (Y(.22), d + .02), (Y(.80), d * .75), (hi, .018)]          # a jutting jaw
     bumper(b, q, True, prof); M = lambda pts, sym, **kw: mouth(b, q, True, prof, pts, sym, **kw); dark = UV["dark"]
@@ -100,7 +100,7 @@ def front(q, k):
 def rear(q, k):
     b = Body(); d = STREET if k < 5 else WIDE; sill = q.sill; w = q.rw
     if k in (0, 5): old_lower(b, q, .05 + .06 * (k > 4), 1); return b
-    lo = max(sill - (.03 if k < 5 else .05), .06); hi = min(q.ry - max(q.p.get("tails", (.08, .24))[1] + .015, .29), sill + .42); hi = max(hi, sill + .17); h = hi - lo; Y = lambda t: lo + h * t; dark = UV["dark"]
+    lo = max(sill - (.03 if k < 5 else .05), .06); hi = min(q.ry - max(q.p.get("tails", (.08, .24))[1] + .015, plate_top(q.p, q.rw) + .14), sill + .42); hi = max(hi, sill + .17); h = hi - lo; Y = lambda t: lo + h * t; dark = UV["dark"]
     prof = [(lo, d * .6), (Y(.30), d * .95), (Y(.80), d), (hi, -.015)]; bumper(b, q, False, prof); z = q.R - d
     M = lambda pts, sym, **kw: mouth(b, q, False, prof, pts, sym, **kw)
     def fins(xs, y, deep):
@@ -169,7 +169,7 @@ def fenders(q, k):
         Z.sort(reverse=True); w = max(q.at(z)[1][0] for z in (a, a - q.r, a + q.r)) + f.out; ribs = []
         for z in Z:
             s, m = rib(z); s = s[:4].copy(); g = width(z)
-            if abs(z - a) < h * .8: s[0][1] = q.wr + np.sqrt(q.r ** 2 - (z - a) ** 2); s[1][1] = max(s[1][1], s[0][1] + .03)
+            if abs(z - a) < q.r * .97: s[0][1] = q.wr + np.sqrt(q.r ** 2 - (z - a) ** 2); s[1][1] = max(s[1][1], s[0][1] + .03)
             for j in range(3): s[j] += (max(0, w - s[1][0]) * f.side[j] * g + (s[1][0] - s[0][0]) * (j == 0) * g, f.lift * g * (0, .3, 1)[j], 0)
             ribs.append([s, m[:4].copy()])
         F = [[[np.zeros(3) for _ in range(4)] for _ in Z] for _ in range(2)]            # the second: above a crease
@@ -181,7 +181,7 @@ def fenders(q, k):
         for part in F:                      # reflections that run on smoothly from rib to rib
             for j in range(3):
                 row = [unit(ribs[i][1][j]) if i in (0, L) else unit(part[i][j]) for i in range(L + 1)]
-                for _ in range(2): row = [row[0], *[unit(row[i - 1] + 2 * row[i] + row[i + 1]) for i in range(1, L)], row[L]]
+                for _ in range(4): row = [row[0], *[unit(row[i - 1] + 2 * row[i] + row[i + 1]) for i in range(1, L)], row[L]]
                 for i in range(L + 1): part[i][j] = row[i]
         out.append([(ribs[i][0], [[unit(ribs[i][1][j] if i in (0, L) or j == 3 else F[p][i][j]) for j in range(4)] for p in range(2)]) for i in range(L + 1)])
     return out
@@ -375,14 +375,10 @@ def mirror(q, k):
     return b
 
 
-def head(q, k):
-    b = Body(); p = q.p; F, L = q.F, p["lamp"]; fw = q.at(F)[2][0]; fy = q.fy; hx = p.get("headx", .40); z = F + .021; bottom = max(L[1], .085); y1 = fy - L[0]; y0 = y1 - bottom
-    b.quad("lamps", (fw * hx, y0, z), (fw * 1.0, y0 + .02, z - .03), (fw * .98, y1 + .01, z - .03), (fw * (hx + .02), y1, z), LAMP[k]); return b
+def head(q, k): b = Body(); lamp(b, q.p, True, "lamps", LAMP[k], True); return b
 
 
-def tail(q, k):
-    b = Body(); p = q.p; rw = q.at(q.R)[2][0]; T = p.get("tails", (.08, .24)); tx = p.get("tailx", .42); z = q.R - .021; y0, y1 = q.ry - T[1], q.ry - T[0]
-    b.quad("lamps", (rw * .995, y0, z + .02), (rw * tx, y0, z), (rw * tx, y1, z), (rw * .995, y1, z + .02), LAMP[4 + k]); return b
+def tail(q, k): b = Body(); lamp(b, q.p, False, "lamps", LAMP[4 + k]); return b
 
 
 def exhaust(q, k):

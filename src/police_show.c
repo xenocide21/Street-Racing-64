@@ -147,7 +147,7 @@ void cops_sound(const car_t *car, float facing, bool quiet)
         const cop_t *q = &police.cop[k]; if (!q->on || q->out || !q->siren) continue;
         const float dx = q->c.x - car->x, dz = q->c.z - car->z, d = hypotf(dx, dz); if (d < near) { near = d; side = (dz * sinf(facing) - dx * cosf(facing)) / (d + 8); }
     }
-    const float v = near < 260 ? .17f / (1 + near * .022f) * (1 - near / 260) : 0; if (v > 0) { closer += (CLAMP((was - near) * 30 / beat, -40, 40) - closer) * .1f * beat; was = near; }
+    const float v = near < 260 ? .17f / (1 + near * .022f) * (1 - near / 260) : 0; if (v > 0) { closer += (CLAMP((was - near) * 30, -40, 40) - closer) * .1f; was = near; }
     sound_siren(v, side, 1 + closer / 340);
 }
 
@@ -185,7 +185,7 @@ void cops_hud(void)
         const float left = health(q); if (left > .995f) continue; x = (int)x - 9; y = (int)y; hud_box(x - 1, y - 1, x + 19, y + 3, RGBA32(8, 10, 24, 200)); hud_box(x, y, x + fmaxf(1, 18 * left), y + 2, left > .5f ? RGBA32(90, 230, 110, 255) : left > .25f ? RGBA32(255, 196, 50, 255) : RGBA32(255, 70, 60, 255));
     }
     /* the heat, over the small map: blue and cool to red */
-    const int X = 18, W = 62, Y = 150; shown += (police.heat - shown) * .25f * beat; const float heat = CLAMP(shown, 0, 1); const bool blink = ms / 160 & 1, held = on && police.caught > .08f;
+    const int X = 18, W = 62, Y = 150; shown += (police.heat - shown) * .25f; const float heat = CLAMP(shown, 0, 1); const bool blink = ms / 160 & 1, held = on && police.caught > .08f;
     hud_box(X - 1, Y - 1, X + W + 1, Y + 5, RGBA32(8, 10, 24, 190));
     const color_t cool = RGBA32(60, 150, 255, 255), warm = RGBA32(255, 180, 40, 255), hot = RGBA32(255, 40, 40, 255);
     const int parts = 12, lit = ceilf(heat * parts - .02f);
