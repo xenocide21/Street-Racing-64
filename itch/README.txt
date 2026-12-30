@@ -48,6 +48,9 @@ NetCart Desktop opens with the game chosen. Press Start, and pick:
                        then NETCART > HOST A GAME in the game's menu
   Join online game   - type the host's address; then NETCART > FIND A GAME
 
+Picture (in the launcher) draws the game in HD, 2x or 4x, or supersampled for
+smooth edges. It needs the ares core and a good graphics card.
+
 Esc opens the emulator's pause menu. F11 is fullscreen. The game saves by
 itself; START > SAVE GAME saves at once.
 
@@ -103,6 +106,7 @@ printed on your controller. On an Xbox gamepad:
   A                      Enter a race or shop, challenge a rival
   X or Back              City map
   Y / B                  Camera / look back
+  Left stick, pressed    Horn
 OPX is the Orion Peripheral Expansion, an open design for an adapter in the
 port under the N64. NetCart Desktop has a virtual one; there is no hardware
 yet. Without it the table above applies.

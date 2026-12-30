@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.26.0 (preview, not released): ten shops full of new parts, police in street races, and finishes that do not stop you
+## 0.26.0 (2026-12-30): ten shops full of new parts, police in street races, and finishes that do not stop you
 
 - **Your save comes along.** Money, rep, vehicles, parts, tunes and results from every version so far, 0.1 to 0.25, are carried over the first time you
   play. The old save stays where it was, so an older version of the game still finds it
@@ -63,7 +63,6 @@ Dates are US Pacific time.
   up to one more frame a second in the heavy scenes, by the same estimate. The picture is the same
 - Rivals are put back on the route only after six seconds off it in one go, not whenever such moments had added up to that
 - The benchmark cannot be started during a police chase any more
-- Saves from 0.25.0 and before carry over; nothing about them has changed
 
 ## 0.25.0 (2026-12-28, 44ad3ab): police, a rally park, endurance races, the Street Cup and time trials
 
