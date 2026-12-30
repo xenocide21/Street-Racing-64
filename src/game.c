@@ -276,6 +276,9 @@ void game_init(void)
 #ifdef RIDE
     me.cur = RIDE; me.ride[RIDE].own = 1;
 #endif
+#ifdef DRESS
+#include "../tools/trailer/hero.h"
+#endif
 #ifdef DRESS     /* for tests: what the vehicle wears, as in -DDRESS="r->kit=1;r->hood=2" */
     { ride_t *r = &me.ride[me.cur]; DRESS; }
 #endif
@@ -472,6 +475,9 @@ static void act(car_t *car)
         if (game.online) place_car(car, places[CITY_AT].x + 3 * netplay.seat, places[CITY_AT].z, places[CITY_AT].h);
 #endif
 #ifdef TRAILER_NET      /* for the trailer: four players in four different vehicles, done up */
+#ifdef DRESS            /* the finale: each console has a ROM of its own */
+        if (game.online) { ride_t *r = &me.ride[me.cur = RIDE]; r->own = 1; DRESS; game_changed(); } else
+#endif
         if (game.online) {
             static const struct { uint8_t veh, paint, kit, wing, neon, decal; } R[4] = { { V_TENSHI, 3, 1, 2, 2, 2 }, { V_GRILLO, 6, 1, 1, 4, 1 }, { V_NORDEN, 9, 2, 2, 1, 3 }, { V_WASP, 12, 0, 0, 3, 0 } }; const typeof(R[0]) *q = &R[netplay.seat];
             ride_t *r = &me.ride[me.cur = q->veh]; r->own = 1; r->paint = q->paint; r->kit = q->kit; r->wing = q->wing; r->neon = q->neon; r->decal = q->decal; r->wide = 1; game_changed();

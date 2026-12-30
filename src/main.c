@@ -193,6 +193,9 @@ static int in_reach(drawcar_t *c, int n, const camera_t *cam)
     return m;
 }
 
+#ifdef LIVE
+#include "../tools/trailer/live.h"
+#endif
 /* the numbers for the frame counter, the benchmark and tools/run.js */
 static void report(const car_t *car, hudinfo_t *hi, float cpu, float time)
 {
@@ -257,6 +260,9 @@ int main(void)
     for (;;) {
         uint32_t now = get_ticks_us(); float dt = fminf((now - prev) * 1e-6f, 0.1f); prev = now;
         joypad_poll(); pads_poll(dt);
+#ifdef LIVE
+        dt = live_step();
+#endif
         joypad_inputs_t j = joypad_get_inputs(JOYPAD_PORT_1); joypad_buttons_t p = joypad_get_buttons_pressed(JOYPAD_PORT_1);
         { joypad_buttons_t held = j.btn; pads_buttons(&held, &p, (game.mode == G_FREE || game.mode == G_RACE) && !hi.paused && !cine_on() && bench_scene() < 0 && !bench_done()); j.btn = held; }
         netplay_receive(dt);
@@ -310,6 +316,9 @@ int main(void)
         /* the D-pad layout: it steers, and L is a second Z. What those did otherwise is in the options */
         const bool pad = me.set.dpad; static float pad_steer; const int dir = pad ? j.btn.d_left - j.btn.d_right : 0; pad_steer = still || menu ? 0 : dpad_steer(pad_steer, dir, dt);
         const bool pedals = bench_scene() < 0 && pads_drive(&own);
+#ifdef SHOW
+        live_dance(dt);
+#else
         {   /* what is open, and the hydraulics: for the eye only */
             const int hydro = me.ride[me.cur].hydro; const bool shopping = game.mode == G_SHOP && !hi.paused; int v; ride_t r;
             low = false; open_set(photo.on ? photo.open : shopping ? shop_opens() : 0); open_step(dt);
@@ -320,6 +329,7 @@ int main(void)
                 hydro_drive(hydro, low, stick(j.stick_x), stick(j.stick_y), low && (pedals ? own.nitro : j.btn.r), dt);
             }
         }
+#endif
         if (p.l && !photo.on && !pad) front_perf = !front_perf;
         hi.perf = front_perf;
         if (!menu && p.c_up) view = (view + 1) % 3;
@@ -361,6 +371,15 @@ int main(void)
 #endif
 #endif
                 if (game.mode == G_RESULTS || bench_race()) { race_autopilot(&in); in.nitro = false; }
+#if defined(LIVE) && MORPH
+                in.nitro = false;
+#endif
+#ifdef LIVE_PATH
+                live_drive(&in);
+#endif
+#ifdef LIVE_PITS
+                { float fast = 99; if (!pits_steer(0, &in, &fast, dt) && car.speed > fast) { in.throttle = in.nitro = 0; in.brake = 1; } }
+#endif
                 derby_drive_player(&in); pits_drive_player(&in, in.throttle > .5f);
                 if (grid) { car.rpm += (900 + (drag ? spec->redline : 5200) * in.throttle - car.rpm) * fminf(1, (drag ? 1.7f : 6) * dt); acc = 0; lined_up = true; }        /* rev all you like */
                 else {
@@ -378,7 +397,14 @@ int main(void)
             if (racing) { static obstacle_t road[MAX_TRAFFIC + MAX_COPS]; int n; traffic_obstacles(road, &n); n += cops_obstacles(road + n); race_step(dt, road, n); }
             if (game_drives() && !game.quick && !extras && bench_scene() < 0) { traffic_positions(others, &nother); awards_drive(&car, dt, (const float (*)[2])others, nother); }
             if (extra_on(EXTRA_NITROUS) && bench_scene() < 0) car.nitro = 1;
-            cops_step(&car, spec, false, dt); on_the_road(spec, racing, dt); cops_effects(dt);
+            cops_step(&car, spec, false, dt);
+#ifdef LIVE_PACK
+            live_pack();
+#endif
+#ifdef LIVE_PARADE
+            live_parade();
+#endif
+            on_the_road(spec, racing, dt); cops_effects(dt);
             smoke_and_marks(&in, dt); if (derby.on) derby_effects(dt); pits_effects(dt); fx_step(dt);
         } else { cops_step(&car, spec, true, dt); if (city) on_the_road(spec, false, dt); }
         if (still || menu || bench_scene() >= 0) pads_rumble(0, 0);
@@ -394,7 +420,12 @@ int main(void)
             revs += ((j.btn.r ? VEHICLES[show].spec.redline : 700) - revs) * fminf(1, (j.btn.r ? 2.4f : 2.8f) * dt); rev = j.btn.r || revs > 1000;
         } else revs = 700;
         if (rev) { car_t c = car; c.rpm = revs; c.slip = c.speed = 0; c.nitro_on = false; sound_car(&c, show, j.btn.r ? 1 : 0, false); }
-        else sound_car(&car, me.cur, pull ? dyno_gas() : spins > 0 ? 1 : in.throttle, hi.paused || (still && !pull && spins <= 0) || game.mode == G_FRONT);
+        else
+#ifdef LIVE
+        sound_car(&car, live_veh >= 0 ? live_veh : me.cur, in.throttle, hi.paused || still);
+#else
+        sound_car(&car, me.cur, pull ? dyno_gas() : spins > 0 ? 1 : in.throttle, hi.paused || (still && !pull && spins <= 0) || game.mode == G_FRONT);
+#endif
         {   /* boost comes with the revs while the throttle is open, and goes when it shuts or the clutch is in */
             carspec_t other; const carspec_t *q = spec; float psi = bench_scene() >= 0 ? 0 : game.psi, rpm = car.rpm, flow = pull ? dyno_gas() : hi.paused || still ? 0 : car.shift > 0 ? 0 : in.throttle;
             if (rev) { other = tuned_spec(show, &me.ride[show], P_STREET); q = &other; psi = me.ride[show].own ? ride_psi(show, &me.ride[show], P_STREET) : 0; rpm = revs; flow = j.btn.r; }
@@ -414,6 +445,9 @@ int main(void)
         mixer_try_play();
 
         const float time_now = get_ticks_us() * 1e-6f; camera_t cam; if (photo.on) cam = photo_camera(); else if (!game_camera(&car, time_now, &cam) && !crash_camera(hi.paused ? 0 : real, &cam)) cam = chase(j.btn.c_down && !menu, dt);
+#ifdef LIVE
+        cam = live_camera(dt); if (!live_hud()) render_holos(NULL, 0);
+#endif
         int n = 0;
         static look_t mine, theirs[RACERS]; static int styled = -1; int veh = me.cur; ride_t ride = me.ride[me.cur];
         if (game.mode == G_SHOP) shop_preview(&veh, &ride);
@@ -444,11 +478,26 @@ int main(void)
             float want = dry || city_roofed(cam.x, cam.y, cam.z) ? 0 : CLAMP(sinf((time + sky) * .021f + SHOWER) * 2.4f - 1.3f, 0, .8f); wet = dry ? 0 : wet + (want - wet) * fminf(1, 4 * dt); render_rain(wet);
         }
         render_title(game.mode == G_FRONT);
+#ifdef LIVE
+        live_cars(cars, &n); if (MORPH) blur = 0;
+        for (int k = 0; k < n; k++) { const float far = hypotf(cars[k].x - cam.x, cars[k].z - cam.z); if (far < 60 && !cars[k].far) cars[k].keep = true; if (k < 9) cars[k].flare = LIVE_FLARE; }
+#endif
         render_scene(&cam, cars, n, time, blur);
+#ifdef LIVE
+        render_sight(NULL, 0);
+#endif
         if (racing && race.lost) car.lost = true;
-        hud_frame(); front_frame(); if (photo.on) hud_photo(photo.t, me.ride[me.cur].hydro, me.set.dpad); else hud_draw(&car, spec, &hi); car.lost = false;
+        hud_frame(); front_frame(); if (photo.on) hud_photo(photo.t, me.ride[me.cur].hydro, me.set.dpad); else
+#ifdef LIVE
+        if (live_hud())
+#endif
+        hud_draw(&car, spec, &hi);
+        car.lost = false;
         if (bench_scene() >= 0) game.fade = 0;
         ui_fade();
+#ifdef LIVE
+        live_mark(&in);
+#endif
         if (game.online) race.r[0].in = in;
         netplay.where = !game.online || game.mode == G_FRONT || world_now == WORLD_HALL ? AT_NOWHERE : world_now == WORLD_CITY ? AT_CITY : world_now == WORLD_HILLS ? AT_HILLS : world_now == WORLD_HIGHWAY ? AT_HIGHWAY : world_now == WORLD_AIRPORT ? AT_AIR : world_now == WORLD_DRIFT ? AT_GROUNDS : world_now == WORLD_RALLY ? AT_PARK : AT_TRACK;
         netplay.free = game_together() && game.mode == G_FREE && !hi.paused && game.fade < .1f;

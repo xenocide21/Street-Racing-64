@@ -61,7 +61,13 @@ typedef struct {
 } shot_t;
 
 enum { L_STOCK, L_PURPLE, L_SEDAN, L_MUSCLE, L_WIDE, L_EXOTIC, L_TUNER, L_BLACK, L_WHITE, L_DEMO, NUM_LOOKS };
+#ifdef TRAILER
+#define NUM_LOOKS 12
+enum { L_HERO = 10, L_RIVAL };
+static look_t LOOK[NUM_LOOKS] = {
+#else
 static const look_t LOOK[NUM_LOOKS] = {
+#endif
     #define C(r, g, b) { r, g, b, 255 }
     [L_STOCK]  = { .paint = C(150, 154, 164), .paint2 = C(150, 154, 164), .decal_col = C(255, 255, 255), .rims = C(150, 150, 160), .tint = { 104, 128, 150, 200 } },
     [L_PURPLE] = { .paint = C(70, 34, 150), .paint2 = C(210, 60, 190), .decal_col = C(230, 230, 245), .rims = C(255, 255, 255), .tint = { 27, 22, 44, 150 }, .neon = C(170, 40, 255), .decal = 2, .kit = 1, .wing = 2, .wide = 1 },
@@ -168,7 +174,7 @@ void cine_start(int which)
 {
     reel = which == CINE_DEMO ? DEMO : FILM; shot = -1;
 #ifdef TRAILER
-    reel = TAKES; { float at = 0; for (shot_t *s = TAKES; s->len; s++) { s->from = at; at += s->len; s[1].from = at; } }
+    trailer_looks(); reel = TAKES; { float at = 0; for (shot_t *s = TAKES; s->len; s++) { s->from = at; at += s->len; s[1].from = at; } }
 #endif
     on = true; render_alone(true); now = 0; began = get_ticks_us(); race_quit();
     if (reel == FILM) now = CINE_AT;         /* for tests: seconds into the film */

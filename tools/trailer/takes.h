@@ -1,6 +1,8 @@
 /* The takes of the trailer: make DEFS="-DTRAILER" plays them one after the other instead of the opening film, and
    tools/trailer/rec.js records them. Written like the shots in src/cine.c. RACED ones are real races with the computer at
    every wheel; their keys are metres to the left, up and ahead of a racer, or with .ahead from a place by the road. */
+#include "shop.h"
+#include "hero.h"
 #define ON_TRACK(k) (TRACK_EVENT + (k))
 #define ON_HILL(k)  (HILL_EVENT + (k))
 #define ON_HWAY(k)  (HWAY_EVENT + (k))
@@ -115,5 +117,29 @@ static shot_t TAKES[] = {
     ALONE(WORLD_AIRPORT, 280, V_IMPERATORE, L_WHITE, 240, 18, { 0, -2.0f, .5f, 5.6f, 0, .5f, 0, .95f }, { 3.6f, 2.0f, .6f, 5.2f, 0, .5f, 0, .95f }),
     /* 85: three wake up in the dark */
     { .len = 6.0f, FILMED_(WORLD_HALL), .act = { { STANDS, V_VIGILANTE, L_MUSCLE, -3.4f, -5, 0, .dark = true, .cue = { { LIGHTS, .5f, 9 }, { REV, .8f, 1.15f, 5200 }, { REV, 3.6f, 9, 5800 } } }, { STANDS, V_IMPERATORE, L_EXOTIC, 0, -4, 0, .dark = true, .cue = { { LIGHTS, 1.45f, 9 }, { REV, 1.7f, 2.1f, 7600 }, { REV, 3.6f, 9, 8200 } } }, { STANDS, V_RONIN, L_TUNER, 3.4f, -5, 0, .dark = true, .cue = { { LIGHTS, 2.35f, 9 }, { REV, 2.6f, 3.0f, 7200 }, { REV, 3.6f, 9, 8000 } } } }, KEYS({ 0, 0, .8f, 5.6f, 0, .7f, -4, .95f }, { 6, 0, .55f, 2.6f, 0, .7f, -4, .95f }), .dim = .35f, .flare = 1.6f, .hear = 1 },
+    /* 86 to 88: the finale begins: a first car, just as it is sold, in the rain */
+    #define FIRST_ V_TENSHI, L_STOCK, -1.5f, 70, NORTH
+    { .len = 6.4f, FILMED_(WORLD_CITY), .on = 0, .at = 0, .rain = .8f, .act = { { STANDS, FIRST_, .dark = true, .cue = { { LIGHTS, 4.8f, 9 }, { REV, 5.0f, 5.5f, 4300 } } } }, KEYS({ 0, -7.2f, 1.9f, 5.6f, 0, .9f, 0, .75f }, { 6.4f, -3.6f, .6f, 4.4f, 0, .6f, 0, .75f }), .hear = 0, .flare = .35f },
+    { .len = 3.2f, FILMED_(WORLD_CITY), .on = 0, .at = 0, .rain = .8f, .act = { { STANDS, FIRST_, .cue = { { REV, .2f, .8f, 5200 }, { REV, 1.2f, 9, 6900 } } } }, KEYS({ 0, -2.7f, .35f, -4.4f, 0, .5f, -1, .7f }, { 3.2f, -2.2f, .35f, -3.6f, 0, .5f, -1, .7f }), .hear = 0, .flare = .3f },
+    { .len = 3.2f, FILMED_(WORLD_CITY), .on = -1, .at = 0, .rain = .8f, .reach = 260, .act = { { DRIVES, V_TENSHI, L_STOCK, -1.5f, 70, NORTH, 1, 60, WAY({ -1.0f, 20 }, { 1.0f, -200 }), .cue = { { BURNOUT, 0, 1.0f } } } }, KEYS({ 0, 2.4f, .5f, 77, 0, .6f, 0, .85f }, { 3.2f, 2.0f, .7f, 75, 0, .6f, 0, .6f }), .hear = 0, .flare = .35f, .shake = .2f },
+    /* 89 to 96: the same car and the same camera in every place there is */
+    #define TOUR_(w, e, sk, v_) { .len = 2.6f, RACED_(w, e), ME(V_TENSHI, L_HERO), .skip = sk, .lead = 13, .v = v_, KEYS({ 0, 2.3f, .62f, 5.0f, 0, .6f, 0, .92f }, { 2.6f, 1.5f, .55f, 4.7f, 0, .6f, 0, .92f }), .shake = .3f, .traffic = 0, .clear = 60 }
+    TOUR_(WORLD_CITY, 21, 60, 44), TOUR_(WORLD_HILLS, ON_HILL(18), 300, 30), TOUR_(WORLD_HIGHWAY, ON_HWAY(10), 500, 62), TOUR_(WORLD_AIRPORT, 280, 260, 58), TOUR_(WORLD_TRACK, 95, 100, 46), TOUR_(WORLD_DRIFT, 29, 40, 18), TOUR_(WORLD_RALLY, 313, 200, 26), TOUR_(WORLD_DRIFT, 9, 40, 16),
+    /* 97 to 101: the last race, over the bridge */
+    #define GOLD_ V_TENSHI, L_HERO
+    #define FOE_  V_IMPERATORE, L_RIVAL
+    { .len = 3.2f, FILMED_(WORLD_CITY), .on = -1, .at = -1, .reach = 370, .act = { { DRIVES, GOLD_, -196, 347.6f, EAST, 50, 58, WAY({ 200, 347.6f }) }, { DRIVES, FOE_, -197, 352.2f, EAST, 50.4f, 58, WAY({ 200, 352.2f }) } }, KEYS({ 0, -196, 27, 432, -150, 12, 330, 1.05f }, { 1.6f, -120, 20, 420, -110, 9, 330, 1.05f }, { 3.2f, -42, 12, 402, -72, 7, 330, 1.05f }), BAY, 10, .hear = 0 },
+    { .len = 2.4f, FILMED_(WORLD_CITY), .on = 0, .act = { { DRIVES, GOLD_, -92, 348.2f, EAST, 62, 72, WAY({ 200, 348.2f }) }, { DRIVES, FOE_, -91.8f, 351.6f, EAST, 62.4f, 72, WAY({ 200, 351.6f }) } }, KEYS({ 0, 3.4f, .5f, 4.8f, -1.2f, .65f, 0, .95f }, { 2.4f, -1.4f, .45f, 5.4f, -1.6f, .65f, 0, .95f }), .hear = 0, .shake = .4f, .flare = .7f },
+    { .len = 2.4f, FILMED_(WORLD_CITY), .on = 0, .reach = 300, .act = { { DRIVES, GOLD_, -70, 348, EAST, 64, 92, WAY({ 200, 348 }), .cue = { { NITRO, .8f, 9 } } }, { DRIVES, FOE_, -68, 352, EAST, 64, 84, WAY({ 200, 352 }), .cue = { { NITRO, .3f, 9 } } } }, KEYS({ 0, -2.0f, .9f, -4.8f, -1.9f, .8f, 6, 1.0f }, { .8f, -2.0f, .8f, -4.8f, -1.9f, .8f, 6, 1.05f }, { 2.4f, -1.6f, .7f, -5.8f, -1.6f, .8f, 6, 1.35f }), .hear = 0, .shake = .6f },
+    { .len = 2.4f, FILMED_(WORLD_CITY), .on = -1, .at = -1, .act = { { DRIVES, GOLD_, -28, 347.9f, EAST, 74, 92, WAY({ 200, 347.9f }), .cue = { { NITRO, 0, 9 } } }, { DRIVES, FOE_, -31, 352.1f, EAST, 74, 92, WAY({ 200, 352.1f }), .cue = { { NITRO, 0, 9 } } } }, KEYS({ 0, 82, .42f, 350, 40, 1.2f, 350, .70f }, { 2.4f, 82, .42f, 350, 40, 1.2f, 350, .92f }), .hear = 0, .shake = .3f, .flare = 2.2f, .finish = true },
+    { .len = 2.4f, FILMED_(WORLD_CITY), .on = -1, .at = -1, .rain = .8f, .reach = 370, .traffic = 12, .clear = 10, KEYS({ 0, 196, 62, 196, 110, 30, 20, .95f }, { 2.4f, 170, 48, 150, 110, 28, 10, .95f }), .sight = DOWNTOWN, .nsight = 11, .hear = -1 },
     { 0 }, { 0 }
 };
+/* the shops have more on their shelves since these looks were made */
+static void trailer_looks(void)
+{
+    #define MORE(k, ...) { static const struct { uint8_t style, hood, wing, head, tail, rim, exhaust, carbon, decal; } m = { __VA_ARGS__ }; look_t *l = &LOOK[k]; l->style = m.style; l->hood = m.hood; if (m.wing) l->wing = m.wing; l->head = m.head; l->tail = m.tail; l->rim = m.rim; l->exhaust = m.exhaust; l->carbon = m.carbon; if (m.decal) l->decal = m.decal; if (m.hood) l->scoop = 0; }
+    MORE(L_PURPLE, 1, 1, 6, 2, 3, 3, 2, 0, 9) MORE(L_SEDAN, 2, 0, 4, 0, 1, 1, 1, 0, 18) MORE(L_MUSCLE, 0, 6, 3, 0, 2, 2, 5, 0, 4) MORE(L_WIDE, 3, 5, 7, 4, 4, 7, 4, CARBON_HOOD, 7) MORE(L_EXOTIC, 4, 0, 6, 0, 3, 8, 4, 0, 19)
+    MORE(L_TUNER, 2, 2, 5, 3, 3, 5, 3, CARBON_HOOD | CARBON_WING, 16) MORE(L_BLACK, 3, 4, 7, 4, 4, 6, 4, 0, 10) MORE(L_WHITE, 1, 1, 7, 3, 3, 8, 2, CARBON_HOOD, 13) MORE(L_DEMO, 4, 5, 9, 1, 1, 4, 1, 0, 11)
+    ride_t q = { 0 }, *r = &q; HERO; look_of(&LOOK[L_HERO], r); ride_t foe = { .paint = 6, .finish = 2, .kit = 2, .style = 4, .wide = 2, .wing = 6, .hood = 3, .rim = 8, .rims = 3, .neon = 6, .tint = 2, .tail = 4, .head_col = 4, .decal = 10, .decal_col = 7 }; look_of(&LOOK[L_RIVAL], &foe);
+}
