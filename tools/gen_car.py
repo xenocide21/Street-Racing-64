@@ -17,9 +17,10 @@ def car(p, hi):
     b = Body(); F, Rr, ax = p["front"], p["rear"], p["axles"]; wr = p.get("wheel", .31); zs, section = shape(p, hi)
     S = [section(z) for z in zs]
     hood, trunk = lids(p); d0, d1 = door(p, zs) if hi else (-9, 9); within = lambda l, m: l and l[1] < m < l[0]
+    kit = car_parts.facts(p) if hi else None
     for s, t in zip(S, S[1:]):              # s is further forward; outside seen from +x: forward is on the right... left = rear
-        m = (s[0][2] + t[0][2]) / 2
-        for k in range(4): b.tag = (TAG_HOOD if within(hood, m) else TAG_TRUNK if within(trunk, m) else TAG_SIDE if d1 < m < d0 else 0) if k == 3 else TAG_SIDE if d1 < m < d0 else 0; b.quad("paint", s[k], t[k], t[k + 1], s[k + 1], g=0)
+        m = (s[0][2] + t[0][2]) / 2; under = hi and car_parts.covered(kit, s[0][2], t[0][2])          # left out when the wide body's fenders lie over it
+        for k in range(4): b.tag = (TAG_HOOD if within(hood, m) else TAG_TRUNK if within(trunk, m) else TAG_SIDE if d1 < m < d0 else 0) if k == 3 else TAG_SIDE if d1 < m < d0 else TAGS[-1] if under else 0; b.quad("paint", s[k], t[k], t[k + 1], s[k + 1], g=0)
     b.tag = 0
     f, e = S[0], S[-1]                      # nose and tail caps
     for k in range(3):
@@ -338,4 +339,4 @@ open(ROOT + "/src/car_sizes.h", "w").write("#include <stdint.h>\n/* made by tool
     + "/* the middle of a head lamp and of a tail lamp: x, y, z */\nstatic const float __attribute__((unused)) CAR_LAMPS[][2][3] = {\n" + "\n".join("    { { %.3ff, %.3ff, %.3ff }, { %.3ff, %.3ff, %.3ff } }," % tuple(glows(p)) for p in VEHICLES.values()) + "\n};\n"
     + "/* what opens, in metres: the hinges of the doors (x, y, z), of the hood (y, z) and of the trunk's lid (y, z); 1 for doors that go up, 1 for an engine in the back, and what is at the back: 0 a lid, 1 a window, 2 a load bed */\nstatic const struct { float door[3], hood[2], trunk[2]; uint8_t up, rear_engine, back; } __attribute__((unused)) CAR_OPEN[] = {\n" + "\n".join("    { { %.3ff, %.3ff, %.3ff }, { %.3ff, %.3ff }, { %.3ff, %.3ff }, %d, %d, %d }," % car_parts.hinges(p) for p in VEHICLES.values()) + "\n};\n")
 open(ROOT + "/src/car_parts.h", "w").write("#ifndef SR_CAR_PARTS_H\n#define SR_CAR_PARTS_H\n/* made by tools/gen_car.py: the pieces of carbits.bin for each vehicle, its good model and then what the shops bolt on, and the kinds of those */\nenum { PIECE_NEAR, "
-    + ", ".join("PIECE_%s = %d" % (g, FIRST[g]) for g, _ in car_parts.GROUPS) + ", PIECES = %d };\nenum { " % NP + ", ".join("FIT_" + g for g, _ in car_parts.GROUPS) + " };\nenum { TAG_MIRROR = %d, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE, TAG_LEFT, TAG_RIGHT, TAG_HEAD, TAG_TAIL };        /* pieces of the good model that make way for others */\nenum { SHOW_CABIN, SHOW_DOORS, SHOW_FRONT, SHOW_REAR, SHOW_LINER, SHOW_ENGINE, SHOW_STEREO };      /* what is seen when something is open: PIECE_SHOW and on; three stereos */\n#define MAT_STRIPE %d                /* in a piece: paint in the decal's colour */\n#endif\n" % (TAG_MIRROR, STRIPE))
+    + ", ".join("PIECE_%s = %d" % (g, FIRST[g]) for g, _ in car_parts.GROUPS) + ", PIECES = %d };\nenum { " % NP + ", ".join("FIT_" + g for g, _ in car_parts.GROUPS) + " };\nenum { TAG_MIRROR = %d, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE, TAG_LEFT, TAG_RIGHT, TAG_HEAD, TAG_TAIL, TAG_UNDER };        /* pieces of the good model that make way for others */\nenum { SHOW_CABIN, SHOW_DOORS, SHOW_FRONT, SHOW_REAR, SHOW_LINER, SHOW_ENGINE, SHOW_STEREO };      /* what is seen when something is open: PIECE_SHOW and on; three stereos */\n#define MAT_STRIPE %d                /* in a piece: paint in the decal's colour */\n#endif\n" % (TAG_MIRROR, STRIPE))

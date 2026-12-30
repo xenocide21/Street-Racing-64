@@ -19,6 +19,7 @@ Dates are US Pacific time.
   sunroof, a glass roof and an open top
 - **The title music has a steady beat**: drums and bass strike together, the melody keeps one pattern from bar to bar, and it is twice as long, with a tune in its second half.
   The title screen holds 30 frames a second with a car full of shop parts
+- **Dressed-up cars cost far less time to draw**: what the body hides is left out, and in a hurry the wet road reflects a car without its shop parts
 - **Carbon fibre** for the hood, trunk, spoiler, scoops, mirrors or the whole kit
 - **Four new shops, inside buildings.** Drive in as into a parking garage: BLACKWEAVE (hoods, scoops, mirrors, carbon), DEEP DISH (wheels, tyres, exhausts),
   HIGH BEAM (lights) and LOW SOCIETY (hydraulics). They are on the city map. No house was torn down for them

@@ -5,7 +5,7 @@ from types import SimpleNamespace as NS
 from car_body import Body, UV, plate_top, lamp, lens, lids, shape, track
 
 GROUPS = [("FRONT", 10), ("REAR", 10), ("SKIRT", 10), ("FLARE", 5), ("WING", 9), ("HOOD", 7), ("SCOOP", 1), ("TRUNK", 1), ("ROOF", 6), ("MIRROR", 3), ("HEAD", 4), ("TAIL", 4), ("EXHAUST", 6), ("VISOR", 2), ("DECAL", 13), ("SHOW", 9)]
-TAGS = MIRROR, EXHAUST, WING, HOOD, TRUNK, SIDE, LEFT, RIGHT, HEAD, TAIL = range(1, 11)
+TAGS = MIRROR, EXHAUST, WING, HOOD, TRUNK, SIDE, LEFT, RIGHT, HEAD, TAIL, UNDER = range(1, 12)
 STREET, WIDE = .06, .12             # how far the two tiers stick out
 
 LAMP = [(x, y, x + 32, y + 16) for y in range(0, 64, 16) for x in (0, 32)]          # the pictures of lamps.ci4.png: four heads, then four tails
@@ -147,6 +147,12 @@ FENDER = [NS(out=.125, side=(1, .97, .50), lift=.022, ahead=.56, behind=.58),   
           NS(out=.125, side=(1, .95, .55), lift=.026, ahead=.78, behind=.95),                    # drawn out long, over the doors
           NS(out=.145, side=(1, 1.0, .74), lift=.045, ahead=.54, behind=.56, slots=True),        # square shoulders, slots over the wheels
           NS(out=.130, side=(1, .72, .30), lift=.010, ahead=.60, behind=.70)]                    # low, widest at the edge
+
+
+def covered(q, z1, z0):
+    """whether every style of the wide body lies over the body's sides from z0 to z1: those need not be drawn then"""
+    if q.trike: return False
+    return all(any(skin[-1][0][0][2] - .001 < z0 and z1 < skin[0][0][0][2] + .001 for skin in fenders(q, k)) for k in range(len(FENDER)))
 
 
 def fenders(q, k):
