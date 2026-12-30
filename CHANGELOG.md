@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.26.0 (2026-12-30): ten shops full of new parts, police in street races, and finishes that do not stop you
+## 0.26.0 (2026-12-30, 935bcce): ten shops full of new parts, police in street races, and finishes that do not stop you
 
 - **Your save comes along.** Money, rep, vehicles, parts, tunes and results from every version so far, 0.1 to 0.25, are carried over the first time you
   play. The old save stays where it was, so an older version of the game still finds it
