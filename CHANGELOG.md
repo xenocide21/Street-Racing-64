@@ -20,6 +20,8 @@ Dates are US Pacific time.
 - **The title music has a steady beat**: drums and bass strike together, the melody keeps one pattern from bar to bar, and it is twice as long, with a tune in its second half.
   The title screen holds 30 frames a second with a car full of shop parts
 - **Dressed-up cars cost far less time to draw**: what the body hides is left out, and in a hurry the wet road reflects a car without its shop parts
+- **Smoother in heavy traffic**: cars far down the road are drawn with simple models, and when time is short small things in the distance give way sooner
+- Your car stereo no longer plays quietly under the title music
 - **Carbon fibre** for the hood, trunk, spoiler, scoops, mirrors or the whole kit
 - **Four new shops, inside buildings.** Drive in as into a parking garage: BLACKWEAVE (hoods, scoops, mirrors, carbon), DEEP DISH (wheels, tyres, exhausts),
   HIGH BEAM (lights) and LOW SOCIETY (hydraulics). They are on the city map. No house was torn down for them

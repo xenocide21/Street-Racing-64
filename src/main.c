@@ -410,7 +410,7 @@ int main(void)
             sound_horn(me.cur, pads_horn() && !still && !menu && !hi.paused && (game_drives() || game.mode == G_RACE) && bench_scene() < 0 && !cine_on(), dt);
         cops_sound(&car, cam_h, still || menu || hi.paused);
         sound_rival(closest, cv, cd, closest ? CLAMP(((closest->z - car.z) * sinf(cam_h) - (closest->x - car.x) * cosf(cam_h)) / (cd + 4), -1, 1) : 0);
-        sound_radio(me.radio && !hi.paused && game.mode != G_SHOP && game.mode != G_HOME ? .09f + .055f * me.ride[me.cur].stereo : (game.mode == G_SHOP || game.mode == G_HOME) && !pull && !rev ? .16f : 0);
+        sound_radio(me.radio && !hi.paused && game.mode != G_FRONT && game.mode != G_SHOP && game.mode != G_HOME ? .09f + .055f * me.ride[me.cur].stereo : (game.mode == G_SHOP || game.mode == G_HOME) && !pull && !rev ? .16f : 0);
         mixer_try_play();
 
         const float time_now = get_ticks_us() * 1e-6f; camera_t cam; if (photo.on) cam = photo_camera(); else if (!game_camera(&car, time_now, &cam) && !crash_camera(hi.paused ? 0 : real, &cam)) cam = chase(j.btn.c_down && !menu, dt);

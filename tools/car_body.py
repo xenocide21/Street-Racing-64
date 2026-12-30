@@ -10,6 +10,20 @@ UV = dict(head=(0, 0, 32, 16), tail=(32, 0, 64, 16), grille=(0, 16, 32, 32), pla
 PLAIN = [UV[k] for k in ("dark", "grey", "amber", "white")]           # one colour: corners can be shared
 
 
+# Where the camera is while it follows a car: behind it (z), not far to a side (x), a little higher. A cone that begins at BEHIND[2]; the corners say it all, for a flat
+# face hidden from each of them is hidden from all that lies between. src/render.c asks the same with the numbers in car_parts.h
+BEHIND = 1.5, .28, -4.0, .6, 3.3                      # half as wide where it begins, how much wider for each metre, where it begins, how low and how high there
+def seen_from_behind(q):
+    """can this face be seen from any place the camera takes behind the car?"""
+    x, more, z, lo, hi = BEHIND; far = -64.0; P = [np.array(v, float) for v in q]
+    E = np.array([(s * (x + more * (z - e)), y, e) for e, ys in ((z, (lo, hi)), (far, (lo, hi + .3 * (z - far)))) for s in (1, -1) for y in ys])
+    for a, b, c in ((P[0], P[1], P[3]), (P[1], P[2], P[3])):
+        n = np.cross(b - a, c - a); l = np.linalg.norm(n)
+        if l > 1e-7 and ((E - a) @ (n / l)).max() > -.03: return True
+    return False
+HIDDEN = 128                                # added to the tag of faces that cannot
+
+
 class Body:
     weave = 0                               # texels a metre for a skin without a picture of its own: carbon fibre
     """faces per material and tag; paint and glass get smooth normals over shared corners. A tag marks what the game can leave out or move on its own"""
@@ -39,7 +53,13 @@ class Body:
             for acc in sums.values():
                 for s in (1, -1):
                     if key((s * p[0], p[1], p[2]), g) in acc: acc[key((s * p[0], p[1], p[2]), g)] = np.array((s * n[0], n[1], n[2]))
-        for mat, faces in self.f.items():
+        split = {}
+        for mat, faces in self.f.items():       # what the camera behind the car never sees is a mesh of its own, where that is worth one
+            hid = [f for f in faces if not seen_from_behind(f[0])]
+            if len(hid) == len(faces) >= 4: split[(name(mat), (mat[1] if isinstance(mat, tuple) else 0) + HIDDEN)] = faces
+            elif len(hid) < 12: split[mat] = faces
+            else: ids = {id(f) for f in hid}; split[mat] = [f for f in faces if id(f) not in ids]; split[(name(mat), (mat[1] if isinstance(mat, tuple) else 0) + HIDDEN)] = hid
+        for mat, faces in split.items():
             if not faces: continue
             faces = [f[:3] for f in sorted(faces, key=lambda f: f[3])]         # one side, then the other: neighbours share corners
             acc = sums[name(mat)]; painted = name(mat) in ("paint", "stripe")

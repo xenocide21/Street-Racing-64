@@ -6,4 +6,10 @@ enum { FIT_FRONT, FIT_REAR, FIT_SKIRT, FIT_FLARE, FIT_WING, FIT_HOOD, FIT_SCOOP,
 enum { TAG_MIRROR = 1, TAG_EXHAUST, TAG_WING, TAG_HOOD, TAG_TRUNK, TAG_SIDE, TAG_LEFT, TAG_RIGHT, TAG_HEAD, TAG_TAIL, TAG_UNDER };        /* pieces of the good model that make way for others */
 enum { SHOW_CABIN, SHOW_DOORS, SHOW_FRONT, SHOW_REAR, SHOW_LINER, SHOW_ENGINE, SHOW_STEREO };      /* what is seen when something is open: PIECE_SHOW and on; three stereos */
 #define MAT_STRIPE 250                /* in a piece: paint in the decal's colour */
+#define TAG_HIDDEN 128                /* added to the tag of faces that nobody sees from behind: from where |x| < BEHIND_X + BEHIND_MORE * (BEHIND_Z - z), z < BEHIND_Z and BEHIND_LOW < y < BEHIND_HIGH + .3 * (BEHIND_Z - z) */
+#define BEHIND_X 1.50f
+#define BEHIND_MORE 0.28f
+#define BEHIND_Z -4.00f
+#define BEHIND_LOW 0.60f
+#define BEHIND_HIGH 3.30f
 #endif

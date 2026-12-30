@@ -441,6 +441,8 @@ enum { MODEL_NEAR, MODEL_FAR, MODELS };
 #define MODEL_RIG   (NUM_VEHICLES * MODELS)       /* the dyno's */
 #define MODEL_DRUM  (MODEL_RIG + 1)
 #define MODEL_WHEEL (MODEL_RIG + 2)        /* nine of them, and the same nine rounder */
+#define MODEL_ROUGH (MODEL_WHEEL + 18)     /* one with eight corners, for a car some way off */
+#define MODEL_TINY  (MODEL_ROUGH + 1)      /* and every vehicle in one go, for far down the road */
 
 /* paint that changes colour as you walk round it */
 static color_t shown_paint(const look_t *l, float dx, float dz, float h)
@@ -458,7 +460,7 @@ static color_t shown_paint(const look_t *l, float dx, float dz, float h)
 typedef struct { uint16_t nmesh, batch, vert, idx; struct { uint8_t mat, tag, nbatch, first; } mesh[]; } piece_t;       /* where its batches and corners begin, in bytes, and its strips, in halfwords */
 typedef struct { uint16_t vert, idx, nv, ni; } bit_t;
 #define POOLS 6         /* rooms for pieces by size, the good models' first, then those for the largest parts, the fenders of the wide bodies */
-static const uint8_t POOL_SIZE[POOLS] = { 7, 5, 8, 16, 24, 20 }; static int pool_bytes[POOLS] = { 0, 0, 4848, 3120, 1392, 624 };
+static const uint8_t POOL_SIZE[POOLS] = { 7, 5, 8, 16, 24, 20 }; static int pool_bytes[POOLS] = { 0, 0, 5264, 3296, 1392, 624 };
 #define PLACES (7 + 5 + 8 + 16 + 24 + 20)
 static T3DVertPacked *far_vert; static int16_t *far_idx; static batch_t *car_batch; static int bits_file; static uint32_t piece_table; static uint32_t frame_no; static int fetched;
 static struct { piece_t *p; int16_t id; uint32_t seen; } place_[PLACES]; static uint8_t place_of_piece[NUM_VEHICLES * PIECES];     /* 0: not there, or its place + 1; there is none */
@@ -503,10 +505,13 @@ static const piece_t *car_piece(int v, int n, bool now)
     place_[k].seen = frame_no; return place_[k].p;
 }
 
+/* the camera is where it mostly is, behind the car at hand: then many of its faces are left out */
+static bool from_behind;
+static bool hidden(uint8_t tag) { return from_behind && tag & TAG_HIDDEN; }
 /* its faces of one material whose tags are in the set */
 static void piece_mesh(const piece_t *p, int mat, unsigned tags)
 {
-    for (int k = 0; k < p->nmesh; k++) if (p->mesh[k].mat == mat && tags >> p->mesh[k].tag & 1) {
+    for (int k = 0; k < p->nmesh; k++) if (p->mesh[k].mat == mat && tags >> (p->mesh[k].tag & 31) & 1 && !hidden(p->mesh[k].tag)) {
         const bit_t *b = (const bit_t *)((const char *)p + p->batch) + p->mesh[k].first; const T3DVertPacked *v = (const T3DVertPacked *)((const char *)p + p->vert);
         for (int i = 0; i < p->mesh[k].nbatch; i++, b++) { t3d_vert_load(v + b->vert, 0, b->nv); t3d_tri_draw_strip_and_sync((int16_t *)p + p->idx + b->idx, b->ni); }
     }
@@ -514,7 +519,7 @@ static void piece_mesh(const piece_t *p, int mat, unsigned tags)
 static void model_mesh(int model, int mat, unsigned tags)
 {
     const chunk_t *c = &cars_pack.chunk[model];
-    for (int k = c->mesh; k < c->mesh + c->nmesh; k++) if (cars_pack.mesh[k].mat == mat && tags >> cars_pack.mesh[k].detail & 1) {
+    for (int k = c->mesh; k < c->mesh + c->nmesh; k++) if (cars_pack.mesh[k].mat == mat && tags >> (cars_pack.mesh[k].detail & 31) & 1 && !hidden(cars_pack.mesh[k].detail)) {
         const cmesh_t *q = &cars_pack.mesh[k]; const batch_t *b = &car_batch[q->batch_hi << 16 | q->batch_lo];
         for (int i = 0; i < q->nbatch; i++, b++) { t3d_vert_load(far_vert + b->vert, 0, b->nv); t3d_tri_draw_strip_and_sync(far_idx + b->idx, b->ni); }
     }
@@ -644,7 +649,7 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
 {
     uint32_t cull = mirror ? T3D_FLAG_CULL_FRONT : T3D_FLAG_CULL_BACK;
     static bool sparse; if (detail < .5f) sparse = true; else if (detail > .8f) sparse = false;          /* when time is short, a reflection is that of the car without its parts */
-    bool on[MAX_CARS], plain[MAX_CARS], fitted[MAX_CARS]; uint8_t rimmed[MAX_CARS]; float dist[MAX_CARS], fwd[MAX_CARS], aside[MAX_CARS]; color_t paint[MAX_CARS]; int nwheel[MAX_CARS]; unsigned mats = 7;
+    bool on[MAX_CARS], plain[MAX_CARS], fitted[MAX_CARS], tiny[MAX_CARS], behind[MAX_CARS]; uint8_t rimmed[MAX_CARS]; float dist[MAX_CARS], fwd[MAX_CARS], aside[MAX_CARS]; color_t paint[MAX_CARS]; int nwheel[MAX_CARS]; unsigned mats = 7;
     for (int k = 0; k < n; k++) {
         const drawcar_t *d = &cars[k];
         float dx = d->x - cx, dz = d->z - cz; dist[k] = sqrtf(dx * dx + dz * dz);
@@ -659,7 +664,9 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         /* from right behind a car nobody sees its front bumper, nor its rear one from right in front */
         fwd[k] = -(dx * sinf(d->h) + dz * cosf(d->h)); aside[k] = dx * cosf(d->h) - dz * sinf(d->h); const bool level = fabsf(aside[k]) < .95f && !d->open && d->y < under[k].y + .3f;
         if (fitted[k]) { fit_out(o, d, close, !plain[k] && dist[k] < (close ? 30 : 6 + 9 * detail), mirror, !close && !mirror && dist[k] > 11 + 16 * detail, !(level && fwd[k] < -3), !(level && fwd[k] > 3)); mats |= o->mats; }
-        rimmed[k] = worn->rim && !d->far && (close || dist[k] < 7 + 16 * detail) ? worn->rim : 0;
+        /* and far down the road it is one small thing, without passes and wheels of its own */
+        if ((tiny[k] = !close && !d->rig && !d->open && d->crush_front + d->crush_rear <= 0 && dist[k] > (mirror ? 22 : 30 + 26 * detail))) { fitted[k] = false; o->mats = 1; o->n = 0; }
+        rimmed[k] = tiny[k] || (mirror && sparse) ? 0 : worn->rim && !d->far && (close || dist[k] < 7 + 16 * detail) ? worn->rim : 0;
         if (rimmed[k]) mats |= BIT(rimmed[k] < 5 ? 5 : 6);
         paint[k] = shown_paint(d->look, dx, dz, d->h);
         const ground_t *g = mirror ? &under[k] : NULL; frame_t b, q; frame(&b, d->h, d->tpitch, d->troll); frame(&q, d->h, d->pitch + d->tpitch, d->roll + d->troll);
@@ -670,10 +677,14 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
         body_mat[k] = car_matrix(at0[0], FLIP(at0[0], at0[1], at0[2]), at0[2], &q, 1, 1, g); const look_t *l = d->look;
         float rad = m->glow * .001f, wide = 1 + .28f * l->wide + (rad > .37f ? .25f : 0), track = m->org[2] + (l->kit == 2 ? .075f : 0);
         nwheel[k] = m->nglow ? 3 : 4;
+        if ((behind[k] = !mirror && !d->open && d->crush_front + d->crush_rear <= 0)) {       /* the camera as the car sees it */
+            const float v[3] = { cx - at0[0], eye_y - at0[1], cz - at0[2] }; float x = 0, y = 0, z = 0; for (int i = 0; i < 3; i++) { x += v[i] * q.l[i]; y += v[i] * q.u[i]; z += v[i] * q.f[i]; }
+            const float back = BEHIND_Z - z; behind[k] = back > 0 && back < 60 && fabsf(x) < BEHIND_X + BEHIND_MORE * back && y > BEHIND_LOW && y < BEHIND_HIGH + .3f * back;
+        }
         for (int t = TAG_HOOD; t <= TAG_RIGHT; t++) if (kitted[k].open & BIT(t)) kitted[k].lid[t] = lid_matrix(d, t, at0, &q);
         for (int w = 0; w < 4; w++) {
             wheel_mat[k][w] = NULL;
-            if (dist[k] > (mirror ? 14 : 20 + 40 * detail) || w >= nwheel[k]) continue;
+            if (tiny[k] || dist[k] > (mirror ? 14 : 20 + 40 * detail) || w >= nwheel[k]) continue;
             /* and the wheels at the far end are behind the body, but for one that is steered or stands out on the side one looks along */
             if (!d->open && nwheel[k] == 4 && (w < 2 ? fwd[k] < -3 : fwd[k] > 3) && -aside[k] * (w & 1 ? -1 : 1) < .5f && fabsf(d->camber) < .05f && fabsf(d->roll) < .12f && d->lift < .06f && d->y < under[k].y + .3f) continue;
             float side = w & 1 ? -1 : 1, o = m->org[w >> 1], in = nwheel[k] == 3 && w == 2 ? -.1f * wide : track;
@@ -707,13 +718,16 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
             if (!on[k] || !body_mat[k]) continue;
             const drawcar_t *d = &cars[k]; const look_t *l = d->look; const kitted_t *o = &kitted[k]; const int rim_pass = !rimmed[k] ? 2 : rimmed[k] < 5 ? 5 : 6;
             if (!(o->mats >> p & 1) && rim_pass != p) continue;
+            if (tiny[k] && p) continue;
             float scroll = (d->x + d->z) * 1.1f + d->h * 14.0f + 3200.0f;
             if (first) car_material(m, paint[k], cull);
             first = false; const color_t tone = m == M_PAINT ? paint[k] : m == M_WINDOW ? l->tint : m == M_LAMPS && l->head_col.a ? l->head_col : WHITE;
             rdpq_set_prim_color(tone);
             if (shiny && (d->player || slid)) { int s = d->player ? (int)scroll & 31 : 0; slid = s; rdpq_set_tile_size(TILE0, s, 0, s + 32, 32); }        /* slides the reflections along the body */
             if (lit != d->player) { lit = d->player; light_car(lit); }
-            if (o->mats >> p & 1) for (int g = 0; g <= TAG_RIGHT; g++) {         /* the body, then whatever is open, each where its hinge has taken it */
+            from_behind = behind[k];
+            if (tiny[k]) { t3d_matrix_set(body_mat[k], true); model_mesh(MODEL_TINY + d->veh, M_PAINT, ~0u); }
+            else if (o->mats >> p & 1) for (int g = 0; g <= TAG_RIGHT; g++) {         /* the body, then whatever is open, each where its hinge has taken it */
                 if (g && !(o->open & BIT(g))) continue;
                 const unsigned all = g ? BIT(g) : ~o->open, moves = g == TAG_TRUNK && CAR_OPEN[d->veh].back == 0 ? BIT(TAG_WING) : 0, own = ((o->open & BIT(TAG_TRUNK) && !g && CAR_OPEN[d->veh].back == 0 ? all & ~BIT(TAG_WING) : all) | moves) & ~o->skip;
                 t3d_matrix_set(g ? o->lid[g] : body_mat[k], true);
@@ -734,8 +748,9 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
                     if (b->how & OVER || m == M_PARTS) { t3d_tri_sync(); t3d_state_set_depth_offset(0); }
                 }
             }
+            from_behind = false;
             if (rim_pass == p) {
-                PRIM(l->rims); const int wheel = MODEL_WHEEL + rimmed[k] + (d->player && stands && !mirror ? 9 : 0);
+                PRIM(l->rims); const int wheel = !rimmed[k] && !d->player && !d->keep && dist[k] > 6 + 14 * detail ? MODEL_ROUGH : mirror && sparse ? MODEL_ROUGH : MODEL_WHEEL + rimmed[k] + (d->player && stands && !mirror ? 9 : 0);
                 for (int w = 0; w < nwheel[k]; w++) if (wheel_mat[k][w]) { t3d_matrix_set(wheel_mat[k][w], true); model_mesh(wheel, m, ~0u); }
             }
             if (m == M_PARTS) {
@@ -972,13 +987,13 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
 {
     fb = (fb + 1) % BUFFERS; frame_no++; fetched = 0; ncarmat = nquad = 0; rstats = (rstats_t){ 0 };
     if (ncars > MAX_CARS) ncars = MAX_CARS;
-    /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out */
+    /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out. The reflections in the road are what the town lives from: they give way less than the rest */
     float gpu = render_gpu_ms(); static uint32_t was; const uint32_t now = get_ticks_us(); const bool late = now - was > 38000; was = now;         /* the rest of the console may be what is behind */
-    detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 && !late ? 0.006f : 0), 0.4f, 1.0f); rstats.detail = detail;
+    detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 && !late ? 0.006f : 0), 0.25f, 1.0f); rstats.detail = detail;
     const bool dry = world_now == WORLD_TRACK || world_now == WORLD_RALLY;
-    const float mirror_m = dry ? 0 : reach_wet * detail, detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
+    const float mirror_m = dry ? 0 : reach_wet * fmaxf(detail, .4f), detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */
-    float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach * (dry ? .5f + .5f * detail : .8f + .2f * detail);
+    float far_m = world_now == WORLD_HILLS || world_now == WORLD_HIGHWAY || world_now == WORLD_AIRPORT ? fminf(reach, (world_now == WORLD_HILLS ? HILLS_M : FAR_M) * (.72f + .28f * detail)) : reach * (dry ? .5f + .5f * detail : .7f + .3f * detail);
     if (city.above && city_aloft(cam->x, cam->y - .2f, cam->z)) far_m = fminf(far_m, ALOFT_M * (.7f + .3f * detail));       /* there is much more to see from a roof */
     if (title_view) far_m *= .25f + .75f * detail;        /* one's own car, all dressed up, stands close to the camera there: the time for that comes from the houses farthest away */
     eye_y = cam->y; sx = floorf(cam->x / 16) * 16; sz = floorf(cam->z / 16) * 16;
