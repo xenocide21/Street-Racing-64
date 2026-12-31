@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include "pads.h"
 #include "city.h"
+#include "demo.h"
 #include "game.h"
 #include "hud.h"
 #include "shop.h"
@@ -260,6 +261,9 @@ void shop_preview(int *v, ride_t *r)
     if (w->bit == CARBON_KIT && !r->kit && r->front < 2 && r->rear < 2 && r->skirt < 2) r->kit = 1;
 }
 
+/* the demo sells the first level of everything, and the vehicles of tier C */
+static bool not_here(int k, int o) { int n; return DEMO && (shop == SHOP_PERF ? o >= 1 : shop == SHOP_DEALER ? !me.ride[k].own && VEHICLES[k].tier != TIER_C : !rows(&n)[k].shade && o > 1); }
+
 static bool pay(int cost, int rep)
 {
     message = me.rep < rep ? "YOU NEED MORE REP" : me.cash < cost ? "NOT ENOUGH MONEY" : NULL; message_t = 2;
@@ -292,7 +296,8 @@ bool shop_step(joypad_buttons_t p, bool nitrous, int dx, int dy, float dt)
     if (w && dx && fits(&w[row], me.cur)) { option = (option + dx + w[row].n) % w[row].n; sound_play(SND_MOVE); look(); }
     if (p.a) {
         bool done = false;
-        if (shop == SHOP_PERF) {
+        if (not_here(row, shop == SHOP_PERF ? mine()->part[row] : option)) demo_ask(shop == SHOP_PERF ? ASK_PARTS : shop == SHOP_DEALER ? ASK_CARS : ASK_LOOKS);
+        else if (shop == SHOP_PERF) {
             int l = mine()->part[row]; if (l >= MAX_LEVEL) sound_play(SND_NO); else if (pay(PARTS[row].price[l], PART_REP[l])) { mine()->part[row]++; done = true; }
         } else if (shop == SHOP_DEALER) {
             if (row == me.cur) sound_play(SND_NO);
@@ -335,10 +340,10 @@ void shop_draw(void)
     if (shop == SHOP_PERF) {
         for (int k = 0; k < NUM_PARTS; k++) {
             int y = 36 + k * 14, l = mine()->part[k]; bool sel = k == row; hud_flat(); if (sel) hud_box(16, y, 164, y + 12, RGBA32(60, 90, 160, 255));
-            for (int q = 0; q < MAX_LEVEL; q++) hud_box(86 + q * 9, y + 4, 93 + q * 9, y + 9, q < l ? CYAN : RGBA32(70, 76, 100, 255));
+            for (int q = 0; q < MAX_LEVEL; q++) hud_box((DEMO ? 82 : 86) + q * 9, y + 4, (DEMO ? 89 : 93) + q * 9, y + 9, q < l ? CYAN : RGBA32(70, 76, 100, 255));
             hud_text(F_SMALL, sel ? S_WHITE : S_DIM, ALIGN_LEFT, 20, y + 9, PARTS[k].name);
-            bool open = l < MAX_LEVEL && me.rep >= PART_REP[l]; if (l < MAX_LEVEL && !open) sprintf(b, "REP %d", PART_REP[l]); else if (l < MAX_LEVEL) ui_money(b, PARTS[k].price[l]); else sprintf(b, "MAX");
-            hud_text(F_SMALL, l == MAX_LEVEL ? S_BLUE : open && me.cash >= PARTS[k].price[l] ? S_GREEN : S_RED, ALIGN_RIGHT, 161, y + 9, b);
+            bool open = l < MAX_LEVEL && me.rep >= PART_REP[l]; if (not_here(k, l)) sprintf(b, "FULL GAME"); else if (l < MAX_LEVEL && !open) sprintf(b, "REP %d", PART_REP[l]); else if (l < MAX_LEVEL) ui_money(b, PARTS[k].price[l]); else sprintf(b, "MAX");
+            hud_text(F_SMALL, not_here(k, l) ? S_GOLD : l == MAX_LEVEL ? S_BLUE : open && me.cash >= PARTS[k].price[l] ? S_GREEN : S_RED, ALIGN_RIGHT, 161, y + 9, b);
         }
         line = PARTS[row].line; stats(162, &now, &next);
         /* a part can carry the vehicle into the next tier, and there is no way back */
@@ -353,8 +358,8 @@ void shop_draw(void)
             int k = list[top + q], y = 47 + q * 11; const vehicle_t *w = &VEHICLES[k]; bool sel = k == row; hud_flat(); if (sel) hud_box(16, y, 164, y + 11, RGBA32(60, 90, 160, 255));
             const ride_t *r = &me.ride[k], stock = { 0 }; if (!r->own) r = &stock;
             hud_text(F_SMALL, TINT_[ride_tier(k, r)], ALIGN_LEFT, 20, y + 8, ride_tier_name(k, r)); hud_text(F_SMALL, sel ? S_WHITE : S_DIM, ALIGN_LEFT, 33, y + 8, w->model);
-            if (k == me.cur) sprintf(b, "YOURS"); else if (me.ride[k].own) sprintf(b, "OWNED"); else if (me.rep < w->rep) sprintf(b, "REP %d", w->rep); else ui_money(b, w->price);
-            hud_text(F_SMALL, me.ride[k].own ? S_BLUE : me.rep >= w->rep && me.cash >= w->price ? S_GREEN : S_RED, ALIGN_RIGHT, 161, y + 8, b);
+            if (k == me.cur) sprintf(b, "YOURS"); else if (me.ride[k].own) sprintf(b, "OWNED"); else if (not_here(k, 0)) sprintf(b, "FULL GAME"); else if (me.rep < w->rep) sprintf(b, "REP %d", w->rep); else ui_money(b, w->price);
+            hud_text(F_SMALL, not_here(k, 0) ? S_GOLD : me.ride[k].own ? S_BLUE : me.rep >= w->rep && me.cash >= w->price ? S_GREEN : S_RED, ALIGN_RIGHT, 161, y + 8, b);
         }
         ui_badge(v->make, 20, 128); hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 58, 139, MAKE_NAME[v->make]); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 58, 149, v->body);
         bool heavy = vehicle_class(row) == CLASS_HEAVY; hud_text(F_SMALL, heavy ? S_RED : S_BLUE, ALIGN_LEFT, 58, 158, heavy ? "HEAVY" : "STREET"); hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 96, 158, drive_name(vehicle_drive(row))); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 161, 158, VOICE_NAME[VOICE[row]]);

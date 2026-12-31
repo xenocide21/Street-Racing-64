@@ -1,0 +1,51 @@
+/* The game's own two typefaces, and the colours of its menus. Sizes inside the frame go with the frame: 1u is a pixel of the game's 320. */
+@font-face{font-family:Stencil;src:url(SairaStencilOne-Regular.ttf);font-display:block}
+@font-face{font-family:Pixel;src:url(Silkscreen-Regular.ttf);font-display:block}
+:root{--night:#060814;--panel:#1e243e;--gold:#ffce46;--ember:#783c0a;--sky:#5ac8ff;--dim:#8f9bc4}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#000;color:#fff;font:15px/1.5 system-ui,sans-serif;overflow:hidden}
+#stage{position:relative;height:100%;display:grid;place-items:center;background:#000}
+#frame{--u:min(100vw/320,100vh/240);position:relative;width:calc(320*var(--u));height:calc(240*var(--u));overflow:hidden}
+#screen{display:block;width:100%;height:100%;outline:0}
+#offer{position:absolute;left:23.1%;top:76.2%;width:53.8%;height:9.2%}
+#offer:hover{box-shadow:0 0 calc(6*var(--u)) var(--gold)}
+#start,#stopped{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(5*var(--u));text-align:center;font-size:calc(7*var(--u))}
+#start{background:linear-gradient(#06081440,#060814e0 62%),url(street.jpg) center/cover}
+#stopped{background:#060814ee}
+#logo{width:calc(190*var(--u));height:auto}
+h1,h2{margin:0;font-family:Stencil,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.02em;line-height:1.1}
+h1{font-size:calc(15*var(--u));color:var(--gold)}
+#stopped h2{font-size:calc(14*var(--u));color:var(--gold)}
+#stopped p{margin:0}
+#loading,#play{min-height:calc(22*var(--u))}
+#track{width:calc(130*var(--u));height:calc(4*var(--u));margin:calc(4*var(--u)) auto calc(2*var(--u));background:var(--panel)}
+#bar{height:100%;width:0;background:var(--gold)}
+#status{margin:0;font-family:Pixel,monospace;font-size:calc(7*var(--u))}
+.keys{display:grid;grid-template-columns:repeat(3,auto);gap:calc(4*var(--u)) calc(12*var(--u));margin:calc(4*var(--u)) 0 0;text-align:left}
+.keys div{display:flex;align-items:center;gap:calc(4*var(--u))}
+.keys dt{display:flex;gap:calc(1*var(--u))}
+.keys dd{margin:0}
+kbd{display:inline-block;min-width:1.9em;padding:.15em .5em;background:var(--panel);border-bottom:2px solid var(--dim);color:var(--gold);font:inherit;font-weight:600;text-align:center}
+.note{margin:0;color:#c3cbe8;font-size:calc(6.4*var(--u))}
+button,.full{font:600 14px/1 system-ui,sans-serif;color:#fff;background:var(--panel);border:1px solid #46507c;padding:9px 12px;cursor:pointer;text-decoration:none}
+button:hover,.full:hover{border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+#screen:focus-visible{outline:0}
+.main,.full{background:var(--ember);border-color:var(--gold)}
+#play,#reload{font:calc(12*var(--u))/1 Stencil,sans-serif;text-transform:uppercase;padding:calc(5*var(--u)) calc(22*var(--u))}
+#bar-top{position:absolute;top:10px;right:10px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;transition:opacity .2s}
+.away #bar-top:not(:focus-within){opacity:0;pointer-events:none}
+.away{cursor:none}
+dialog{max-width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:20px 24px;background:var(--night);color:#fff;border:0;border-top:3px solid var(--gold)}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:22px;color:var(--gold);margin-bottom:12px}
+dialog p,dialog ol{margin:0 0 12px}
+dialog ol{padding-left:22px}
+dialog button{margin-right:6px}
+table{border-collapse:collapse;width:100%;margin-bottom:12px}
+th{text-align:left;color:var(--sky);font-weight:600}
+th,td{padding:4px 12px 4px 0;vertical-align:baseline}
+td kbd{margin-right:2px}
+@media (max-width:560px){#bar-top button,.full{padding:7px 8px;font-size:12px}}
+@media (prefers-reduced-motion:reduce){#bar-top{transition:none}}

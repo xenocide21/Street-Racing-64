@@ -3,6 +3,7 @@
 #include <string.h>
 #include "campaign.h"
 #include "cup.h"
+#include "demo.h"
 #include "extras.h"
 #include "font.h"
 #include "game.h"
@@ -55,6 +56,7 @@ cup_does_t cup_step(joypad_buttons_t p, int dx, int dy)
     if (dx) { const int was = veh; do veh = (veh + dx + NUM_VEHICLES) % NUM_VEHICLES; while (!me.ride[veh].own); if (veh != was) { next_one(); look(); sound_play(SND_MOVE); } }
     if (p.b || p.start) { sound_play(SND_MOVE); return CUP_LEAVE; }
     if (!p.a) return CUP_STAY;
+    if (DEMO) { demo_ask(ASK_CUP); return CUP_STAY; }
     if (!open_in(set_of(veh), game.pick)) { sound_play(SND_NO); return CUP_STAY; }
     sound_play(SND_CHECK); cup = (cup_t){ .on = true, .plan = plan, .veh = veh, .order = { 0, 1, 2, 3 } }; return CUP_ENTER;
 }
@@ -85,7 +87,8 @@ void cup_screen(void)
     sprintf(b, "AGAINST %s, %s AND %s", plan.rival[0], plan.rival[1], plan.rival[2]); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 177, b);
     sprintf(b, "1ST %+d   2ND %+d   3RD %+d   4TH %+d POINTS", POINTS[0], POINTS[1], POINTS[2], POINTS[3]); hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 160, 189, b);
     sprintf(b, "MOST POINTS TAKES THE CUP AND %s", ui_money(t, prize(tier, pick))); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 201, b);
-    if (!open_in(set, pick)) { sprintf(b, "COME FIRST OR SECOND IN THE %s", CUP[pick - 1].name); hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 213, b); }
+    if (DEMO) hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 213, "THE STREET CUP IS " DEMO_SAYS);
+    else if (!open_in(set, pick)) { sprintf(b, "COME FIRST OR SECOND IN THE %s", CUP[pick - 1].name); hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 213, b); }
     else if (best_in(set, pick) == CUP_WON) hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 213, "YOU HOLD THIS CUP. OTHER RACES THIS TIME");
     else { sprintf(b, "BONUS FOR YOUR FIRST WIN: %s", ui_money(t, bonus(tier, pick))); hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 213, b); }
     hud_text(F_SMALL, S_DIM, ALIGN_CENTER, 160, 228, pads_text(own > 1 ? "A: ENTER   STICK: CUP AND VEHICLE   B: BACK" : "A: ENTER    STICK: CHOOSE    B: BACK", false));

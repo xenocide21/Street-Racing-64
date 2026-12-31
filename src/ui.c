@@ -9,6 +9,7 @@
 #include "campaign.h"
 #include "cup.h"
 #include "city.h"
+#include "demo.h"
 #include "extras.h"
 #include "game.h"
 #include "finds.h"
@@ -163,6 +164,7 @@ static int place_facts(int k, char *b)          /* what is to be known about a p
 {
     char t[24], c[24]; const place_t *p = &places[k]; int style = S_WHITE;
     if (special.on && special.kind == SP_RALLY && special.area != game.area && k == special_way()) { sprintf(b, "THE WAY TO THE DIRT RALLY   ENDS IN %d:%02d", (int)special.left / 60, (int)special.left % 60); return S_GOLD; }
+    if (DEMO && demo_place(k)) { sprintf(b, "%s" DEMO_SAYS, k == RACEWAY ? "THE SPONSORS' OWN RACES: " : k == DERBY_PLACE ? "EIGHT CARS IN A RING: " : k == CUP_PLACE ? "TOURNAMENTS: " : k != BRIDGE ? "DRIFT EVENTS ARE " : game.area == WORLD_HIGHWAY ? "DRAG STRIP AND SPEEDWAY: " : "MORE ROADS, RACES AND A RALLY PARK: "); return S_GOLD; }
     if (p->event == BOSS) {
         const chapter_t *c = &CHAPTER[campaign_chapter()];
         if (game_may_enter(BOSS)) sprintf(b, "%s", c->taunt); else { sprintf(b, "%s ONLY RACES %s OF TIER %s", c->boss, c->cls == CLASS_HEAVY ? "HEAVY VEHICLES" : "VEHICLES", c->tier == TIER_S ? "S" : c->tier == TIER_A ? "A OR UP" : c->tier == TIER_B ? "B OR UP" : "C OR UP"); style = S_RED; }
@@ -203,7 +205,7 @@ static void whole_map(const car_t *c)
     for (int k = 0; k < 5; k++) if (SEEN(AREA[k].y)) {
         hud_text(F_HEAD, (k == 2 && game_closed(WORLD_HILLS)) || (k == 4 && game_closed(WORLD_AIRPORT)) ? S_DIM : AREA[k].style, ALIGN_CENTER, AREA[k].x, AREA[k].y - top, AREA[k].name);
         const int ch = k == 2 ? game_closed(WORLD_HILLS) : k == 4 ? game_closed(WORLD_AIRPORT) : 0;
-        if (ch) sprintf(b, "BEAT %s TO OPEN", CHAPTER[ch - 1].boss); else { const int n = k == 2 || k == 4 ? SET_SPONSORS : k == 3, more = (k == 2 ? HILL_SPONSOR : k == 4 ? AIR_SPONSOR : HWAY_SPEED) + game.set * n, far = k == 2 ? SET_SPONSORS : k == 4 ? SET_ENDURO : 0; sprintf(b, "WON %d/%d", game_won(from[k], of[k]) + game_won(more, n) + game_won((k == 2 ? RALLY_EVENT : ENDURO_EVENT) + game.set * far, far), of[k] + n + far); }
+        if (DEMO && k != 0 && k != 3) strcpy(b, DEMO_SAYS); else if (ch) sprintf(b, "BEAT %s TO OPEN", CHAPTER[ch - 1].boss); else { const int n = k == 2 || k == 4 ? SET_SPONSORS : k == 3, more = (k == 2 ? HILL_SPONSOR : k == 4 ? AIR_SPONSOR : HWAY_SPEED) + game.set * n, far = k == 2 ? SET_SPONSORS : k == 4 ? SET_ENDURO : 0; sprintf(b, "WON %d/%d", game_won(from[k], of[k]) + game_won(more, n) + game_won((k == 2 ? RALLY_EVENT : ENDURO_EVENT) + game.set * far, far), of[k] + n + far); }
         if (SEEN(AREA[k].y + 10)) hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, AREA[k].x, AREA[k].y + 10 - top, b);
     }
     float x, y; hud_flat();
@@ -239,7 +241,7 @@ static void map_screen(const car_t *c)
     const place_t *p = &places[game.cursor];
     int far = nav.left; if (p->event >= 0) sprintf(b, "%s - %s %s - %d M", p->name, race_rule(p->event), p->what, far - far % 10); else sprintf(b, "%s - %s - %d M", p->name, p->what, far - far % 10); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 210, b);
     { char f[80]; const int style = place_facts(game.cursor, f); hud_text(F_SMALL, style, ALIGN_CENTER, 160, 220, f); }
-    if (!way) sprintf(b, "CASH %d/%d", hills ? finds_hill_cash() : finds_cash(), hills ? NUM_HILL_CASH : NUM_CASH);
+    if (!way) sprintf(b, "CASH %d/%d", hills ? finds_hill_cash() : finds_cash(), hills ? NUM_HILL_CASH : DEMO ? DEMO_CASH : NUM_CASH);
     if (!way) hud_text(F_SMALL, S_GREEN, ALIGN_LEFT, 8, 40, b);
     if (!hills && !way) { sprintf(b, "TIPS %d/%d", finds_tips(), NUM_TIPS); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 8, 50, b); }
     hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 66, game_tier()); int won = 0; for (int k = 0; k < game_races(); k++) won += *place_of(game_race(k)) == 1; sprintf(b, "WON %d/%d", won, game_races()); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 76, b); { int of = 0, got = 0; for (int k = 0; k < game_races(); k++) { int m; got += game_medals(game_race(k), 1, &m); of += m; } if (of) { sprintf(b, "MEDALS %d/%d", got, of); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 8, 86, b); } }
@@ -422,7 +424,7 @@ static void raceway_screen(void)
         const int id = game_sponsor(k), place = *place_of(id); const event_t *e = &EVENTS[id]; int y = 60 + k * 28; bool on = k == game.pick, open = game_may_enter(id);
         hud_flat(); hud_box(16, y - 10, 158, y + 14, on ? RGBA32(255, 206, 70, 70) : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 10, 18, y + 14, GOLD);
         hud_text(F_SMALL, on ? S_GOLD : open ? S_WHITE : S_DIM, ALIGN_LEFT, 22, y, e->name);
-        if (open) sprintf(b, "%s   %s", e->type == RT_DRIFT ? "DRIFT" : e->type == RT_SPRINT ? "SPRINT" : "CIRCUIT", ui_money(t, e->prize)); else sprintf(b, "OPENS AT %d REP", e->need);
+        if (DEMO) strcpy(b, DEMO_SAYS); else if (open) sprintf(b, "%s   %s", e->type == RT_DRIFT ? "DRIFT" : e->type == RT_SPRINT ? "SPRINT" : "CIRCUIT", ui_money(t, e->prize)); else sprintf(b, "OPENS AT %d REP", e->need);
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, y + 10, b); if (campaign_deal() == id) { hud_flat(); hud_box(118, y - 9, 157, y + 1, GOLD); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 137, y - 1, "DEAL"); } if (place) hud_text(F_SMALL, place == 1 ? S_GREEN : S_BLUE, ALIGN_RIGHT, 155, y + 10, PLACE[place]);
         const medal_t m = race_medal(id, *best_of(id)); if (m) { hud_flat(); medal_dot(151, y - 4, m); }
     }
@@ -434,7 +436,8 @@ static void raceway_screen(void)
     hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 160, 177, l->about); const bool trial = race_trial(e - EVENTS); if (trial) medal_line(e - EVENTS, *best_of(e - EVENTS), 160, 168);
     if (e->type == RT_DRIFT) sprintf(b, LAYOUTS[e->layout].open ? "DRIFT, %d TO WIN   WIN %s" : "DRIFT, ONE LAP, %d TO WIN   WIN %s", race_target(e, 0, game_skill()), ui_money(t, e->prize)); else if (e->type == RT_SPRINT) sprintf(b, "FROM ONE END TO THE OTHER   WIN %s", ui_money(t, e->prize)); else sprintf(b, "%d %s   WIN %s", e->laps, e->laps == 1 ? "LAP" : "LAPS", ui_money(t, e->prize));
     hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 189, b);
-    if (me.rep < e->need && !campaign_opens(e - EVENTS)) { sprintf(b, "OPENS AT %d REP. YOU HAVE %ld", e->need, (long)me.rep); hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 201, b); }
+    if (DEMO) hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 201, "THE RACEWAY IS " DEMO_SAYS);
+    else if (me.rep < e->need && !campaign_opens(e - EVENTS)) { sprintf(b, "OPENS AT %d REP. YOU HAVE %ld", e->need, (long)me.rep); hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 201, b); }
     else if (*place_of(e - EVENTS) == 1) { float v = *best_of(e - EVENTS); char c[24]; if (e->type == RT_DRIFT) sprintf(c, "%d", (int)v); else clock_(c, v); sprintf(b, "SPONSOR BONUS PAID   BEST %s", c); hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 201, b); }
     else { sprintf(b, "SPONSOR BONUS FOR YOUR FIRST WIN: %s", ui_money(t, e->bonus)); hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 201, b); }
     /* the chapter's deal */
@@ -492,7 +495,7 @@ bool ui_draw(const car_t *c, bool paused, const char *hint)
         else if (company()) { }
         else if (game.near >= 0) {
             const place_t *p = &places[game.near];
-            say(S_WHITE, p->name); const int style = place_facts(game.near, b); say(style == S_WHITE ? S_BLUE : style, b); sprintf(b, pads_text(game.near == SPECIAL_PLACE ? "%s   C RIGHT: HAVE A LOOK" : p->event < 0 ? "C RIGHT: GO IN" : game_may_enter(p->event) ? p->event != BOSS && netplay_beside(c) ? "%s   C RIGHT: RACE TOGETHER" : "%s   C RIGHT: RACE" : "%s", true), p->what);
+            say(S_WHITE, p->name); const int style = place_facts(game.near, b); say(style == S_WHITE ? S_BLUE : style, b); sprintf(b, pads_text(game.near == SPECIAL_PLACE ? "%s   C RIGHT: HAVE A LOOK" : p->event < 0 ? "C RIGHT: GO IN" : DEMO && demo_place(game.near) ? "%s   C RIGHT: HAVE A LOOK" : game_may_enter(p->event) ? p->event != BOSS && netplay_beside(c) ? "%s   C RIGHT: RACE TOGETHER" : "%s   C RIGHT: RACE" : "%s", true), p->what);
             if (race_trial(p->event)) { const medal_t have = race_medal(p->event, *best_of(p->event)); char n[32]; if (have < MEDAL_GOLD) { sprintf(n, "%s AT %s", MEDAL_NAME[have + 1], clock_(t, race_medal_time(p->event, have + 1))); say(S_WHITE, n); } }
             say(S_GOLD, b); if (race_trial(p->event) && game_may_enter(p->event)) say(S_GOLD, "D-PAD DOWN:  TIME TRIAL"); say_card(p->color);
         } else if (game.duel) {
@@ -505,7 +508,7 @@ bool ui_draw(const car_t *c, bool paused, const char *hint)
             sprintf(b, "TIP %d OF %d", finds_tips(), NUM_TIPS); say(S_GOLD, b); sprintf(b, "%s ", pads_text(TIPS[game.tip][0], true)); strncat(b, pads_text(TIPS[game.tip][1], true), sizeof b - strlen(b) - 1); say(S_WHITE, b); say_card(GOLD);
         } else if (hint) { say(S_BLUE, pads_text(hint, false)); say_card(RGBA32(90, 200, 255, 255)); }
         sprintf(b, "%s   REP %ld", game_tier(), (long)me.rep); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 38, b);
-        if (!campaign_won()) { int done, n = campaign_goals(&done); if (done < n) sprintf(b, "CHAPTER %d   %d/%d", campaign_chapter() + 1, done, n); else sprintf(b, "CHAPTER %d   BOSS", campaign_chapter() + 1); hud_text(F_SMALL, done < n ? S_WHITE : S_GOLD, ALIGN_RIGHT, 302, 48, b); }
+        if (!campaign_won()) { int done, n = campaign_goals(&done); if (DEMO && campaign_chapter()) strcpy(b, "CHAPTER 2   FULL GAME"); else if (done < n) sprintf(b, "CHAPTER %d   %d/%d", campaign_chapter() + 1, done, n); else sprintf(b, "CHAPTER %d   BOSS", campaign_chapter() + 1); hud_text(F_SMALL, done < n ? S_WHITE : S_GOLD, ALIGN_RIGHT, 302, 48, b); }
         break;
     }
     (void)t;
