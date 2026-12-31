@@ -38,15 +38,20 @@ const SOURCES = { 'opx.c': [['((volatile uint32_t*)0xA4600010)', 'web_pi'], ['((
         hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 76, "KEYBOARD"); for (int k = 0; k < COUNT(K); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 90 + k * ${HORNS ? 10 : 11}, K[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 134, 90 + k * ${HORNS ? 10 : 11}, K[k][1]); }
         return;
     }
+    if (web_touch()) {
+        static const char *const K[][2] = { { "LEFT THUMB", "STEER: PUT IT DOWN AND SLIDE" }, { "GAS", "GAS" }, { "BRAKE", "BRAKE / REVERSE" }, { "DRIFT", "HANDBRAKE" }, { "SHIFT", "DRAG RACES: THE NEXT GEAR" }, { "NITRO", "NITROUS" }, { "A", "ENTER A PLACE, CHALLENGE A RIVAL" }, { "MAP", "CITY MAP. THERE, R: CAMPAIGN" }, { "CAM / LOOK", "CAMERA / LOOK BACK" }, { "TRIAL", "AT A RACE: ITS TIME TRIAL" }${HORNS ? ', { "HORN", "HORN" }' : ''} };
+        hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 76, "TOUCH SCREEN"); for (int k = 0; k < COUNT(K); k++) { hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 48, 90 + k * 10, K[k][0]); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 122, 90 + k * 10, K[k][1]); }
+        return;
+    }
     const bool soft = pads_pressure(), analog = pads_analog();\n`]],
-  'ui.c': [['say(S_GOLD, "D-PAD DOWN:  TIME TRIAL");', 'say(S_GOLD, web_keyboard() ? "F: TIME TRIAL" : "D-PAD DOWN:  TIME TRIAL");']],
+  'ui.c': [['say(S_GOLD, "D-PAD DOWN:  TIME TRIAL");', 'say(S_GOLD, web_keyboard() ? "F: TIME TRIAL" : web_touch() ? "TRIAL: TIME TRIAL" : "D-PAD DOWN:  TIME TRIAL");']],
   'shop.c': [[NEW ? '"D-PAD UP: ON AND OFF"' : '"D-PAD UP OR OPTIONS: ON OR OFF"', '"TURN IT ON OR OFF IN OPTIONS"'],
     /* what the demo does not sell, on the pages of the looks */
     ['c = price_of(&w[k], o); if (me.rep < r)', 'c = price_of(&w[k], o); if (not_here(k, o)) sprintf(b, "FULL GAME"); else if (me.rep < r)'], ['hud_text(F_SMALL, me.rep >= r && me.cash >= c ?', 'hud_text(F_SMALL, not_here(k, o) ? S_GOLD : me.rep >= r && me.cash >= c ?'],
     ...(NEW ? [['!rows(&n)[k].shade && o > 1)', '!rows(&n)[k].shade && o > first_sold(&rows(&n)[k]))'], ['/* the demo sells', '/* some choices cost nothing: those, and the first that does */\nstatic int first_sold(const row_t *w) { int o = 1; while (o < w->n - 1 && !w->opt[o].price) o++; return o; }\n/* the demo sells'],
-      ['shop == SHOP_HYDRO ? pads_text(line, true)', 'shop == SHOP_HYDRO ? web_keyboard() ? "PARKED: HOLD SPACE, ARROWS" : pads_text(line, true)']] : [])],
+      ['shop == SHOP_HYDRO ? pads_text(line, true)', 'shop == SHOP_HYDRO ? web_keyboard() ? "PARKED: HOLD SPACE, ARROWS" : web_touch() ? "PARKED: HOLD DRIFT, STEER" : pads_text(line, true)']] : [])],
   'finds.c': [['STEREO. D-PAD UP, OR", "THE OPTIONS, TURN IT ON OR OFF."', 'STEREO. TURN IT", "ON OR OFF IN THE OPTIONS."']],
-  'pads.c': [['{ "C BUTTONS", "R STICK" }', '{ "C BUTTONS", strcmp(pads_name(), "KEYBOARD") ? "R STICK" : "W A S D" }'], ['{ "START:", pads_key(OPX_BTN_START) }, {', '{ "START:", pads_key(OPX_BTN_START) }, { "STICK:", strcmp(pads_name(), "KEYBOARD") ? "STICK" : "ARROWS" }, {'], ['int k = 5, len = 0;', 'int k = 6, len = 0;'], ['for (k = 0; k < 5; k++)', 'for (k = 0; k < 6; k++)'], ['if (k < 5) { n += sprintf(out + n, k > 2 ?', 'if (k < 6) { n += sprintf(out + n, k > 3 ?'], ['    out[n] = 0;\n    /* longer', '    out[n] = 0; char *twice = strstr(out, "ENTER: ENTER"); if (twice) memcpy(twice + 7, "GO   ", 5);\n    /* longer']],        /* the keyboard has no stick */
+  'pads.c': [['{ "C BUTTONS", "R STICK" }', '{ "C BUTTONS", strcmp(pads_name(), "KEYBOARD") ? "R STICK" : "W A S D" }'], ['{ "START:", pads_key(OPX_BTN_START) }, {', '{ "START:", pads_key(OPX_BTN_START) }, { "STICK:", web_keyboard() || web_touch() ? "ARROWS" : "STICK" }, {'], ['int k = 5, len = 0;', 'int k = 6, len = 0;'], ['for (k = 0; k < 5; k++)', 'for (k = 0; k < 6; k++)'], ['if (k < 5) { n += sprintf(out + n, k > 2 ?', 'if (k < 6) { n += sprintf(out + n, k > 3 ?'], ['    out[n] = 0;\n    /* longer', '    out[n] = 0; char *twice = strstr(out, "ENTER: ENTER"); if (twice) memcpy(twice + 7, "GO   ", 5);\n    /* longer']],        /* the keyboard has no stick */
   'main.c': [['        if (photo.on) { photo_step(j, p, dt);', '        web_photo = photo.on;\n        if (photo.on) { photo_step(j, p, dt);']],
   'save.c': [['*(volatile uint32_t *)0xA4600010', '0']] };
 const units = [];
@@ -54,7 +59,9 @@ const units = [];
 if (NEW) Object.assign(SOURCES, {
   /* the arrows are the pedals, too: with the handbrake on they work the hydraulics */
   'main.c': [...SOURCES['main.c'], ['(pedals ? own.handbrake && own.throttle < .1f && own.brake < .1f :', '(pedals ? own.handbrake && (web_keyboard() || (own.throttle < .1f && own.brake < .1f)) :']],
-  'hud.c': [['160, 202, dpad ? l :', '160, 202, web_keyboard() ? hydro ? "F: DOORS, HOOD, TRUNK    H: HYDRAULICS" : "F: DOORS, HOOD AND TRUNK" : dpad ? l :']],
+  'hud.c': [['160, 202, dpad ? l :', '160, 202, web_keyboard() ? hydro ? "F: DOORS, HOOD, TRUNK    H: HYDRAULICS" : "F: DOORS, HOOD AND TRUNK" : web_touch() ? hydro ? "DOORS: ALSO HOOD, TRUNK    BOUNCE: HYDRAULICS" : "DOORS: ALSO HOOD AND TRUNK" : dpad ? l :'],
+    ['pads_text("STICK: LOOK    C BUTTONS: MOVE", false)', 'web_touch() ? "LEFT THUMB: LOOK    RIGHT THUMB: MOVE" : pads_text("STICK: LOOK    C BUTTONS: MOVE", false)'],
+    ['pads_text("R / Z: UP AND DOWN    A: ZOOM", false)', 'web_touch() ? "UP, DOWN: HOW HIGH    A: ZOOM" : pads_text("R / Z: UP AND DOWN    A: ZOOM", false)']],
 });
 if (fs.readFileSync(path.join(root, 'src/render.c'), 'utf8').includes('cmds_t')) SOURCES['render.c'] = [
   ['typedef volatile uint32_t *cmds_t;', 'typedef rspq_block_t *cmds_t;'],
