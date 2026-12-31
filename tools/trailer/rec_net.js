@@ -2,6 +2,7 @@
 // node rec_net.js <NetCart checkout> <rom> <out> : four consoles with NetCarts, each its own process, over UDP on this machine. They meet in
 // the lobby, drive in one city and race. Writes out-0 to out-3 .mkv (30 pictures a second), .wav, .json (when each picture was, by the clock).
 // LOCKSTEP=1, for a machine too slow for four at once: they wait for each other after every field, and the clock is the fields'.
+// A % in the ROM's name is the console's number, so that each can have its own vehicle: scenes.sh net0 to net3.
 // The ROM: make DEFS="-DTRAILER_NET -DNETCHECK -DAUTOPILOT -DCITY_AT=0"
 const fs = require("fs"), cp = require("child_process"), path = require("path");
 const [D, rom, out, me, port] = process.argv.slice(2);
@@ -16,7 +17,7 @@ if (me === undefined) {
   const i = +me, host = !i, { NetCartESP32, S } = require(path.join(D, "emu/netcart-esp32")), { Hub } = require(path.join(D, "desktop/net/hub")), { UdpMedium } = require(path.join(D, "desktop/net/udp-medium"));
   const log = (m) => console.log(`[${(performance.now() / 1000).toFixed(1)}] ${i}: ${m}`);
   if (host) { const hub = new Hub({ port: +port, host: "127.0.0.1", log: () => {} }); await hub.start(); } else await new Promise((r) => setTimeout(r, 1500));
-  const M = require(path.join(D, "desktop/native/native.js"))(process.env.ADDON || path.join(D, "desktop/native/dist/netcart-ares.node")); M.FS.writeFile("x", fs.readFileSync(rom)); if (!M._or_load(0, 0, 0)) throw new Error("load");
+  const M = require(path.join(D, "desktop/native/native.js"))(process.env.ADDON || path.join(D, "desktop/native/dist/netcart-ares.node")); M.FS.writeFile("x", fs.readFileSync(rom.replace("%", me))); if (!M._or_load(0, 0, 0)) throw new Error("load");
   const medium = new UdpMedium({ host: "127.0.0.1", port: +port, clock: () => performance.now() }); await medium.open();
   const esp = new NetCartESP32({ Module: M, medium, mac: Uint8Array.from([0x26, 1, 2, 3, 4, i + 1]), name: ["ACE", "MIKO", "TAO", "ROXY"][i], log: () => {} }); esp.attach();
   let last = null, seen = 0; const send = esp.sendData.bind(esp);      // what a NETCHECK build says about itself stays here

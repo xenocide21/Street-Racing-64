@@ -2,7 +2,7 @@
 
 <p>Street Racer 64 is an open-world street racer for the Nintendo 64. Drive anywhere in a night city and the roads around it, enter races where the holograms glow, smoke the rivals you meet in the traffic, and spend what you win on parts, paint and thirty vehicles. It is an N64 ROM made with libdragon, and it needs the Expansion Pak. <strong>It runs on a real Nintendo 64, confirmed by a player on their console.</strong> No console? The PC downloads bring an emulator along.</p>
 
-<p><strong>Try it right here:</strong> the demo on this page is the first chapter, made for the browser. It has the city and the highway, the first cars and parts, and one player. The full game, with everything below, is free in the downloads.</p>
+<p><strong>Try it right here:</strong> the demo on this page is the first chapter, made for the browser. It has the city and the highway, the first cars and parts, and one player. It also plays on phones and tablets, with the controls on the screen. The full game, with everything below, is free in the downloads.</p>
 
 <p>The new trailer is on this page. <a href="https://www.youtube.com/watch?v=tFgTnHNGQLE">Here is the first one, too.</a></p>
 
@@ -85,6 +85,30 @@
 <h2>Online play with NetCart</h2>
 <p>NetCart is an open design for a cartridge adapter that links N64 consoles, with a specification, a reference emulator and NetCart Desktop. The hardware is still in development; NetCart Desktop has it built in and plays over the internet. One player chooses <strong>Host online game</strong>, the others <strong>Join online game</strong>, and you meet in the game's NETCART menu. The host may have to forward UDP port 6464.</p>
 <p>Make your own NetCart game: <a href="https://github.com/xenocide21/N64-NetCart">github.com/xenocide21/N64-NetCart</a>. This game's source: <a href="https://github.com/xenocide21/Street-Racing-64">github.com/xenocide21/Street-Racing-64</a>.</p>
+
+<h2>How it fits on an N64</h2>
+<p>A Nintendo 64 is a machine from 1996. Here is what it gives a game, and what this one takes. We measured the console's side in an emulator set up to be about as slow as the real thing, so take times and frame rates as estimates.</p>
+<ul>
+  <li><strong>Memory: about 7.5 of 8 MB in use</strong> in a police race. That is the console's 4 MB plus the Expansion Pak's 4 MB, for everything: the city, the cars, the sound, the program and the picture itself. The last crash we fixed before 1.0 was the title screen looking for 90 KB in one piece. We found half a megabyte of waste, and now a 27 minute drive with nine police chases ends with as much free memory as it began.</li>
+  <li><strong>Textures: 4 KB at a time.</strong> That is all the graphics chip can hold. Every road, shop sign, hologram and flame decal has to go through it in pieces. All 112 pictures in the game together take about 700 KB.</li>
+  <li><strong>Triangles: 7,000 to 9,000 a picture</strong>, 11,000 at the peak, 30 pictures a second. The game leaves out what is behind a house, behind a hill, or on the side of a car you cannot see.</li>
+  <li><strong>Time: 33 milliseconds a picture.</strong> The processor, at 93.75 MHz, is busy for 15 to 28 of them with traffic, rivals, police, sound and physics at 120 steps a second. The graphics chips need nearly all of the time and are the real limit: most scenes hold 28 to 30 pictures a second, the heaviest drop to about 25.</li>
+  <li><strong>Cartridge: 26.6 of 64 MB</strong>, the size of the largest cartridges made back then. A third of it is car parts: up to 124 pieces for each of the thirty vehicles, every one shaped to fit that car.</li>
+  <li><strong>The title screen is no video.</strong> It is the real city, running, with your own car in it and all you have bolted on.</li>
+</ul>
+<p><strong>The making of:</strong> the first version was a 1 MB driving prototype on December 23, 2026. One week, 40 versions and more than 200 commits later, this is 1.0: 16,000 lines of C, and 7,700 lines of Python that build the city, the cars and the sounds.</p>
+
+<h2>The emulator that grew up with it</h2>
+<p>NetCart Desktop was two days old when this game began: a small app to play N64 homebrew online. Then the city got bigger than it could handle, and the two pushed each other along:</p>
+<ul>
+  <li><strong>A second engine.</strong> The game slowed its first emulator core down, so it got ares, which runs on your graphics card. PCs without Vulkan got a faster version of the old core.</li>
+  <li><strong>HD.</strong> One look at the jagged edges of a car, and the Picture setting was born: up to four times the lines, or supersampling for smooth edges.</li>
+  <li><strong>Sound that stays in tune.</strong> The title music gave away that the emulator let notes sag when it was held up. Fixed for every game.</li>
+  <li><strong>Real pedals.</strong> This is the first game for OPX, so the app learned to pass on analog triggers, rumble and the names of your buttons, and got a controller test page.</li>
+  <li><strong>Everywhere.</strong> Linux and Intel Mac versions joined the Windows one.</li>
+  <li><strong>Together.</strong> Four consoles in one race, or in one city, over the internet: NetCart carries it, and this game puts it to the test.</li>
+</ul>
+<p>It is free and open, and it plays other N64 homebrew, too. It stands on the work of the people behind ares and Mupen64Plus. Thank you!</p>
 
 <h2>Version 1.0</h2>
 <p>This is the full game, with the whole campaign in it. Found a bug, or a wall that is not there? Leave a comment.</p>
