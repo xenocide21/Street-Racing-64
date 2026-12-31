@@ -49,7 +49,7 @@ Keep the ROM's name in every version: NetCart Desktop names the save after it. I
 1. `builds/` has the new ROM and `src/hud.h` the new `VERSION`
 2. `python3 manual/build.py` (it reads the vehicles and the version from the source)
 3. `itch/package.sh …` into a new folder, and upload
-4. The version in `description.html`
+4. The version in `description.html`. Compare it with the live page first: the page is sometimes edited there, and pasting replaces it all
 5. The browser demo of the same version, so that everything on the page is current. It is chapter 1, compiled from the source and not from the ROM (`web/`, which comes with
    pull request 14: that has to be merged first). From the commit of the release: `node web/build.js --release`, then play it. If the build stops, a line of the source that it
    patches has changed: bring the patch in `web/build.js` up to date. A new file in `assets/data` needs an entry there as well (`horns.bin` is new in 1.0): the build

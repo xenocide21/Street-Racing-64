@@ -21,7 +21,7 @@
 - Much more room in memory: a long evening of driving, racing and hiding from the police no longer ends in an error screen
 - Better title music, cleaner headlights, grilles and wheel arches
 - The PC downloads bring NetCart Desktop 0.6.2, which can draw the game **in HD**
-- The browser demo on this page is new: the first chapter, made for the browser instead of run in an emulator. It also plays on phones and tablets, with the controls on the screen
+- The Chapter 1 demo on this page is at 1.0 as well, and it now plays on phones and tablets, with the controls on the screen
 
 **Your save carries on**, from every version so far. Already have the bundle? You only need the new `street_racing_64.z64`: put it in place of the old one and keep the name. Online, everybody needs 1.0, because it does not meet earlier versions.
 
