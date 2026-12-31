@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+/* Makes the downloads: node package.js [win] [win-old] [linux] [mac]    (all of them without a name). Run node ../web/build.js --pc --release before it.
+   They come out as .zip and .tar.gz in build/out. Works on Linux for all systems; RCODESIGN names the program that signs the Mac version there. See README.md. */
+'use strict';
+const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), run = (c, a, o) => execFileSync(c, a, { stdio: ['ignore', 'ignore', 'inherit'], ...o });
+const out = path.join(__dirname, 'build'), dist = process.env.DIST || path.join(out, 'dist'), info = require('./package.json'), NAME = info.productName, FILE = 'street-racer-64';
+/* 22 is the last Electron that runs on Windows 7 and 8, and 43 the last with a 32-bit Windows version, for Windows 10 */
+const KINDS = {
+  win: { platform: 'win32', arch: 'x64', electron: '43.10.1', as: 'windows', icon: 'page/icon.ico' },
+  'win-old': { platform: 'win32', arch: 'ia32', electron: '22.3.27', as: 'windows-7-and-32-bit', icon: 'page/icon.ico' },
+  linux: { platform: 'linux', arch: 'x64', electron: '43.10.1', as: 'linux' },
+  mac: { platform: 'darwin', arch: 'x64', electron: '43.10.1', as: 'mac', icon: 'icon.icns' }
+};
+const LANGUAGES = /^(en-US|en-GB|de|es|es-419|fr|it|ja|pt-BR|pt-PT)\.pak(\.info)?$/;       /* only file windows and dates use them */
+(async () => {
+  const { packager } = await import('@electron/packager'), app = path.join(out, 'app'); fs.rmSync(app, { recursive: true, force: true }); fs.mkdirSync(app, { recursive: true });
+  for (const f of ['main.js', 'preload.js', 'recordings.js', 'net']) fs.cpSync(path.join(__dirname, f), path.join(app, f), { recursive: true }); fs.cpSync(dist, path.join(app, 'dist'), { recursive: true });
+  const { scripts, devDependencies, ...rest } = info; fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify(rest, null, 2)); fs.copyFileSync(path.join(__dirname, '..', 'LICENSE'), path.join(app, 'LICENSE'));
+  if (process.argv.includes('--app')) return;
+  const asked = process.argv.slice(2).filter(a => KINDS[a]); fs.mkdirSync(path.join(out, 'out'), { recursive: true });
+  for (const k of asked.length ? asked : Object.keys(KINDS)) {
+    const t = KINDS[k], [made] = await packager({ dir: app, out: path.join(out, 'packed', k), overwrite: true, quiet: true, platform: t.platform, arch: t.arch, electronVersion: t.electron, name: NAME, executableName: t.platform === 'linux' ? FILE : undefined, appBundleId: 'io.itch.xenocide21.streetracer64', appCategoryType: 'public.app-category.racing-games', icon: t.icon && path.join(__dirname, t.icon), asar: false, prune: false,
+      extendInfo: { NSLocalNetworkUsageDescription: 'To play with others over NetCart.' }, win32metadata: { CompanyName: 'xenocide21', FileDescription: NAME, ProductName: NAME } });
+    const locales = path.join(made, 'locales'); if (fs.existsSync(locales)) for (const f of fs.readdirSync(locales)) if (!LANGUAGES.test(f)) fs.rmSync(path.join(locales, f));
+    const base = `${FILE}-${info.version}-${t.as}`, folder = path.join(path.dirname(made), NAME); fs.rmSync(folder, { recursive: true, force: true }); fs.renameSync(made, folder); const to = path.join(out, 'out', base + (t.platform === 'linux' ? '.tar.gz' : '.zip')); fs.rmSync(to, { force: true });
+    if (t.platform === 'darwin') { if (process.env.RCODESIGN) run(process.env.RCODESIGN, ['sign', path.join(folder, `${NAME}.app`)]); else if (process.platform === 'darwin') run('codesign', ['--force', '--deep', '--sign', '-', path.join(folder, `${NAME}.app`)]); else console.warn('mac: not signed; set RCODESIGN'); }
+    if (t.platform === 'linux') run('tar', ['czf', to, NAME], { cwd: path.dirname(folder) }); else run('zip', ['-qry', to, NAME], { cwd: path.dirname(folder) });
+    console.log(String((fs.statSync(to).size / 1e6).toFixed(0)).padStart(5), 'MB', path.basename(to));
+  }
+})().catch(e => { console.error(e); process.exit(1); });

@@ -5,5 +5,12 @@
   "description": "Street Racer 64 for Windows, Linux and Mac",
   "author": "xenocide21",
   "license": "MIT",
-  "main": "main.js"
+  "main": "main.js",
+  "scripts": {
+    "build": "node ../web/build.js --pc --release",
+    "package": "node package.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1"
+  }
 }
