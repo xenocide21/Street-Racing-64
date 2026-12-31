@@ -1,3 +1,25 @@
+# Now on Windows, Linux and Mac, with no emulator
+
+**Street Racer 64 now runs directly on your computer.** It is the whole game: the campaign, all 30 vehicles, all 352 races. No emulator, no ROM to pick, nothing to set up. Unzip it and drive. It is free, like everything here.
+
+It is made from the N64 game's own code, so the cars drive the same, and your save works in both.
+
+**What you get on a computer:**
+
+- **A sharp picture** in any resolution, on wide screens too, at 60 pictures a second, with smooth edges and supersampling if you like. Miss the old look? There is a switch for that
+- **Settings for slow computers.** The game picks a quality by itself and goes lower when it has to. Everything can be set by hand
+- **The mouse works** in every menu, every key can be changed, and gamepads have analog gas and brake
+- **Recording is built in.** F9 records, F8 keeps the last seconds as a clip, and the Recordings page keeps them in order
+- **Online with N64 players.** Up to four of you, in any mix of this version and the N64 version in NetCart Desktop
+
+**Bring your save along:** press F10, open Save file, and pick the `.srm` file from NetCart Desktop.
+
+**We need testers!** It runs on Windows 11 and Linux. There is a download for Windows 7 and 8 and for 32 bit that nobody has tried on those systems. The Mac version starts, but the only Mac we have is too old to play on. If you try one of these, please tell us in a comment how it goes. The last lines of `log.txt` help a lot; the README says where it is.
+
+**The N64 version has not changed.** The ROM is still 1.0, for consoles and emulators. NetCart Desktop now comes from [its own page](https://xenocide21.itch.io/netcart-desktop).
+
+---
+
 # 1.0: the full game, with body kits, decals, hydraulics, and street races that are against the law
 
 **Street Racer 64 is done.** Eight chapters, eight bosses, five places, 30 vehicles, ten shops and 352 races, on one cartridge. Thank you to everybody who tried it on the way here, and above all to those who tried it on a real console.

@@ -13,7 +13,8 @@ at ten shops. The Expansion Pak is required. Progress is saved in the cartridge'
 | ![A street race](itch/images/01-street-race.png) | ![Drifting](itch/images/02-drift.png) | ![The bridge](itch/images/04-bridge.png) |
 | ![The hillside](itch/images/06-hillside.png) | ![The garage](itch/images/07-garage.png) | ![Four players](itch/images/05-four-players.png) |
 
-To play on a PC, use [NetCart Desktop](https://github.com/xenocide21/N64-NetCart/releases) or ares with the ROM from `builds/`.
+On Windows, Linux and Mac the game runs without an emulator: downloads on [itch.io](https://xenocide21.itch.io/street-racer-64), source in [pc/](pc/README.md).
+The N64 version plays in [NetCart Desktop](https://github.com/xenocide21/N64-NetCart/releases) or ares, with the ROM from `builds/`.
 
 - **City**: 7 by 7 streets over hills up to 46 m high; fast cars leave the ground on the crests. There is a tunnel, an elevated
   freeway and a suspension bridge, and showers pass over now and then.
