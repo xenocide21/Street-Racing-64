@@ -32,7 +32,7 @@ The first four are the version for computers, made by `pc/package.js` ([pc/READM
 | `StreetRacer64-PC-1.0-windows.zip` | Windows | Street Racer 64 for Windows 10 and 11 |
 | `StreetRacer64-PC-1.0-windows-7-and-32-bit.zip` | Windows | Street Racer 64 for Windows 7 and 8, and 32 bit (untested there) |
 | `StreetRacer64-PC-1.0-linux.tar.gz` | Linux | Street Racer 64 for Linux |
-| `StreetRacer64-PC-1.0-mac.zip` | macOS | Street Racer 64 for Mac, macOS 12 or newer (testers wanted) |
+| `StreetRacer64-PC-1.0-mac.dmg` | macOS | Street Racer 64 for Mac, macOS 12 or newer (testers wanted) |
 | `street_racing_64.z64` | nothing | N64 ROM only |
 | `StreetRacer64-Manual.pdf` | nothing; type: book or document | Manual |
 
