@@ -421,7 +421,7 @@ static void drive(int who, float dt)
     in->manual = !who && drag(); in->up = c->rpm > r->spec->redline * 0.92f && c->shift <= 0;
 }
 
-void race_autopilot(carinput_t *in) { if (derby.on) derby_autopilot(in, 1 / 30.0f); else if (race.state != RACE_OFF) { drive(0, 1 / 30.0f); *in = race.r[0].in; } }
+void race_autopilot(carinput_t *in) { if (derby.on) derby_autopilot(in, THIRTIETHS / 30); else if (race.state != RACE_OFF) { drive(0, THIRTIETHS / 30); *in = race.r[0].in; } }
 
 /* ---------------------------------------------------------------- the race */
 static float rnd(unsigned *s) { *s = *s * 1664525u + 1013904223u; return (*s >> 8) * (1.0f / 16777216.0f); }

@@ -66,10 +66,25 @@ char *vasnprintf(char *buf, size_t *n, const char *f, va_list a)
 
 static float fps = 30, limit = 30;
 EM_ASYNC_JS(void, js_turn, (double ms), { await Module.turn(ms); });
+#ifdef SR_PC
+void pc_frame(void); void pc_input(int *kind, int *keys, int32_t *buttons, bool wheel); uint32_t net_io_read(uint32_t a); void net_io_write(uint32_t a, uint32_t v); void net_dma(void *ram, uint32_t a, int n, bool out);
+float web_limit(void);
+#define demo_frame pc_frame
+#define NET_WINDOW(a) ((a) >> 16 == 0x1fe0)
+#else
 void demo_frame(void);
+#define NET_WINDOW(a) 0
+#define net_io_read(a) 0
+#define net_io_write(a, v)
+#define net_dma(ram, a, n, out)
+#endif
 void web_wait_for_turn(void)
 {
     demo_frame();
+    
+#ifdef SR_PC
+    limit = web_limit();
+#endif
     js_turn(1000 / limit); static double last; const double now = emscripten_get_now(); if (last && now > last) fps += (1000 / (now - last) - fps) * .1; last = now;
 }
 void display_set_fps_limit(float f) { limit = f; }
@@ -97,6 +112,11 @@ static void scene(void)
     if (is != was) js_scene(was = is);
 }
 
+#ifdef SR_PC
+#define PICTURE THIRTIETHS
+#else
+#define PICTURE 1
+#endif
 static void keyboard(uint32_t k)
 {
     static float turn; const int way = !!(k & K_RIGHT) - !!(k & K_LEFT), up = !!(k & K_UP) - !!(k & K_DOWN); uint32_t b = 0;
@@ -107,7 +127,7 @@ static void keyboard(uint32_t k)
     in.lx = in.ly = in.lt = in.rt = in.rx = in.ry = 0;
     if (wheel) {
         /* a key is all or nothing: the wheel follows it, quicker back than out */
-        const float to = way, step = (to == 0 || to * turn < 0 ? 7 : 3.6f) / 30; turn = turn < to ? fminf(to, turn + step) : fmaxf(to, turn - step); in.lx = turn * 32767; if (touch) { in.lx = lx; turn = 0; }
+        const float to = way, step = (to == 0 || to * turn < 0 ? 7 : 3.6f) / 30 * PICTURE; turn = turn < to ? fminf(to, turn + step) : fmaxf(to, turn - step); in.lx = turn * 32767; if (touch) { in.lx = lx; turn = 0; }
         if (k & K_UP) in.rt = 65535; if (k & K_DOWN) in.lt = 65535;
         if (k & K_BRAKE) { b |= OPX_BTN_L1; in.ly = touch ? ly : up * 32767; }        /* for the hydraulics */
         if (k & K_NITRO) b |= OPX_BTN_R1; if (k & K_MAP) b |= OPX_BTN_WEST; if (k & K_VIEW) b |= OPX_BTN_NORTH; if (k & K_BEHIND) b |= OPX_BTN_EAST; if (k & K_ACT) b |= OPX_BTN_SOUTH;
@@ -124,6 +144,9 @@ void joypad_init(void) { }
 void joypad_poll(void)
 {
     static int was; wheel = pads_driving; scene(); js_input(&in);
+#ifdef SR_PC
+    pc_input(&in.kind, &in.keys, &in.buttons, wheel);
+#endif
     if (in.kind == 1 || in.kind == 3) keyboard(in.keys);
     if (was != in.kind * 1000 + in.count) {
         was = in.kind * 1000 + in.count; static uint16_t n; n++; memset(&about, 0, sizeof about);
@@ -151,19 +174,25 @@ const char *opx_button_name(int slot, uint32_t button)
 }
 uint32_t io_read(uint32_t a)
 {
+    if (NET_WINDOW(a)) return net_io_read(a);
     switch (a - OPX_BASE) { case OPX_REG_ID: return OPX_ID; case OPX_REG_ID_INV: return OPX_ID_INV; case OPX_REG_VERSION: return OPX_PROTOCOL_MAJOR << 24 | OPX_PROTOCOL_MINOR << 16; }
     return 0;
 }
-void io_write(uint32_t a, uint32_t v) { }
+void io_write(uint32_t a, uint32_t v) { if (NET_WINDOW(a)) net_io_write(a, v); }
 uint64_t dma_read_async(void *to, pi_addr_t from, unsigned long n)
 {
+    if (NET_WINDOW(from)) { net_dma(to, from, n, false); return 0; }
     if (from == OPX_BASE + OPX_AREA_SNAPSHOT) { static uint32_t seq; opx_snapshot_t *s = to; memset(s, 0, sizeof *s); s->header.sequence = s->header.sequence_end = ++seq; s->header.connected = in.kind != 0; s->slot[0] = rec; }
     else if (from == OPX_BASE + OPX_AREA_INFO) { memset(to, 0, n); memcpy(to, &about, sizeof about); }
     else memcpy(to, (const void *)(uintptr_t)from, n);
     return 0;
 }
 void dma_wait(void) { }
-uint64_t dma_write_raw_async(const void *from, pi_addr_t to, unsigned long n) { const opx_feedback_t *f = from; js_rumble(f->large / 65535.0f, f->small / 65535.0f); return 0; }
+#ifdef SR_PC
+void dma_read(void *to, pi_addr_t from, unsigned long n) { dma_read_async(to, from, n); }
+void dma_write(const void *from, pi_addr_t to, unsigned long n) { dma_write_raw_async(from, to, n); }
+#endif
+uint64_t dma_write_raw_async(const void *from, pi_addr_t to, unsigned long n) { if (NET_WINDOW(to)) { net_dma((void *)from, to, n, true); return 0; } const opx_feedback_t *f = from; js_rumble(f->large / 65535.0f, f->small / 65535.0f); return 0; }
 
 /* ---------------------------------------------------------------- the save chip: 32 KB that are byte for byte what the cartridge would have, so that the full game can load them */
 static uint8_t chip[32768];
@@ -207,6 +236,7 @@ int sram_write(const void *from, size_t at, size_t n)
 }
 
 /* ---------------------------------------------------------------- no NetCart, and no graphics chip that stops */
+#ifndef SR_PC
 bool net_present(void) { return false; }
 void net_set_game(uint32_t id, uint32_t ver) { }
 int net_state(void) { return NS_IDLE; }
@@ -227,6 +257,7 @@ bool net_lobby(int k, net_lobby_t *o) { return false; }
 bool net_player(int k, net_player_t *o) { return false; }
 bool net_send(int to, const void *p, int n) { return false; }
 int net_recv(void *p, int n, int *from) { return 0; }
+#endif
 uint8_t hang_seen;
 void hang_load(bool c) { }
 

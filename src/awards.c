@@ -218,10 +218,10 @@ void awards_draw(void)
     int steps = 0, have_ = 0; char b[64], m[16]; bool done[NUM_AWARDS][4]; for (int k = 0; k < NUM_AWARDS; k++) { int all; const int now = have(&LIST[k], &all); for (int s = 0; s < 4; s++) if (LIST[k].at[s]) { steps++; have_ += done[k][s] = got(k, s) || now >= step_at(&LIST[k], s, all); } }
     hud_flat(); hud_box(12, 12, 308, 228, RGBA32(6, 8, 20, 225)); hud_box(12, 12, 308, 14, GOLD);
     hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 20, 32, "ACHIEVEMENTS"); sprintf(b, "%d OF %d", have_, steps); hud_text(F_SMALL, S_WHITE, ALIGN_RIGHT, 300, 30, b);
-    sprintf(b, "<   %s   >", GROUP[group]); hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 160, 47, b);
+    sprintf(b, "<   %s   >", GROUP[group]); hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 160, 47, b); HOT_PRESS(80, 37, 160, 51, PRESS_LEFT); HOT_PRESS(160, 37, 240, 51, PRESS_RIGHT);
     const int n = members(group);
     for (int i = 0; i < ROWS && top + i < n; i++) {
-        const int k = nth(group, top + i); const award_t *a = &LIST[k]; const bool on = top + i == at; const float y = 62 + i * 17; int all, now = have(a, &all), next = 0, last = 0;
+        const int k = nth(group, top + i); const award_t *a = &LIST[k]; const bool on = top + i == at; const float y = 62 + i * 17; PC_ONLY(pc_hot(16, y - 9, 304, y + 8, HOT_DOWN, top + i, at, false);) int all, now = have(a, &all), next = 0, last = 0;
         for (int s = 3; s >= 0; s--) if (a->at[s]) { if (!last) last = step_at(a, s, all); if (!done[k][s]) next = step_at(a, s, all); }
         hud_flat(); hud_box(16, y - 9, 304, y + 6, on ? RGBA32(255, 206, 70, 60) : RGBA32(30, 36, 62, 150)); if (on) hud_box(16, y - 9, 18, y + 6, GOLD);
         for (int s = 0; s < 4; s++) if (a->at[s]) hud_box(246 + s * 14, y - 5, 256 + s * 14, y + 2, done[k][s] ? PIP[s] : OFF);

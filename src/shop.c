@@ -287,7 +287,7 @@ bool shop_step(joypad_buttons_t p, bool nitrous, int dx, int dy, float dt)
     if (shop == SHOP_TUNE) return tuner_step(p, nitrous, dx, dy, dt);
     int n = shop == SHOP_PERF ? NUM_PARTS : NUM_VEHICLES; const row_t *w = NULL;
     if (shop != SHOP_PERF && shop != SHOP_DEALER) w = rows(&n);
-    if (message && (message_t -= 1 / 30.0f) <= 0) message = NULL;
+    if (message && (message_t -= THIRTIETHS / 30) <= 0) message = NULL;
     if (shop == SHOP_DEALER && (dx || dy)) {
         int list[NUM_VEHICLES], at, kind = VEHICLES[row].kind, count = lot(kind, list, &at);
         if (dx) { lot((kind + dx + NUM_KINDS) % NUM_KINDS, list, &at); row = list[0]; } else row = list[(at + dy + count) % count];
@@ -339,7 +339,7 @@ void shop_draw(void)
     const char *line = "", *act = "A: BUY    B: LEAVE";
     if (shop == SHOP_PERF) {
         for (int k = 0; k < NUM_PARTS; k++) {
-            int y = 36 + k * 14, l = mine()->part[k]; bool sel = k == row; hud_flat(); if (sel) hud_box(16, y, 164, y + 12, RGBA32(60, 90, 160, 255));
+            int y = 36 + k * 14, l = mine()->part[k]; bool sel = k == row; HOT(16, y, 164, y + 14, k, row); hud_flat(); if (sel) hud_box(16, y, 164, y + 12, RGBA32(60, 90, 160, 255));
             for (int q = 0; q < MAX_LEVEL; q++) hud_box((DEMO ? 82 : 86) + q * 9, y + 4, (DEMO ? 89 : 93) + q * 9, y + 9, q < l ? CYAN : RGBA32(70, 76, 100, 255));
             hud_text(F_SMALL, sel ? S_WHITE : S_DIM, ALIGN_LEFT, 20, y + 9, PARTS[k].name);
             bool open = l < MAX_LEVEL && me.rep >= PART_REP[l]; if (not_here(k, l)) sprintf(b, "FULL GAME"); else if (l < MAX_LEVEL && !open) sprintf(b, "REP %d", PART_REP[l]); else if (l < MAX_LEVEL) ui_money(b, PARTS[k].price[l]); else sprintf(b, "MAX");
@@ -353,9 +353,9 @@ void shop_draw(void)
     } else if (shop == SHOP_DEALER) {
         static const uint8_t TINT_[] = { S_WHITE, S_WHITE, S_GREEN, S_BLUE, S_GOLD };
         const vehicle_t *v = &VEHICLES[row]; int list[NUM_VEHICLES], at, n = lot(v->kind, list, &at), top = CLAMP(at - 3, 0, n > 7 ? n - 7 : 0);
-        sprintf(b, "< %s >", KIND_NAME[v->kind]); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 20, 42, b); sprintf(b, "%d OF %d", at + 1, n); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 161, 42, b);
+        sprintf(b, "< %s >", KIND_NAME[v->kind]); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 20, 42, b); HOT_PRESS(16, 33, 45, 46, PRESS_LEFT); HOT_PRESS(45, 33, 120, 46, PRESS_RIGHT); sprintf(b, "%d OF %d", at + 1, n); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 161, 42, b);
         for (int q = 0; q < 7 && top + q < n; q++) {
-            int k = list[top + q], y = 47 + q * 11; const vehicle_t *w = &VEHICLES[k]; bool sel = k == row; hud_flat(); if (sel) hud_box(16, y, 164, y + 11, RGBA32(60, 90, 160, 255));
+            int k = list[top + q], y = 47 + q * 11; const vehicle_t *w = &VEHICLES[k]; bool sel = k == row; PC_ONLY(pc_hot(16, y, 164, y + 11, HOT_DOWN, top + q, at, false);) hud_flat(); if (sel) hud_box(16, y, 164, y + 11, RGBA32(60, 90, 160, 255));
             const ride_t *r = &me.ride[k], stock = { 0 }; if (!r->own) r = &stock;
             hud_text(F_SMALL, TINT_[ride_tier(k, r)], ALIGN_LEFT, 20, y + 8, ride_tier_name(k, r)); hud_text(F_SMALL, sel ? S_WHITE : S_DIM, ALIGN_LEFT, 33, y + 8, w->model);
             if (k == me.cur) sprintf(b, "YOURS"); else if (me.ride[k].own) sprintf(b, "OWNED"); else if (not_here(k, 0)) sprintf(b, "FULL GAME"); else if (me.rep < w->rep) sprintf(b, "REP %d", w->rep); else ui_money(b, w->price);
@@ -370,7 +370,7 @@ void shop_draw(void)
         const int top = CLAMP(row - 3, 0, n > 5 ? n - 5 : 0);
         if (n > 5) { sprintf(b, "%d OF %d", row + 1, n); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 161, 28, b); }
         for (int k = top; k < n && k < top + 5; k++) {
-            const bool can = fits(&w[k], me.cur); int y = 36 + (k - top) * 25, had = have(mine(), &w[k]), o = k == row ? option : had; bool sel = k == row; hud_flat(); if (sel) hud_box(16, y, 164, y + 23, RGBA32(60, 90, 160, 255));
+            const bool can = fits(&w[k], me.cur); int y = 36 + (k - top) * 25, had = have(mine(), &w[k]), o = k == row ? option : had; bool sel = k == row; HOT_VALUE(16, y, 164, y + 25, k, row); hud_flat(); if (sel) hud_box(16, y, 164, y + 23, RGBA32(60, 90, 160, 255));
             hud_text(F_SMALL, sel ? S_WHITE : S_DIM, ALIGN_LEFT, 20, y + 9, w[k].name);
             if (!can) { hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, y + 19, "NOT FOR THIS VEHICLE"); continue; }
             if (w[k].shade && w[k].shade[o].c.a) { hud_flat(); hud_box(20, y + 13, 30, y + 20, w[k].shade[o].c); }

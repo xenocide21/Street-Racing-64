@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /* Builds the browser demo: node web/build.js [--release] [--define NAME[=VALUE]]...    See README.md.
+   With --pc: the whole game, for the version for computers. See ../pc/README.md.
    Needs emcc on the path (or EMSDK), LIBDRAGON and TINY3D: the folders of their sources, with libdragon's tools built. */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib'), { execFileSync, execFile } = require('child_process');
-const root = path.resolve(__dirname, '..'), args = process.argv.slice(2), release = args.includes('--release'), defines = args.flatMap((a, k) => args[k - 1] === '--define' ? ['-D' + a] : []);
+const root = path.resolve(__dirname, '..'), args = process.argv.slice(2), release = args.includes('--release'), PC = args.includes('--pc'), home = PC ? path.join(root, 'pc') : __dirname, defines = args.flatMap((a, k) => args[k - 1] === '--define' ? ['-D' + a] : []);
 const need = (name, probe) => { const d = process.env[name]; if (!d || !fs.existsSync(path.join(d, probe))) { console.error(`${name} must name the folder that has ${probe}`); process.exit(1); } return path.resolve(d); };
 const LD = need('LIBDRAGON', 'include/libdragon.h'), T3 = need('TINY3D', 'src/t3d/t3d.h'), emcc = process.env.EMSDK ? path.join(process.env.EMSDK, 'upstream/emscripten/emcc') : 'emcc';
-const outAt = args.indexOf('--out'), out = outAt < 0 ? path.join(__dirname, 'build') : path.resolve(args[outAt + 1]), dist = path.join(out, 'dist'), inc = path.join(out, 'inc'); for (const d of ['inc', 'src', 'o', 'tmp', 'gfx', 'audio', 'fonts', 'dist']) fs.mkdirSync(path.join(out, d), { recursive: true });
+const outAt = args.indexOf('--out'), out = outAt < 0 ? path.join(home, 'build') : path.resolve(args[outAt + 1]), dist = path.join(out, 'dist'), inc = path.join(out, 'inc'); for (const d of ['inc', 'src', 'o', 'tmp', 'gfx', 'audio', 'fonts', 'dist']) fs.mkdirSync(path.join(out, d), { recursive: true });
 const write = (f, s) => { if (!fs.existsSync(f) || !fs.readFileSync(f).equals(Buffer.from(s))) fs.writeFileSync(f, s); };       /* only when it changed: the rest is built by age */
 const newer = (f, deps) => !fs.existsSync(f) || deps.some(d => fs.statSync(d).mtimeMs > fs.statSync(f).mtimeMs);
 const HORNS = fs.existsSync(path.join(root, 'assets/data/horns.bin'));        /* the game has them since 0.26.0 */
@@ -70,10 +71,16 @@ if (fs.readFileSync(path.join(root, 'src/render.c'), 'utf8').includes('cmds_t'))
   ['{ rspq_write(0, 3 /* CALL */, PhysicalAddr(c), 7 << 2); rspq_block_run_rsp(0); }', '{ rspq_block_run(c); }'],
   ['cmds_end(); return c;', '(void)c; return rspq_block_end();'],
 ];
-for (const f of fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.c') && !['netcart.c', 'hang.c'].includes(f))) { let at = path.join(root, 'src', f); if (SOURCES[f]) { const to = path.join(out, 'src', f); write(to, patch(f, fs.readFileSync(at, 'utf8'), SOURCES[f])); at = to; } units.push(at); }
-for (const f of fs.readdirSync(path.join(__dirname, 'platform')).filter(f => f.endsWith('.c'))) units.push(path.join(__dirname, 'platform', f));
+if (PC) {
+  /* the NetCart's registers are those of platform/net.c, and what goes out and comes in through them is turned round there */
+  SOURCES['netcart.c'] = [['(*(volatile uint32_t *)0xA4600010 & 3)', '(0)'], ['bool net_send(int dest', 'bool net_send_bytes(int dest'], ['int net_recv(void *buf', 'int net_recv_bytes(void *buf']];
+  delete SOURCES['ui.c']; SOURCES['ui.c'] = [['say(S_GOLD, "D-PAD DOWN:  TIME TRIAL");', 'say(S_GOLD, web_keyboard() ? "F: TIME TRIAL" : "D-PAD DOWN:  TIME TRIAL");']];
+}
+for (const f of fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.c') && ![...(PC ? [] : ['netcart.c']), 'hang.c'].includes(f))) { let at = path.join(root, 'src', f); if (SOURCES[f]) { const to = path.join(out, 'src', f); write(to, patch(f, fs.readFileSync(at, 'utf8'), SOURCES[f])); at = to; } units.push(at); }
+for (const f of fs.readdirSync(path.join(__dirname, 'platform')).filter(f => f.endsWith('.c') && !(PC && f === 'demo.c'))) units.push(path.join(__dirname, 'platform', f));
+if (PC) for (const f of fs.readdirSync(path.join(home, 'platform')).filter(f => f.endsWith('.c'))) units.push(path.join(home, 'platform', f));
 units.push(path.join(LD, 'src/rdpq/rdpq_paragraph.c'), path.join(LD, 'src/rdpq/rdpq_text.c'));
-const flags = ['-std=gnu2x', '-O2', '-DLIBDRAGON_PREVIEW=2', '-DWEB_DEMO', '-Wno-everything', '-include', 'web.h', '-I' + inc, '-I' + path.join(root, 'src'), '-I' + path.join(LD, 'src/rdpq'), '-I' + path.join(LD, 'src'), `-DT3DMATH_C="${path.join(T3, 'src/t3d/t3dmath.c')}"`, ...defines];
+const flags = ['-std=gnu2x', '-O2', '-DLIBDRAGON_PREVIEW=2', PC ? '-DSR_PC' : '-DWEB_DEMO', '-Wno-everything', '-include', 'web.h', '-I' + inc, '-I' + path.join(root, 'src'), '-I' + path.join(LD, 'src/rdpq'), '-I' + path.join(LD, 'src'), `-DT3DMATH_C="${path.join(T3, 'src/t3d/t3dmath.c')}"`, ...defines];
 write(path.join(out, 'flags'), flags.join('\n'));
 const headers = dir => fs.readdirSync(dir, { recursive: true }).filter(f => /\.(h|inc)$/.test(f)).map(f => path.join(dir, f)), common = [path.join(out, 'flags'), ...headers(inc), ...headers(path.join(root, 'src'))];
 const objects = units.map(u => path.join(out, 'o', path.basename(u, '.c') + '.o'));
@@ -120,7 +127,7 @@ const DATA = {
   horns() { const t = turner('horns'); t.table(0, 14 * 4, 'w'); t.table(224, (t.b.length - 224) >> 1, 'h'); return t.done(); },       
   radio() { const t = turner('radio'); t.table(0, t.b.length >> 1, 'h'); return t.done(); },
 };
-const HAS = ['city', 'highway', 'track', 'hall'], LEFT_OUT = ['hills', 'airport', 'drift', 'derby', 'rally'];
+const MORE = ['hills', 'airport', 'drift', 'derby', 'rally'], HAS = ['city', 'highway', 'track', 'hall', ...(PC ? MORE : [])], LEFT_OUT = PC ? [] : MORE;
 for (const w of HAS) pack.set(`/${w}.bin`, () => world(w)); for (const w of LEFT_OUT) pack.set(`/${w}.bin`, () => Buffer.alloc(64)); if (!HORNS) delete DATA.horns; for (const d in DATA) pack.set(`/${d}.bin`, DATA[d]);
 pack.set('/carbits.bin', carbits);
 /* a vehicle's own vertices and indices follow each other, as cars.bin's batches of that vehicle say */
@@ -151,9 +158,10 @@ function carbits() {
   parts.forEach(([name, b], k) => { head.write(name, 8 + k * 48, 39, 'latin1'); const pad = -at & 15; blobs.push(Buffer.alloc(pad), b); at += pad; head.writeUInt32LE(at, 48 + k * 48); head.writeUInt32LE(b.length, 52 + k * 48); at += b.length; });
   const whole = Buffer.concat(blobs); const zipped = zlib.gzipSync(whole, { level: 9 }); fs.writeFileSync(path.join(dist, 'game.pack'), zipped);
   const js = path.join(dist, 'game.js');
-  if (newer(js, [...objects, __filename])) { fs.rmSync(js, { force: true }); try { execFileSync(emcc, [...objects, release ? '-O3' : '-O2', '-sASYNCIFY', '-sASYNCIFY_STACK_SIZE=65536', '-sSTACK_SIZE=1048576', '-sINITIAL_MEMORY=134217728', '-sMODULARIZE', '-sEXPORT_NAME=StreetRacer', '-sENVIRONMENT=web', '-sEXPORTED_FUNCTIONS=_main,_malloc,_web_pack', '-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,HEAPF32,callMain', '-sINVOKE_RUN=0', '-sEXIT_RUNTIME=0', ...(release ? [] : ['-g2']), '-o', js], { stdio: ['ignore', 'inherit', 'pipe'] }); } catch (e) { console.error(String(e.stderr).split('\n').map(l => l.slice(0, 300)).slice(0, 20).join('\n')); process.exit(1); } }
-  const page = path.join(__dirname, 'page'); for (const f of fs.readdirSync(page)) fs.copyFileSync(path.join(page, f), path.join(dist, f));
+  if (newer(js, [...objects, __filename])) { fs.rmSync(js, { force: true }); try { execFileSync(emcc, [...objects, release ? '-O3' : '-O2', '-sASYNCIFY', '-sASYNCIFY_STACK_SIZE=65536', '-sSTACK_SIZE=1048576', '-sINITIAL_MEMORY=134217728', '-sMODULARIZE', '-sEXPORT_NAME=StreetRacer', '-sENVIRONMENT=web', '-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_web_pack', '-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,HEAPF32,callMain', '-sINVOKE_RUN=0', '-sEXIT_RUNTIME=0', ...(release ? [] : ['-g2']), '-o', js], { stdio: ['ignore', 'inherit', 'pipe'] }); } catch (e) { console.error(String(e.stderr).split('\n').map(l => l.slice(0, 300)).slice(0, 20).join('\n')); process.exit(1); } }
+  const page = path.join(home, 'page'); for (const f of PC ? ['input.js', 'audio.js'] : []) fs.copyFileSync(path.join(__dirname, 'page', f), path.join(dist, f));
+  for (const f of fs.readdirSync(page)) fs.copyFileSync(path.join(page, f), path.join(dist, f));
   for (const f of ['SairaStencilOne-Regular.ttf', 'Silkscreen-Regular.ttf', 'OFL-SairaStencilOne.txt', 'OFL-Silkscreen.txt']) fs.copyFileSync(path.join(root, 'assets/fonts', f), path.join(dist, f));
-  const index = path.join(dist, 'index.html'); fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace(HORNS ? ' data-horn' : /.*data-horn.*\n/, '').replace('<body>', `<body data-size="${zipped.length}">`));
+  if (!PC) { const index = path.join(dist, 'index.html'); fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace(HORNS ? ' data-horn' : /.*data-horn.*\n/, '').replace('<body>', `<body data-size="${zipped.length}">`)); }
   let sum = 0; for (const f of fs.readdirSync(dist)) { const n = fs.statSync(path.join(dist, f)).size; sum += n; console.log(String(n).padStart(9), f); } console.log(String(sum).padStart(9), 'in all; pack unpacked:', whole.length);
 })();

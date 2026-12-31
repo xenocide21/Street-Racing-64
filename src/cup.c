@@ -68,11 +68,11 @@ void cup_screen(void)
     hud_flat(); hud_box(0, 0, 320, 240, RGBA32(6, 8, 20, 228));
     hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 18, 24, "THE STREET CUP"); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 24, ui_money(b, me.cash));
     /* what is entered */
-    hud_flat(); hud_box(16, 31, 306, 46, RGBA32(30, 36, 62, 170)); sprintf(b, own > 1 ? "<  %s  >" : "%s", VEHICLES[veh].model); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 22, 41, b);
+    hud_flat(); hud_box(16, 31, 306, 46, RGBA32(30, 36, 62, 170)); sprintf(b, own > 1 ? "<  %s  >" : "%s", VEHICLES[veh].model); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 22, 41, b); HOT_PRESS(16, 31, 50, 46, PRESS_LEFT); HOT_PRESS(50, 31, 130, 46, PRESS_RIGHT);
     sprintf(b, "%s %s", plan.cls == CLASS_HEAVY ? "HEAVY" : "STREET", ride_tier_name(veh, &me.ride[veh])); hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 172, 41, b);
     if (own > 1) sprintf(b, "VEHICLE %d OF %d", nth, own); else strcpy(b, "YOUR ENTRY"); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 300, 41, b);
     for (int c = 0; c < CUP_CUPS; c++) {
-        const int y = 64 + c * 28, best = best_in(set, c); const bool on = c == pick, open = open_in(set, c); const color_t q = CUP[c].color;
+        const int y = 64 + c * 28, best = best_in(set, c); const bool on = c == pick, open = open_in(set, c); const color_t q = CUP[c].color; HOT(16, y - 10, 148, y + 14, c, pick);
         hud_flat(); hud_box(16, y - 10, 148, y + 14, on ? RGBA32(q.r, q.g, q.b, 70) : RGBA32(30, 36, 62, 170)); hud_box(16, y - 10, on ? 20 : 18, y + 14, q);
         hud_text(F_SMALL, on ? S_GOLD : open ? S_WHITE : S_DIM, ALIGN_LEFT, 25, y, CUP[c].name); hud_text(F_SMALL, STYLE[best], ALIGN_RIGHT, 144, y, BEST[best]);
         sprintf(b, "%d RACES", (const int[]){ 3, 4, 5 }[c]); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 25, y + 10, open ? b : "CLOSED"); if (open) hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 144, y + 10, ui_money(t, prize(tier, c)));

@@ -136,7 +136,7 @@ static void graph(float x, float y, float w, float h)
 static void live_screen(void)
 {
     char b[48]; hud_flat(); hud_box(12, 12, 196, 230, DARK); hud_box(12, 12, 196, 14, GOLD);
-    hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 20, 29, "DYNO"); static int blink; if (state == PULL && blink++ & 8) { hud_flat(); hud_box(156, 20, 162, 26, RGBA32(255, 50, 50, 255)); } hud_text(F_SMALL, state == PULL ? S_RED : S_DIM, ALIGN_RIGHT, 188, 27, state == PULL ? "LIVE" : state == READY ? "GET READY" : "DONE");
+    hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 20, 29, "DYNO"); static int blink; if (state == PULL && (PC ? (int)(blink++ * THIRTIETHS) : blink++) & 8) { hud_flat(); hud_box(156, 20, 162, 26, RGBA32(255, 50, 50, 255)); } hud_text(F_SMALL, state == PULL ? S_RED : S_DIM, ALIGN_RIGHT, 188, 27, state == PULL ? "LIVE" : state == READY ? "GET READY" : "DONE");
     sprintf(b, "%d", (int)whp); hud_text(F_BIG, S_GOLD, ALIGN_RIGHT, 76, 56, b); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 80, 56, "HP");
     sprintf(b, "%d", (int)wtq); hud_text(F_BIG, S_BLUE, ALIGN_RIGHT, 156, 56, b); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 160, 56, "LB-FT");
     float t = rpm / spec.redline; hud_flat(); hud_box(20, 64, 188, 71, RGBA32(40, 46, 70, 255)); hud_box(20, 64, 20 + 168 * fminf(1, t), 71, t > .93f ? RGBA32(255, 70, 60, 255) : t > .75f ? GOLD : CYAN);
@@ -221,10 +221,10 @@ void tuner_draw(void)
     char b[64]; hud_flat(); hud_box(12, 12, 196, 230, DARK); hud_box(12, 12, 196, 14, SHOPS[SHOP_TUNE].color);
     hud_text(F_HEAD, S_WHITE, ALIGN_LEFT, 20, 29, page ? GROUPS[page - 1].name : places[SHOP_PLACE + SHOP_TUNE].name); sprintf(b, "%s", PROFILE_NAME[mine()->profile]); if (page) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 188, 27, b);
     if (!page) {
-        int p = mine()->profile; if (!row) { hud_flat(); hud_box(16, 36, 192, 62, PICKED); }
+        int p = mine()->profile; if (!row) { hud_flat(); hud_box(16, 36, 192, 62, PICKED); } HOT_VALUE(16, 36, 192, 64, 0, row); HOT(16, 158, 192, 178, ROW_DYNO, row);
         hud_text(F_SMALL, row ? S_BLUE : S_WHITE, ALIGN_LEFT, 20, 46, "PROFILE"); sprintf(b, row ? "%s" : "< %s >", PROFILE_NAME[p]); hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 188, 46, b); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 20, 57, PROFILE_ABOUT[p]);
         for (int g = 0; g < NUM_GROUPS; g++) {
-            int y = 66 + g * 15, l = mine()->part[GROUPS[g].part]; bool sel = row == g + 1; hud_flat(); if (sel) hud_box(16, y, 192, y + 13, PICKED);
+            int y = 66 + g * 15, l = mine()->part[GROUPS[g].part]; bool sel = row == g + 1; HOT(16, y, 192, y + 15, g + 1, row); hud_flat(); if (sel) hud_box(16, y, 192, y + 13, PICKED);
             for (int q = 0; q < MAX_LEVEL; q++) hud_box(161 + q * 9, y + 4, 168 + q * 9, y + 9, q < l ? CYAN : GREY);
             hud_text(F_SMALL, sel ? S_WHITE : l ? S_BLUE : S_DIM, ALIGN_LEFT, 20, y + 9, GROUPS[g].name);
             uint8_t list[NUM_SETTINGS]; int n = members(g, list), open = 0, lo, hi; for (int k = 0; k < n; k++) open += tune_open(mine(), list[k], &lo, &hi);
@@ -234,7 +234,7 @@ void tuner_draw(void)
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, 189, row == 0 ? "PICK HOW IT IS SET UP" : row == ROW_DYNO ? "POWER AND TORQUE, LIVE" : mine()->part[GROUPS[row - 1].part] ? "HOW YOUR PARTS ARE SET" : "BUY THE PART AT REDLINE FIRST");
         if (run.n && run.peak_hp > 0) sprintf(b, "LAST RUN  %d HP  %d LB-FT", (int)(run.peak_hp + .5f), (int)(run.peak_tq + .5f)); else sprintf(b, "NOT ON THE DYNO YET"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 20, 201, b);
     } else {
-        uint8_t list[NUM_SETTINGS]; int n = members(page - 1, list), k = list[line]; for (int q = 0; q < n; q++) setting(34 + q * 16, list[q], q == line);
+        uint8_t list[NUM_SETTINGS]; int n = members(page - 1, list), k = list[line]; for (int q = 0; q < n; q++) { setting(34 + q * 16, list[q], q == line); HOT_VALUE(16, 34 + q * 16, 192, 50 + q * 16, q, line); }
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, 176, "<"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 29, 176, SETTINGS[k].less); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, 187, ">"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 29, 187, SETTINGS[k].more);
         if (fabsf(t100 - was100) > .02f) sprintf(b, "0-100 KM/H  %.2f > %.2f S", was100, t100); else sprintf(b, "0-100 KM/H  %.2f S", t100); hud_text(F_SMALL, S_GOLD, ALIGN_LEFT, 20, 201, b);
     }

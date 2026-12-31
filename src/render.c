@@ -896,7 +896,7 @@ static void sky(float yaw, float hy, float focal)
         while (a > 3.14159265f) a -= 6.2831853f;
         while (a < -3.14159265f) a += 6.2831853f;
         float x = 160 + a * focal;
-        if (x > 320 || x + 128 * sc < 0) continue;
+        if (x > 320 + web_margin() || x + 128 * sc < -web_margin()) continue;
         rdpq_set_prim_color(RGBA32(215, 205, 235, 255));
         rdpq_sprite_blit(spr_skyline, x, hy - 32 * 1.5f, &(rdpq_blitparms_t){ .s0 = (k & 1) * 128, .width = 128, .scale_x = sc * 1.004f, .scale_y = 1.5f });
         rdpq_set_prim_color(RGBA32(110, 104, 140, 255));
@@ -1029,7 +1029,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     if (ncars > MAX_CARS) ncars = MAX_CARS;
     /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out. The reflections in the road are what the town lives from: they give way less than the rest */
     float gpu = render_gpu_ms(); static uint32_t was; const uint32_t now = get_ticks_us(); const bool late = now - was > 38000; was = now;         /* the rest of the console may be what is behind */
-    detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 && !late ? 0.006f : 0), 0.25f, 1.0f); rstats.detail = detail;
+    detail = PC ? pc_detail() * .01f : CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 && !late ? 0.006f : 0), 0.25f, 1.0f); rstats.detail = detail;
     const bool dry = world_now == WORLD_TRACK || world_now == WORLD_RALLY;
     const float mirror_m = dry ? 0 : reach_wet * fmaxf(detail, .4f), detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */

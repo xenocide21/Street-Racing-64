@@ -83,7 +83,7 @@ void hud_text(int font, int style, int align, float x, float y, const char *s)
 {
     static uint32_t now; now++; int k = 0, old = 0;
     if (!*s) return;
-    s = pads_hint(s);
+    s = pads_hint(s); PC_ONLY(pc_beside(align == ALIGN_LEFT ? x + 40 : align == ALIGN_RIGHT ? x - 40 : x);) HOT_TEXT(font, align, x, y, s);
     for (; k < KEPT; k++) {
         if (kept[k].p && kept[k].font == font && kept[k].style == style && kept[k].align == align && !strcmp(kept[k].s, s)) break;
         if (!kept[k].p || (kept[old].p && kept[k].used < kept[old].used)) old = k;
@@ -105,7 +105,7 @@ void hud_text(int font, int style, int align, float x, float y, const char *s)
     if (kept[k].b) rspq_block_run(kept[k].b); else rdpq_paragraph_render(kept[k].p, x, y);
 }
 
-void hud_box(float x0, float y0, float x1, float y1, color_t c) { rdpq_set_prim_color(c); rdpq_fill_rectangle(x0, y0, x1, y1); }
+void hud_box(float x0, float y0, float x1, float y1, color_t c) { PC_ONLY(pc_beside((x0 + x1) / 2);) rdpq_set_prim_color(c); rdpq_fill_rectangle(x0, y0, x1, y1); }
 void hud_flat(void) { rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_FLAT); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); }
 
 /* a dial that fills the screen: the tachometer, or the boost gauge */
@@ -169,9 +169,9 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     char b[64];
     rdpq_sync_pipe();
     rdpq_set_scissor(0, 0, 320, 240);
-    hud_map = world_map;
+    hud_map = world_map; PC_ONLY(pc_sides(!i->paused && (game.mode == G_FREE || game.mode == G_RACE));)
     if (ui_draw(c, i->paused, i->note_t > 0 ? i->note : NULL)) return;
-    minimap(c);
+    PC_ONLY(pc_sides(true);) minimap(c); PC_ONLY(pc_beside(264);)
 
     const float cx = 264, cy = 184;
     rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_TEX); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
@@ -193,7 +193,7 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
     sprintf(b, "%s", c->gear == 0 ? "R" : (char[]){ '0' + c->gear, 0 }); hud_text(F_HEAD, c->rpm > s->redline * .92f ? S_RED : S_BLUE, ALIGN_CENTER, cx, cy + 5, b);
 
     const int drift_y = game.mode == G_RACE ? 94 : game.done.t > 0 ? 130 : 76;          /* at the side, not over the car */
-    static float gone; if (c->lost) gone = 1.1f; else if (gone > 0) gone -= 1 / 30.0f;
+    static float gone; if (c->lost) gone = 1.1f; else if (gone > 0) gone -= THIRTIETHS / 30;
     if (c->wreck > 0) hud_text(F_BIG, S_RED, ALIGN_CENTER, 160, 214, "WRECKED");
     else if (gone > 0) hud_text(F_SMALL, S_RED, ALIGN_RIGHT, 302, drift_y, "DRIFT LOST");
     else if (c->drift_score > 20 && c->drift_end < 2.2f) {
@@ -204,7 +204,7 @@ void hud_draw(const car_t *c, const carspec_t *s, const hudinfo_t *i)
         sprintf(b, "%.1f FPS  CPU %.1f  GRAPHICS %.1f MS", i->fps, i->cpu_ms, i->gpu_ms); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 18, 132, b);
         sprintf(b, "CHUNKS %d+%d  MESHES %d  SPRITES %d  DETAIL %d%%", rstats.chunks, rstats.reflected, rstats.meshes, rstats.sprites, (int)(rstats.detail * 100)); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 18, 142, b);
     }
-    if (i->paused) pause_draw(game.mode == G_RACE);
+    PC_ONLY(pc_sides(false);) if (i->paused) pause_draw(game.mode == G_RACE);
     if (bench_scene() >= 0) {
         sprintf(b, "BENCHMARK %d/%d", bench_scene() + 1, BENCH_ROWS); hud_text(F_HEAD, S_GOLD, ALIGN_CENTER, 160, 34, b);
         hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 46, bench_row[bench_scene()].name);

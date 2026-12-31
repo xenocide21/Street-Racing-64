@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file: blob: data:; script-src 'self' file: 'wasm-unsafe-eval'; worker-src 'self' file:; style-src 'self' file: 'unsafe-inline'">
+<title>Street Racer 64</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<main id="stage"><canvas id="screen" tabindex="0" width="960" height="720" aria-label="Street Racer 64"></canvas></main>
+<div id="loading"><img src="logo.png" alt="Street Racer 64"><div id="track"><div id="bar"></div></div><p id="status">Loading</p></div>
+<div id="mark" hidden></div>
+<div id="note" role="status" hidden></div>
+<section id="panel" hidden aria-label="Settings">
+  <header><nav id="tabs" role="tablist"></nav><button id="close" aria-label="Back to the game">Back to the game</button></header>
+  <div id="body"></div>
+  <footer id="help"></footer>
+</section>
+<section id="stopped" hidden><h2>The game stopped</h2><p id="why"></p><button id="reload">Start again</button></section>
+<script src="game.js"></script><script src="gl.js"></script><script src="audio.js"></script><script src="input.js"></script><script src="xid.js"></script>
+<script src="netcart-esp32.js"></script><script src="capture.js"></script><script src="nav.js"></script><script src="recordings.js"></script><script src="panel.js"></script><script src="main.js"></script>
+</body>
+</html>

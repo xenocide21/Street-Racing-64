@@ -94,5 +94,5 @@ void home_draw(void)
     meter(188, 171, "POWER", spec.torque * spec.redline / spec.mass, 500, 3300); meter(188, 180, "GRIP", spec.mu, .8f, 2.0f); meter(188, 189, "BRAKES", spec.brake, .7f, 1.65f); meter(188, 198, "NITROUS", spec.nitro / spec.mass, 1, 5.4f);
     sprintf(b, "0-100 KM/H  %.1f S", to100); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 188, 213, b);
     bool mine = v == me.cur; hud_text(F_SMALL, !game.saved ? S_RED : mine ? S_GREEN : S_WHITE, ALIGN_CENTER, 160, 224, !game.saved ? "NOT SAVED: NO SAVE CHIP" : mine ? count > 1 ? "YOU DRIVE THIS ONE    < >: LOOK    A: DRIVE OUT" : "YOU DRIVE THIS ONE    A: DRIVE OUT" : "< >: LOOK    A: TAKE THIS ONE    B: LEAVE");
-    if (game.note_t > 0) hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 158, game.note);
+    if (game.note_t > 0) hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 158, game.note); PC_ONLY(if (count > 1) { HOT_PRESS(0, 60, 80, 160, PRESS_LEFT); HOT_PRESS(240, 60, 320, 160, PRESS_RIGHT); })
 }

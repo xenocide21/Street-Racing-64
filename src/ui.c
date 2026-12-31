@@ -229,7 +229,7 @@ static void map_screen(const car_t *c)
     rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER1((TEX0, 0, PRIM, 0), (TEX0, 0, PRIM, 0))); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_mode_filter(FILTER_BILINEAR); rdpq_set_prim_color(RGBA32(90, 140, 215, 255));
     rdpq_sprite_blit(hud_map, X, Y, &(rdpq_blitparms_t){ .s0 = s0, .t0 = t0, .width = w, .height = h, .scale_x = S, .scale_y = S });
     draw_route(&m, false); cops_on_map(&m, 2.5f, 5);
-    for (int k = 0; k < game.places; k++) if (k != game.cursor) draw_place(&m, k, 13, true);
+    for (int k = 0; k < game.places; k++) if (k != game.cursor) draw_place(&m, k, 13, true); PC_ONLY(for (int k = 0; k < game.places; k++) { float a, b; if (!places[k].gone && on_map(&m, places[k].x, places[k].z, &a, &b, 7)) HOT_SPOT(a, b, 7, &game.cursor, k); })
     hud_flat(); for (int k = 0; k < game.places; k++) if (k != game.cursor && !places[k].gone && race_trial(places[k].event)) {        /* and the medals, on their corners */
         float a, b; const medal_t have = race_medal(places[k].event, *best_of(places[k].event)); if (have && on_map(&m, places[k].x, places[k].z, &a, &b, 7)) medal_dot(a + 5, b + 5, have);
     }
@@ -323,7 +323,7 @@ static void race_info(void)
     int left = race_to_go(0); if (left < 0) left = 0;
     sprintf(b, "%d M TO GO", left - left % 10); if (e->type != RT_OUTRUN && !(race.state == RACE_GRID && race.clock < -3)) hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 302, 48, b);
     if (e->type == RT_CIRCUIT) { sprintf(b, "LAP %d/%d", race.lap, e->laps); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 64, b); }
-    if (race_drag(e)) rev_bar(p->c);
+    if (race_drag(e)) { PC_ONLY(pc_sides(false);) rev_bar(p->c); PC_ONLY(pc_sides(true);) }
     if (pits.on) pits_info();
     if (e->type == RT_SPEED) {
         sprintf(b, "TRAP %d/%d", race.passed < race.ncheck ? race.passed + 1 : race.ncheck, race.ncheck); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 64, b);
@@ -421,7 +421,7 @@ static void raceway_screen(void)
     hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 18, 24, places[game.rally ? RALLY_PLACE : RACEWAY].name); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 24, ui_money(b, me.cash));
     sprintf(b, "RACES FOR %s", race_rule(game_sponsor(0))); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 18, 42, b);
     for (int k = 0; k < SET_SPONSORS; k++) {
-        const int id = game_sponsor(k), place = *place_of(id); const event_t *e = &EVENTS[id]; int y = 60 + k * 28; bool on = k == game.pick, open = game_may_enter(id);
+        const int id = game_sponsor(k), place = *place_of(id); const event_t *e = &EVENTS[id]; int y = 60 + k * 28; bool on = k == game.pick, open = game_may_enter(id); HOT(16, y - 10, 158, y + 14, k, game.pick);
         hud_flat(); hud_box(16, y - 10, 158, y + 14, on ? RGBA32(255, 206, 70, 70) : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 10, 18, y + 14, GOLD);
         hud_text(F_SMALL, on ? S_GOLD : open ? S_WHITE : S_DIM, ALIGN_LEFT, 22, y, e->name);
         if (DEMO) strcpy(b, DEMO_SAYS); else if (open) sprintf(b, "%s   %s", e->type == RT_DRIFT ? "DRIFT" : e->type == RT_SPRINT ? "SPRINT" : "CIRCUIT", ui_money(t, e->prize)); else sprintf(b, "OPENS AT %d REP", e->need);
@@ -484,11 +484,11 @@ bool ui_draw(const car_t *c, bool paused, const char *hint)
         }
         return true;
     case G_RESULTS: results(); return true;
-    case G_RACE: name_tags(); race_info(); if (!derby.on) special_hud(); cops_hud(); if (scanner.t > 0 && cops_about()) { say_y = 90; scanner_card(); say_y = 18; } if (game.online && netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 74, netplay.say); break;
+    case G_RACE: PC_ONLY(pc_sides(false);) name_tags(); PC_ONLY(pc_sides(true);) race_info(); if (!derby.on) special_hud(); cops_hud(); if (scanner.t > 0 && cops_about()) { say_y = 90; scanner_card(); say_y = 18; } if (game.online && netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 74, netplay.say); break;
     case G_FREE:
         if (bench_scene() >= 0 || bench_done()) break;
         hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 28, ui_money(b, me.cash));
-        name_tags(); special_hud();
+        PC_ONLY(pc_sides(false);) name_tags(); PC_ONLY(pc_sides(true);) special_hud();
         cops_hud();
         race_done();
         if (scanner.t > 0) scanner_card();
@@ -512,7 +512,7 @@ bool ui_draw(const car_t *c, bool paused, const char *hint)
         break;
     }
     (void)t;
-    if (game.arrow) {
+    if (game.arrow) { PC_ONLY(pc_beside(160);)
         arrow(game.aim, 160, 27);
         if (game.mode == G_FREE) { int far = nav.left; sprintf(b, "%d M", far - far % 10); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 46, b); hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 302, 58, game.hide ? "HIDING SPOT" : places[game.target].name); }
     }

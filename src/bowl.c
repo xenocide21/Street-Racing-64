@@ -52,7 +52,7 @@ void bowl_screen(void)
     sprintf(b, "DERBIES FOR %s %c   WON %d OF %d", cls() == CLASS_HEAVY ? "HEAVY" : "STREET", " CBAS"[tier()], bowl_won(), BOWL_DERBIES); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 18, 42, b);
     const int pick = game.pick; const event_t *e = &EVENTS[DUEL];
     for (int k = 0; k < BOWL_DERBIES; k++) {
-        const int y = 60 + k * 28, best = bowl_best(k); const bool on = k == pick, open = bowl_open(k); bowl_event(k);
+        const int y = 60 + k * 28, best = bowl_best(k); const bool on = k == pick, open = bowl_open(k); bowl_event(k); HOT(16, y - 10, 158, y + 14, k, pick);
         hud_flat(); hud_box(16, y - 10, 158, y + 14, on ? RGBA32(255, 130, 50, 80) : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 10, 18, y + 14, rust);
         hud_text(F_SMALL, on ? S_GOLD : open ? S_WHITE : S_DIM, ALIGN_LEFT, 22, y, e->name); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, y + 10, open ? ui_money(t, e->prize) : "CLOSED"); hud_text(F_SMALL, STYLE[best], ALIGN_RIGHT, 155, y + 10, BEST[best]);
     }
