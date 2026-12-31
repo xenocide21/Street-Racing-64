@@ -1,4 +1,4 @@
-STREET RACER 64  -  version @VERSION@, in development
+STREET RACER 64  -  version @VERSION@
 An open-world street racer for the Nintendo 64, by Xenocide21
 
 ------------------------------------------------------------------------

@@ -3,7 +3,9 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 0.26.1 (2026-12-30): room to spare in memory, and decals that know where to stop
+## 1.0 (2026-12-30, COMMIT): the full game
+
+The first full release: the whole campaign, five places, 30 vehicles, ten shops, 352 races. It is 0.26.0, which was only a test version, with what its test found:
 
 - **No more "Out of memory" on the way back to the title screen**, or anywhere else we could find. The lists of what to draw in the city took half a megabyte more
   than they needed, small texts lay scattered through what was left, and a piece at the end could never be used. All three are cured, and every change

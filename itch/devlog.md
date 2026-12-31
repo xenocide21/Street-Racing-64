@@ -1,6 +1,8 @@
-# 0.26.0: body kits, decals, hydraulics, and street races that are against the law
+# 1.0: the full game, with body kits, decals, hydraulics, and street races that are against the law
 
-**Your car, your way.** This is the big customization update. Everything fits all thirty vehicles:
+**Street Racer 64 is done.** Eight chapters, eight bosses, five places, 30 vehicles, ten shops and 352 races, on one cartridge. Thank you to everybody who tried it on the way here, and above all to those who tried it on a real console.
+
+**Your car, your way.** The last big update is all about your car. Everything fits all thirty vehicles:
 
 - **Ten body kits**, five for the street and five wide ones that grow out of the car's own sides. Bumpers and side skirts are sold one by one, too, so mix them
 - **Seventeen new decals:** hot rod and ghost flames, lightning, tribal, claw marks, tiger, camo, a checkered flag, shattered glass and more. They run over the doors, the hood, the roof and the trunk
@@ -16,10 +18,11 @@
 - Heavy scenes run more smoothly, also with several dressed-up cars around you
 - Patrols drive like everybody else until they are after you
 - A horn for every maker, with a modern gamepad and OPX: press the left stick
+- Much more room in memory: a long evening of driving, racing and hiding from the police no longer ends in an error screen
 - Better title music, cleaner headlights, grilles and wheel arches
 - The PC downloads bring NetCart Desktop 0.6.0, which can draw the game **in HD**
 - The browser demo on this page is new: the first chapter, made for the browser instead of run in an emulator
 
-**Your save carries on**, from every version so far. Already have the bundle? You only need the new `street_racing_64.z64`: put it in place of the old one and keep the name. Online, everybody needs 0.26.0, because it does not meet earlier versions.
+**Your save carries on**, from every version so far. Already have the bundle? You only need the new `street_racing_64.z64`: put it in place of the old one and keep the name. Online, everybody needs 1.0, because it does not meet earlier versions.
 
 **On a real N64:** 0.23.1 was confirmed on a console by a player. This version has only run in emulators so far, so if you try it on yours, tell us how it goes. The Mac download is still untested, too.
