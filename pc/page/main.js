@@ -10,11 +10,11 @@
   const note = (text, ms = 4000) => { const n = $('note'); n.textContent = text; n.hidden = false; clearTimeout(note.t); note.t = setTimeout(() => { n.hidden = true; }, ms); };
 
   const gl = makeGL(canvas); if (!gl) { $('status').textContent = 'The picture cannot be drawn: WebGL 2 is missing on this computer.'; return; }
-  const renderer = gl.name(), soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer); console.log(`drawn by ${renderer}`);
+  const renderer = gl.name(), soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer), few = (navigator.hardwareConcurrency || 4) < 5; console.log(`drawn by ${renderer}, ${navigator.hardwareConcurrency} threads`);
 
   /* ---- how finely the picture is drawn */
-  const LEVELS = [{ lines: 240, ss: 1, aa: 1, aniso: 1, fps: 30, detail: 50 }, { lines: 360, ss: 1, aa: 1, aniso: 1, fps: 30, detail: 75 }, { lines: 480, ss: 1, aa: 1, aniso: 2, fps: 60, detail: 75 }, { lines: 720, ss: 1, aa: 1, aniso: 4, fps: 60, detail: 100 }, { lines: 1080, ss: 1, aa: 4, aniso: 8, fps: 60, detail: 100 }, { lines: 0, ss: 1.5, aa: 4, aniso: 16, fps: 60, detail: 150 }];
-  const auto = () => (settings.level === null || settings.level === undefined ? soft ? 1 : 4 : settings.level), OWN = ['lines', 'ss', 'aa', 'aniso', 'fps', 'detail'];
+  const LEVELS = [{ lines: 240, ss: 1, aa: 1, aniso: 1, fps: 30, detail: 30 }, { lines: 360, ss: 1, aa: 1, aniso: 1, fps: 30, detail: 75 }, { lines: 480, ss: 1, aa: 1, aniso: 2, fps: 60, detail: 75 }, { lines: 720, ss: 1, aa: 1, aniso: 4, fps: 60, detail: 100 }, { lines: 1080, ss: 1, aa: 4, aniso: 8, fps: 60, detail: 100 }, { lines: 0, ss: 1.5, aa: 4, aniso: 16, fps: 60, detail: 150 }];
+  const auto = () => (settings.level === null || settings.level === undefined ? soft ? few ? 0 : 1 : 4 : settings.level), OWN = ['lines', 'ss', 'aa', 'aniso', 'fps', 'detail'];
   const quality = {
     names: ['Lowest', 'Low', 'Medium low', 'Medium', 'High', 'Very high'], renderer, level: auto,
     now: () => (settings.quality === 'own' ? { aniso: 8, ...settings } : LEVELS[settings.quality === 'auto' ? auto() : settings.quality]),

@@ -26,7 +26,7 @@ function makePanel({ settings, set, reset, recorder, recordings, net, keys, qual
       own('Smooth edges (MSAA)', 'aa', [[1, 'Off'], [2, '2x'], [4, '4x'], [8, '8x']], 'Smooths the edges of cars and buildings. Much cheaper than supersampling.');
       own('Frame rate', 'fps', [[30, '30 pictures a second'], [60, '60 pictures a second'], [120, '120 pictures a second'], [0, 'As the screen']], 'The game runs at the same speed with each of them. 30 is what the N64 shows.');
       own('Texture filter', 'aniso', [[1, 'Simple'], [2, '2x'], [4, '4x'], [8, '8x'], [16, '16x']], 'Keeps roads and walls clear when you look along them.');
-      own('Detail in the distance', 'detail', [[50, 'Half'], [75, 'Less'], [100, 'As on the N64'], [150, 'More'], [200, 'Most']], 'How much of the city, traffic and trees is drawn far away.');
+      own('Detail in the distance', 'detail', [[30, 'Least'], [50, 'Half'], [75, 'Less'], [100, 'As on the N64'], [150, 'More'], [200, 'Most']], 'How much of the city, traffic and trees is drawn far away.');
       head('Look');
       key('Width', 'wide', [['fill', 'Fill the window'], ['16:9', '16:9'], ['4:3', '4:3, as on the N64']], 'A wide picture shows more of the road to the left and right.');
       key('Smooth textures', 'smooth', onoff, 'Off: the pixels of the textures are square.');

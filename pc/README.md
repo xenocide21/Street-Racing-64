@@ -41,7 +41,7 @@ So whatever the page uses must exist in Chromium 108. Electron 43 is the last wi
 ## Things to know
 
 - **After every change in `src/`** build the ROM and compare it with the one before: it must be the same file. Mixed `int` and `float` in one `?:` changes it; use `PICK`.
-- Without a graphics card that Chromium can use, the processor draws (SwiftShader). "Automatic" then begins with 360 lines at 30 pictures a second, and otherwise with 1080 at 60. It goes lower by itself when pictures come late.
+- Without a graphics card that Chromium can use, the processor draws (SwiftShader). "Automatic" then begins with 360 lines at 30 pictures a second (240 lines on a processor with four threads or fewer), and otherwise with 1080 at 60. It goes lower by itself when pictures come late.
 - The save file is NetCart Desktop's `.srm`; it lies in `saves` beside `settings.json` and `log.txt`: `%APPDATA%\Street Racer 64`, `~/.config/Street Racer 64`, `~/Library/Application Support/Street Racer 64`.
 - `SR64_USER_DATA=folder` uses other settings and saves, and lets two run on one computer.
 - `SR64_TEST='step=30'` stops the clock: `window.steps = n` draws n pictures. `window.game` holds the parts of the page.
