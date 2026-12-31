@@ -26,6 +26,22 @@ static void mesh_sides(side_t *s, const batch_t *b, int n, const T3DVertPacked *
     }
 }
 
+/* A display list takes 272 bytes, however short it is, and an area has some 2500 of them, most with a line or two in them. So what a short one
+   does not use is given back at once, which leaves it where it is. The lists here hold nothing for the RDP (the second word would say so). */
+static rspq_block_t *block_end(uint8_t *cut)
+{
+    *cut = 0;
+#ifdef __EMSCRIPTEN__
+    return rspq_block_end();
+#else
+    volatile uint32_t *at = rspq_cur_pointer; rspq_block_t *b = rspq_block_end();
+    const uint32_t used = ((uint32_t)at & 0x1fffffff) - ((uint32_t)b & 0x1fffffff) + 4;         /* with the RET that was put there; in a longer one it lies in another piece */
+    if (used <= 240 && !((uint32_t *)b)[1]) { void *m = CachedAddr(b), *n = realloc(m, (used + 15) & ~15); assertf(n == m, "a list has moved"); *cut = 1; }
+    return b;
+#endif
+}
+static void block_free(rspq_block_t *b, bool cut) { if (cut) free_uncached(b); else rspq_block_free(b); }        /* libdragon looks for the end of a list where it was */
+
 /* turns a pack's meshes into display lists: load up to 70 vertices, draw their strips, repeat */
 void pack_load(pack_t *p, const uint32_t *f, const uint32_t *off)
 {
@@ -39,7 +55,7 @@ void pack_load(pack_t *p, const uint32_t *f, const uint32_t *off)
     for (unsigned k = 0; k < f[3]; k++) t3d_indexbuffer_convert(idx + batch[k].idx, batch[k].ni);
     data_cache_hit_writeback(vert, f[4] * sizeof(T3DVertPacked));
     data_cache_hit_writeback(idx, f[5] * 2);
-    p->block = malloc(p->nmesh * sizeof(rspq_block_t *));
+    p->block = malloc(p->nmesh * sizeof(rspq_block_t *)); p->cut = malloc(p->nmesh);
     for (int m = 0; m < p->nmesh; m++) {
         batch_t *b = &batch[p->mesh[m].batch_hi << 16 | p->mesh[m].batch_lo];
         rspq_block_begin();
@@ -48,7 +64,7 @@ void pack_load(pack_t *p, const uint32_t *f, const uint32_t *off)
             /* sync after every batch: clipping swaps its code in over the vertex loader until then */
             t3d_tri_draw_strip_and_sync(idx + b->idx, b->ni);
         }
-        p->block[m] = rspq_block_end();
+        p->block[m] = block_end(&p->cut[m]);
     }
 }
 
@@ -89,7 +105,7 @@ static void world_load(int which)
     if (FILES[which].map) { int f = dfs_open(FILES[which].map), n = dfs_size(f); dfs_close(f); maps[which] = sprite_load_buf(read_file(FILES[which].map, false), n); }
     cities[which] = city; plans[which] = streets;
 }
-static void world_drop(int which) { pack_t *p = &cities[which].p; for (int m = 0; m < p->nmesh; m++) rspq_block_free(p->block[m]); free(p->block); free(p->side); }
+static void world_drop(int which) { pack_t *p = &cities[which].p; for (int m = 0; m < p->nmesh; m++) block_free(p->block[m], p->cut[m]); free(p->block); free(p->cut); free(p->side); }
 
 bool city_here(int which) { return FILES[which].area < 0 || FILES[which].area == area_now; }
 /* brings in the area that this world belongs to. Nothing on the way to the screen may still use the old one */

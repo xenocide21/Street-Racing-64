@@ -44,6 +44,7 @@ void render_world(int which);       /* moves to the city or the track; between f
 void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float time, float blur);
 void render_end(void);
 void render_alone(bool on);              /* render_end waits until the picture is finished */
+void render_forget(void);       /* the decals' pictures, see hud_forget */
 void render_aside(bool on);     /* around the recording of a display list while a picture is drawn */
 void render_title(bool on);     /* the scene is the one behind the title and its menus */
 void render_blank(void);        /* a black frame instead of render_scene */

@@ -141,12 +141,28 @@ static struct { float x, y, z; bool down; } pen[2];
 
 static void matrices(int which); static void cars_load(void);
 
+/* The picture in a frame buffer, slightly enlarged. Cutting it into texture-memory tiles is slow, so the commands are
+   recorded once, at the start (tens of KB: later they would sit in the middle of what comes and goes), for whatever BLUR_SLOT points at when they run. */
+#define BLUR_SLOT 1
+static rspq_block_t *blur_from(surface_t *from)
+{
+    static rspq_block_t *b;
+    if (!b) {
+        surface_t any = surface_make_placeholder_linear(BLUR_SLOT, FMT_RGBA16, 320, 240);
+        render_aside(true); rspq_block_begin();
+        rdpq_tex_blit(&any, 160, 126, &(rdpq_blitparms_t){ .cx = 160, .cy = 126, .scale_x = 1.045f, .scale_y = 1.045f, .filtering = true });
+        b = rspq_block_end(); render_aside(false);
+    }
+    if (from) rdpq_set_lookup_address(BLUR_SLOT, from->buffer);
+    return b;
+}
+
 void render_init(void)
 {
     vp = t3d_viewport_create_buffered(BUFFERS);
     vp.guardBandScale = 2;
     for (int m = 0; m < NUM_MATS; m++) if (DEF[m].file) spr[m] = tex(DEF[m].file);
-    spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons[0] = tex("icons"); spr_icons[1] = tex("icons2"); spr_icons[2] = tex("icons3"); spr_icons[3] = tex("icons4"); spr_icons[4] = tex("icons5"); spr_icons[5] = tex("icons6"); spr_icons[6] = tex("icons7");
+    blur_from(NULL); spr_glow = tex("glow"); spr_smoke = tex("smoke"); spr_beam = tex("beam"); spr_shadow = tex("shadow"); spr_skyline = tex("skyline"); spr_holo = tex("holo"); spr_icons[0] = tex("icons"); spr_icons[1] = tex("icons2"); spr_icons[2] = tex("icons3"); spr_icons[3] = tex("icons4"); spr_icons[4] = tex("icons5"); spr_icons[5] = tex("icons6"); spr_icons[6] = tex("icons7");
     for (int m = 0; m < NUM_MATS; m++) {
         if (DEF[m].kind == K_CAR) continue;
         for (int next = 0; next < 2; next++) { mat_on[m][next] = material(m, false, next); if (DEF[m].mirrored) mat_mirror[m][next] = material(m, true, next); }
@@ -419,6 +435,7 @@ static const char *const DECAL_FILE[] = { "flames", "ghost", "lightning", "storm
 #define SHEETS 6
 static struct { sprite_t *s; int decal; uint32_t seen; } sheet_[SHEETS];
 static uint32_t frame_no;
+void render_forget(void) { for (int i = 0; i < SHEETS; i++) { if (sheet_[i].s) sprite_free(sheet_[i].s); sheet_[i].s = NULL; sheet_[i].decal = 0; } }
 static sprite_t *decal_sheet(int decal)
 {
     int k = 0; for (int i = 0; i < SHEETS; i++) { if (sheet_[i].decal == decal) { k = i; break; } if (sheet_[i].seen < sheet_[k].seen) k = i; }
@@ -556,9 +573,9 @@ bool vehicle_rear_engine(int v) { return CAR_OPEN[v].rear_engine; }
 /* ---- what is bolted on to a car, and which of its own faces make way */
 #define BIT(t) (1u << (t))
 #define MAX_BITS 22
-enum { WITH_CARBON = 1, OVER = 2, PICTURE = 8 };          /* made of carbon fibre; a thin sheet that lies on the body; one with a picture on it */
+enum { WITH_CARBON = 1, OVER = 2, PICTURE = 8, ATOP = 16 };          /* made of carbon fibre; a thin sheet that lies on the body; one with a picture on it; one that no decal covers */
 typedef struct { const piece_t *p; uint8_t tag, how, stripes, mats; } bolt_t;      /* tag: what it goes along with when that opens; mats: the passes it takes part in */
-typedef struct { bolt_t b[MAX_BITS]; int n; const piece_t *near; unsigned skip, carbon, mats, open; T3DMat4FP *lid[TAG_RIGHT + 1]; } kitted_t;     /* mats: which passes it takes part in */
+typedef struct { bolt_t b[MAX_BITS]; int n; const piece_t *near; unsigned skip, carbon, bare, mats, open; T3DMat4FP *lid[TAG_RIGHT + 1]; } kitted_t;     /* mats: which passes it takes part in; bare: where decals leave the carbon fibre to be seen */
 static kitted_t kitted[MAX_CARS];
 
 static void bolt(kitted_t *o, int veh, int n, bool now, int tag, int how)
@@ -583,16 +600,17 @@ static void fit_out(kitted_t *o, const drawcar_t *d, bool now, bool tiny, bool m
     if (l->hood && !plain && FITS(HOOD)) { const int n = o->n; bolt(o, v, PIECE_HOOD + l->hood, now, TAG_HOOD, c & CARBON_HOOD ? WITH_CARBON : 0); if (o->n > n) { o->skip |= BIT(TAG_HOOD); o->b[n].stripes = 1; } }
     if (l->scoop && !mirror && !big) bolt(o, v, PIECE_SCOOP, now, CAR_OPEN[v].rear_engine ? rear_lid : TAG_HOOD, c & CARBON_SCOOP ? WITH_CARBON : 0);
     if ((l->trunk || (c & CARBON_TRUNK && CAR_OPEN[v].back == 1)) && CAR_OPEN[v].back) bolt(o, v, PIECE_TRUNK, now, CAR_OPEN[v].back == 2 ? TAG_TRUNK : 0, (c & CARBON_TRUNK ? WITH_CARBON : 0) | (CAR_OPEN[v].back == 1 ? OVER : 0));
-    if (l->decal >= DECAL_PICTURE) {         /* a picture: over the body, the fenders and whichever hood it has */
-        if (!mirror && !big && plain) bolt(o, v, PIECE_GRAPHICFAR + (kit == 2 ? 1 + l->style % 5 : 0), now, 0, OVER | 4 | PICTURE);
-        else if (!mirror && !big) { bolt(o, v, PIECE_GRAPHIC, now, 0, OVER | 4 | PICTURE); if (kit == 2) bolt(o, v, PIECE_GRAPHIC + 1 + l->style % 5, now, 0, OVER | 4 | PICTURE); if (o->skip & BIT(TAG_HOOD)) bolt(o, v, PIECE_GRAPHIC + 5 + l->hood, now, TAG_HOOD, OVER | 4 | PICTURE); }
+    o->bare = (c & CARBON_HOOD ? BIT(TAG_HOOD) : 0) | (c & CARBON_TRUNK ? BIT(TAG_TRUNK) : 0); const bool fenders = kit == 2 && !(c & CARBON_KIT);
+    if (l->decal >= DECAL_PICTURE) {         /* a picture: over the body, the fenders and whichever hood it has, but not over carbon fibre */
+        if (!mirror && !big && plain) bolt(o, v, PIECE_GRAPHICFAR + (fenders ? 1 + l->style % 5 : 0), now, 0, OVER | 4 | PICTURE);
+        else if (!mirror && !big) { bolt(o, v, PIECE_GRAPHIC, now, 0, OVER | 4 | PICTURE); if (fenders) bolt(o, v, PIECE_GRAPHIC + 1 + l->style % 5, now, 0, OVER | 4 | PICTURE); if (o->skip & BIT(TAG_HOOD) && !(c & CARBON_HOOD)) bolt(o, v, PIECE_GRAPHIC + 5 + l->hood, now, TAG_HOOD, OVER | 4 | PICTURE); }
     } else if (l->decal && !mirror) bolt(o, v, PIECE_DECAL + l->decal - 1, now, 0, OVER | 4);
-    if (l->decal > 1 && l->decal < DECAL_PICTURE && kit == 2 && !mirror) bolt(o, v, PIECE_DECAL + 3 + l->style % 5 * 2 + l->decal - 2, now, 0, OVER | 4);        /* and over its fenders */
+    if (l->decal > 1 && l->decal < DECAL_PICTURE && fenders && !mirror) bolt(o, v, PIECE_DECAL + 3 + l->style % 5 * 2 + l->decal - 2, now, 0, OVER | 4);        /* and over its fenders */
     if (c & CARBON_HOOD && !(o->skip & BIT(TAG_HOOD))) o->carbon |= BIT(TAG_HOOD);
     if (c & CARBON_TRUNK && rear_lid) o->carbon |= BIT(TAG_TRUNK);
     if (o->carbon) o->mats |= BIT(3);
     if (mirror || big) return;
-    if (l->roof) bolt(o, v, PIECE_ROOF + l->roof - 1, now, 0, (c & CARBON_SCOOP ? WITH_CARBON : 0) | (l->roof > 3 ? OVER : 0));
+    if (l->roof) bolt(o, v, PIECE_ROOF + l->roof - 1, now, 0, (c & CARBON_SCOOP ? WITH_CARBON : 0) | (l->roof > 3 ? OVER | ATOP : 0));
     if (!tiny) return;
     if (l->mirror && !(d->open & OPEN_DOORS)) { bolt(o, v, PIECE_MIRROR + l->mirror - 1, now, 0, c & CARBON_MIRROR ? WITH_CARBON : 0); o->skip |= BIT(TAG_MIRROR); }
     /* these take the place of the lamps it came with, which lie on the very same spot */
@@ -774,13 +792,13 @@ static void draw_cars(const drawcar_t *cars, int n, float cx, float cz, bool mir
                 if (m == M_PARTS) t3d_state_set_depth_offset(0);
                 for (int i = 0; i < o->n; i++) {
                     const bolt_t *b = &o->b[i]; if (!(b->mats >> p & 1)) continue; const bool decal = b->how & 4; if (face == M_PAINT && !decal && (b->how & WITH_CARBON) != (m == M_CARBON) && !b->stripes) continue;
-                    const unsigned tags = b->tag ? BIT(b->tag) & all ? ~0u : 0 : all & (decal ? ~(o->skip & (BIT(TAG_HOOD) | BIT(TAG_UNDER))) : ~0u); if (!tags) continue;
+                    const unsigned tags = b->tag ? BIT(b->tag) & all ? ~0u : 0 : all & (decal ? ~(o->skip & (BIT(TAG_HOOD) | BIT(TAG_UNDER)) | o->bare) : ~0u); if (!tags) continue;
                     if (decal && m != (b->how & PICTURE ? MAT_GRAPHIC : M_PAINT)) continue;
-                    if (b->how & OVER) t3d_state_set_depth_offset(m == M_LAMPS ? -20 : m == MAT_GRAPHIC ? -11 : -12); else if (m == M_PARTS) t3d_state_set_depth_offset(b->stripes ? -16 : -6);          /* a hood's slots, over any decal */
+                    if (b->how & OVER) t3d_state_set_depth_offset(b->how & ATOP ? (m == M_PARTS ? -56 : -72) : m == M_LAMPS ? -20 : m == MAT_GRAPHIC ? -11 : -12); else if (m == M_PARTS) t3d_state_set_depth_offset(b->stripes ? -16 : -6);          /* a hood's slots, over any decal */
                     if (decal && !(b->how & PICTURE)) PRIM(l->decal_col);
                     if (face != M_PAINT || decal || !(b->how & WITH_CARBON) == (m == M_PAINT)) piece_mesh(b->p, face, tags);
-                    if (b->stripes && l->decal == 1 && m == M_PAINT) { PRIM(l->decal_col); piece_mesh(b->p, MAT_STRIPE, tags); PRIM(tone); }
-                    else if (b->stripes && l->decal != 1 && !(b->how & WITH_CARBON) == (m == M_PAINT) && face == M_PAINT) piece_mesh(b->p, MAT_STRIPE, tags);
+                    if (b->stripes && l->decal == 1 && m == M_PAINT && !(b->how & WITH_CARBON)) { PRIM(l->decal_col); piece_mesh(b->p, MAT_STRIPE, tags); PRIM(tone); }
+                    else if (b->stripes && (l->decal != 1 || b->how & WITH_CARBON) && !(b->how & WITH_CARBON) == (m == M_PAINT) && face == M_PAINT) piece_mesh(b->p, MAT_STRIPE, tags);
                     if (decal && !(b->how & PICTURE)) PRIM(tone);
                     if (b->how & OVER || m == M_PARTS) { t3d_tri_sync(); t3d_state_set_depth_offset(0); }
                 }
@@ -948,22 +966,6 @@ static bool beside(const side_t *s, const float *off, const float *flip)       /
     x += off[0]; z += off[2];
     for (int k = 0; k < 6; k++) { const float *p = vp.viewFrustum.planes[k].v; if (p[0] * x + p[1] * y + p[2] * z + p[3] + fabsf(p[0]) * a + fabsf(p[1]) * b + fabsf(p[2]) * c < 0) return true; }
     return false;
-}
-
-/* The picture in a frame buffer, slightly enlarged. Cutting it into texture-memory tiles is slow, so the commands are
-   recorded once (tens of KB), for whichever picture slot PICTURE points at when they run. */
-#define PICTURE 1
-static rspq_block_t *blur_from(surface_t *from)
-{
-    static rspq_block_t *b;
-    if (!b) {
-        surface_t any = surface_make_placeholder_linear(PICTURE, FMT_RGBA16, 320, 240);
-        render_aside(true); rspq_block_begin();
-        rdpq_tex_blit(&any, 160, 126, &(rdpq_blitparms_t){ .cx = 160, .cy = 126, .scale_x = 1.045f, .scale_y = 1.045f, .filtering = true });
-        b = rspq_block_end(); render_aside(false);
-    }
-    rdpq_set_lookup_address(PICTURE, from->buffer);
-    return b;
 }
 
 /* Downtown as it looks from the highway: too far away for this world's numbers, so it stands nearer and is that much smaller. It is the

@@ -21,7 +21,7 @@ typedef struct { float x, y, z, size; uint8_t r, g, b, kind; } glow_t;      /* k
 /* what a mesh takes up, and where all of its triangles turn their backs: where x <= out[0], x >= out[1], y <= out[2], y >= out[3], z <= out[4] and z >= out[5].
    any: some are slanted, so this is not known. In the numbers of its vertices */
 typedef struct { int16_t lo[3], hi[3], out[6]; bool any; } side_t;
-typedef struct { chunk_t *chunk; cmesh_t *mesh; rspq_block_t **block; side_t *side; int nchunk, nmesh; } pack_t;
+typedef struct { chunk_t *chunk; cmesh_t *mesh; rspq_block_t **block; uint8_t *cut; side_t *side; int nchunk, nmesh; } pack_t;
 
 typedef struct {
     pack_t p; glow_t *glow; float *foot;        /* the ground under each glow */

@@ -1,5 +1,7 @@
 #include <libdragon.h>
 #include <math.h>
+#include <malloc.h>
+#include <string.h>
 #include "opx_protocol.h"
 #include "pads.h"
 #include "city.h"
@@ -10,8 +12,9 @@
 #include "game.h"
 #include "ui.h"
 #include "front.h"
+#include "campaign.h"
 
-static sprite_t *tach, *dial; sprite_t *hud_map;
+static sprite_t *tach, *dial, *glow; sprite_t *hud_map;
 
 void hud_init(void)
 {
@@ -22,7 +25,7 @@ void hud_init(void)
         for (int s = 0; s < 6; s++) rdpq_font_style(f, s, &(rdpq_fontstyle_t){ .color = C[s], .outline_color = RGBA32(4, 6, 16, 255) });
         rdpq_text_register_font(F_SMALL + k, f);
     }
-    tach = sprite_load("rom:/gfx/tach.sprite"); dial = sprite_load("rom:/gfx/boost.sprite");
+    tach = sprite_load("rom:/gfx/tach.sprite"); dial = sprite_load("rom:/gfx/boost.sprite"); glow = sprite_load("rom:/gfx/glow.sprite"); ui_init();
 }
 
 #ifdef TEXT_CHECK       /* for tests: says once which lines of a picture run into each other or off the screen */
@@ -60,19 +63,34 @@ void hud_frame(void)
 
 /* Laying out a line of text costs far more than drawing it, and sending its letters one by one is not free either.
    So layouts are kept until they go unused, and one that stays in place is recorded as a display list. */
+#define KEPT 48
+static struct { rdpq_paragraph_t *p; rspq_block_t *b; uint32_t used; float x, y; uint8_t font, style, align; char s[61]; } kept[KEPT];
+/* The texts come and go in small pieces, and after an hour there was memory enough but no 90 KB of it in one place. So at every
+   change of scene all that can be made again is given back, before anything large is loaded. Takes a frame or so; not while a list is recorded. */
+void hud_forget(void)
+{
+    rspq_wait();
+    for (int f = 0; f < KEEP_FRAMES; f++) while (bin[f].n) rspq_block_free(bin[f].b[--bin[f].n]);
+    for (int k = 0; k < KEPT; k++) { if (kept[k].b) rspq_block_free(kept[k].b); if (kept[k].p) rdpq_paragraph_free(kept[k].p); }
+    memset(kept, 0, sizeof kept); render_forget(); front_forget(); ui_forget(); campaign_forget();
+}
+/* While a picture is drawn nothing can be given back: its commands are not on their way yet. So whoever finds no room goes without, and
+   gets it a picture later, from hud_make_room(). Not again and again: if there is still none, a second passes before the next try */
+static bool crowded; static uint32_t cleared;
+bool hud_room(int bytes) { void *volatile room = malloc(bytes); free(room); if (!room && TICKS_SINCE(cleared) > TICKS_FROM_MS(1000)) crowded = true; return room; }
+void hud_make_room(void) { if (crowded) { crowded = false; cleared = TICKS_READ(); hud_forget(); } }
 void hud_text(int font, int style, int align, float x, float y, const char *s)
 {
-    static struct { rdpq_paragraph_t *p; rspq_block_t *b; uint32_t used; float x, y; uint8_t font, style, align; char s[61]; } kept[48];
     static uint32_t now; now++; int k = 0, old = 0;
     if (!*s) return;
     s = pads_hint(s);
-    for (; k < 48; k++) {
+    for (; k < KEPT; k++) {
         if (kept[k].p && kept[k].font == font && kept[k].style == style && kept[k].align == align && !strcmp(kept[k].s, s)) break;
         if (!kept[k].p || (kept[old].p && kept[k].used < kept[old].used)) old = k;
     }
     x = align == ALIGN_CENTER ? x - 150 : align == ALIGN_RIGHT ? x - 300 : x;
-    bool again = k < 48 && kept[k].x == x && kept[k].y == y;            /* the same as the last time it was drawn */
-    if (k == 48) {
+    bool again = k < KEPT && kept[k].x == x && kept[k].y == y;            /* the same as the last time it was drawn */
+    if (k == KEPT) {
         k = old; int n = strlen(s); if (n > 60) n = 60;
         if (kept[k].p) rdpq_paragraph_free(kept[k].p);
         kept[k].font = font; kept[k].style = style; kept[k].align = align; memcpy(kept[k].s, s, n); kept[k].s[n] = 0;
@@ -103,7 +121,7 @@ void hud_gauge(bool boost, float x, float y, float value, float red)
 /* two headlights a long way off in the dark, p from 0 to 1 as they arrive */
 void hud_headlights(float p)
 {
-    static sprite_t *glow; if (!glow) glow = sprite_load("rom:/gfx/glow.sprite"); if (p <= 0) return;
+    if (p <= 0) return;
     const float near = 1 / (1.02f - p * .98f), gap = 5.5f * near, size = .30f + .13f * near, y = 128 - 1.6f * near;
     rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER1((0, 0, 0, PRIM), (TEX0, 0, PRIM, 0))); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_mode_filter(FILTER_BILINEAR);
     for (int pass = 0; pass < 2; pass++) for (int s = -1; s <= 1; s += 2) {

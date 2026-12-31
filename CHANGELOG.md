@@ -3,6 +3,15 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## 0.26.1 (2026-12-30): room to spare in memory, and decals that know where to stop
+
+- **No more "Out of memory" on the way back to the title screen**, or anywhere else we could find. The lists of what to draw in the city took half a megabyte more
+  than they needed, small texts lay scattered through what was left, and a piece at the end could never be used. All three are cured, and every change
+  of scene now gives back what can be made again. The title has about nine times as much room for its logo as before, and a missing picture no longer stops the game
+- **Decals stay off the sunroof, the glass roof, the open top and all carbon fibre**, on all thirty vehicles, from near and from afar. Racing stripes, too
+- The dark frame of a sunroof no longer flickers through its glass
+- The Reset button of a console could have crashed the game instead of restarting it
+
 ## 0.26.0 (2026-12-30, 935bcce): ten shops full of new parts, police in street races, and finishes that do not stop you
 
 - **Your save comes along.** Money, rep, vehicles, parts, tunes and results from every version so far, 0.1 to 0.25, are carried over the first time you

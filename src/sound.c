@@ -241,6 +241,7 @@ void sound_music(int which)
 {
     if (which == playing && (which != MUSIC_FILM)) { if (which) vol(CH_MUSIC, .62f, .62f); return; }
     if (mixer_ch_playing(CH_MUSIC)) mixer_ch_stop(CH_MUSIC);
+    if (score[MUSIC_FILM] && which != MUSIC_FILM) { wav64_close(score[MUSIC_FILM]); score[MUSIC_FILM] = NULL; }         /* seen once, as a rule */
     playing = which; if (!which) return;
     if (!score[which]) score[which] = wav64_load(which == MUSIC_FILM ? "rom:/audio/film.wav64" : "rom:/audio/title.wav64", NULL);
     wav64_play(score[which], CH_MUSIC); mixer_ch_set_freq(CH_MUSIC, audio_get_frequency());        /* sample for sample: resampling folds the cymbals down into a hiss */

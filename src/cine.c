@@ -173,7 +173,7 @@ void cine_start(int which)
     on = true; render_alone(true); now = 0; began = get_ticks_us(); race_quit();
     if (reel == FILM) now = CINE_AT;         /* for tests: seconds into the film */
     for (const shot_t *s = reel; s[1].from; s++) if (s->kind == RACED && s->world == WORLD_TRACK) race_prepare(s->event);        /* while the screen is black */
-    if (reel == FILM) sound_music(MUSIC_FILM);
+    hud_forget(); if (reel == FILM) sound_music(MUSIC_FILM);
 }
 
 static const cue_t *cue(const actor_t *a, cue_kind_t what, float t) { for (int k = 0; k < 4; k++) if (a->cue[k].what == what && t >= a->cue[k].a && t < a->cue[k].b) return &a->cue[k]; return NULL; }
