@@ -83,6 +83,8 @@ static inline float uf(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 
 void rspq_block_begin_reuse(rspq_block_t *b) { assertf(!rec, "a display list in a display list"); rec = b ? b : calloc(1, sizeof *rec); rec->n = 0; }
 rspq_block_t *rspq_block_end(void) { rspq_block_t *b = rec; rec = NULL; if (b->n) { b->w = realloc(b->w, b->n * 4); b->cap = b->n; } return b; }
+void rspq_wait(void) {}
+void free_uncached(void *p) { free(p); }
 void rspq_block_free(rspq_block_t *b) { if (b) { free(b->w); free(b); } }
 void rspq_block_run(rspq_block_t *b) { CMD(C_RUN, (uint32_t)b); }
 static void play(const rspq_block_t *b) { for (int k = 0; k < b->n; k += (b->w[k] >> 8) + 1) run(b->w[k] & 255, b->w + k + 1); }

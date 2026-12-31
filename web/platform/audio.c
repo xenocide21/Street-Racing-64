@@ -70,7 +70,7 @@ static int be32(const uint8_t *p) { return p[0] << 24 | p[1] << 16 | p[2] << 8 |
 static void unpack(waveform_t *w, const uint8_t *f)
 {
     const int channels = f[6], len = be32(f + 12); const uint8_t *data = f + be32(f + 24), *head = f + 32; const int order = head[1], frames = (len + 31) / 32 * 2; assertf(!(be16(head + 2) & 1) && order == 2 && (head[6] == 0 || head[6] == 4), "music of another kind");
-    int16_t *to = malloc(frames * 16 * channels * 2); *w = (waveform_t){ .bits = 16, .channels = channels, .frequency = be32(f + 8), .len = len, .loop_len = be32(f + 16), .mem = to };
+    int16_t *to = malloc(frames * 16 * channels * 2); *w = (waveform_t){ .bits = 16, .channels = channels, .frequency = be32(f + 8), .len = len, .loop_len = be32(f + 16), .mem = to, .ctx = to };
     for (int c = 0; c < channels; c++) {
         const uint8_t *book = head + 96 + 136 * c; int state[8] = { 0 };
         for (int i = 0; i < frames; i++) {
@@ -90,6 +90,12 @@ wav64_t *wav64_load(const char *fn, wav64_loadparms_t *p)
 {
     wav64_t *w = calloc(1, sizeof *w); const uint8_t *f = web_file(fn, NULL); if (!memcmp(f, "WV64", 4)) { unpack(&w->wave, f); return w; }
     int rate, len; memcpy(&rate, f + 4, 4); memcpy(&len, f + 8, 4); w->wave = (waveform_t){ .bits = 16, .channels = 1, .frequency = rate, .len = len, .mem = f + 12 }; return w;
+}
+void wav64_close(wav64_t *w)
+{
+    for (int c = 0; c < (int)(sizeof ch / sizeof ch[0]); c++) if (ch[c].w == &w->wave) ch[c].w = NULL;
+    if (w->wave.ctx && w->wave.ctx == w->wave.mem) free(w->wave.ctx);          /* unpacked here, see unpack() */
+    free(w);
 }
 void wav64_set_loop(wav64_t *w, bool on) { w->wave.loop_len = on ? w->wave.len : 0; }
 void wav64_play(wav64_t *w, int c) { mixer_ch_play(c, &w->wave); }
