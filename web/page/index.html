@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Street Racer 64: Chapter 1 demo</title>
 <link rel="stylesheet" href="style.css">
 <body>
@@ -15,7 +15,7 @@
       <h1>Chapter 1 demo</h1>
       <div id="loading"><div id="track"><div id="bar"></div></div><p id="status">Loading</p></div>
       <button id="play" class="main" hidden>Play</button>
-      <dl class="keys">
+      <dl class="keys for-keys">
         <div><dt><kbd>&larr;</kbd><kbd>&rarr;</kbd></dt><dd>Steer</dd></div>
         <div><dt><kbd>&uarr;</kbd><kbd>&darr;</kbd></dt><dd>Gas, brake</dd></div>
         <div><dt><kbd>Space</kbd></dt><dd>Handbrake</dd></div>
@@ -23,16 +23,25 @@
         <div><dt><kbd>E</kbd></dt><dd>Go in, race</dd></div>
         <div><dt><kbd>M</kbd></dt><dd>Map</dd></div>
       </dl>
-      <p class="note">Keyboard or gamepad. Your progress is kept in this browser.</p>
+      <p class="for-touch" hidden>Left thumb steers: put it down and slide.<br>Gas, brake, drift and nitro are under your right thumb.</p>
+      <p class="note"><span class="for-keys">Keyboard or gamepad.</span><span class="for-touch" hidden>Touch or gamepad.</span> Your progress is kept in this browser.</p>
     </section>
 
     <section id="stopped" hidden><h2>The game has stopped</h2><p>Your last save is kept. Reload the page to go on.</p><button id="reload" class="main">Reload</button><p id="why" class="note"></p></section>
   </div>
 
+  <button id="b-more" hidden>More</button>
+
   <nav id="bar-top" aria-label="Demo">
     <a data-full target="_blank" rel="noopener" class="full">Get the full game</a>
-    <button id="b-keys">Keys</button><button id="b-save">Save file</button><button id="b-sound" aria-pressed="false">Sound on</button><button id="b-screen">Full screen</button>
+    <button id="b-keys" class="for-keys">Keys</button><button id="b-save">Save file</button><button id="b-sound" aria-pressed="false">Sound on</button><button id="b-screen">Full screen</button>
   </nav>
+
+  <dialog id="more">
+    <h2>Chapter 1 demo</h2>
+    <p>The game waits while this is open.</p>
+    <button data-close>Back to the game</button>
+  </dialog>
 
   <dialog id="keys">
     <h2>Keys</h2>
@@ -74,6 +83,6 @@
     <button data-close>Back to the game</button>
   </dialog>
 </main>
-<script src="gl.js"></script><script src="audio.js"></script><script src="input.js"></script><script src="save.js"></script><script src="game.js"></script><script src="main.js"></script>
+<script src="gl.js"></script><script src="audio.js"></script><script src="input.js"></script><script src="touch.js"></script><script src="save.js"></script><script src="game.js"></script><script src="main.js"></script>
 </body>
 </html>

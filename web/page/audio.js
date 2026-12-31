@@ -5,7 +5,7 @@ function makeAudio() {
   const running = () => ctx && ctx.state === 'running';
   return {
     /* must be called from a click or a key: browsers allow no sound before */
-    start() { if (window.tick) return; if (!ctx) { try { ctx = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' }); out = ctx.createGain(); out.connect(ctx.destination); out.gain.value = quiet ? 0 : 1; } catch (e) { ctx = null; } } if (ctx && ctx.state !== 'running') ctx.resume(); },
+    start() { if (window.tick) return; if (!ctx) { try { ctx = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' }); if (navigator.audioSession) navigator.audioSession.type = 'playback';          /* an iPhone's silent switch is for calls */ out = ctx.createGain(); out.connect(ctx.destination); out.gain.value = quiet ? 0 : 1; } catch (e) { ctx = null; } } if (ctx && ctx.state !== 'running') ctx.resume(); },
     mute(on) { quiet = on; if (out) out.gain.value = on ? 0 : 1; },
     sleep(on) { if (ctx) on ? ctx.suspend() : ctx.resume(); },
     /* samples that were mixed and not yet heard. Without sound the clock takes them, for the film goes by the music */

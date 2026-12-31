@@ -37,6 +37,8 @@ For a new version of the game: merge it, build, play. `build.js` stops with a me
 - `platform/gfx.c` and `page/gl.js`: rdpq, sprites, fonts and Tiny3D as lists of triangles, drawn with WebGL 2.
 - `platform/audio.c` and `page/audio.js`: the mixer at 26 kHz.
 - `platform/sys.c`, `page/input.js`, `page/save.js`: time, files, controllers, the save chip.
+- `page/touch.js`: the buttons on a touch screen. They are shown by themselves where a finger is the way to point, and elsewhere from the first touch of the
+  picture; a key or a gamepad puts them away. `platform/sys.c` says which page of the game is on (`scene`), and gives the buttons their names in the game's texts.
 - `platform/demo.c`: what is not in the demo, and the page that says so.
 
 ## Saves
@@ -46,4 +48,4 @@ The browser keeps the save (localStorage). "Save file" gives it as `street_racin
 ## itch.io
 
 Upload the zip, tick "This file will be played in the browser", viewport 960 x 720, with the full screen button off: the page has its own.
-SharedArrayBuffer support is not needed.
+SharedArrayBuffer support is not needed. Tick "Mobile friendly", orientation landscape: phones and tablets get their buttons on the screen.
