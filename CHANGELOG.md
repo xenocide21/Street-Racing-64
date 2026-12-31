@@ -3,7 +3,7 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
-## 1.0 (2026-12-30, COMMIT): the full game
+## 1.0 (2026-12-30, 64a2fc9): the full game
 
 The first full release: the whole campaign, five places, 30 vehicles, ten shops, 352 races. It is 0.26.0, which was only a test version, with what its test found:
 
