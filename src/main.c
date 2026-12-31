@@ -1,4 +1,5 @@
 #include <libdragon.h>
+#include <malloc.h>
 #include <math.h>
 #include "city.h"
 #include "render.h"
@@ -210,6 +211,15 @@ static void report(const car_t *car, hudinfo_t *hi, float cpu, float time)
     data_cache_hit_writeback((void *)&tele, sizeof tele);
 }
 
+/* malloc asks the system for a whole new piece when what it has at the end is too small, and does not add the two up: 90 KB could
+   be refused with 110 KB left there. So it gets all there is at once, and never gives any of it back */
+static void heap_settle(void)
+{
+    display_get_zbuf();                  /* comes from the other end, so it goes first */
+    mallopt(M_TRIM_THRESHOLD, 16 << 20);
+    for (int n = 2 << 20; n > 0; n -= 4096) { void *volatile p = malloc(n); free(p); }          /* volatile: or the compiler leaves both out */
+}
+
 int main(void)
 {
     save_detect();                      /* before the kernel: see there */
@@ -241,7 +251,7 @@ int main(void)
 #endif
     t3d_init((T3DInitParams){});         /* before anything records Tiny3D commands */
     city_load(); render_init(); hud_init(); sound_init();
-    game_init();
+    game_init(); heap_settle();
     start(); traffic_init(TRAFFIC, 22); fov = 1.05f;
 
     static drawcar_t cars[2 * RACERS + MAX_VISITORS + MAX_COPS + MAX_TRAFFIC + NUM_VEHICLES];
