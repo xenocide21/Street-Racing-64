@@ -17,7 +17,7 @@ Everything for the game's itch.io page. The description is an HTML block: open t
 | Genre | Racing |
 | Tags | nintendo-64, n64, homebrew, open-world, street-racing, cars, drift, retro, low-poly, multiplayer |
 | AI generation disclosure | Yes: graphics, sound, text and dialog, code |
-| Trailer | https://www.youtube.com/watch?v=owLewSaHIzU (the first one, https://www.youtube.com/watch?v=tFgTnHNGQLE, is linked in the description) |
+| Trailer | https://www.youtube.com/watch?v=Fjv2hvOkoR0 (the final trailer; trailers 1 to 3 are linked in the description) |
 | Community | Comments |
 | Content | No adult content |
 | More information | Multiplayer: online, 2 to 4 players. Inputs: keyboard, gamepad |
