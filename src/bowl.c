@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "bowl.h"
+#include "demo.h"
 #include "derby.h"
 #include "extras.h"
 #include "font.h"
@@ -67,7 +68,8 @@ void bowl_screen(void)
     }
     hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 172, 148, "REPAIRS ARE FREE");
     hud_text(F_SMALL, S_BLUE, ALIGN_CENTER, 160, 177, BOWL[pick].about); sprintf(b, "EIGHT CARS, ONE KEEPS ROLLING   WIN %s", ui_money(t, e->prize)); hud_text(F_SMALL, S_WHITE, ALIGN_CENTER, 160, 189, b);
-    if (!bowl_open(pick)) { sprintf(b, "MAKE THE TOP THREE OF %s FIRST", BOWL[pick - 1].name); hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 201, b); }
+    if (DEMO) hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 201, "THE DERBIES ARE " DEMO_SAYS);
+    else if (!bowl_open(pick)) { sprintf(b, "MAKE THE TOP THREE OF %s FIRST", BOWL[pick - 1].name); hud_text(F_SMALL, S_RED, ALIGN_CENTER, 160, 201, b); }
     else if (bowl_best(pick) == BOWL_WON) hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 201, "FIRST WIN BONUS PAID");
     else { sprintf(b, "BONUS FOR YOUR FIRST WIN: %s", ui_money(t, e->bonus)); hud_text(F_SMALL, S_GREEN, ALIGN_CENTER, 160, 201, b); }
     sprintf(b, "THE CROWD PAYS %s FOR EVERY WRECK", ui_money(t, BASE[tier()] / 20)); hud_text(F_SMALL, S_GOLD, ALIGN_CENTER, 160, 213, b);

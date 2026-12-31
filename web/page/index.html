@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Street Racer 64: Chapter 1 demo</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<main id="stage">
+  <div id="frame">
+    <canvas id="screen" tabindex="0" width="640" height="480" aria-label="Street Racer 64"></canvas>
+    <a id="offer" data-full target="_blank" rel="noopener" hidden aria-label="Get the full game"></a>
+
+    <section id="start">
+      <img id="logo" src="logo.png" alt="Street Racer 64" width="768" height="276">
+      <h1>Chapter 1 demo</h1>
+      <div id="loading"><div id="track"><div id="bar"></div></div><p id="status">Loading</p></div>
+      <button id="play" class="main" hidden>Play</button>
+      <dl class="keys">
+        <div><dt><kbd>&larr;</kbd><kbd>&rarr;</kbd></dt><dd>Steer</dd></div>
+        <div><dt><kbd>&uarr;</kbd><kbd>&darr;</kbd></dt><dd>Gas, brake</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>Handbrake</dd></div>
+        <div><dt><kbd>Shift</kbd></dt><dd>Nitrous</dd></div>
+        <div><dt><kbd>E</kbd></dt><dd>Go in, race</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>Map</dd></div>
+      </dl>
+      <p class="note">Keyboard or gamepad. Your progress is kept in this browser.</p>
+    </section>
+
+    <section id="stopped" hidden><h2>The game has stopped</h2><p>Your last save is kept. Reload the page to go on.</p><button id="reload" class="main">Reload</button><p id="why" class="note"></p></section>
+  </div>
+
+  <nav id="bar-top" aria-label="Demo">
+    <a data-full target="_blank" rel="noopener" class="full">Get the full game</a>
+    <button id="b-keys">Keys</button><button id="b-save">Save file</button><button id="b-sound" aria-pressed="false">Sound on</button><button id="b-screen">Full screen</button>
+  </nav>
+
+  <dialog id="keys">
+    <h2>Keys</h2>
+    <table>
+      <thead><tr><th></th><th scope="col">Driving</th><th scope="col">Menus</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>&larr;</kbd><kbd>&rarr;</kbd> or <kbd>A</kbd><kbd>D</kbd></td><td>Steer</td><td>Move</td></tr>
+        <tr><td><kbd>&uarr;</kbd><kbd>&darr;</kbd> or <kbd>W</kbd><kbd>S</kbd></td><td>Gas, brake</td><td>Move</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Handbrake, shift in drag races</td><td></td></tr>
+        <tr><td><kbd>Shift</kbd></td><td>Nitrous</td><td></td></tr>
+        <tr><td><kbd>E</kbd></td><td>Go in, race a rival</td><td></td></tr>
+        <tr><td><kbd>Enter</kbd></td><td></td><td>Choose</td></tr>
+        <tr><td><kbd>Esc</kbd> or <kbd>Backspace</kbd></td><td>Pause</td><td>Back</td></tr>
+        <tr><td><kbd>M</kbd></td><td>Map</td><td></td></tr>
+        <tr><td><kbd>V</kbd> <kbd>C</kbd></td><td>Camera, look back</td><td></td></tr>
+        <tr><td><kbd>F</kbd></td><td>At a race: its time trial</td><td></td></tr>
+        <tr data-horn><td><kbd>H</kbd></td><td>Horn</td><td></td></tr>
+        <tr><td><kbd>T</kbd></td><td>Stereo, if fitted</td><td></td></tr>
+        <tr><td><kbd>Z</kbd> <kbd>R</kbd></td><td></td><td>As the game says</td></tr>
+      </tbody>
+    </table>
+    <p>Gamepads work too: triggers for gas and brake, and the game names the buttons.</p>
+    <button class="main" data-close>Back to the game</button>
+  </dialog>
+
+  <dialog id="saves">
+    <h2>Take your demo save with you</h2>
+    <p id="saves-none">There is nothing to take yet. The game saves after a race, in shops and when you find something.</p>
+    <div id="saves-some">
+      <p>The full game goes on where the demo stops, with your vehicles, money and rep.</p>
+      <ol>
+        <li>Download the save. Keep its name, <code>street_racing_64.srm</code>.</li>
+        <li>Get the full game, and open it once in NetCart Desktop.</li>
+        <li>Close NetCart Desktop, put the save into its <code>saves</code> folder, and start the game again.</li>
+      </ol>
+      <p>If you already have a save of the full game there, this one replaces it.</p>
+      <button id="save-download" class="main">Download the save</button>
+    </div>
+    <button data-close>Back to the game</button>
+  </dialog>
+</main>
+<script src="gl.js"></script><script src="audio.js"></script><script src="input.js"></script><script src="save.js"></script><script src="game.js"></script><script src="main.js"></script>
+</body>
+</html>

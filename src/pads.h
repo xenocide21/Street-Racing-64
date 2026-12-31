@@ -30,6 +30,7 @@ bool pads_open(void);           /* photo mode: the button that stands for L, jus
 const char *pads_text(const char *s, bool driving);
 /* the same for "A:", "B:", "START:", "PRESS START" and "PRESS A", which mean one thing everywhere; hud_text() does this itself */
 const char *pads_hint(const char *s);
+extern bool pads_driving;               /* the player drives, as pads_buttons() was told: not in a menu */
 bool pads_drive(carinput_t *in);        /* fills in pedals and steering; false: nothing touched, in is as it was */
 bool pads_horn(void);                   /* the left stick is pressed in: only these controllers have a horn */
 void pads_rumble(float heavy, float light);     /* 0 to 1, until the next call */

@@ -5,6 +5,7 @@
 #include "campaign.h"
 #include "city.h"
 #include "cup.h"
+#include "demo.h"
 #include "derby.h"
 #include "extras.h"
 #include "game.h"
@@ -81,6 +82,7 @@ static int pick_kind(void)
     for (int k = 0; k < SP_KINDS; k++) {
         w[k] = KIND[k].weight * 4; if (k == last_kind) w[k] = 0;
         if (k == SP_SHOWDOWN) { bool any = false; for (int v = 0; v < NUM_VEHICLES; v++) any |= can_enter(v); if (!any) w[k] = 0; }
+        if (DEMO && (k == SP_SHOWDOWN || k == SP_CONES || k == SP_DERBY)) w[k] = 0;
         if (k == SP_DOWNHILL && !campaign_open(ON_HILLS)) w[k] = 0;
         if (k == SP_RALLY && !campaign_open(AT_RALLY)) w[k] = 0;
         if ((k == SP_DOWNHILL || k == SP_RALLY) && game.area == WORLD_HILLS) w[k] *= 3;
@@ -154,7 +156,7 @@ static void pay(int place)          /* 1 to 4; into paid */
 static void take(int v, float level)
 {
     if (me.ride[v].own) { game.bonus = VEHICLES[v].price / 2; return; }           /* has one: half its price instead */
-    ride_t r = shop_fresh(v); const int n = level * MAX_LEVEL + .5f; for (int k = 0; k < NUM_PARTS; k++) r.part[k] = n > MAX_LEVEL ? MAX_LEVEL : n;
+    ride_t r = shop_fresh(v); int n = level * MAX_LEVEL + .5f; if (DEMO && n > 1) n = 1; for (int k = 0; k < NUM_PARTS; k++) r.part[k] = n > MAX_LEVEL ? MAX_LEVEL : n;
     r.paint = (int)(rnd() * 11); r.rims = rnd() * 3; me.ride[v] = r;
 }
 static void lose(void) { special.lost = true; owed = me.cur; if (me.pinks_lost < 250) me.pinks_lost++; }
@@ -206,7 +208,7 @@ static void run_over(bool good)
     if (kind == SP_NEEDLE) place = special.count >= special.want ? 1 : special.count >= special.want * 2 / 3 ? 2 : special.count >= special.want / 3 ? 3 : 4;
     pay(place); if (kind == SP_COURIER) paid = paid * special.care / 100;
     if (barn && good) {         /* something modest, unless one is lucky */
-        int list[NUM_VEHICLES], n = 0; const int top = rnd() < .12f ? TIER_A : rnd() < .4f ? TIER_B : TIER_C;
+        int list[NUM_VEHICLES], n = 0; const int top = DEMO ? TIER_C : rnd() < .12f ? TIER_A : rnd() < .4f ? TIER_B : TIER_C;
         for (int t = top; t >= TIER_C && !n; t--) for (int v = 0; v < NUM_VEHICLES; v++) if (!me.ride[v].own && VEHICLES[v].tier == t) list[n++] = v;
         if (n) { const int v = list[(int)(rnd() * n) % n]; me.ride[v] = shop_fresh(v); paid = 0; sprintf(game.next_note, "YOU FOUND A %s! IT IS IN YOUR GARAGE", VEHICLES[v].model); }
         else good = barn;
