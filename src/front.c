@@ -59,20 +59,20 @@ void front_lobby(void) { if (game.online) row = netplay.host ? (row == 4 ? 4 : 0
 /* ---------------------------------------------------------------- menus */
 #define SCAN_MS 1500
 static int lobbies(void) { const int n = net_lobby_count(); return n > 4 ? 4 : n; }
-enum { M_CONTINUE, M_NEW, M_QUICK, M_NET, M_AWARDS, M_OPTIONS, M_FULL, M_ITEMS };
-static int menu_items(int *item) { int n = 0; if (front_has_game()) item[n++] = M_CONTINUE; item[n++] = M_NEW; item[n++] = M_QUICK; if (net_present()) item[n++] = M_NET; if (front_has_game()) item[n++] = M_AWARDS; item[n++] = M_OPTIONS; if (DEMO) item[n++] = M_FULL; return n; }
+enum { M_CONTINUE, M_NEW, M_QUICK, M_NET, M_AWARDS, M_OPTIONS, M_FULL, PC_ONLY(M_RECORDINGS, M_QUIT,) M_ITEMS };
+static int menu_items(int *item) { int n = 0; if (front_has_game()) item[n++] = M_CONTINUE; item[n++] = M_NEW; item[n++] = M_QUICK; if (net_present()) item[n++] = M_NET; if (front_has_game()) item[n++] = M_AWARDS; PC_ONLY(item[n++] = M_RECORDINGS;) item[n++] = M_OPTIONS; if (DEMO) item[n++] = M_FULL; PC_ONLY(item[n++] = M_QUIT;) return n; }
 static int row_of(int what) { int item[M_ITEMS], n = menu_items(item); for (int k = 0; k < n; k++) if (item[k] == what) return k; return 0; }
 static void go(int page, int at) { game.page = page; row = at; idle = 0; sound_play(SND_CHECK); }
 
 /* the options, also those of the pause menu, which has two more: what L and D-pad up do is there for the layout that steers with them */
-enum { O_MUSIC, O_FX, O_SPEED, O_PAD, O_SKILL, O_PINKS, O_POLICE, O_STEREO, O_PERF, O_BENCH, O_ITEMS };
+enum { O_MUSIC, O_FX, O_SPEED, O_PAD, O_SKILL, O_PINKS, O_POLICE, O_STEREO, O_PERF, O_BENCH, PC_ONLY(O_PC,) O_ITEMS };
 static const char *const SKILL_SAYS[NUM_SKILLS] = { "RIVALS GIVE YOU ROOM", "A FAIR FIGHT", "FASTER, AND THEY BLOCK", "FLAT OUT, AND THEY SHOVE" };
 bool front_perf; static bool in_pause, in_race;
 static int option_items(int *item)
 {
     int n = 0; for (int k = O_MUSIC; k <= O_POLICE; k++) item[n++] = k;
     if (in_pause) { if (me.ride[me.cur].stereo) item[n++] = O_STEREO; item[n++] = O_PERF; }
-    if (!in_race && !DEMO) item[n++] = O_BENCH;
+    if (!in_race && !DEMO) item[n++] = O_BENCH; PC_ONLY(item[n++] = O_PC;)
     return n;
 }
 static int option_on(void) { int item[O_ITEMS]; option_items(item); return item[row]; }
@@ -80,7 +80,7 @@ static bool step_options(int dx, int dy)         /* true: something to save was 
 {
     int item[O_ITEMS]; const int n = option_items(item);
     if (dy) { row = turn(row, dy, n); sound_play(SND_MOVE); }
-    const int what = item[row]; if (!dx || what == O_BENCH) return false;
+    const int what = item[row]; if (!dx || what == O_BENCH PC_ONLY(|| what == O_PC)) return false;
     switch (what) {
     case O_SPEED: me.set.mph ^= 1; break;
     case O_PAD: me.set.dpad ^= 1; break;
@@ -120,7 +120,7 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
         else if (item[row] == M_QUICK) { sound_play(SND_CHECK); row = 0; return FRONT_ENTER_LOBBY; }
         else if (DEMO && item[row] == M_FULL) demo_ask(ASK_GAME);
         else if (item[row] == M_AWARDS) { awards_open(); go(FRONT_AWARDS, 0); }
-        else if (item[row] == M_NET) { extras_off(); go(FRONT_NET, 0); netplay_do(NC_SCAN, SCAN_MS); }
+        PC_ONLY(else if (item[row] == M_RECORDINGS) pc_page(PAGE_PC_RECORDINGS); else if (item[row] == M_QUIT) pc_quit(); else if (item[row] == M_NET && !pc_connected()) pc_page(PAGE_PC_NETCART);) else if (item[row] == M_NET) { extras_off(); go(FRONT_NET, 0); netplay_do(NC_SCAN, SCAN_MS); }
         else { changed = false; go(FRONT_OPTIONS, 0); }
         break; }
     case FRONT_ERASE:
@@ -128,7 +128,7 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
         if (p.b || (p.a && !row)) go(FRONT_MENU, 0); else if (p.a) { sound_play(SND_GO); return FRONT_NEW; }
         break;
     case FRONT_OPTIONS:
-        in_pause = in_race = false; changed |= step_options(dx, dy); if (p.b || p.a || p.start) { if (changed) save_store(); if (option_on() == O_BENCH && !p.b) { sound_play(SND_GO); return FRONT_BENCH; } go(FRONT_MENU, row_of(M_OPTIONS)); }
+        in_pause = in_race = false; changed |= step_options(dx, dy); PC_ONLY(if (p.a && option_on() == O_PC) { pc_page(PAGE_PC_SETTINGS); break; }) if (p.b || p.a || p.start) { if (changed) save_store(); if (option_on() == O_BENCH && !p.b) { sound_play(SND_GO); return FRONT_BENCH; } go(FRONT_MENU, row_of(M_OPTIONS)); }
         break;
     case FRONT_NET: {
         const int found = lobbies(), state = net_state(); if (row >= 2 + found) row = 1;
@@ -209,11 +209,11 @@ static void line(float x, float y, const char *s, bool on)
 
 static void options(float x0, float x1, float y, float each)
 {
-    static const char *const N[] = { "MUSIC", "EFFECTS", "SPEED IN", "CONTROLS", "DIFFICULTY", "RIVAL PINK SLIPS", "POLICE", "STEREO", "FRAME COUNTER", "BENCHMARK" }; int item[O_ITEMS]; const int n = option_items(item);
+    static const char *const N[] = { "MUSIC", "EFFECTS", "SPEED IN", "CONTROLS", "DIFFICULTY", "RIVAL PINK SLIPS", "POLICE", "STEREO", "FRAME COUNTER", "BENCHMARK" PC_ONLY(, "PICTURE, KEYS, SOUND" ) }; int item[O_ITEMS]; const int n = option_items(item);
     for (int k = 0; k < n; k++) {
-        const bool on = k == row; const int what = item[k]; const float v = y + k * each; hud_flat(); hud_box(x0, v - each / 2 + 2, x1, v + each / 2 - 1, on ? LIT : RGBA32(30, 36, 62, 170));
+        const bool on = k == row; const int what = item[k]; const float v = y + k * each; hud_flat(); hud_box(x0, v - each / 2 + 2, x1, v + each / 2 - 1, on ? LIT : RGBA32(30, 36, 62, 170)); PC_ONLY(if (what == O_BENCH || what == O_PC) HOT(x0, v - each / 2, x1, v + each / 2, k, row); else HOT_VALUE(x0, v - each / 2, x1, v + each / 2, k, row);)
         if (what <= O_FX) { const int full = 10 - (what == O_FX ? me.set.quiet_fx : me.set.quiet_music); for (int b = 0; b < 10; b++) hud_box(x1 - 68 + b * 6, v - 3 - b * .4f, x1 - 64 + b * 6, v + 4, b < full ? GOLD : RGBA32(74, 84, 122, 255)); }
-        else if (what == O_BENCH) hud_text(F_SMALL, on ? S_GOLD : S_DIM, ALIGN_RIGHT, x1 - 8, v + 3, "A: START");
+        else if (what == O_BENCH) hud_text(F_SMALL, on ? S_GOLD : S_DIM, ALIGN_RIGHT, x1 - 8, v + 3, "A: START"); PC_ONLY(else if (what == O_PC) hud_text(F_SMALL, on ? S_GOLD : S_DIM, ALIGN_RIGHT, x1 - 8, v + 3, "MORE..");)
         else hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, x1 - 8, v + 3, what == O_SPEED ? me.set.mph ? "MPH" : "KM/H" : what == O_PAD ? me.set.dpad ? "D-PAD" : "STANDARD" : what == O_SKILL ? SKILL_NAME[set_skill(&me.set)] : (what == O_PINKS ? me.set.pinks : what == O_POLICE ? !me.set.no_police : what == O_STEREO ? me.radio : front_perf) ? "ON" : "OFF");
         hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, x0 + 6, v + 3, N[what]);
     }
@@ -264,15 +264,15 @@ static void net_page(void)
         const bool all = n > 1 && (in & ready) == in;
         if (!host) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 160, "WAITING FOR THE HOST");
         else {
-            line(28, 164, "CAMPAIGN", row == 0); line(28, 184, "QUICK RACES", row == 1);
+            line(28, 164, "CAMPAIGN", row == 0); line(28, 184, "QUICK RACES", row == 1); HOT(18, 151, 154, 170, 0, row); HOT(18, 171, 154, 190, 1, row);
             hud_text(F_SMALL, all ? S_GREEN : S_BLUE, ALIGN_LEFT, 22, 203, !all ? "WAITING FOR PLAYERS" : row ? "PICK RACES FROM A MENU" : "EVERYONE IN YOUR CITY");
         }
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: LEAVE");
     } else {
-        const int doing = netplay_doing(); static int found; if (doing != NC_SCAN) found = lobbies(); line(28, 114, "HOST A GAME", row == 0); line(28, 134, "FIND A GAME", row == 1);
+        const int doing = netplay_doing(); static int found; if (doing != NC_SCAN) found = lobbies(); line(28, 114, "HOST A GAME", row == 0); line(28, 134, "FIND A GAME", row == 1); HOT(18, 101, 154, 120, 0, row); HOT(18, 121, 154, 140, 1, row);
         static net_lobby_t l[4]; static float seen; if (doing != NC_SCAN && (age - seen > .5f || age < seen)) { seen = age; for (int k = 0; k < found; k++) net_lobby(k, &l[k]); }
         for (int k = 0; k < found; k++) {
-            const float y = 152 + k * 12; const bool on = row == k + 2; if (on) { hud_flat(); hud_box(18, y - 8, 154, y + 3, LIT); }
+            const float y = 152 + k * 12; const bool on = row == k + 2; HOT(18, y - 8, 154, y + 4, k + 2, row); if (on) { hud_flat(); hud_box(18, y - 8, 154, y + 3, LIT); }
             snprintf(b, sizeof b, "%s", l[k].name); for (char *c = b; *c; c++) if (*c == '$' || *c == '^') *c = ' ';
             hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, 28, y, b); sprintf(b, l[k].in_game ? "PLAYING" : "%d/%d", l[k].players, l[k].max_players); hud_text(F_SMALL, S_BLUE, ALIGN_RIGHT, 150, y, b);
         }
@@ -290,12 +290,12 @@ static void lobby(void)
     hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 20, 32, game.online ? "NETCART RACE" : "QUICKPLAY"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 20, 43, game.online ? netplay.host ? "YOU PICK THE RACE" : "THE HOST PICKS THE RACE" : "STOCK VEHICLES, ANY RACE");
     char tier[4] = { " CBAS"[pick.tier], 0 }; const char *const now[] = { pick.cls == CLASS_HEAVY ? "HEAVY" : "STREET", tier, e->name, v->model };
     for (int k = 0; k < 4; k++) {
-        const bool on = k == row; const float y = 62 + k * 28; hud_flat(); hud_box(16, y - 8, 156, y + 16, on ? LIT : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 8, 18, y + 16, GOLD);
+        const bool on = k == row; const float y = 62 + k * 28; HOT_VALUE(16, y - 8, 156, y + 16, k, row); hud_flat(); hud_box(16, y - 8, 156, y + 16, on ? LIT : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 8, 18, y + 16, GOLD);
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 24, y, N[k]); hud_text(F_SMALL, on ? S_GOLD : S_WHITE, ALIGN_LEFT, 24, y + 11, now[k]); if (on) hud_text(F_SMALL, S_GOLD, ALIGN_RIGHT, 152, y, "<  >"); else if (game.online && !netplay.host && k < 3) hud_text(F_SMALL, S_DIM, ALIGN_RIGHT, 152, y, "HOST");
     }
     if (e->type == RT_DERBY) strcpy(b, "8 CARS, ONE WINNER"); else if (e->type == RT_DRIFT) sprintf(b, "DRIFT, %d TO WIN", race_target(e, 0, game_skill())); else if (e->type == RT_CIRCUIT) sprintf(b, e->pits ? "ENDURANCE, %d %s" : "CIRCUIT, %d %s", e->laps, e->laps == 1 ? "LAP" : "LAPS"); else if (e->type == RT_DRAG) sprintf(b, "DRAG, %s MILE", e->dist > 402 ? "HALF" : e->dist ? "EIGHTH" : "QUARTER"); else if (e->type == RT_SPEED) sprintf(b, "SPEED TRAPS, %d TO WIN", race_target(e, 0, game_skill())); else sprintf(b, "%s", TYPE[e->type]);
     hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 180, b); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 20, 190, (const char *[]){ [IN_CITY] = "IN THE CITY", [AT_RACEWAY] = "AT THE RACEWAY", [ON_HILLS] = "ON THE HILLSIDE", [ON_HIGHWAY] = "ON THE HIGHWAY", [AT_AIRPORT] = "AT THE AIRPORT", [AT_DERBY] = "AT THE RUST BOWL", [AT_RALLY] = "AT THE RALLY PARK", [AT_DRIFT] = EVENTS[front_race()].layout ? drift_place(EVENTS[front_race()].layout) : "" }[race_venue(front_race())]);
-    route(e, 267, 54, 36);
+    route(e, 267, 54, 36); HOT(18, 199, 150, 217, 4, row);
     if (game.online) {
         const bool all = netplay_all_ready(); line(28, 212, !netplay.host ? netplay.ready ? "READY!" : "READY?" : all ? "START RACE" : "WAITING", row == 4); players(186, 142, 308);
         if (netplay.say_t > 0) hud_text(F_SMALL, S_RED, ALIGN_LEFT, 20, 198, netplay.say);
@@ -322,19 +322,19 @@ void front_draw(void)
     }
     hud_flat(); hud_box(12, 12, 160, 228, DARK); hud_box(12, 12, 160, 14, GOLD); logo(86, 20, .5f);
     if (game.page == FRONT_MENU) {
-        static const char *const N[] = { "CONTINUE", "NEW GAME", "QUICKPLAY", "NETCART", "ACHIEVEMENTS", "OPTIONS", "FULL GAME" }; int item[M_ITEMS], n = menu_items(item); char b[64];
-        for (int k = 0; k < n; k++) line(28, (n > 4 ? 92 : 96) + k * (n > 5 ? 19 : n > 4 ? 22 : 24), N[item[k]], k == row);
-        const char *say = "PICK A RACE AND GO"; if (item[row] == M_NET) say = "RACE WITH UP TO 3 OTHERS"; else if (item[row] == M_AWARDS) say = "WHAT YOU HAVE DONE"; else if (item[row] == M_CONTINUE) { sprintf(b, "CHAPTER %d   REP %ld", me.story.chapter < 8 ? me.story.chapter + 1 : 8, (long)me.rep); say = b; } else if (item[row] == M_NEW) say = "START FROM NOTHING"; else if (item[row] == M_FULL) say = "ALL OF IT, TO DOWNLOAD"; else if (item[row] == M_OPTIONS) say = "SOUND, CONTROLS, RIVALS";
+        static const char *const N[] = { "CONTINUE", "NEW GAME", "QUICKPLAY", "NETCART", "ACHIEVEMENTS", "OPTIONS", "FULL GAME" PC_ONLY(, "RECORDINGS", "QUIT") }; int item[M_ITEMS], n = menu_items(item); char b[64];
+        for (int k = 0; k < n; k++) line(28, PICK((n > 7 ? 82 : n > 6 ? 84 : 92) + k * (n > 7 ? 14.4f : n > 6 ? 15.6f : 19), (n > 4 ? 92 : 96) + k * (n > 5 ? 19 : n > 4 ? 22 : 24)), N[item[k]], k == row); PC_ONLY(for (int k = 0; k < n; k++) { const float y = (n > 7 ? 82 : n > 6 ? 84 : 92) + k * (n > 7 ? 14.4f : n > 6 ? 15.6f : 19); HOT(18, y - 12, 150, y + (n > 6 ? 3.6f : 7), k, row); })
+        const char *say = "PICK A RACE AND GO"; if (item[row] == M_NET) say = "RACE WITH UP TO 3 OTHERS"; else if (item[row] == M_AWARDS) say = "WHAT YOU HAVE DONE"; else if (item[row] == M_CONTINUE) { sprintf(b, "CHAPTER %d   REP %ld", me.story.chapter < 8 ? me.story.chapter + 1 : 8, (long)me.rep); say = b; } else if (item[row] == M_NEW) say = "START FROM NOTHING"; else if (item[row] == M_FULL) say = "ALL OF IT, TO DOWNLOAD"; else if (item[row] == M_OPTIONS) say = "SOUND, CONTROLS, RIVALS"; PC_ONLY(else if (item[row] == M_RECORDINGS) say = "YOUR VIDEOS AND CLIPS"; else if (item[row] == M_QUIT) say = "SEE YOU ON THE STREET";)
         hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 202, say); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "A: CHOOSE    B: BACK");
     } else if (game.page == FRONT_NET || game.page == FRONT_SEATS) net_page();
     else if (game.page == FRONT_EXTRAS) {
         hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 90, "YOU FOUND IT!");
-        for (int k = 0; k < NUM_EXTRAS; k++) { const float y = 104 + k * 13; if (k == row) { hud_flat(); hud_box(16, y - 8, 156, y + 4, LIT); } hud_text(F_SMALL, k == row ? S_GOLD : S_WHITE, ALIGN_LEFT, 22, y, EXTRA_NAME[k][0]); hud_text(F_SMALL, extra_on(k) ? S_GREEN : S_DIM, ALIGN_RIGHT, 152, y, extra_on(k) ? "ON" : "OFF"); }
+        for (int k = 0; k < NUM_EXTRAS; k++) { const float y = 104 + k * 13; HOT(16, y - 9, 156, y + 4, k, row); if (k == row) { hud_flat(); hud_box(16, y - 8, 156, y + 4, LIT); } hud_text(F_SMALL, k == row ? S_GOLD : S_WHITE, ALIGN_LEFT, 22, y, EXTRA_NAME[k][0]); hud_text(F_SMALL, extra_on(k) ? S_GREEN : S_DIM, ALIGN_RIGHT, 152, y, extra_on(k) ? "ON" : "OFF"); }
         hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 200, EXTRA_NAME[row][1]); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 211, "NOTHING IS SAVED NOW"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 222, "A: SWITCH    B: BACK");
     } else if (game.page == FRONT_ERASE) {
         hud_text(F_HEAD, S_RED, ALIGN_LEFT, 22, 96, "NEW GAME?"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 112, "IT REPLACES YOUR SAVE:"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 123, "VEHICLES, MONEY, REP"); hud_text(F_SMALL, S_WHITE, ALIGN_LEFT, 22, 134, "AND CAMPAIGN ARE GONE.");
-        line(28, 164, "KEEP MY SAVE", row == 0); line(28, 188, "START AGAIN", row == 1);
-    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, 104, 13.2f); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 208, option_on() == O_SKILL ? SKILL_SAYS[set_skill(&me.set)] : option_on() == O_POLICE ? me.set.no_police ? "NOBODY STOPS YOU" : "SPEED OR RACE, AND THEY COME" : option_on() == O_PINKS ? me.set.pinks ? "RIVALS RACE FOR CARS" : "RIVALS RACE FOR CASH" : option_on() != O_PAD ? "" : me.set.dpad ? pads_on() ? "THE D-PAD STEERS TOO" : "D-PAD STEERS, L DRIFTS" : "THE STICK STEERS"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
+        line(28, 164, "KEEP MY SAVE", row == 0); line(28, 188, "START AGAIN", row == 1); HOT(18, 151, 150, 170, 0, row); HOT(18, 175, 150, 194, 1, row);
+    } else { hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 22, 92, "OPTIONS"); options(16, 156, PC ? 103 : 104, PC ? 11.6f : 13.2f); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 22, 208, option_on() == O_SKILL ? SKILL_SAYS[set_skill(&me.set)] : option_on() == O_POLICE ? me.set.no_police ? "NOBODY STOPS YOU" : "SPEED OR RACE, AND THEY COME" : option_on() == O_PINKS ? me.set.pinks ? "RIVALS RACE FOR CARS" : "RIVALS RACE FOR CASH" : option_on() != O_PAD ? "" : me.set.dpad ? pads_on() ? "THE D-PAD STEERS TOO" : "D-PAD STEERS, L DRIFTS" : "THE STICK STEERS"); hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, 219, "B: BACK"); }
 }
 
 /* ---------------------------------------------------------------- pause */
@@ -351,7 +351,7 @@ pause_does_t pause_step(joypad_buttons_t p, int dx, int dy, bool racing)
     if (leaf == P_AWARDS) { awards_move(dx, dy); if (p.a || p.b) { leaf = P_MENU; row = 4; sound_play(SND_CHECK); } return PAUSE_STAY; }
     in_pause = true; in_race = racing;
     if (leaf == P_CONTROLS) { if (dx) { me.set.dpad ^= 1; set_changed = true; sound_play(SND_MOVE); } if (p.a || p.b) { leaf = P_MENU; sound_play(SND_MOVE); } return PAUSE_STAY; }
-    if (leaf == P_OPTIONS) { set_changed |= step_options(dx, dy); if (p.a && option_on() == O_BENCH) { if (set_changed) game.saved = save_store(); sound_play(SND_CHECK); return PAUSE_BENCH; } if (p.a || p.b) { leaf = P_MENU; row = 0; sound_play(SND_MOVE); } return PAUSE_STAY; }
+    if (leaf == P_OPTIONS) { set_changed |= step_options(dx, dy); PC_ONLY(if (p.a && option_on() == O_PC) { pc_page(PAGE_PC_SETTINGS); return PAUSE_STAY; }) if (p.a && option_on() == O_BENCH) { if (set_changed) game.saved = save_store(); sound_play(SND_CHECK); return PAUSE_BENCH; } if (p.a || p.b) { leaf = P_MENU; row = 0; sound_play(SND_MOVE); } return PAUSE_STAY; }
     if (dy) { row = turn(row, dy, racing ? 6 : 9); stored = 0; sound_play(SND_MOVE); }
     if (!p.a && !p.b) return PAUSE_STAY;
     int d = p.b ? PAUSE_RESUME : DOES[racing ? 1 + game.trial : 0][row]; if (d != 102) sound_play(SND_CHECK);
@@ -394,9 +394,9 @@ void pause_draw(bool racing)
         return;
     }
     if (leaf == P_OPTIONS) {
-        options(60, 284, 74, 12.4f); if (option_on() == O_SKILL) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, in_race ? "COUNTS FROM THE NEXT RACE" : SKILL_SAYS[set_skill(&me.set)]); else if (option_on() == O_POLICE) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, me.set.no_police ? "NOBODY STOPS YOU" : "SPEED OR RACE IN THE STREETS, AND THEY COME"); else if (option_on() == O_PINKS) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, "BEAT A RIVAL, KEEP THE CAR. OR LOSE YOURS");
+        options(60, 284, PC ? 73 : 74, PC ? 11.2f : 12.4f); if (option_on() == O_SKILL) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, in_race ? "COUNTS FROM THE NEXT RACE" : SKILL_SAYS[set_skill(&me.set)]); else if (option_on() == O_POLICE) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, me.set.no_police ? "NOBODY STOPS YOU" : "SPEED OR RACE IN THE STREETS, AND THEY COME"); else if (option_on() == O_PINKS) hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 66, 195, "BEAT A RIVAL, KEEP THE CAR. OR LOSE YOURS");
         return;
     }
-    for (int k = 0; k < (racing ? 6 : 9); k++) line(64, racing ? 86 + k * 19 : 80 + k * 14.2f, racing && k == 5 && special_stakes(race.event) ? "LEAVE AND LOSE YOUR CAR" : racing && k == 5 && cup.on ? "GIVE UP THE CUP" : PAUSED[racing ? 1 + game.trial : 0][k], k == row);
+    for (int k = 0; k < (racing ? 6 : 9); k++) line(64, racing ? 86 + k * 19 : 80 + k * 14.2f, racing && k == 5 && special_stakes(race.event) ? "LEAVE AND LOSE YOUR CAR" : racing && k == 5 && cup.on ? "GIVE UP THE CUP" : PAUSED[racing ? 1 + game.trial : 0][k], k == row); PC_ONLY(for (int k = 0; k < (racing ? 6 : 9); k++) { const float y = racing ? 86 + k * 19 : 80 + k * 14.2f; HOT(54, y - (racing ? 13 : 10), 246, y + (racing ? 6 : 4.2f), k, row); })
     if (stored) hud_text(F_SMALL, stored == 1 ? S_GOLD : S_RED, ALIGN_RIGHT, 298, 108, stored == 1 ? "GAME SAVED" : stored == 3 ? "NOT WITH THESE ON" : "NO SAVE CHIP");
 }

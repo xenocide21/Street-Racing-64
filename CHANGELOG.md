@@ -3,6 +3,15 @@
 Newest first. The pause screen shows the version you are playing. Every version's ROM is in `builds/` at the commit named.
 Dates are US Pacific time.
 
+## Version for computers 1.0 (2026-12-31): Windows, Linux and Mac, without an emulator
+
+The same game as the N64's 1.0, compiled for computers (`pc/`). The ROM is unchanged.
+
+- Any resolution, wide screens, 30 to 120 pictures a second, smooth edges, supersampling, or the N64's own look. A quality that fits is chosen by itself
+- Mouse in the menus, keys to change, gamepads with analog pedals
+- Recording, quick clips and a page for the videos
+- NetCart: plays with the N64 version in NetCart Desktop, and saves go both ways
+
 ## 1.0 (2026-12-30, 64a2fc9): the full game
 
 The first full release: the whole campaign, five places, 30 vehicles, ten shops, 352 races. It is 0.26.0, which was only a test version, with what its test found:

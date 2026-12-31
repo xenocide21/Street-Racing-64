@@ -93,7 +93,7 @@ static void smoke_and_marks(const carinput_t *in, float dt)
         float o = rand() & 1 ? .72f : -.72f, q = (rand() % 100) * .01f;
         fx_smoke(car.x - s * 1.4f + c * o, car.y + .1f, car.z - c * 1.4f - s * o, car.vx * .25f + (q - .5f) * 1.6f, .5f + q * .5f, car.vz * .25f - (q - .5f) * 1.6f, .38f, .75f + q * .4f, dust);
     }
-    if (car.hit > 5) for (int k = 0; k < 2; k++) { float q = (rand() % 100) * .01f - .5f, r = (rand() % 100) * .01f - .5f; fx_smoke(car.hx, car.y + .5f, car.hz, car.vx * .5f + q * 9, 2.5f + r * 3, car.vz * .5f + r * 9, .08f, .28f, RGBA32(255, 200, 90, 255)); }
+    if (car.hit > 5) for (int k = 0; k < (THIRTIETHS < .75f ? 1 : 2); k++) { float q = (rand() % 100) * .01f - .5f, r = (rand() % 100) * .01f - .5f; fx_smoke(car.hx, car.y + .5f, car.hz, car.vx * .5f + q * 9, 2.5f + r * 3, car.vz * .5f + r * 9, .08f, .28f, RGBA32(255, 200, 90, 255)); }
 }
 
 /* the traffic, and in a shared city the other players */
@@ -268,7 +268,7 @@ int main(void)
 #endif
     float acc = 0, time = 0, blur = 0; uint32_t prev = get_ticks_us();
     for (;;) {
-        uint32_t now = get_ticks_us(); float dt = fminf((now - prev) * 1e-6f, 0.1f); prev = now;
+        uint32_t now = get_ticks_us(); float dt = fminf((now - prev) * 1e-6f, 0.1f); prev = now; PC_ONLY(dt = pc_time(dt);)
         joypad_poll(); pads_poll(dt);
 #ifdef LIVE
         dt = live_step();
@@ -396,9 +396,9 @@ int main(void)
                     if (lined_up && drag) { float t = car.rpm / spec->redline; car_call(&car, t < LAUNCH_LO ? CALL_EARLY : t > LAUNCH_HI ? CALL_LATE : CALL_PERFECT); if (car.call == CALL_LATE) car.shift = .35f; }      /* too much: the wheels spin */
                     lined_up = false;
                 }
-                if (!grid) for (acc += dt; acc >= STEP; acc -= STEP) {
+                const float step = PC ? pc_step(dt) : STEP; if (!grid) for (acc = PC ? dt : acc + dt; acc >= step * (PC ? .5f : 1); acc -= step) {
                     ground_t g = city_surface(car.x, car.y, car.z);
-                    car_step(&car, spec, &in, ground_grip(g.kind), &g, solid_collide, STEP);
+                    car_step(&car, spec, &in, ground_grip(g.kind), &g, solid_collide, step);
                     in.up = false;
                 }
             }

@@ -1,5 +1,7 @@
 # The browser demo
 
+The version for computers ([pc/](../pc/README.md)) is built from the same files with `--pc`.
+
 Chapter 1 of Street Racer 64 in a web page. It is a port, not an emulator: the game's own source files are compiled to WebAssembly, and the
 parts of the console that they talk to (graphics, sound, controllers, save chip) are written anew for browsers. The picture has the console's
 320 x 240 pixels and 30 pictures a second.

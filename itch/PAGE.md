@@ -24,13 +24,15 @@ Everything for the game's itch.io page. The description is an HTML block: open t
 
 ## Uploads
 
-Made by `package.sh` (its first lines say how). Version 1.0 has NetCart Desktop 0.6.2 in all three.
+The first four are the version for computers, made by `pc/package.js` ([pc/README.md](../pc/README.md)). Since it is there, the older downloads with NetCart Desktop in them
+(`StreetRacer64-1.0-windows.zip`, `-linux.tar.gz`, `-mac-intel.zip`, made by `package.sh`) are hidden, not deleted.
 
 | File | Tick | Display name |
 | --- | --- | --- |
-| `StreetRacer64-1.0-windows.zip` | Windows | Street Racer 64 for Windows (with NetCart Desktop) |
-| `StreetRacer64-1.0-linux.tar.gz` | Linux | Street Racer 64 for Linux (with NetCart Desktop) |
-| `StreetRacer64-1.0-mac-intel.zip` | macOS | Street Racer 64 for Intel Macs, macOS 12 or newer, UNTESTED (with NetCart Desktop) |
+| `StreetRacer64-PC-1.0-windows.zip` | Windows | Street Racer 64 for Windows 10 and 11 |
+| `StreetRacer64-PC-1.0-windows-7-and-32-bit.zip` | Windows | Street Racer 64 for Windows 7 and 8, and 32 bit (untested there) |
+| `StreetRacer64-PC-1.0-linux.tar.gz` | Linux | Street Racer 64 for Linux |
+| `StreetRacer64-PC-1.0-mac.zip` | macOS | Street Racer 64 for Mac, macOS 12 or newer (testers wanted) |
 | `street_racing_64.z64` | nothing | N64 ROM only |
 | `StreetRacer64-Manual.pdf` | nothing; type: book or document | Manual |
 
@@ -39,6 +41,7 @@ Keep the ROM's name in every version: NetCart Desktop names the save after it. I
 ## Pictures
 
 - **Cover:** `images/cover-630x500.png`, or `cover.png` (1260x1000) for sharp screens. Made by `cover.py`.
+- **Screenshots of the version for computers:** `34-…` to `38-…`, 16:9. Put 34 and 35 first.
 - **Screenshots:** `images/01-…` to `33-…` (1280x960). New for 1.0: 28 (a wide body), 29 (a carbon hood), 30 (rims), 31 (open doors), 32 (hydraulics),
   33 (police in a street race), and 12 (a car in flames) was taken again; put these right after 01. For 0.24.0, 01 to 03, 11 and 15 to 18 were taken again, as the race screen has changed. All are pictures the game drew at the N64's resolution, 640x240,
   scaled up to 4:3. The menus and maps come from the game played with `tools/snap.js`; most of the races from the trailer's takes
@@ -48,7 +51,7 @@ Keep the ROM's name in every version: NetCart Desktop names the save after it. I
 
 1. `builds/` has the new ROM and `src/hud.h` the new `VERSION`
 2. `python3 manual/build.py` (it reads the vehicles and the version from the source)
-3. `itch/package.sh …` into a new folder, and upload
+3. The version for computers: its number in `pc/package.json`, then `node web/build.js --pc --release` and `node pc/package.js`. Upload its four files and the ROM
 4. The version in `description.html`. Compare it with the live page first: the page is sometimes edited there, and pasting replaces it all
 5. The browser demo of the same version, so that everything on the page is current. It is chapter 1, compiled from the source and not from the ROM (`web/`, which comes with
    pull request 14: that has to be merged first). From the commit of the release: `node web/build.js --release`, then play it. If the build stops, a line of the source that it

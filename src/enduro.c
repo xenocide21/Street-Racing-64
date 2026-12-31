@@ -20,7 +20,7 @@ void enduro_screen(void)
     hud_text(F_HEAD, S_GOLD, ALIGN_LEFT, 18, 24, "THE SPEEDWAY"); hud_text(F_HEAD, S_GOLD, ALIGN_RIGHT, 302, 24, ui_money(b, me.cash));
     const int pick = game.pick; sprintf(b, "RACES FOR %s", race_rule(enduro_event(0))); hud_text(F_SMALL, S_BLUE, ALIGN_LEFT, 18, 42, b);
     for (int k = 0; k < SET_ENDURO; k++) {
-        const int id = enduro_event(k), place = *place_of(id), y = 60 + k * 28; const event_t *e = &EVENTS[id]; const bool on = k == pick, open = game_may_enter(id);
+        const int id = enduro_event(k), place = *place_of(id), y = 60 + k * 28; const event_t *e = &EVENTS[id]; const bool on = k == pick, open = game_may_enter(id); HOT(16, y - 10, 158, y + 14, k, pick);
         hud_flat(); hud_box(16, y - 10, 158, y + 14, on ? RGBA32(255, 206, 70, 70) : RGBA32(30, 36, 62, 170)); if (on) hud_box(16, y - 10, 18, y + 14, gold);
         hud_text(F_SMALL, on ? S_GOLD : open ? S_WHITE : S_DIM, ALIGN_LEFT, 22, y, e->name); if (open) sprintf(b, "%d LAPS   %s", e->laps, ui_money(t, e->prize)); else sprintf(b, "OPENS AT %d REP", e->need);
         hud_text(F_SMALL, S_DIM, ALIGN_LEFT, 22, y + 10, b); if (place) hud_text(F_SMALL, place == 1 ? S_GREEN : S_BLUE, ALIGN_RIGHT, 155, y + 10, PLACE[place]);

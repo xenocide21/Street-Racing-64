@@ -1,0 +1,80 @@
+/* The game's own two typefaces, and the colours of its menus. The pages over the game grow with the window. */
+@font-face{font-family:Stencil;src:url(SairaStencilOne-Regular.ttf);font-display:block}
+@font-face{font-family:Pixel;src:url(Silkscreen-Regular.ttf);font-display:block}
+:root{color-scheme:dark;--night:#060814;--panel:#1e243e;--gold:#ffce46;--ember:#783c0a;--sky:#5ac8ff;--dim:#8f9bc4;--line:#46507c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{font-size:clamp(13px,1.05vw + .55vh,30px)}
+html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;font-family:system-ui,"Segoe UI",sans-serif;line-height:1.45;-webkit-user-select:none;user-select:none}
+#stage{height:100%;display:grid;place-items:center}
+#screen{display:block;outline:0}
+#screen.sharp{image-rendering:pixelated}
+body.still{cursor:none}
+body.over{cursor:pointer}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+h2,h3{margin:0;font-family:Stencil,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.02em;line-height:1.1}
+#loading,#stopped{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4rem;background:var(--night)}
+#loading img{width:min(46vw,70vh)}
+#track{width:min(30vw,45vh);height:.5rem;background:var(--panel)}
+#bar{height:100%;width:0;background:var(--gold)}
+#status{margin:0;font-family:Pixel,monospace;color:var(--dim)}
+#stopped h2{color:var(--gold);font-size:2rem}
+#stopped p{margin:0;max-width:40rem;text-align:center;-webkit-user-select:text;user-select:text}
+#mark{position:fixed;left:1rem;top:.8rem;font:1rem/1 Pixel,monospace;color:#fff;background:#060814cc;padding:.45rem .6rem;pointer-events:none}
+#mark::before{content:"";display:inline-block;width:.7rem;height:.7rem;margin-right:.45rem;background:#ff465a;border-radius:50%}
+#note{position:fixed;left:50%;bottom:1.6rem;transform:translateX(-50%);max-width:80vw;background:#060814ee;border-top:.18rem solid var(--gold);padding:.7rem 1.2rem;z-index:5}
+
+#panel{position:fixed;inset:0;display:flex;flex-direction:column;background:#060814f2}
+#panel>header{display:flex;align-items:stretch;justify-content:space-between;gap:1rem;padding:1.4rem 5vw 0;border-bottom:.15rem solid var(--gold)}
+#tabs{display:flex;flex-wrap:wrap;gap:.2rem}
+#tabs button{font:1.15rem/1 Stencil,sans-serif;text-transform:uppercase;letter-spacing:.03em;background:none;border:0;color:var(--dim);padding:.75rem 1rem}
+#tabs button:hover{color:#fff}
+#tabs button[aria-selected=true]{background:var(--gold);color:var(--night)}
+#close{align-self:center;background:none;border:0;color:var(--sky);padding:.5rem;white-space:nowrap}
+#close:hover{color:#fff}
+#body{flex:1;overflow:auto;padding:1.5rem 5vw 2rem}
+#help{min-height:3rem;padding:.8rem 5vw;color:var(--dim);border-top:1px solid var(--panel)}
+.rows{max-width:56rem}
+.rows h3{color:var(--gold);font-size:1.15rem;margin:1.6rem 0 .5rem}
+.rows h3:first-child{margin-top:0}
+.row{display:flex;align-items:center;justify-content:space-between;width:100%;gap:1.5rem;min-height:2.7rem;padding:.3rem .9rem;text-align:left;background:none;border:0;border-left:.25rem solid transparent}
+.row:hover,.row:focus,.row:focus-within{background:var(--panel);border-left-color:var(--gold);outline:0}
+.row[disabled]{opacity:.45;cursor:default}
+.row .value{display:flex;align-items:center;justify-content:space-between;width:17rem;flex:none;color:var(--gold);text-align:center}
+.row .value b{font-weight:600;flex:1}
+.row .value i{font-style:normal;color:var(--dim);padding:0 .7rem}
+.row:hover .value i,.row:focus .value i{color:#fff}
+.row input[type=text]{width:17rem;flex:none;background:#0b0f22;border:1px solid var(--line);padding:.4rem .7rem;color:var(--gold);-webkit-user-select:text;user-select:text}
+.row input[type=text]:focus{outline:2px solid var(--sky)}
+.row input[type=range]{width:17rem;flex:none;accent-color:var(--gold)}
+.row.do{color:var(--sky)}
+.text{margin:.2rem 0 .9rem;padding:0 1.15rem;color:#c3cbe8;-webkit-user-select:text;user-select:text}
+.state{margin:0 0 1rem;padding:.8rem 1.15rem;background:var(--panel);border-left:.25rem solid var(--dim);-webkit-user-select:text;user-select:text}
+.state.on{border-color:#5fe08a}.state.bad{border-color:#ff465a}
+.state b{color:var(--gold);font-weight:600}
+.big{font:1.2rem/1 Stencil,sans-serif;text-transform:uppercase;letter-spacing:.03em;background:var(--ember);border:1px solid var(--gold);padding:.8rem 1.6rem;margin:0 .7rem .7rem 0}
+.plain{background:var(--panel);border:1px solid var(--line);padding:.55rem 1rem;margin:0 .5rem .5rem 0}
+.big:hover,.plain:hover{border-color:#fff}
+.big:focus,.plain:focus,#tabs button:focus,#close:focus,.video:focus{outline:.18rem solid var(--sky);outline-offset:.1rem}
+
+.videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:1rem;margin-top:1rem}
+.video{display:block;text-align:left;background:var(--panel);border:0;padding:0 0 .7rem}
+.video b,.video small{display:block;padding:0 .8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.video b{margin-top:.6rem;font-weight:600}
+.video small{color:var(--dim)}
+.picture{display:block;position:relative;aspect-ratio:16/9;background:#000;overflow:hidden}
+.picture video{width:100%;height:100%;object-fit:contain}
+.picture span{position:absolute;right:.4rem;bottom:.4rem;background:#060814dd;padding:.1rem .4rem;font-size:.85rem}
+.picture .kind{right:auto;left:.4rem;color:var(--gold)}
+.player video{display:block;width:100%;max-height:56vh;background:#000}
+.player .bar{display:flex;align-items:center;gap:.8rem;margin:.8rem 0}
+.player .bar input{flex:1;accent-color:var(--gold)}
+.player .bar output{font-family:Pixel,monospace}
+
+.keyboard{position:fixed;inset:0;z-index:4;display:grid;place-items:center;background:#060814e0}
+.keyboard>div{background:var(--panel);border-top:.2rem solid var(--gold);padding:1.4rem}
+.keyboard output{display:block;min-height:2.6rem;font-size:1.5rem;color:var(--gold);background:#0b0f22;padding:.3rem .8rem;margin-bottom:.8rem}
+.keyboard p{display:flex;justify-content:center;gap:.4rem;margin:0 0 .4rem}
+.keyboard button{min-width:2.7rem;padding:.6rem;background:var(--night);border:1px solid var(--line)}
+.keyboard button:focus{outline:.18rem solid var(--sky)}

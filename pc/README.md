@@ -1,0 +1,47 @@
+# Street Racer 64 for computers
+
+The whole game for Windows, Linux and Mac, without an emulator: the C files in `src/` compiled to WebAssembly, in an Electron window.
+It is the N64 game's own code, so cars drive, races end and saves look the same, and both play together over NetCart.
+
+## What is where
+
+| | |
+| --- | --- |
+| `../src/pc.h` | What the game's files know of this version. On the console it comes to nothing: the ROM is byte for byte the same |
+| `../web/platform/` | The N64's parts, shared with the browser demo: pictures (`gfx.c`), sound, input, save chip |
+| `platform/pc.c` | Time at any frame rate, the mouse in the menus |
+| `platform/net.c` | The NetCart's registers. Packets on the network are the console's, highest byte first |
+| `page/gl.js` | Draws with WebGL 2: any resolution, supersampling, or the N64's own look |
+| `page/main.js`, `panel.js`, `nav.js` | The settings, the pages over the game, gamepads and keys in them |
+| `page/capture.js`, `recorder-worker.js`, `recordings.js`, `mp4.js` | Recording. After NetCart Desktop |
+| `page/netcart-esp32.js`, `net/` | The network side of NetCart, and the hub. Copies from N64-NetCart (MIT); take over what changes there |
+| `main.js`, `preload.js` | The app: window, settings, save file, hub, recordings folder |
+
+## Building
+
+`EMSDK`, `LIBDRAGON` and `TINY3D` as in [web/README.md](../web/README.md), then
+
+    node web/build.js --pc --release        the game and its page, into pc/build/dist
+    cd pc && npm install
+    node package.js [win] [win-old] [linux] [mac]        the downloads, into pc/build/out
+
+`node package.js --app` only puts the app together in `build/app`, to start with any Electron.
+On Linux, `RCODESIGN=/path/to/rcodesign` signs the Mac version (ad hoc, without a certificate; players right-click it and choose Open the first time).
+
+| Download | Electron | Runs on |
+| --- | --- | --- |
+| `windows` | 43 | Windows 10 and 11, 64 bit |
+| `windows-7-and-32-bit` | 22 | Windows 7, 8, 10 and 11, 32 and 64 bit |
+| `linux` | 43 | 64 bit |
+| `mac` | 43 | Intel Macs with macOS 12 or later, and Apple's own chips with Rosetta |
+
+Electron 22 is the last one for Windows 7 and 8, and gets no more fixes. That is acceptable here because the app shows only its own files and opens no web pages.
+So whatever the page uses must exist in Chromium 108. Electron 43 is the last with a 32-bit Windows version at all.
+
+## Things to know
+
+- **After every change in `src/`** build the ROM and compare it with the one before: it must be the same file. Mixed `int` and `float` in one `?:` changes it; use `PICK`.
+- Without a graphics card that Chromium can use, the processor draws (SwiftShader). "Automatic" then begins with 360 lines at 30 pictures a second (240 lines on a processor with four threads or fewer), and otherwise with 1080 at 60. It goes lower by itself when pictures come late.
+- The save file is NetCart Desktop's `.srm`; it lies in `saves` beside `settings.json` and `log.txt`: `%APPDATA%\Street Racer 64`, `~/.config/Street Racer 64`, `~/Library/Application Support/Street Racer 64`.
+- `SR64_USER_DATA=folder` uses other settings and saves, and lets two run on one computer.
+- `SR64_TEST='step=30'` stops the clock: `window.steps = n` draws n pictures. `window.game` holds the parts of the page.

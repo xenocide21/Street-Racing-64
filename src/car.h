@@ -5,6 +5,7 @@
  * Metres, seconds, kilograms. Heading 0 faces +z and grows to the left (toward +x).
  */
 #include <stdbool.h>
+#include "pc.h"
 
 typedef struct {
     const char *name;

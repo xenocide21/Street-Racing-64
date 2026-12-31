@@ -27,13 +27,20 @@ typedef struct { float x, y, z, w, s, t; uint8_t c[4]; } vert_t;
 enum { D_BLEND = 1, D_FOG = 2, D_ZTEST = 4, D_ZWRITE = 8, D_SQUARE = 16, D_BAYER = 32, D_BILINEAR = 64, D_MIP = 128, D_FLAT2D = 256, D_CLEARZ = 512, D_FILL = 1024, D_SWRAP = 1 << 12, D_SMIRROR = 1 << 13, D_TWRAP = 1 << 14, D_TMIRROR = 1 << 15 /* bits 16 to 23: the alpha to reach */ };
 typedef struct { uint32_t first, count, comb_lo, comb_hi, flags; int32_t tex; uint32_t prim, env, fog; int32_t sc[4]; float size[2], off[2], clamp[4]; int32_t levels; } draw_t;       /* 22 words; page/gl.js reads them */
 _Static_assert(sizeof(draw_t) == 88 && sizeof(vert_t) == 28, "page/gl.js expects these");
+/* The version for computers may show more than the console's 320 x 240: finer (fine: things may stand between two pixels), and further to both sides
+   (wide: how many times as wide; what lies flat over the scene stays in the middle, or moves to the sides with web_side). In the browser demo both stay as they are here */
+static float wide = 1; static bool fine;
+EMSCRIPTEN_KEEPALIVE void web_look(float w, int f) { wide = w; fine = f; }
+float web_margin(void) { return (wide - 1) * W / 2; }
+#define LEFT (W * (1 - wide) / 2)
+#define RIGHT (W * (1 + wide) / 2)
 static vert_t *vb; static int nv, cap_v; static draw_t *db; static int nd, cap_d;
 
 /* ---------------------------------------------------------------- the RDP's state */
 typedef struct { int id; uint16_t w, h; uint8_t levels, wrap; float s0, t0, clamp[4]; } tile_t;     /* wrap: D_SWRAP... >> 12 */
 static struct {
     uint64_t som, comb; uint32_t blender; bool fog, fill;
-    uint32_t prim, env, fogc; color_t fillc; uint8_t threshold; int32_t sc[4]; tile_t tile; bool to_depth;
+    uint32_t prim, env, fogc; color_t fillc; uint8_t threshold; int32_t sc[4]; tile_t tile; bool to_depth; float shift;
 } S;
 static uint32_t pack(color_t c) { return c.r | c.g << 8 | c.b << 16 | (uint32_t)c.a << 24; }
 static uint32_t swap32(uint32_t v) { return __builtin_bswap32(v); }      /* a packed colour, red highest, to one with red lowest */
@@ -68,7 +75,7 @@ static void draw(int n, uint32_t extra, bool textured)
 struct rspq_block_s { uint32_t *w; int n, cap; };
 static rspq_block_t *rec;
 enum { C_STANDARD, C_SOM, C_COMBINER, C_BLENDER, C_FOGMODE, C_PRIM, C_ENV, C_FOGCOLOR, C_THRESHOLD, C_FILLMODE, C_FILLCOLOR, C_SCISSOR, C_TOIMAGE, C_RECT, C_TRI, C_TILE, C_TILESIZE, C_TEXRECT, C_RUN,
-       C_MATRIX, C_PUSH, C_POP, C_VERTS, C_STRIP, C_QUADS, C_AMBIENT, C_LIGHT, C_LIGHTS, C_FOGRANGE, C_FOGON, C_FLAGS, C_OFFSET, C_FX };
+       C_MATRIX, C_PUSH, C_POP, C_VERTS, C_STRIP, C_QUADS, C_AMBIENT, C_LIGHT, C_LIGHTS, C_FOGRANGE, C_FOGON, C_FLAGS, C_OFFSET, C_FX, C_SHIFT };
 static void run(int op, const uint32_t *a);
 static void cmd(int op, const void *arg, int bytes)
 {
@@ -152,20 +159,25 @@ static int picture_of(const void *buffer) { for (int k = 0; k < PICTURES; k++) i
 void display_show(surface_t *s) { js_show(picture_of(s->buffer)); }
 static int target;
 static bool solid_yet;          /* something with depth was drawn in this picture */
-void rdpq_attach(const surface_t *s, const surface_t *z) { target = picture_of(s->buffer); nv = nd = 0; solid_yet = false; S.sc[0] = S.sc[1] = 0; S.sc[2] = W; S.sc[3] = H; S.to_depth = false; }
+void rdpq_attach(const surface_t *s, const surface_t *z) { target = picture_of(s->buffer); nv = nd = 0; solid_yet = false; S.sc[0] = S.sc[1] = 0; S.sc[2] = W; S.sc[3] = H; S.to_depth = false; S.shift = 0; }
 void rdpq_detach_cb(void (*cb)(void *), void *arg) { js_picture(target, vb, nv, db, nd); if (cb) cb(arg); }
 void rdpq_set_color_image(const surface_t *s) { CMD(C_TOIMAGE, s->buffer == depth.buffer); }
 
 /* ---------------------------------------------------------------- flat things */
 /* The RDP draws a pixel of a rectangle if its top left corner is inside; WebGL goes by its middle */
-static void corner(vert_t *v, float x, float y, float s, float t, const uint8_t *c) { *v = (vert_t){ x / (W / 2) - 1, 1 - y / (H / 2), 0, 1, s, t }; if (c) memcpy(v->c, c, 4); }
+void web_side(int side) { const float to = side * (wide - 1) * W / 2; CMD(C_SHIFT, fu(to)); }      /* what is drawn flat from here on belongs to the left or right edge of a wide picture */
+static void corner(vert_t *v, float x, float y, float s, float t, const uint8_t *c) { *v = (vert_t){ (x + S.shift - W / 2) / (W / 2 * wide), 1 - y / (H / 2), 0, 1, s, t }; if (c) memcpy(v->c, c, 4); }
 static void rect(float x0, float y0, float x1, float y1, float s0, float t0, float s1, float t1, bool textured)
 {
     if (x1 <= x0 || y1 <= y0) return; vert_t *v = room(6);
     corner(v, x0, y0, s0, t0, NULL); corner(v + 1, x1, y0, s1, t0, NULL); corner(v + 2, x0, y1, s0, t1, NULL); v[3] = v[2]; v[4] = v[1]; corner(v + 5, x1, y1, s1, t1, NULL);
     draw(6, D_FLAT2D, textured);
 }
-static void fill_rect(const float *q) { rect(ceilf(q[0]), ceilf(q[1]), ceilf(q[2]), ceilf(q[3]), 0, 0, 0, 0, false); }
+static void fill_rect(const float *q)
+{
+    if (fine || wide > 1) { const bool all = q[0] <= 0 && q[2] >= W; rect(all ? LEFT : q[0], q[1], all ? RIGHT : q[2], q[3], 0, 0, 0, 0, false); return; }
+    rect(ceilf(q[0]), ceilf(q[1]), ceilf(q[2]), ceilf(q[3]), 0, 0, 0, 0, false);
+}
 void __rdpq_fill_rectangle(uint32_t w0, uint32_t w1) { const float q[4] = { (w1 >> 12 & 0xfff) / 4.0f, (w1 & 0xfff) / 4.0f, (w0 >> 12 & 0xfff) / 4.0f, (w0 & 0xfff) / 4.0f }; cmd(C_RECT, q, sizeof q); }
 void __rdpq_fill_rectangle_offline(int32_t x0, int32_t y0, int32_t x1, int32_t y1) { const float q[4] = { MAX(x0, 0) / 4.0f, MAX(y0, 0) / 4.0f, MAX(x1, 0) / 4.0f, MAX(y1, 0) / 4.0f }; cmd(C_RECT, q, sizeof q); }
 
@@ -174,6 +186,8 @@ static void tex_rect(const float *q)
 {
     float x0 = q[0], y0 = q[1], x1 = q[2], y1 = q[3]; const float s0 = q[4], t0 = q[5], ds = (q[6] - s0) / (x1 - x0), dt = (q[7] - t0) / (y1 - y0);
     if (x0 > x1 || y0 > y1) return;
+    if (S.tile.id < 0 && wide > 1 && x0 <= 0 && x1 >= W) { S.tile.clamp[0] = LEFT; S.tile.clamp[2] = RIGHT - 1; rect(LEFT, y0, RIGHT, y1, s0 + (LEFT - x0) * ds, t0, s0 + (RIGHT - x0) * ds, q[7], true); return; }        /* the last picture, seen again */
+    if (fine) { rect(x0, y0, x1, y1, s0, t0, q[6], q[7], true); return; }
     const float X0 = ceilf(x0), Y0 = ceilf(y0), X1 = ceilf(x1), Y1 = ceilf(y1);
     #define AT_S(x) (s0 + ((x) - .5f - x0) * ds)
     #define AT_T(y) (t0 + ((y) - .5f - y0) * dt)
@@ -188,8 +202,9 @@ void rdpq_triangle(const rdpq_trifmt_t *f, const float *a, const float *b, const
 }
 static void tri_2d(const float *q)
 {
+    const bool shaded = q[2] < 1;           /* the sky: from edge to edge */
     vert_t *v = room(3);
-    for (int k = 0; k < 3; k++, q += 6) { uint8_t c[4]; for (int i = 0; i < 4; i++) c[i] = CLAMP(q[2 + i], 0, 1) * 255; corner(&v[k], q[0] + .5f, q[1] + .5f, 0, 0, c); }
+    for (int k = 0; k < 3; k++, q += 6) { uint8_t c[4]; for (int i = 0; i < 4; i++) c[i] = CLAMP(q[2 + i], 0, 1) * 255; const float h = fine ? 0 : .5f, x = shaded && q[0] <= 0 ? LEFT : shaded && q[0] >= W ? RIGHT : q[0] + h; corner(&v[k], x, q[1] + h, 0, 0, c); }
     draw(3, D_FLAT2D, false);
 }
 
@@ -247,10 +262,17 @@ sprite_t *sprite_load_buf(void *buf, int n)
     const parts_t p = take_apart(buf); image_t *i = kept[k].i; kept[k].buf = buf;
     *i = (image_t){ .s = { .width = p.level[0].w, .height = p.level[0].h }, .id = texture_from(&p, p.pal, false), .levels = p.levels, .w = p.level[0].w, .h = p.level[0].h }; return &i->s;
 }
+#ifdef SR_PC
+EM_JS(void, js_better, (int id, const char *name), { Module.better(id, UTF8ToString(name)); });
+#endif
 sprite_t *sprite_load(const char *fn)
 {
     void *f = asset_load(fn, NULL); const parts_t p = take_apart(f); image_t *i = calloc(1, sizeof *i);
-    *i = (image_t){ .s = { .width = p.level[0].w, .height = p.level[0].h }, .id = texture_from(&p, p.pal, false), .levels = p.levels, .w = p.level[0].w, .h = p.level[0].h }; free(f); return &i->s;
+    *i = (image_t){ .s = { .width = p.level[0].w, .height = p.level[0].h }, .id = texture_from(&p, p.pal, false), .levels = p.levels, .w = p.level[0].w, .h = p.level[0].h }; free(f);
+#ifdef SR_PC
+    js_better(i->id, fn);
+#endif
+    return &i->s;
 }
 void sprite_free(sprite_t *s) { js_texture_free(((image_t *)s)->id); free(s); }
 
@@ -286,8 +308,23 @@ uint32_t __utf8_decode(const char **s)
 }
 
 /* ---------------------------------------------------------------- fonts: libdragon lays out the text (rdpq_paragraph.c), the letters are drawn here */
-typedef struct { rdpq_font_t f; int *layer; struct { int w, h; } *size; } face_t;      /* layer: a texture for each palette of each atlas */
+typedef struct { rdpq_font_t f; int *layer; struct { int w, h; } *size; int sharp, cw, ch, up, left; } face_t;      /* layer: a texture for each palette of each atlas */
 extern inline void __rdpq_font_glyph_metrics(const rdpq_font_t *fnt, int16_t index, float *xadvance, int8_t *xoff, int8_t *xoff2, bool *has_kerning, uint8_t *atlas_id);
+#ifdef SR_PC
+/* The letters once more, from the font files, as fine as the screen is: a grid of cells, one for each letter, with a pixel to spare on every side */
+EM_JS(void, js_font, (int id, const char *name, int size, int w, int h, const int *cells, int n), { Module.font(id, UTF8ToString(name), size, w, h, Array.from(HEAP32.subarray(cells >> 2, (cells >> 2) + n * 3))); });
+#define ACROSS 16
+static void sharpen(face_t *o, const char *name)
+{
+    rdpq_font_t *f = &o->f; int left = 0, up = 0, right = 0, down = 0;
+    for (unsigned k = 0; k < f->num_glyphs; k++) { const glyph_t *g = &f->glyphs[k]; left = MIN(left, g->xoff); up = MIN(up, g->yoff); right = MAX(right, g->xoff2); down = MAX(down, g->yoff2); }
+    o->left = left - 1; o->up = up - 1; o->cw = right - left + 2; o->ch = down - up + 2; o->sharp = ++ids; int *cell = calloc(f->num_glyphs * 3, 4), n = 0;
+    for (unsigned r = 0; r < f->num_ranges; r++) for (unsigned c = f->ranges[r].first_codepoint; c < f->ranges[r].first_codepoint + f->ranges[r].num_codepoints; c++) { const int g = __rdpq_font_glyph(f, c); if (g < 0 || g >= f->num_glyphs || n >= f->num_glyphs) continue; cell[n * 3] = c; cell[n * 3 + 1] = g % ACROSS * o->cw - o->left; cell[n++ * 3 + 2] = g / ACROSS * o->ch - o->up; }
+    js_font(o->sharp, name, f->point_size, ACROSS * o->cw, (f->num_glyphs + ACROSS - 1) / ACROSS * o->ch, cell, n); free(cell);
+}
+#else
+#define ACROSS 1
+#endif
 static color_t bcolor(const uint8_t *p) { return RGBA32(p[0], p[1], p[2], p[3]); }
 rdpq_font_t *rdpq_font_load(const char *fn)
 {
@@ -315,6 +352,9 @@ rdpq_font_t *rdpq_font_load(const char *fn)
         const parts_t a = take_apart(b + b32(p)); o->size[k].w = a.level[0].w; o->size[k].h = a.level[0].h;
         if (type == FONT_TYPE_MONO_OUTLINE) for (int l = 0; l < 2; l++) o->layer[k * 2 + l] = texture_from(&a, a.pal + l * 32, true); else o->layer[k * 2] = texture_from(&a, NULL, false);
     }
+#ifdef SR_PC
+    sharpen(o, fn);
+#endif
     free((void *)b); return f;
 }
 void rdpq_font_style(rdpq_font_t *f, uint8_t id, const rdpq_fontstyle_t *s)
@@ -346,7 +386,15 @@ int rdpq_font_render_paragraph(const rdpq_font_t *f, const rdpq_paragraph_char_t
     const face_t *o = (const face_t *)f; const uint8_t font = ch->font_id; int n = 0, at = -1, style = -1;
     rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER1((PRIM, ENV, TEX0, ENV), (TEX0, 0, PRIM, 0))); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY);
     for (; ch->font_id == font; ch++, n++) {
-        const glyph_t *g = &f->glyphs[ch->glyph]; const int l = g->natlas * 2 + g->ntile;
+        const glyph_t *g = &f->glyphs[ch->glyph];
+        if (fine && o->sharp) {
+            const int w = ACROSS * o->cw, h = (f->num_glyphs + ACROSS - 1) / ACROSS * o->ch; if (!n) { const tile_t t = { .id = o->sharp, .w = w, .h = h, .levels = 1, .clamp = { 0, 0, w - 1, h - 1 } }; cmd(C_TILE, &t, sizeof t); rdpq_mode_filter(FILTER_BILINEAR); }
+            if (ch->style_id != style) { style = ch->style_id; rdpq_set_prim_color(f->styles[style].color); rdpq_set_env_color(f->styles[style].outline_color); }
+            if (g->xoff2 == g->xoff) continue;
+            const float s = ch->glyph % ACROSS * o->cw, t = ch->glyph / ACROSS * o->ch, x = x0 + ch->x + o->left, y = y0 + ch->y + o->up, l = MAX(0, g->xoff - 1 - o->left), r = MIN(o->cw, g->xoff2 + 1 - o->left), u = MAX(0, g->yoff - 1 - o->up), d = MIN(o->ch, g->yoff2 + 1 - o->up), q[8] = { x + l, y + u, x + r, y + d, s + l, t + u, s + r, t + d };
+            cmd(C_TEXRECT, q, sizeof q); continue;
+        }
+        const int l = g->natlas * 2 + g->ntile;
         if (l != at) { at = l; const int w = o->size[g->natlas].w, h = o->size[g->natlas].h; const tile_t t = { .id = o->layer[l], .w = w, .h = h, .levels = 1, .clamp = { 0, 0, w - 1, h - 1 } }; cmd(C_TILE, &t, sizeof t); }
         if (ch->style_id != style) { style = ch->style_id; rdpq_set_prim_color(f->styles[style].color); rdpq_set_env_color(f->styles[style].outline_color); }
         const float x = x0 + ch->x + g->xoff, y = y0 + ch->y + g->yoff, w = g->xoff2 - g->xoff, h = g->yoff2 - g->yoff, q[8] = { x, y, x + w, y + h, g->s, g->t, g->s + w, g->t + h };
@@ -361,7 +409,8 @@ static tv_t cache[72];
 typedef float mat_t[4][4];
 static mat_t stack[8], mv, proj, mvp; static int sp; static float nrm[3][3];
 static struct { int nlight; float ambient[4], col[7][4], dir[7][3]; bool fog; float fog_near, fog_k; uint32_t flags; float offset; int fx; float fx0, fx1; } T;
-static T3DViewport *view; static float map_x[2], map_y[2];           /* the viewport's place in the picture: a scale and a shift */
+#define CLOSER 4
+static T3DViewport *view; static float deep[2], map_x[2], map_y[2];           /* the viewport's place in the picture: a scale and a shift */
 
 static void from_fp(mat_t o, const T3DMat4FP *m) { for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) o[y][x] = m->m[y].i[x] + m->m[y].f[x] * (1 / 65536.0f); }
 static void mul(mat_t o, mat_t a, mat_t b) { mat_t r; for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) r[j][i] = a[0][i] * b[j][0] + a[1][i] * b[j][1] + a[2][i] * b[j][2] + a[3][i] * b[j][3]; memcpy(o, r, sizeof r); }
@@ -401,9 +450,10 @@ void t3d_viewport_attach(T3DViewport *v)
 {
     view = v; rdpq_set_scissor(v->offset[0], v->offset[1], v->offset[0] + v->size[0], v->offset[1] + v->size[1]);
     map_x[0] = v->size[0] / (float)W; map_x[1] = (v->offset[0] + v->size[0] * .5f) / (W / 2) - 1; map_y[0] = v->size[1] / (float)H; map_y[1] = 1 - (v->offset[1] + v->size[1] * .5f) / (H / 2);
+    { const float a = -v->matProj.m[2][2], b = v->matProj.m[3][2], n = -b / (1 + a) / CLOSER, f = b / (1 - a); deep[0] = (f + n) / (f - n); deep[1] = -2 * f * n / (f - n); }
     memcpy(proj, v->matProj.m, sizeof proj); memcpy(mv, v->matCamera.m, sizeof mv); memcpy(stack[sp], mv, sizeof mv); matrix_ready();
 }
-void t3d_viewport_set_perspective(T3DViewport *v, float fov, float aspect, float near, float far) { t3d_viewport_set_w_normalize(v, near, far); t3d_mat4_perspective(&v->matProj, fov, aspect, near, far); v->_isCamProjDirty = true; }
+void t3d_viewport_set_perspective(T3DViewport *v, float fov, float aspect, float near, float far) { t3d_viewport_set_w_normalize(v, near, far); t3d_mat4_perspective(&v->matProj, fov, aspect * wide, near, far); v->_isCamProjDirty = true; }
 void t3d_viewport_look_at(T3DViewport *v, const T3DVec3 *eye, const T3DVec3 *at, const T3DVec3 *up)
 {
     t3d_mat4_look_at(&v->matCamera, eye, at, up); t3d_mat4_mul(&v->matCamProj, &v->matProj, &v->matCamera); t3d_mat4_to_frustum(&v->viewFrustum, &v->matCamProj); v->_isCamProjDirty = false;
@@ -412,7 +462,7 @@ void t3d_viewport_calc_viewspace_pos(T3DViewport *v, T3DVec3 *o, const T3DVec3 *
 {
     T3DVec4 q; if (!v) v = view; if (v->_isCamProjDirty) { t3d_mat4_mul(&v->matCamProj, &v->matProj, &v->matCamera); v->_isCamProjDirty = false; }
     t3d_mat4_mul_vec3(&q, &v->matCamProj, p); if (!q.v[3]) return;
-    o->v[0] = q.v[0] / q.v[3] * (v->size[0] / 2) + v->size[0] / 2 + v->offset[0]; o->v[1] = q.v[1] / q.v[3] * -(v->size[1] / 2) + v->size[1] / 2 + v->offset[1]; o->v[2] = q.v[2] / q.v[3];
+    o->v[0] = q.v[0] / q.v[3] * (v->size[0] / 2) * wide + v->size[0] / 2 + v->offset[0]; o->v[1] = q.v[1] / q.v[3] * -(v->size[1] / 2) + v->size[1] / 2 + v->offset[1]; o->v[2] = q.v[2] / q.v[3];
 }
 
 static uint8_t byte_of(float v) { return v <= 0 ? 0 : v >= 255 ? 255 : (int)v; }
@@ -443,7 +493,8 @@ static void vertex(tv_t *o, const int16_t *p, uint16_t n, uint32_t rgba, const i
 
 static void put(vert_t *v, const tv_t *p)
 {
-    float z = p->z + T.offset * p->w; if (z < -p->w) z = -p->w;            /* nearer than the near plane is still drawn */
+    /* nearer than the near plane is still drawn. In a finer picture that plane stands CLOSER: a wide one shows ground that runs past the camera, and depths that were held at the plane would put it in front of what lies on it */
+    float z = fine ? deep[0] * p->w + deep[1] + T.offset / CLOSER * p->w : p->z + T.offset * p->w; if (z < -p->w) z = -p->w;
     *v = (vert_t){ p->x * map_x[0] + p->w * map_x[1], p->y * map_y[0] + p->w * map_y[1], z, p->w, p->s, p->t }; memcpy(v->c, p->c, 4);
 }
 static int emitted;             /* vertices since the last draw() */
@@ -517,6 +568,7 @@ static void run(int op, const uint32_t *a)
     case C_FOGRANGE: T.fog_near = f[0]; T.fog_k = f[1]; break;
     case C_FOGON: T.fog = a[0]; break;
     case C_FLAGS: T.flags = a[0]; break;
+    case C_SHIFT: S.shift = f[0]; break;
     case C_OFFSET: T.offset = f[0]; break;
     case C_FX: T.fx = a[0]; T.fx0 = f[1]; T.fx1 = f[2]; break;
     }

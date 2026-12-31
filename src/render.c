@@ -896,7 +896,7 @@ static void sky(float yaw, float hy, float focal)
         while (a > 3.14159265f) a -= 6.2831853f;
         while (a < -3.14159265f) a += 6.2831853f;
         float x = 160 + a * focal;
-        if (x > 320 || x + 128 * sc < 0) continue;
+        if (x > 320 + web_margin() || x + 128 * sc < -web_margin()) continue;
         rdpq_set_prim_color(RGBA32(215, 205, 235, 255));
         rdpq_sprite_blit(spr_skyline, x, hy - 32 * 1.5f, &(rdpq_blitparms_t){ .s0 = (k & 1) * 128, .width = 128, .scale_x = sc * 1.004f, .scale_y = 1.5f });
         rdpq_set_prim_color(RGBA32(110, 104, 140, 255));
@@ -1029,7 +1029,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
     if (ncars > MAX_CARS) ncars = MAX_CARS;
     /* the budget is 33 ms. Quick to back off, slow to return, so nothing flickers in and out. The reflections in the road are what the town lives from: they give way less than the rest */
     float gpu = render_gpu_ms(); static uint32_t was; const uint32_t now = get_ticks_us(); const bool late = now - was > 38000; was = now;         /* the rest of the console may be what is behind */
-    detail = CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 && !late ? 0.006f : 0), 0.25f, 1.0f); rstats.detail = detail;
+    detail = PC ? pc_detail() * .01f : CLAMP(detail + (gpu > 30.5f ? -0.03f : gpu < 26 && !late ? 0.006f : 0), 0.25f, 1.0f); rstats.detail = detail;
     const bool dry = world_now == WORLD_TRACK || world_now == WORLD_RALLY;
     const float mirror_m = dry ? 0 : reach_wet * fmaxf(detail, .4f), detail_m = reach_small * (0.4f + 0.6f * detail), streak_m = mirror_m, mid_m = MID_M * (.5f + .5f * detail);
     /* there is no end of houses to see from a hill, nor of trees along a highway: it looks less far, and less still when that is too much */
@@ -1182,7 +1182,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         float s = sinf(d->h), c = cosf(d->h), W = 4.6f, n = 1.9f, f = d->player ? 25 : 15; int parts = d->player ? 4 : 2; float e[2][2][3];
         for (int p = 0; p <= parts; p++) {
             float at = n + (f - n) * p / parts; ground_t g = city_surface(d->x + s * at, d->y, d->z + c * at); float across = (g.gx * c - g.gz * s) * W;
-            for (int l = 0; l < 2; l++) { float o = l ? -1 : 1, *v = e[p & 1][l]; v[0] = d->x + s * at + c * W * o; v[1] = g.y + .04f + across * o; v[2] = d->z + c * at - s * W * o; }
+            for (int l = 0; l < 2; l++) { float o = l ? -1 : 1, *v = e[p & 1][l]; v[0] = d->x + s * at + c * W * o; v[1] = g.y + PICK(.10f, .04f) + across * o; v[2] = d->z + c * at - s * W * o; }
             if (p) { const float (*a)[3] = e[~p & 1], (*b)[3] = e[p & 1]; quad_part((const float[4][3]){ { a[0][0], a[0][1], a[0][2] }, { a[1][0], a[1][1], a[1][2] }, { b[0][0], b[0][1], b[0][2] }, { b[1][0], b[1][1], b[1][2] } }, 32, 64 - 64 * (p - 1) / parts, 64 - 64 * p / parts, rgba(LAMP(255, 240, 205), d->beam)); }
         }
     }
