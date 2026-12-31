@@ -1182,7 +1182,7 @@ void render_scene(const camera_t *cam, const drawcar_t *cars, int ncars, float t
         float s = sinf(d->h), c = cosf(d->h), W = 4.6f, n = 1.9f, f = d->player ? 25 : 15; int parts = d->player ? 4 : 2; float e[2][2][3];
         for (int p = 0; p <= parts; p++) {
             float at = n + (f - n) * p / parts; ground_t g = city_surface(d->x + s * at, d->y, d->z + c * at); float across = (g.gx * c - g.gz * s) * W;
-            for (int l = 0; l < 2; l++) { float o = l ? -1 : 1, *v = e[p & 1][l]; v[0] = d->x + s * at + c * W * o; v[1] = g.y + .04f + across * o; v[2] = d->z + c * at - s * W * o; }
+            for (int l = 0; l < 2; l++) { float o = l ? -1 : 1, *v = e[p & 1][l]; v[0] = d->x + s * at + c * W * o; v[1] = g.y + PICK(.10f, .04f) + across * o; v[2] = d->z + c * at - s * W * o; }
             if (p) { const float (*a)[3] = e[~p & 1], (*b)[3] = e[p & 1]; quad_part((const float[4][3]){ { a[0][0], a[0][1], a[0][2] }, { a[1][0], a[1][1], a[1][2] }, { b[0][0], b[0][1], b[0][2] }, { b[1][0], b[1][1], b[1][2] } }, 32, 64 - 64 * (p - 1) / parts, 64 - 64 * p / parts, rgba(LAMP(255, 240, 205), d->beam)); }
         }
     }

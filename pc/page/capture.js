@@ -20,7 +20,7 @@ function makeCapture(api) {
     open, close, get on() { return !!target; }, get lost() { return lost; },
     grab(at) {
       if (!target || gl.isContextLost()) return; if (!spare.length) { lost++; return; }
-      const [W, H] = api.size, is = W / H, wants = w / h, b = spare.pop(); gl.useProgram(program); gl.uniform2i(u.size, w, h); gl.uniform2f(u.fit, wants > is ? wants / is : 1, wants > is ? 1 : is / wants); gl.uniform2f(u.tap, H > h * 1.2 ? .25 / w : 0, H > h * 1.2 ? .25 / h : 0);
+      const [W, H] = api.size, is = W / H, wants = w / h, b = spare.shift(); gl.useProgram(program); gl.uniform2i(u.size, w, h); gl.uniform2f(u.fit, wants > is ? wants / is : 1, wants > is ? 1 : is / wants); gl.uniform2f(u.tap, H > h * 1.2 ? .25 / w : 0, H > h * 1.2 ? .25 / h : 0);
       api.whole(program, api.now(), target.f, w / 4, h * 3 / 2); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.readPixels(0, 0, w / 4, h * 3 / 2, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
       waiting.push({ b, at, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) }); gl.flush();
     },

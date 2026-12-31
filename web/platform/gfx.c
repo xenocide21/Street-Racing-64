@@ -409,7 +409,8 @@ static tv_t cache[72];
 typedef float mat_t[4][4];
 static mat_t stack[8], mv, proj, mvp; static int sp; static float nrm[3][3];
 static struct { int nlight; float ambient[4], col[7][4], dir[7][3]; bool fog; float fog_near, fog_k; uint32_t flags; float offset; int fx; float fx0, fx1; } T;
-static T3DViewport *view; static float map_x[2], map_y[2];           /* the viewport's place in the picture: a scale and a shift */
+#define CLOSER 4
+static T3DViewport *view; static float deep[2], map_x[2], map_y[2];           /* the viewport's place in the picture: a scale and a shift */
 
 static void from_fp(mat_t o, const T3DMat4FP *m) { for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) o[y][x] = m->m[y].i[x] + m->m[y].f[x] * (1 / 65536.0f); }
 static void mul(mat_t o, mat_t a, mat_t b) { mat_t r; for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) r[j][i] = a[0][i] * b[j][0] + a[1][i] * b[j][1] + a[2][i] * b[j][2] + a[3][i] * b[j][3]; memcpy(o, r, sizeof r); }
@@ -449,6 +450,7 @@ void t3d_viewport_attach(T3DViewport *v)
 {
     view = v; rdpq_set_scissor(v->offset[0], v->offset[1], v->offset[0] + v->size[0], v->offset[1] + v->size[1]);
     map_x[0] = v->size[0] / (float)W; map_x[1] = (v->offset[0] + v->size[0] * .5f) / (W / 2) - 1; map_y[0] = v->size[1] / (float)H; map_y[1] = 1 - (v->offset[1] + v->size[1] * .5f) / (H / 2);
+    { const float a = -v->matProj.m[2][2], b = v->matProj.m[3][2], n = -b / (1 + a) / CLOSER, f = b / (1 - a); deep[0] = (f + n) / (f - n); deep[1] = -2 * f * n / (f - n); }
     memcpy(proj, v->matProj.m, sizeof proj); memcpy(mv, v->matCamera.m, sizeof mv); memcpy(stack[sp], mv, sizeof mv); matrix_ready();
 }
 void t3d_viewport_set_perspective(T3DViewport *v, float fov, float aspect, float near, float far) { t3d_viewport_set_w_normalize(v, near, far); t3d_mat4_perspective(&v->matProj, fov, aspect * wide, near, far); v->_isCamProjDirty = true; }
@@ -491,7 +493,8 @@ static void vertex(tv_t *o, const int16_t *p, uint16_t n, uint32_t rgba, const i
 
 static void put(vert_t *v, const tv_t *p)
 {
-    float z = p->z + T.offset * p->w; if (z < -p->w) z = -p->w;            /* nearer than the near plane is still drawn */
+    /* nearer than the near plane is still drawn. In a finer picture that plane stands CLOSER: a wide one shows ground that runs past the camera, and depths that were held at the plane would put it in front of what lies on it */
+    float z = fine ? deep[0] * p->w + deep[1] + T.offset / CLOSER * p->w : p->z + T.offset * p->w; if (z < -p->w) z = -p->w;
     *v = (vert_t){ p->x * map_x[0] + p->w * map_x[1], p->y * map_y[0] + p->w * map_y[1], z, p->w, p->s, p->t }; memcpy(v->c, p->c, 4);
 }
 static int emitted;             /* vertices since the last draw() */
