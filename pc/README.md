@@ -26,7 +26,8 @@ It is the N64 game's own code, so cars drive, races end and saves look the same,
     node package.js [win] [win-old] [linux] [mac]        the downloads, into pc/build/out
 
 `node package.js --app` only puts the app together in `build/app`, to start with any Electron.
-On Linux, `RCODESIGN=/path/to/rcodesign` signs the Mac version (ad hoc, without a certificate; players right-click it and choose Open the first time).
+On Linux, `RCODESIGN=/path/to/rcodesign` signs the Mac version (ad hoc, without a certificate; players right-click it and choose Open the first time),
+and `LIBDMG=/folder` makes it a disk image: the build folder of [libdmg-hfsplus](https://github.com/mozilla/libdmg-hfsplus), with `mkfs.hfsplus` from the package `hfsprogs`. `dmg.js` says more.
 
 | Download | Electron | Runs on |
 | --- | --- | --- |
