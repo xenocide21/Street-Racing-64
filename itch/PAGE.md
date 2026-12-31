@@ -24,7 +24,7 @@ Everything for the game's itch.io page. The description is an HTML block: open t
 
 ## Uploads
 
-Made by `package.sh` (its first lines say how). Version 0.26.0 has NetCart Desktop 0.6.0 in all three.
+Made by `package.sh` (its first lines say how). Version 1.0 has NetCart Desktop 0.6.2 in all three.
 
 | File | Tick | Display name |
 | --- | --- | --- |
