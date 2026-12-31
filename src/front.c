@@ -27,7 +27,7 @@ static struct { int cls, tier, race, veh; } pick = { CLASS_STREET, DEMO ? TIER_C
 bool front_has_game(void) { return me.story.met || me.races || me.cash; }
 float front_idle(void) { return idle; }
 static bool skipped = true; bool front_skipped(void) { return skipped; }
-void front_reveal(bool film) { game_front(FRONT_TITLE); game.fade = 0; shown_t = film ? 0 : 3.2f; skipped = !film; idle = age = 0; }
+void front_reveal(bool film) { hud_forget(); game_front(FRONT_TITLE); game.fade = 0; shown_t = film ? 0 : 3.2f; skipped = !film; idle = age = 0; }
 
 /* ---------------------------------------------------------------- the scene behind it */
 void front_place(car_t *car) { place_car(car, 3.2f, 196, 3.14159f); }
@@ -192,9 +192,10 @@ front_does_t front_step(joypad_buttons_t p, int dx, int dy, float dt)
 /* ---------------------------------------------------------------- pictures */
 static sprite_t *sign; static int unseen;             /* the logo, and for how many frames nobody has drawn it */
 void front_frame(void) { if (sign && ++unseen > 8) { sprite_free(sign); sign = NULL; } }        /* it takes 90 KB, which a race can use better */
+void front_forget(void) { if (sign) sprite_free(sign); sign = NULL; }
 static void logo(float x, float y, float scale)
 {
-    if (!sign) sign = sprite_load("rom:/gfx/logo.sprite");
+    if (!sign) { if (!hud_room(96 << 10)) return; sign = sprite_load("rom:/gfx/logo.sprite"); }        /* better no logo than no game */
     const sprite_t *s = sign; unseen = 0;
     rdpq_set_mode_standard(); rdpq_mode_alphacompare(40); rdpq_mode_blender(RDPQ_BLENDER_MULTIPLY); rdpq_mode_filter(scale == 1 ? FILTER_POINT : FILTER_BILINEAR);
     rdpq_sprite_blit(sign, x - s->width * scale / 2, y, &(rdpq_blitparms_t){ .scale_x = scale, .scale_y = scale });

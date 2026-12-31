@@ -26,6 +26,7 @@ bool campaign_opens(int event);             /* the chapter asks for a win here, 
 int  campaign_deal_won(int event);          /* a race was won: what the deal pays on top, 0 if there is none */
 
 int  campaign_beaten(void);                 /* the boss was: hands out the rewards, starts the next chapter, returns the vehicle won or -1 */
+void campaign_forget(void);                 /* its pictures, see hud_forget */
 void campaign_draw(int page);               /* PAGE_GOALS, PAGE_INTRO, PAGE_OUTRO */
 enum { PAGE_GOALS, PAGE_INTRO, PAGE_OUTRO };
 unsigned campaign_wants(void);              /* the kinds of special events the chapter still asks for, a bit each; not the cup, which is there at any time */

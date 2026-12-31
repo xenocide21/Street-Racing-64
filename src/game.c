@@ -418,6 +418,7 @@ int game_skill(void) { return game.online && netplay.on && netplay.mode == NM_RA
 
 static void act(car_t *car)
 {
+    hud_forget();
     rovers_gone();
     switch (wait_for) {
     case DO_RACE: {
@@ -538,6 +539,7 @@ void game_race_aim(const car_t *car, float dt) { float x, z, h; race_point(race.
 
 bool game_step(car_t *car, joypad_buttons_t p, bool nitrous, int sx, int sy, float dt)
 {
+    hud_make_room();
     /* the stick as buttons, for the menus */
     static int wx, wy; static float held; int nx = sx > 45 ? 1 : sx < -45 ? -1 : 0, ny = sy < -45 ? 1 : sy > 45 ? -1 : 0, mx = nx != wx ? nx : 0, my = ny != wy ? ny : 0;
     held = nx || ny ? (mx || my ? 0 : held + dt) : 0; if (held > .45f) { mx = nx; my = ny; held -= .12f; }        /* held over: keeps going */

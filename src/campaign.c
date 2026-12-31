@@ -128,9 +128,10 @@ bool campaign_intro_due(void) { if (DEMO && at->chapter) return false; return at
 void campaign_intro_seen(void) { at->unseen = 0; at->met = 1; news = 0; }        /* its page showed what was done already */
 
 /* ---------------------------------------------------------------- the pages */
+static sprite_t *crews; void campaign_forget(void) { if (crews) sprite_free(crews); crews = NULL; }
 static void emblem(int which, float x, float y)
 {
-    static sprite_t *crews; if (!crews) crews = sprite_load("rom:/gfx/crews.sprite");
+    if (!crews) { if (!hud_room(40 << 10)) return; crews = sprite_load("rom:/gfx/crews.sprite"); }
     rdpq_set_mode_standard(); rdpq_mode_alphacompare(100);
     rdpq_sprite_blit(crews, x, y, &(rdpq_blitparms_t){ .s0 = which % 4 * 64, .t0 = which / 4 * 64, .width = 64, .height = 64 });
 }

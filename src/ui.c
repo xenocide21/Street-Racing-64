@@ -28,8 +28,9 @@
 #define DARK RGBA32(6, 8, 20, 215)
 static const color_t GOLD = { 255, 206, 70, 255 };
 static const char *const PLACE[] = { "", "1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH" };
-static sprite_t *icons[6];
+static sprite_t *icons[7], *badges;
 static void load_icons(void) { static const char *const N[7] = { "rom:/gfx/icons.sprite", "rom:/gfx/icons2.sprite", "rom:/gfx/icons3.sprite", "rom:/gfx/icons4.sprite", "rom:/gfx/icons5.sprite", "rom:/gfx/icons6.sprite", "rom:/gfx/icons7.sprite" }; if (!icons[0]) for (int k = 0; k < 7; k++) icons[k] = sprite_load(N[k]); }
+void ui_init(void) { load_icons(); badges = sprite_load("rom:/gfx/badges.sprite"); }        /* what stays for good comes first, below all that comes and goes */
 
 static const char *clock_(char *b, float t) { if (t <= 0) return "--:--.-"; int d = t * 100 + .5f; sprintf(b, "%d:%02d.%02d", d / 6000, d / 100 % 60, d % 100); return b; }
 const char *ui_clock(char *b, float t) { return clock_(b, t); }
@@ -58,7 +59,7 @@ static void icon(int which, float x, float y, float size, color_t c)
 
 void ui_badge(int make, float x, float y)
 {
-    static sprite_t *badges; if (!badges) badges = sprite_load("rom:/gfx/badges.sprite");
+   
     rdpq_set_mode_standard(); rdpq_mode_alphacompare(100);
     rdpq_sprite_blit(badges, x, y, &(rdpq_blitparms_t){ .s0 = make % 5 * 32, .t0 = make / 5 * 32, .width = 32, .height = 32 });
 }
@@ -189,13 +190,14 @@ static int place_facts(int k, char *b)          /* what is to be known about a p
 
 /* The whole map, all areas joined at their gates (tools/world_map.py). Its picture is only in memory while it is looked at */
 static sprite_t *whole; static int whole_idle;
+void ui_forget(void) { if (whole) sprite_free(whole); whole = NULL; }
 static void whole_map(const car_t *c)
 {
     static const struct { const char *name; int16_t x, y; uint8_t style; } AREA[] = {
         { "THE CITY", 107, 178, S_BLUE }, { "SR64 RACEWAY", 262, 178, S_RED }, { "THE HILLSIDE", 52, 354, S_GREEN }, { "THE HIGHWAY", 104, 299, S_GOLD }, { "THE AIRPORT", 256, 20, S_WHITE } };
     static const struct { const char *name; int16_t x, y; } MARK[] = { { "SPEEDWAY", 71, 57 }, { "DRAG STRIP", 238, 52 }, { "TERMINAL", 107, 95 }, { "RED BRIDGE", 164, 304 }, { "RALLY PARK", 68, 397 } };
     const int from[] = { game.set * SET_RACES, game_sponsor(0), HILL_EVENT + game.set * SET_HILLS, HWAY_EVENT + game.set * SET_HWAY, AIR_EVENT + game.set * SET_AIR }, of[] = { SET_RACES, SET_SPONSORS, SET_HILLS, SET_HWAY, SET_AIR };
-    if (!whole) { void *room = malloc(96 << 10); free(room); if (!room) { game.whole = false; return; } whole = sprite_load("rom:/gfx/worldmap.sprite"); }       /* 70 KB and a little to spare */
+    if (!whole) { if (!hud_room(80 << 10)) { hud_flat(); hud_box(0, 0, 320, 240, RGBA32(8, 10, 24, 255)); return; } whole = sprite_load("rom:/gfx/worldmap.sprite"); }       /* 70 KB and a little to spare */
     whole_idle = 0; const int top = game.whole_y; char b[48];
     rdpq_set_mode_standard(); rdpq_mode_combiner(RDPQ_COMBINER_TEX); rdpq_sprite_blit(whole, 0, 0, &(rdpq_blitparms_t){ .t0 = top, .height = 240 });
     #define SEEN(y) ((y) - top > 6 && (y) - top < 226)
