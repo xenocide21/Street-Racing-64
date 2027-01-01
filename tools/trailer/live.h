@@ -8,6 +8,10 @@
 #define LIVE_NEON 0
 #define LIVE_DECAL 0
 #endif
+#include "pc.h"
+#ifdef SR_PC
+#include <emscripten.h>
+#endif
 enum { CHASE, HIGHWAY_CHASE, RAM, HIDE, DERBY, RALLY, PITS, OUTDOORS };
 typedef enum { V_GAME, V_ON, V_BY, V_FIX, V_ROUND, V_SWING } live_kind_t;
 /* who the camera goes with and whom it looks at: 0 the player, 1 to 7 a rival, 10 to 14 a police car, 20 the nearest one that is still running */
@@ -60,7 +64,7 @@ static const live_view_t LIVE_VIEW[] = {
 #ifndef MORPH
 #define MORPH 0
 #endif
-static void swing(int f, float *a, float *h, float *near)
+static void swing(float f, float *a, float *h, float *near)
 {
     static const float K[13][3] = { { .55f, .55f, 0 }, { .75f, .45f, .7f }, { 1.2f, .5f, .5f }, { .45f, .5f, .3f }, { .28f, 1.7f, .5f }, { 1.62f, 1.3f, .2f }, { .3f, .5f, .8f }, { 1.7f, .7f, .6f }, { 1.05f, .8f, .2f }, { .55f, .9f, 0 }, { .95f, .8f, 0 }, { .8f, .4f, .2f }, { .5f, .55f, 0 } };
     const float t = f / 12.0f; int k = t < 0 ? 0 : t; float u = t < 0 ? 0 : t - k;
@@ -69,7 +73,10 @@ static void swing(int f, float *a, float *h, float *near)
 }
 static int live_veh = -1;                /* whose engine is heard, if not the player's own */
 #define LIVE_VIEWS (int)(sizeof LIVE_VIEW / sizeof *LIVE_VIEW)
-static struct { int view, frame; float t; float x, z, y; bool begun; } live;
+static struct { int view, frame; float t, now; float x, z, y; bool begun; } live;        /* frame: thirtieths of a second; now: the same, with the halves that the version for computers draws */
+#ifdef SR_PC
+EM_JS(int, js_view, (void), { return window.liveView | 0; });
+#endif
 static bool live_hud(void) { return LIVE_VIEW[live.view].hud; }
 
 static const car_t *live_car(int who)
@@ -86,7 +93,12 @@ static const car_t *live_car(int who)
 static float live_step(void)            /* the time a picture takes */
 {
     if (!live.begun) {
-        live.begun = true; const joypad_buttons_t h = joypad_get_buttons_held(JOYPAD_PORT_1); live.view = (h.d_up | h.d_left << 1 | h.c_left << 2 | h.c_right << 3 | h.z << 4) % LIVE_VIEWS;
+        live.begun = true;
+#ifdef SR_PC
+        live.view = js_view();
+#else
+        const joypad_buttons_t h = joypad_get_buttons_held(JOYPAD_PORT_1); live.view = (h.d_up | h.d_left << 1 | h.c_left << 2 | h.c_right << 3 | h.z << 4) % LIVE_VIEWS;
+#endif
         ride_t *r = &me.ride[me.cur];
 #ifdef LIVE_DRESS       /* the finale: what the player's vehicle wears, as in -DLIVE_DRESS="r->kit=2;" ; HERO is the first car, fully built */
         LIVE_DRESS; for (int k = 0; k < 8; k++) r->part[k] = LIVE_PARTS; game_changed();
@@ -94,7 +106,7 @@ static float live_step(void)            /* the time a picture takes */
         r->paint = LIVE_PAINT; r->neon = LIVE_NEON; r->kit = 2; r->wing = 2; r->wide = 2; r->rims = 2; r->decal = LIVE_DECAL; r->scoop = 1; for (int k = 0; k < 8; k++) r->part[k] = LIVE_PARTS; game_changed();
 #endif
     }
-    const float t = live.frame++ / 30.0f; (void)t; float dt = 1 / 30.0f;
+    live.now += PC ? THIRTIETHS : 1; live.frame = live.now + .01f; const float t = (live.now - (PC ? THIRTIETHS : 1)) / 30.0f; (void)t; float dt = (PC ? THIRTIETHS : 1) / 30.0f;
 #ifdef LIVE_SLOW         /* from, to and how slow */
     { static const float s[3] = { LIVE_SLOW }; if (t >= s[0] && t < s[1]) dt *= s[2]; }
 #endif
@@ -117,9 +129,9 @@ static void live_drive(carinput_t *in)
 #ifdef LIVE_PARADE      /* once it is hidden the police go by outside: when, along x, from z, towards -z, how fast */
 static void live_parade(void)
 {
-    static const float q[4] = { LIVE_PARADE }; const float t = live.frame / 30.0f - q[0];
+    static const float q[4] = { LIVE_PARADE }; const float t = live.now / 30.0f - q[0];
     if (t < 0) { if (t > -LIVE_LOST) for (int k = 0; k < MAX_COPS; k++) police.cop[k].on = false; return; }       /* nobody has seen where it went */
-    police.seen = false; police.hidden += 1 / 30.0f; police.heat = fmaxf(0, 1 - fmaxf(0, t - 1.5f) * .17f);
+    police.seen = false; police.hidden += (PC ? THIRTIETHS : 1) / 30.0f; police.heat = fmaxf(0, 1 - fmaxf(0, t - 1.5f) * .17f);
     for (int k = 0; k < 4; k++) {
         cop_t *c = &police.cop[k]; const float z = q[2] + k * 17 - q[3] * t, x = q[1] + (k & 1 ? 1.2f : -1.0f); c->on = true; c->out = false; c->called = c->siren = true; c->sees = false; c->lost = 9; c->hp = c->health = 100; if (c->veh == 0) c->veh = V_VIGILANTE;
         const float spin = c->c.spin_f; place_car_at(&c->c, x, city_surface(x, ON_GROUND, z).y, z, 3.14159f); c->c.vz = -q[3]; c->c.speed = q[3]; c->c.spin_f = c->c.spin_r = fmodf(spin + q[3] / 9.3f, 6.2831853f);
@@ -153,7 +165,7 @@ static camera_t live_camera(float dt)
     float e = c->h + (fabsf(c->beta) < 1.5f && c->speed > 4 ? c->beta * .5f : 0) - lag; while (e > 3.14159f) e -= 6.2831853f; while (e < -3.14159f) e += 6.2831853f; lag = cut ? c->h : lag + e * fminf(1, 6.5f * dt);
     const float s = sinf(lag), o = cosf(lag), rise = c->air > .1f ? 0 : -tanf(c->tpitch), sl = sinf(look == c ? lag : look->h), ol = cosf(look == c ? lag : look->h); float x, y, z, nx, nz, d, tx = look->x + sl * k[5] + ol * k[3], ty = look->y + k[4], tz = look->z + ol * k[5] - sl * k[3];
     if (v->kind == V_FIX) { x = k[0]; z = k[2]; y = city_surface(x, 0, z).y + k[1]; if (k[7] > 0) { tx = k[3]; tz = k[5]; ty = city_surface(tx, 0, tz).y + k[4]; } }
-    else if (v->kind == V_SWING) { float a, h, near; swing(live.frame - 1 - MORPH, &a, &h, &near); const int q_ = VEHICLES[live_veh < 0 ? 0 : live_veh].kind; const float r = k[0] + (q_ == KIND_MEDIUM ? 1.7f : q_ == KIND_SUV || live_veh == V_SANDSTORM || live_veh == V_RIDGEBACK ? .9f : 0) - near * (k[1] > 0 ? .3f : 1); a = lag + a * 1.5708f; x = c->x + sinf(a) * r; z = c->z + cosf(a) * r; y = c->y + h; }
+    else if (v->kind == V_SWING) { float a, h, near; swing(live.now - 1 - MORPH, &a, &h, &near); const int q_ = VEHICLES[live_veh < 0 ? 0 : live_veh].kind; const float r = k[0] + (q_ == KIND_MEDIUM ? 1.7f : q_ == KIND_SUV || live_veh == V_SANDSTORM || live_veh == V_RIDGEBACK ? .9f : 0) - near * (k[1] > 0 ? .3f : 1); a = lag + a * 1.5708f; x = c->x + sinf(a) * r; z = c->z + cosf(a) * r; y = c->y + h; }
     else if (v->kind == V_ROUND) { const float a = lag + .6f + live.t * .45f; x = c->x + sinf(a) * k[0]; z = c->z + cosf(a) * k[0]; y = c->y + k[1]; }
     else if (v->kind == V_BY) {         /* waits by the road, where the car will be after so many seconds: a[2] */
         if (cut) {
@@ -174,6 +186,7 @@ static camera_t live_camera(float dt)
 /* the top lines of the picture, for the recorder: LIVE_BASE and the view as the take, and the frame */
 static void live_mark(const carinput_t *in)
 {
+    if (PC) { (void)in; return; }        /* rec_pc.js needs no mark */
     const int st = CLAMP((int)(in->steer * 7.4f), -7, 7) + 8; const uint32_t code = 1u << 31 | (uint32_t)(LIVE_BASE + live.view) << 23 | (uint32_t)(live.frame & 1023) << 13 | st << 9 | (in->throttle > 0) << 8 | (in->brake > 0) << 7 | in->handbrake << 6 | in->nitro << 5 | 5;
     hud_flat(); hud_box(0, 0, 320, 4, RGBA32(0, 0, 0, 255)); for (int b = 0; b < 32; b++) if (code >> (31 - b) & 1) hud_box(32 + b * 8, 0, 40 + b * 8, 4, RGBA32(255, 255, 255, 255));
 }

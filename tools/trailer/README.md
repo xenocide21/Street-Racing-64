@@ -26,3 +26,12 @@ same recording is each of the other 29 vehicles: only the vehicle changes, there
 
 Without a graphics card: install Mesa's lavapipe and set `NETCART_SOFTWARE_VULKAN=1` and `VK_ICD_FILENAMES=…/lvp_icd.json`. The takes
 only take longer that way. For the four consoles add `LOCKSTEP=1` and `ADDON=…/netcart-ares.node`: they wait for each other.
+
+## The "Now on PC" video
+
+50.4 seconds, 1080p60, recorded from the version for computers itself (`pc/`), without an emulator.
+
+1. `scene_pc.sh chase OUT game.pack` builds a scene of `live.h` with `web/build.js --pc`.
+2. `rec_pc.js OUT/chase/dist out.mkv 9 200` records view 9 in Chromium, 200 pictures long, every picture drawn once. `SET` gives it
+   settings of the game, such as the N64 look.
+3. `score_pc.py` writes the music, and `pc.py folder out.mp4` cuts it all; `--cover x.jpg` makes the picture for YouTube.
