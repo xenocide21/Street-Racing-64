@@ -1,0 +1,6 @@
+# made by tools/convert.py and make
+data/
+nitro/
+build/
+*.nds
+__pycache__/
