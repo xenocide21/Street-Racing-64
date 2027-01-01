@@ -131,13 +131,13 @@ function cabinPack(pack,cars,count) {
     let bytes=pack.subarray(start,end);
     const vehicle=Math.floor(i/pieces),part=i%pieces;
     const fitting=vehicle>=27?fittings.indexOf(part):-1,kit=part>=31 && part<=35;
-    const show=vehicle>=27 && [92,93,94,98,99,100].includes(part);
+    const show=vehicle>=27 && [77,78,92,93,94,98,99,100].includes(part);
     if(bytes.length && (!part || kit || fitting>=0 || show)){
       const info={vehicle,kit,part};
       if(vehicle>=27)bytes=cutPanels(bytes,vehicle,part,info);
       // The two door interiors follow separate hinge matrices.
-      for(const tag of part===93?[7,8]:[0]){
-      const id=show?40+12*(vehicle-27)+part-92+(tag===8?9:0):
+      for(const tag of part===93?[7,8]:vehicle>=27&&!part?[0,6]:[0]){
+      const id=tag===6?80+vehicle-27:show&&part<92?84+2*(vehicle-27)+part-77:show?40+12*(vehicle-27)+part-92+(tag===8?9:0):
         fitting>=0?10+(vehicle-27)*fittings.length+fitting:100+vehicle*6+(kit?part-30:0);
       info.side=tag===8?-1:1;
       const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length), h=p=>data.getUint16(p,true);
@@ -156,7 +156,7 @@ function cabinPack(pack,cars,count) {
         }
       }
       const chunk=cars.getUint32(24,true)+120*vehicle;
-      bodyDetails.set(id,{...info,points,track:cars.getFloat32(chunk+8,true),
+      bodyDetails.set(id,{...info,points,...(tag===6?{part:93,side:0}:{}),track:cars.getFloat32(chunk+8,true),
         trike:!!cars.getUint16(chunk+58,true),axles:[0,4].map(k=>cars.getFloat32(chunk+k,true)),radius:cars.getUint16(chunk+56,true)/1000});
       const B=batch+4,V=align(B+8*(nb+1)),I=V+idx-vert+192;
       const out=new Uint8Array(align(I+bytes.length-idx+24)), dst=new DataView(out.buffer);

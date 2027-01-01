@@ -17,6 +17,7 @@ function cutPanels(bytes,vehicle,part,info) {
   const spec=exotic[vehicle-27], [lo,hi,rear,front]=spec.duct;
   const index=h(6)*2, list=[], records=[];
   info.skin=[];
+  info.waist=new Map();
   for(let j=0;j<h(0);j++) {
     const m=8+4*j, mat=bytes[m], tag=bytes[m+1]&31;
     for(let b=bytes[m+3];b<bytes[m+3]+bytes[m+2];b++) {
@@ -35,6 +36,13 @@ function cutPanels(bytes,vehicle,part,info) {
           if(part===92 && !every((x,y)=>y<.22) && !(mat===36 || (mat===35&&every((x,y)=>y>.67))))continue;
           if(part===93 && mat===37 && every((x,y)=>y>.24&&y<.66))continue;
           if(part>=98&&part<=100)continue;
+          if(part===77||part===78)continue;
+          if(!part&&(tag===6||tag===0)&&mat===35){
+            for(const [x,y,z] of pts){
+              if((tag===0&&z<.78)||x<.60||z<-.46||z>z0+.01||y<.61||y>.99)continue;
+              if(!info.waist.has(z)||info.waist.get(z)[1]<y)info.waist.set(z,[x,y,z]);
+            }
+          }
           if(part===41||part===50||part===52)continue;
           if(part>=57 && part<=59 && mat===37)continue;
           if(!part || part===92){
@@ -331,7 +339,13 @@ function aero({vehicle,part,points},{quad,solid,box,black,steel}) {
   }
 }
 
-function showInterior({vehicle,part,side},{quad,solid,box,black,steel,chrome}){
+function showInterior(info,tools){
+  const {vehicle,part,side}=info,{quad,solid,box,black,steel,chrome}=tools;
+  if(part===77||part===78)return windowVisor(vehicle,part,tools);
+  if(part===93&&!side){
+    for(const s of [-1,1])showInterior({...info,side:s},tools);
+    return;
+  }
   const i=vehicle-27,front=[.891,.781,.953][i],rear=-.453;
   const [,z0,y0,w0]=cabins[vehicle];
   const lining=[.125,.135,.18],leather=[.27,.12,.115],ice=[.19,.78,1];
@@ -371,6 +385,7 @@ function showInterior({vehicle,part,side},{quad,solid,box,black,steel,chrome}){
     box(-.58,.58,.15,y0-.4,rear,front,black);
   }else if(part===93){
     const x=[.717,.703,.718][i],s=side;
+    doorSeal(info,x,front,rear,tools);
     const block=(a,b,y,Y,z,Z,c,k)=>box(s*(x+a),s*(x+b),y,Y,z,Z,c,k);
     block(-.025,.085,.177,.701,rear+.012,front-.014,lining);
     block(-.038,-.025,.214,.668,rear+.045,front-.055,black,6);
@@ -412,6 +427,73 @@ function showInterior({vehicle,part,side},{quad,solid,box,black,steel,chrome}){
         speaker((a,b,h)=>P(x+r*a,.294+r*b/span,.044+h*r));
       slab(.59,.83,.005,.03,lining);
       for(let j=0;j<12;j++)slab(.6+j*.018,.607+j*.018,.03,.038,j===6?ice:steel);
+    }
+  }
+}
+
+// Follow the same A-D glass baseline as tools/car_parts.py. The outer
+// ends land on the packed body ribs, not on a constant-width box.
+function doorSeal({vehicle,side:s,waist},card,front,rear,{quad,black}){
+  const [,z0,y0,w0]=cabins[vehicle],[z3,y3,w3]=cabins[vehicle].slice(10);
+  const closed=waist.size>0;
+  const ribs=closed?waist:bodyDetails.get(100+6*vehicle).waist;
+  const rows=[...ribs.values()].filter(p=>p[2]>=rear-.01&&p[2]<=(closed?z0:front)+.01 && (p[2]<=front+.01||p[0]>=w0-.01))
+    .sort((a,b)=>a[2]-b[2]);
+  const vinyl=[.114,.125,.158],trim=[.29,.33,.4];
+  function section([x,y,z]){
+    const t=(z0-z)/(z0-z3),w=w0+(w3-w0)*t,h=y0+(y3-y0)*t;
+    const p=(u,v)=>[s*u,v,z];
+    return [p(x+.004,y-.004),p(x,y+.002),p(w+.018,h+.005),
+      p(w+.01,h+.013),p(w-.012,h+.013),p(w-.023,h),
+      p(card-.03,.696),p(card+.06,.69)];
+  }
+  const colors=[black,vinyl,trim,black,black,vinyl,black];
+  for(let i=1;i<rows.length;i++){
+    const a=section(rows[i-1]),b=section(rows[i]);
+    for(let j=0;j<colors.length;j++)quad(a[j],b[j],b[j+1],a[j+1],colors[j],j===1?6:0);
+    if(i===1||i===rows.length-1){
+      const end=i===1?a:b;
+      quad(end[0],end[2],end[6],end[7],black);
+    }
+  }
+}
+
+// A rounded rain channel runs up the A pillar, along the roof rail,
+// then tapers over the rear quarter. Both shop finishes use the same lip.
+function windowVisor(vehicle,part,{quad,black}){
+  const [,z0,y0,w0,z1,y1,w1,z2,y2,w2,z3,y3,w3]=cabins[vehicle];
+  const A=[w0,y0,z0],B=[w1,y1,z1],C=[w2,y2,z2],D=[w3,y3,z3];
+  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  const trim=part===78?[.52,.59,.68]:[.155,.183,.24];
+  const smoke=part===78?[.205,.245,.30]:[.068,.081,.127];
+  const path=[mix(B,A,.69),mix(B,A,.10)];
+  function corner(a,b,c){
+    for(let j=1;j<=12;j++){
+      const t=j/12;
+      path.push(mix(mix(a,b,t),mix(b,c,t),t));
+    }
+  }
+  corner(path[1],B,mix(B,C,.14));
+  path.push(mix(C,B,.14));
+  corner(path.at(-1),C,mix(C,D,.09));
+  path.push(mix(C,D,.35));
+  for(const s of [-1,1]){
+    let prev;
+    for(let j=1;j<path.length;j++){
+      const steps=j===1||j===14||j===path.length-1?24:3;
+      for(let k=0;k<=steps;k++){
+        if(j>1&&!k)continue;
+        const [x,y,z]=mix(path[j-1],path[j],k/steps);
+        const fade=Math.min(1,(path[0][2]-z)/.34,(z-path.at(-1)[2])/.31);
+        const f=Math.sqrt(Math.max(0,fade)),p=(dx,dy)=>[s*(x+.003+dx*f),y+dy*f,z];
+        const row=[p(-.009,.003),p(.006,.009),p(.022,.005),p(.041,-.009),
+          p(.057,-.035),p(.057,-.04),p(.051,-.041),p(.034,-.014),p(0,-.006),p(-.009,.003)];
+        if(prev){
+          const materials=[black,trim,smoke,smoke,trim,black,black,black,black];
+          for(let n=0;n<materials.length;n++)quad(prev[n],row[n],row[n+1],prev[n+1],materials[n]);
+        }
+        prev=row;
+      }
     }
   }
 }
