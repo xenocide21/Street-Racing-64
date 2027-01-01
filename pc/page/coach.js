@@ -19,6 +19,7 @@ function cutPanels(bytes,vehicle,part,info) {
   info.skin=[];
   info.waist=new Map();
   if(part===93)info.sections=new Map();
+  if(part===93||info.kit)info.doorFaces=[];
   for(let j=0;j<h(0);j++) {
     const m=8+4*j, mat=bytes[m], tag=bytes[m+1]&31;
     for(let b=bytes[m+3];b<bytes[m+3]+bytes[m+2];b++) {
@@ -35,6 +36,7 @@ function cutPanels(bytes,vehicle,part,info) {
           // Discard the second low-detail seat/dash assembly, keeping
           // the fixed glass, window trim, sills and lower floor.
           if(part===92 && mat!==36 && !(mat===35&&every((x,y)=>x>w1*.54&&y>=y0-.035)))continue;
+          if(info.doorFaces&&mat===35&&(tag===7||tag===8))info.doorFaces.push({tag,pts});
           if(part===93&&mat===35&&tag===7&&pts[0][2]===pts[2][2]&&pts[0][2]>pts[1][2]){
             for(const [x,y,z] of pts){
               if(!info.sections.has(z))info.sections.set(z,new Map());
@@ -206,6 +208,7 @@ function cockpit(info,roof,tools) {
   const dash=Math.min(front-.028,z1+(z0-z1)*.49);
   const seatZ=info.vehicle>=27?z2+.13:Math.max(z2+.105,Math.min(dash-.62,Math.max(rear+.073,dash-.94)));
   const width=info.vehicle>=27?1:Math.min(1.12,(card-.088)/.55,w1/.49,w2/.46);
+  footwell(info,tools,bar,dash,width);
   if(info.vehicle<27)rearCabin(info,tools,bar,base,seatZ,width);
   const screen=(x,t,off)=>[x*mix(w0,w1,t),mix(y0,y1,t)+off,mix(z0,z1,t)];
   // Two parked arms with separate rubber blades on the windscreen plane.
@@ -382,6 +385,14 @@ function showInterior(info,tools){
     for(const s of [-1,1])showInterior({...info,side:s},tools);
     return;
   }
+  if(!info.local&&(part===92||part===93)){
+    const fit=bodyDetails.get(100+6*vehicle).fit;
+    jambLining(fit,part===93?side:0,tools);
+  }
+  if(part===92&&!info.local){
+    const fit=bodyDetails.get(100+6*vehicle).fit;
+    doorSteps(fit,vehicle,tools);
+  }
   if(vehicle<27&&!info.local){
     const body=bodyDetails.get(100+6*vehicle),fit=body.fit;
     if(part===93)doorSeal(info,fit.card,tools);
@@ -405,10 +416,6 @@ function showInterior(info,tools){
   if(part===92){
     for(const s of [-1,1]){
       const block=(x,X,y,Y,z,Z,c,k)=>box(s*x,s*X,y,Y,z,Z,c,k);
-      block(.51,.88,.145,.245,rear,front,lining,6);
-      block(.64,.82,.245,.255,rear+.06,front-.06,steel);
-      block(.68,.78,.255,.26,rear+.16,front-.16,black);
-      block(.72,.733,.26,.264,rear+.21,front-.21,ice);
       for(const z of [rear,front]){
         const top=z===rear?y0+.022:y0-.062;
         block(.54,.792,.19,top,z-.032,z+.032,lining);
@@ -423,7 +430,6 @@ function showInterior(info,tools){
       if(!info.local)block(.48,.79,.19,y0+.012,rear-.31,rear-.025,lining,6);
       if(!info.local)block(.52,.785,.19,y0-.055,front+.03,z0,black);
     }
-    if(!info.local)box(-.58,.58,.15,y0-.4,rear,front,black);
   }else if(part===93){
     const x=info.local ? .717 : [.717,.703,.718][i],s=side;
     if(!info.local)doorSeal(info,x,tools);
@@ -607,7 +613,8 @@ function cabinFit(vehicle,measure,waist){
   const nose=run(door.at(-1),Math.max(front,snap(z0)),snap(w0),snap(y0));
   const tail=run(door[0],Math.min(rear,snap(z3)),snap(w3),snap(y3)).reverse();
   const top=Math.min(y0,...door.map(p=>p.y))-.049;
-  return {bed,van,front,rear,card,floor,top,rows:vehicle<27?{nose,tail,door}:null};
+  const contour=ribs.map(row=>row.slice(0,4)),jambs=[contour[0],contour.at(-1)];
+  return {bed,van,front,rear,card,floor,top,jambs,contour,rows:vehicle<27?{nose,tail,door}:null};
 }
 
 // Keep the paired racing stripes back from the glass seals and panel ends.
@@ -645,6 +652,23 @@ function fitStripes(bytes,vehicle){
     }
   }
   return out;
+}
+
+// The moving door is always present under the optional flare. Keep the
+// entire fixed step inboard of its lining, including the illuminated insert.
+function doorSteps({card,floor,front,rear},vehicle,{box,black,steel}){
+  const lining=vehicle<27?card:[.717,.703,.718][vehicle-27];
+  const scale=Math.min(1,lining/.717);
+  const edge=lining-.052*scale;
+  const ledge=(side,l,r,y,Y,inset,color,material=0)=>
+    box(side*(edge-l*scale),side*(edge-r*scale),floor+y,floor+Y,
+      rear+inset,front-inset,color,material);
+  for(const s of [-1,1]){
+    ledge(s,.224,0,-.063,.006,.012,[.125,.135,.18],6);
+    ledge(s,.196,.028,.006,.016,.065,steel);
+    ledge(s,.164,.06,.016,.021,.151,black);
+    ledge(s,.119,.106,.021,.025,.202,[.19,.78,1]);
+  }
 }
 
 // Keep material and primitive handling shared with Tempesta while fitting
@@ -690,7 +714,6 @@ function rearCabin(info,{box,quad,black,steel},bar,base,seat,width){
     bar([s*glass,bottom,back],[s*snap(w2),snap(y2),snap(z2)],bed?.032:.017,black);
     bar([s*w0,y0,z0],[s*w1,y1,z1],.014,black);
   }
-  box(-card,card,base,y0-.106,front-.024,front+.013,dark);
   box(-glass,glass,base,bottom,back,back+.032,liner);
   bar([-glass,bottom,back],[glass,bottom,back],.019,black);
   if(bed){
@@ -750,5 +773,72 @@ function rearCabin(info,{box,quad,black,steel},bar,base,seat,width){
   }else if(seat-back>.56){
     box(-glass*.88,glass*.88,base,top,back+.03,seat-.095,dark);
     for(let j=-3;j<=3;j++)box(j*.11-.022,j*.11+.022,top,top+.008,back+.075,seat-.15,liner);
+  }
+}
+
+// Fixed to the cabin, independent of door and bonnet transforms.
+function footwell(info,{box,solid,black,steel},bar,dash,width){
+  const [,z0,y0]=cabins[info.vehicle];
+  const {floor,card,front}=info.fit;
+  const wall=Math.min(front-.018,z0-.04,dash+.175);
+  const top=y0-.115,under=y0-.191;
+  const felt=[.088,.094,.119],rubber=[.047,.053,.074],alloy=[.64,.69,.77];
+  // Overlap floor, dash pad and hinge returns, including the short van cowl.
+  box(-card,card,floor-.014,top,wall,wall+.025,felt);
+  box(-card,card,under,top,dash-.004,wall+.014,black);
+  for(const side of [-1,1]){
+    box(side*(card-.033),side*(card+.009),floor-.01,top,wall-.012,front+.025,felt);
+    box(side*(.122*width),side*(.515*width),floor+.001,floor+.006,dash-.16,wall,rubber);
+  }
+  const height=Math.min(1,(under-floor)/.315);
+  const bank=wall-.125;
+  // The driver sits on +X. Suspended brake and clutch, longer throttle face.
+  for(const [x,w,h,lift,depth] of [
+    [.426,.081,.081,.148,0],[.296,.09,.081,.148,0],[.177,.057,.129,.119,.026]
+  ]){
+    const point=(dx,dy,d=0)=>[(x+dx)*width,floor+(lift+dy)*height,bank+depth+.31*dy*height+d];
+    const stem=point(0,0,.015);
+    bar(stem,[x*width,under+.015,wall-.022],.012,steel);
+    const face=(inset,d)=>{
+      const a=w/2-inset,b=h/2-inset,c=.008;
+      return [[-a+c,-b],[a-c,-b],[a,-b+c],[a,b-c],[a-c,b],[-a+c,b],[-a,b-c],[-a,-b+c]]
+        .map(([u,v])=>point(u,v,d));
+    };
+    solid(face(0,0),face(0,.015),rubber);
+    solid(face(.003,-.004),face(.003,0),alloy);
+    for(let v=-h/2+.017;v<h/2-.009;v+=.016){
+      const pad=d=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>point(i*(w/2-.011),v+j*.004,d));
+      solid(pad(-.007),pad(-.004),rubber);
+    }
+  }
+}
+
+// A continuous return down both ends of the door card, and a matching
+// recessed wall on the fixed side of the opening. Keep the latch proud.
+function jambLining({jambs,card,floor,top},moving,{quad,black}){
+  const liner=[.119,.131,.167],rubber=[.056,.061,.078];
+  for(const side of moving?[moving]:[-1,1]){
+    for(const [j,rib] of jambs.entries()){
+      const outward=j?1:-1,z=rib[0][2],p=(x,y,d)=>[side*x,y,z+outward*d];
+      if(moving){
+        const [x,y]=rib[3],low=floor-.02;
+        const lip=p(card+.063,low,0),upper=p(Math.min(card+.063,x-.018),Math.min(y,top+.04),0);
+        const a=p(card-.019,low,-.004),b=p(card-.019,top,-.004);
+        quad(lip,upper,b,a,liner);
+        quad(a,b,p(card-.019,top,-.042),p(card-.019,low,-.042),black);
+        quad(upper,p(x,y,0),p(card-.019,top,-.042),b,rubber);
+        quad(lip,a,p(card-.019,low,-.042),p(card+.063,low,-.042),black);
+      }else{
+        const rows=rib.map(([x,y])=>[
+          p(x-.012,y,.01),p(x-.035,y,.018),
+          p(card-.021,Math.min(top+.02,y),.018),p(card-.021,Math.min(top+.02,y),.068)
+        ]);
+        for(let i=1;i<rows.length;i++)for(let k=0;k<3;k++){
+          const a=rows[i-1],b=rows[i];
+          quad(a[k],b[k],b[k+1],a[k+1],k===1?liner:rubber);
+        }
+        quad(...rows.at(-1),black);
+      }
+    }
   }
 }

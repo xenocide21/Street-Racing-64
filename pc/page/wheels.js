@@ -136,7 +136,11 @@ function cabinPack(pack,cars,count) {
     if(part===79&&bytes.length)bytes=fitStripes(bytes,vehicle);
     if(bytes.length && (!part || kit || fitting>=0 || show)){
       const info={vehicle,kit,part};
-      if(vehicle>=27||!kit)bytes=cutPanels(bytes,vehicle,part,info);
+      bytes=cutPanels(bytes,vehicle,part,info);
+      if(info.doorFaces){
+        bytes=doorReturns(bytes,info.doorFaces,bodyDetails.get(100+6*vehicle).fit,kit);
+        delete info.doorFaces;
+      }
       if(!part){
         const panel=(k,measure={})=>{
           const p=base+table+4*(i+k);
@@ -144,7 +148,7 @@ function cabinPack(pack,cars,count) {
         };
         const measure={},doors=panel(93,measure);
         info.fit=cabinFit(vehicle,measure,info.waist);
-        bytes=closedPanels([bytes,panel(92),doors]);
+        bytes=closedPanels([bytes,panel(92),doorReturns(doors,measure.doorFaces,info.fit,false)]);
         if(beltRows(info).nose.length>1)bytes=closedPanels([bytes,cornerPaint(info)],0);
       }
       // The two door interiors follow separate hinge matrices.
@@ -226,7 +230,7 @@ function closedPanels(parts,tag=6) {
   for(const {bytes,h,n,b,v,i,count} of sources){
     for(let j=0;j<n;j++,m+=4){
       out.set(bytes.subarray(8+4*j,12+4*j),m);
-      if(bytes!==parts[0])out[m+1]=tag;
+      if(bytes!==parts[0]&&tag!==null)out[m+1]=tag;
       out[m+3]+=nb;
     }
     for(let j=0;j<count;j++,nb++){
@@ -268,4 +272,72 @@ function cornerPaint(info){
     put(I+2*j,j|(j%4?0:32768));
   });
   return out;
+}
+
+// Close each lower skin in the same packed piece as its outer face. That
+// keeps both ends on the correct hinge even in reflections or mid-animation.
+function doorReturns(bytes,faces,fit,kit){
+  const parts=[bytes];
+  for(const tag of [7,8]){
+    const side=tag===7?1:-1,points=[];
+    const panel=(a,b,c,d)=>{
+      // Both windings so the return is visible from above and below.
+      points.push(a,b,c,d,b,a,d,c);
+    };
+    const inner=p=>[side*(fit.card+(kit ? .108 : .063)),fit.floor-(kit ? .04 : .02),p[2]];
+    const ends=new Map();
+    for(const f of faces){
+      if(f.tag!==tag)continue;
+      const [a,b,c,d]=f.pts;
+      if(a[2]===b[2])continue;
+      if(kit){
+        // Join all three bands of the flare to the matching stock contour.
+        // The wide skin may end just beyond the stock seam.
+        for(const [p,q] of [[a,c],[b,d]]){
+          const key=p.join()+':'+q.join();
+          if(ends.has(key))ends.delete(key);
+          else ends.set(key,[p,q]);
+        }
+      }
+      if(Math.min(a[1],b[1])>fit.floor-.04)continue;
+      panel(a,b,inner(a),inner(b));
+      if(!kit){
+        const lip=p=>[side*(fit.card-.009),fit.floor+.021,p[2]];
+        panel(inner(a),inner(b),lip(a),lip(b));
+      }
+    }
+    // Only unmatched edges are terminations. Some kits have separate
+    // front and rear sections and neither is obliged to end at the hinge.
+    for(const [p,q] of ends.values()){
+      const z=Math.min(fit.front,Math.max(fit.rear,p[2]));
+      const i=fit.contour.findIndex(row=>row[0][2]>=z);
+      const a=fit.contour[Math.max(0,i-1)],b=fit.contour[i];
+      const t=a===b?0:(z-a[0][2])/(b[0][2]-a[0][2]);
+      const section=a.map(([x,y],j)=>[side*(x+t*(b[j][0]-x)),y+t*(b[j][1]-y),z]);
+      const stock=point=>section.reduce((best,r)=>
+        Math.abs(r[1]-point[1])<Math.abs(best[1]-point[1])?r:best);
+      panel(p,q,stock(p),stock(q));
+      if(p[1]<fit.floor-.04)panel(p,inner(p),stock(p),inner(stock(p)));
+    }
+    if(!points.length)continue;
+    const batches=Math.ceil(points.length/48),V=(12+8*batches+15)&~15,I=V+16*points.length;
+    const out=new Uint8Array(I+2*points.length),view=new DataView(out.buffer);
+    const put=(p,x)=>view.setUint16(p,x,true);
+    [1,12,V,I/2].forEach((x,j)=>put(j*2,x));
+    out.set([37,tag,batches,0],8);
+    for(let j=0;j<batches;j++){
+      const start=j*48,n=Math.min(48,points.length-start);
+      [start/2,start,n,n].forEach((x,i)=>put(12+8*j+i*2,x));
+    }
+    points.forEach((p,j)=>{
+      const pair=V+32*(j>>1),v=pair+8*(j&1),uv=pair+24+4*(j&1);
+      p.forEach((x,i)=>put(v+2*i,Math.round(64*x)));
+      put(v+6,32<<5);
+      view.setUint32(pair+16+4*(j&1),0xffffffff,true);
+      put(uv,40*32);put(uv+2,40*32);
+      put(I+2*j,(j%48)|(j%4?0:32768));
+    });
+    parts.push(out);
+  }
+  return parts.length===1?bytes:closedPanels(parts,null);
 }
