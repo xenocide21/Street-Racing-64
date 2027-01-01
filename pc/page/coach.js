@@ -17,6 +17,8 @@ function cutPanels(bytes,vehicle,part,info) {
   const spec=exotic[vehicle-27], [lo,hi,rear,front]=spec?.duct||[];
   const index=h(6)*2, list=[], records=[];
   info.skin=[];
+  if(!part)info.pan=[];
+  if(part===97)info.bay={low:Infinity,high:-Infinity,start:Infinity,end:-Infinity};
   info.waist=new Map();
   if(part===93)info.sections=new Map();
   if(part===93||info.kit)info.doorFaces=[];
@@ -46,7 +48,23 @@ function cutPanels(bytes,vehicle,part,info) {
           // Retain the end caps and inner return, replacing the flat card.
           if(part===93&&mat===37&&pts[0][2]!==pts[1][2]&&every((x,y)=>y<y0+.15)
              && (every((x,y)=>y<y0-.07)||Math.max(...pts.map(p=>p[1]))-Math.min(...pts.map(p=>p[1]))>.25))continue;
-          if(part>=98&&part<=100)continue;
+          if(part===97)for(const [,y,z] of pts){
+            const b=info.bay;
+            b.low=Math.min(b.low,y);b.high=Math.max(b.high,y);
+            b.start=Math.min(b.start,z);b.end=Math.max(b.end,z);
+          }
+          if(part>=97&&part<=100)continue;
+          if(!part&&mat===37&&!tag&&every((x,y)=>x>=.49&&y<y0-.035)){
+            // Full-width floor strips and the old rectangular axle plugs.
+            const both=pts.some(p=>p[0]<0)&&pts.some(p=>p[0]>0);
+            if(every(x=>x===.5)&&Math.min(...pts.map(p=>p[1]))<.43)continue;
+            const edge=pts.filter(p=>p[0]>0).sort((a,b)=>a[2]-b[2]);
+            if(both&&edge.length===2&&edge[0][2]!==edge[1][2]&&
+                edge.every(([x,y,z])=>pts.some(p=>p[0]===-x&&p[1]===y&&p[2]===z))){
+              info.pan.push(edge);
+              continue;
+            }
+          }
           if(part===77||part===78)continue;
           if(!part&&!spec&&mat===35&&[0,11].includes(tag)&&pts[0][2]===pts[2][2]
             &&pts[0][2]>pts[1][2]&&pts[0][0]>pts[2][0]+.04&&pts[2][0]>w0*.6){
@@ -204,10 +222,11 @@ function cockpit(info,roof,tools) {
   }
   const base=floor;
   const back=bed?z3+.025:z3;
-  box(-card,card,base-.036,base,back,z0,black);
+  for(const s of [-1,1])box(s*.094,s*card,base-.036,base,back,z0,black);
   const dash=Math.min(front-.028,z1+(z0-z1)*.49);
   const seatZ=info.vehicle>=27?z2+.13:Math.max(z2+.105,Math.min(dash-.62,Math.max(rear+.073,dash-.94)));
   const width=info.vehicle>=27?1:Math.min(1.12,(card-.088)/.55,w1/.49,w2/.46);
+  tunnel(info,back,z0,y0,width,tools);
   footwell(info,tools,bar,dash,width);
   if(info.vehicle<27)rearCabin(info,tools,bar,base,seatZ,width);
   const screen=(x,t,off)=>[x*mix(w0,w1,t),mix(y0,y1,t)+off,mix(z0,z1,t)];
@@ -238,22 +257,7 @@ function cockpit(info,roof,tools) {
     for(const s of [-1,1]){
       const x=s*.29;
       for(let j=0;j<5;j++) box(x*1.55-.072,x*1.55+.072,y0-.088+j*.012,y0-.084+j*.012,dash-.016,dash,steel);
-      // Sculpted seat shells, bolsters, piping and harness slots.
-      const seat=(u,v,d=0)=>[x+u*(.194-.065*v**5),mix(y0-.32,Math.min(y1,y2)-.078,v),seatZ+.14*(1-v)+.09*u*u+d];
-      for(let i=-8;i<8;i++)for(let j=0;j<14;j++){
-        const l=i/8,r=(i+1)/8,v=j/14,V=(j+1)/14;
-        quad(seat(l,v),seat(r,v),seat(r,V),seat(l,V),Math.abs(l+.0625)>.64?dark:hide);
-        quad(seat(l,v,-.048),seat(r,v,-.048),seat(r,V,-.048),seat(l,V,-.048),black,6);
-        if(i===-8||i===7){
-          const u=i<0?-1:1;
-          quad(seat(u,v),seat(u,V),seat(u,V,-.048),seat(u,v,-.048),dark);
-          bar(seat(u*.67,v,.006),seat(u*.67,V,.006),.004,piping);
-        }
-        if(j===13)quad(seat(l,V),seat(r,V),seat(r,V,-.048),seat(l,V,-.048),dark);
-      }
-      for(const d of [-1,1])bar(seat(.20*d,.795,.014),seat(.52*d,.795,.014),.018,black);
-      box(x-.178,x+.178,y0-.36,y0-.292,seatZ+.04,Math.min(dash-.06,seatZ+.53),hide);
-      box(x-.149,x+.149,base,y0-.36,seatZ+.07,Math.min(dash-.07,seatZ+.43),black);
+      sportSeat(s*.308,seatZ,base,y0,Math.min(y1,y2),dash,{box,quad,bar,black,steel,hide,piping,dark});
     }
     const hub=[.29,y0-.053,dash-.245];
     const rim=(a,r=.153)=>[hub[0]+r*Math.cos(a),hub[1]+.92*r*Math.sin(a),hub[2]+.4*r*Math.sin(a)];
@@ -273,7 +277,9 @@ function cockpit(info,roof,tools) {
   if(info.vehicle<27)return;
   box(-.53,.53,y0-.385,y2-.082,z2-.16,z2-.10,dark);
   for(let i=0;i<12;i++)box(-.47,.47,y0+.04+i*.014,y0+.045+i*.014,z2-.10,z2-.092,black);
-  quad([-.5,y3,z3],[.5,y3,z3],[.49,y0+.08,z2-.13],[-.49,y0+.08,z2-.13],dark,6);
+  // The engine is visible through the rear glass between two carbon rails.
+  for(const s of [-1,1])quad([s*.411,y3,z3],[s*.5,y3,z3],
+    [s*.49,y0+.08,z2-.13],[s*.411,y0+.08,z2-.13],dark,6);
 }
 
 function aero({vehicle,part,points},{quad,solid,box,black,steel}) {
@@ -381,7 +387,7 @@ function showInterior(info,tools){
   const {vehicle,part,side}=info,{quad,solid,box,black,steel,chrome}=tools;
   if(part===77||part===78)return windowVisor(vehicle,part,tools);
   if(part===93&&!side){
-    showInterior({...info,part:92},tools);
+    showInterior({...info,part:92,closed:true},tools);
     for(const s of [-1,1])showInterior({...info,side:s},tools);
     return;
   }
@@ -392,6 +398,7 @@ function showInterior(info,tools){
   if(part===92&&!info.local){
     const fit=bodyDetails.get(100+6*vehicle).fit;
     doorSteps(fit,vehicle,tools);
+    if(!info.closed)rocker(fit,vehicle,tools);
   }
   if(vehicle<27&&!info.local){
     const body=bodyDetails.get(100+6*vehicle),fit=body.fit;
@@ -659,7 +666,7 @@ function fitStripes(bytes,vehicle){
 function doorSteps({card,floor,front,rear},vehicle,{box,black,steel}){
   const lining=vehicle<27?card:[.717,.703,.718][vehicle-27];
   const scale=Math.min(1,lining/.717);
-  const edge=lining-.052*scale;
+  const edge=lining+.012*scale;
   const ledge=(side,l,r,y,Y,inset,color,material=0)=>
     box(side*(edge-l*scale),side*(edge-r*scale),floor+y,floor+Y,
       rear+inset,front-inset,color,material);
@@ -761,6 +768,10 @@ function rearCabin(info,{box,quad,black,steel},bar,base,seat,width){
     for(let j=-4;j<=4;j++)box(j*.141-.019,j*.141+.019,base,y2-.063,z,z+.016,dark);
     return;
   }
+  if(name==='FRECCIA'||name==='WASP'){
+    box(-card,card,base,y0+.013,seat-.113,seat-.084,liner);
+    return;
+  }
   if(seat-back>1.14&&seat-z2>.51){
     const z=Math.max(back+.25,z2+.025);
     box(-card*.84,card*.84,base,y0-.25,z,z+.395,dark);
@@ -824,6 +835,9 @@ function jambLining({jambs,card,floor,top},moving,{quad,black}){
         const [x,y]=rib[3],low=floor-.02;
         const lip=p(card+.063,low,0),upper=p(Math.min(card+.063,x-.018),Math.min(y,top+.04),0);
         const a=p(card-.019,low,-.004),b=p(card-.019,top,-.004);
+        const rim=rib.map(([w,h])=>p(w,h,-.002));
+        quad(lip,rim[0],rim[1],upper,liner);
+        quad(upper,rim[1],rim[2],rim[3],liner);
         quad(lip,upper,b,a,liner);
         quad(a,b,p(card-.019,top,-.042),p(card-.019,low,-.042),black);
         quad(upper,p(x,y,0),p(card-.019,top,-.042),b,rubber);
@@ -841,4 +855,87 @@ function jambLining({jambs,card,floor,top},moving,{quad,black}){
       }
     }
   }
+}
+
+// Fixed part of the opening, submitted only when the hinged doors replace
+// the closed shell. Bridge the floor to every rib, including both jambs.
+function rocker({contour,card,floor},vehicle,{quad,black,steel}){
+  const lining=vehicle<27?card:[.717,.703,.718][vehicle-27];
+  const edge=lining+.012*Math.min(1,lining/.717);
+  const colours=[black,[.17,.185,.221],steel,[.091,.098,.126],black,black];
+  for(const side of [-1,1]){
+    let previous;
+    for(const [index,rib] of contour.entries()){
+      const [x,y,z]=rib[0],end=index===0?-.025:index===contour.length-1 ? .025 : 0;
+      const p=(w,h)=>[side*w,h,z+end];
+      const outer=Math.max(x,rib[1][0]);
+      const row=[p(edge-.042,floor-.009),p(edge-.006,floor+.003),
+        p(x-.046,floor+.002),p(x-.038,floor+.004),p(x-.017,floor-.008),
+        p(outer,y+.014),p(outer,y-.025)];
+      if(previous)for(let k=0;k<colours.length;k++)
+        quad(previous[k],row[k],row[k+1],previous[k+1],colours[k],k===1?6:0);
+      if(end)for(let k=1;k<row.length-1;k++)quad(row[0],row[k],row[k+1],p(edge-.042,y-.025),black);
+      previous=row;
+    }
+  }
+}
+
+// Closed upholstery sections. Both faces meet at the same rolled perimeter.
+function sportSeat(x,z,base,belt,roof,dash,{box,quad,bar,black,steel,hide,piping,dark}){
+  const hip=Math.max(base+.17,Math.min(base+.30,belt-.29));
+  const length=Math.min(.54,dash-z-.11),shoulder=roof-.235;
+  const leather=[.35,.147,.12],gusset=[.155,.085,.084];
+  function pad(surface,rows,kind){
+    const point=(i,j,back=false)=>{
+      const u=i/10,v=j/rows,t=2*v-1;
+      const round=Math.sqrt(Math.max(0,(1-u**8)*(1-t**8)));
+      const wing=Math.exp(-45*(Math.abs(u)-.79)**2);
+      return surface(u*(1-.115*t**8),v,round,wing,back);
+    };
+    for(let j=0;j<rows;j++){
+      for(let i=-10;i<10;i++){
+        const zone=Math.abs(i+.5);
+        const face=(back,c,k)=>quad(point(i,j,back),point(i+1,j,back),
+          point(i+1,j+1,back),point(i,j+1,back),c,k);
+        face(false,zone<5?leather:zone<6?gusset:zone<9?hide:dark,zone<5?kind:0);
+        face(true,dark,kind===11?6:0);
+      }
+      // Follow each panel break with narrow contrasting welt.
+      for(const sign of [-1,1]){
+        const seam=(j,f)=>{
+          const a=point(sign*5,j),b=point(sign*6,j);
+          a[kind===10?1:2]+=.002;
+          return a.map((v,k)=>v+(b[k]-v)*f);
+        };
+        quad(seam(j,0),seam(j,.16),seam(j+1,.16),seam(j+1,0),piping);
+      }
+    }
+  }
+  for(const s of [-1,1]){
+    const rail=x+s*.12;
+    box(rail-.017,rail+.017,base,base+.033,z+.04,z+length-.035,steel);
+    box(rail-.023,rail+.023,base+.026,hip-.071,z+.062,z+length-.05,black);
+  }
+  box(x-.154,x+.154,hip-.105,hip-.059,z+.056,z+length-.047,dark);
+  pad((u,v,r,w,b)=>[x+.194*u,
+    hip-.052+.035*v-.024*v**6+r*(b?-.052:.049+.072*w+.004*Math.cos(10*Math.PI*v)),
+    z+.012+length*v],14,10);
+  pad((u,v,r,w,b)=>[x+u*(.185+.023*Math.sin(Math.PI*v)-.047*v**6),
+    hip-.04+v*(shoulder-hip+.04),
+    z+.112-.124*v+r*(b?-.044:.054+.035*Math.exp(-28*(v-.28)**2)+.086*w+.004*Math.cos(12*Math.PI*v))],16,11);
+  for(const s of [-1,1])bar([x+s*.064,shoulder-.04,z+.006],[x+s*.064,shoulder+.06,z+.006],.009,steel);
+  pad((u,v,r,w,b)=>[x+.122*u,shoulder+.022+.144*v,z+.007-.02*v+r*(b?-.05:.064+.009*w)],8,11);
+}
+
+// Box the console into the carpet. Leave the underside of the arch open.
+function tunnel({radius,fit:{floor}},rear,front,belt,width,{quad}){
+  const h=Math.max(radius+.081,floor+.105,belt-.328);
+  const w=Math.max(.105,.115*width),lining=[.114,.121,.156];
+  const profile=[[-w,floor-.018],[-w,h-.055],[-w*.83,h-.014],[-w*.58,h],
+    [w*.58,h],[w*.83,h-.014],[w,h-.055],[w,floor-.018]];
+  const at=(i,z)=>[...profile[i],z];
+  for(let i=1;i<profile.length;i++)
+    quad(at(i-1,rear),at(i,rear),at(i,front),at(i-1,front),lining);
+  for(const z of [rear,front])for(let i=1;i<profile.length-1;i++)
+    quad(at(0,z),at(i,z),at(i+1,z),at(0,z),lining);
 }

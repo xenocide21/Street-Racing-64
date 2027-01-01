@@ -9,6 +9,13 @@ let medium = null, heard = null;
 
 contextBridge.exposeInMainWorld("host", {
   start: ipcRenderer.sendSync("start"),                    // { settings, save, platform, version, test }
+  // Some Electron builds reject file: fetches of the packed game.
+  // Only expose these two bundled assets, never a caller-supplied path.
+  async bundledGame() {
+    const read = async file => new Uint8Array(await require("fs").promises.readFile(require("path").join(__dirname, "dist", file)));
+    const [pack, wasm] = await Promise.all([read("game.pack"), read("game.wasm")]);
+    return { pack, wasm };
+  },
   saveSettings: ask("settings:set"),
   storeGame: (bytes) => ipcRenderer.send("game:store", bytes),
   importGame: ask("game:import"), exportGame: ask("game:export"),

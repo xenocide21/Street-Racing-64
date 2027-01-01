@@ -35,7 +35,7 @@ function detailMesh(id,roof=0,wide=false,visor=0) {
     }
     else if(id<100)aero(info,tools);
     else {
-      if(!info.kit)cockpit(info,roof,tools);
+      if(!info.kit){cockpit(info,roof,tools);chassis(info,tools);}
       if(info.vehicle>=27){
         if(info.kit||!wide)flushDuct(info,tools);
       }
@@ -254,6 +254,13 @@ function detailRenderer(gl,compile,vao) {
         float sheen=.5+.5*cos(5.*local.x+7.*local.z+viewPos.y*2.);
         c=rgb*(.8+.26*sheen)*mix(.94,thread*(.69+.7*warp),visible)
           +vec3(.08,.105,.15)*spec;
+      }
+      if(kind==10||kind==11){
+        vec2 uv=(kind==10?local.xz:local.xy)*144.;
+        float fade=1.-smoothstep(.32,.86,length(fwidth(uv)));
+        uv.x+=.5*mod(floor(uv.y),2.);
+        c*=1.-.44*fade*(1.-smoothstep(.09,.22,length(fract(uv)-.5)));
+        c+=vec3(.057,.042,.038)*spec;
       }
       if(kind==7||kind==8){
         vec2 uv=(kind==7?local.xz:local.xy)*90.;

@@ -133,6 +133,14 @@ function cabinPack(pack,cars,count) {
     const fitting=vehicle>=27?fittings.indexOf(part):-1,kit=part>=31 && part<=35;
     const extra=[57,58,59,77,78,92,93].includes(part);
     const show=extra||vehicle>=27&&[94,98,99,100].includes(part);
+    // Use the original engine's measured space, but attach the HD motor
+    // to the chassis so it is also present when the lid is shut.
+    if(part===97&&bytes.length){
+      const body=bodyDetails.get(100+6*vehicle);
+      const bounds={};
+      bytes=cutPanels(bytes,vehicle,part,bounds);
+      body.bay=bounds.bay;
+    }
     if(part===79&&bytes.length)bytes=fitStripes(bytes,vehicle);
     if(bytes.length && (!part || kit || fitting>=0 || show)){
       const info={vehicle,kit,part};
@@ -282,13 +290,16 @@ function doorReturns(bytes,faces,fit,kit){
     const side=tag===7?1:-1,points=[];
     const panel=(a,b,c,d)=>{
       // Both windings so the return is visible from above and below.
-      points.push(a,b,c,d,b,a,d,c);
+      points.push(a,b,c,d,a,c,b,d);
     };
     const inner=p=>[side*(fit.card+(kit ? .108 : .063)),fit.floor-(kit ? .04 : .02),p[2]];
     const ends=new Map();
     for(const f of faces){
       if(f.tag!==tag)continue;
       const [a,b,c,d]=f.pts;
+      // The stock paint is culled from inside the raised door. Reverse
+      // each strip across its original diagonal for a continuous backing.
+      points.push(a,c,b,d);
       if(a[2]===b[2])continue;
       if(kit){
         // Join all three bands of the flare to the matching stock contour.
@@ -301,7 +312,10 @@ function doorReturns(bytes,faces,fit,kit){
       }
       if(Math.min(a[1],b[1])>fit.floor-.04)continue;
       panel(a,b,inner(a),inner(b));
-      if(!kit){
+      if(kit){
+        const stock=p=>[side*(fit.card+.063),fit.floor-.02,p[2]];
+        panel(inner(a),inner(b),stock(a),stock(b));
+      }else{
         const lip=p=>[side*(fit.card-.009),fit.floor+.021,p[2]];
         panel(inner(a),inner(b),lip(a),lip(b));
       }
@@ -321,7 +335,7 @@ function doorReturns(bytes,faces,fit,kit){
     }
     if(!points.length)continue;
     const batches=Math.ceil(points.length/48),V=(12+8*batches+15)&~15,I=V+16*points.length;
-    const out=new Uint8Array(I+2*points.length),view=new DataView(out.buffer);
+    const out=new Uint8Array((I+2*points.length+15)&~15),view=new DataView(out.buffer);
     const put=(p,x)=>view.setUint16(p,x,true);
     [1,12,V,I/2].forEach((x,j)=>put(j*2,x));
     out.set([37,tag,batches,0],8);

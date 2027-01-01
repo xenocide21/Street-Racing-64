@@ -5,9 +5,9 @@ const assert=require('node:assert/strict');
 const dir=process.argv[3]||path.join(__dirname,'page');
 const game=fs.readFileSync(process.argv[2]||path.join(dir,'game.pack'));
 const pack=new Uint8Array(require('node:zlib').gunzipSync(game));
-const source=['wheels','coach','detail'].map(file=>fs.readFileSync(path.join(dir,file+'.js'),'utf8')).join('\n');
-const {hdWheels,cabins,bodyDetails,detailMesh,beltRows,doorSteps}=vm.runInNewContext(
-  source+'\n;({hdWheels,cabins,bodyDetails,detailMesh,beltRows,doorSteps})',{TextDecoder});
+const source=['wheels','coach','suspension','detail'].map(file=>fs.readFileSync(path.join(dir,file+'.js'),'utf8')).join('\n');
+const {hdWheels,cabins,bodyDetails,detailMesh,beltRows,doorSteps,rocker,runningGear,chassis,powerLayout}=vm.runInNewContext(
+  source+'\n;({hdWheels,cabins,bodyDetails,detailMesh,beltRows,doorSteps,rocker,runningGear,chassis,powerLayout})',{TextDecoder});
 const data=hdWheels(pack,true),view=new DataView(data.buffer);
 function find(file){
   for(let p=8;p<8+48*view.getUint32(4,true);p+=48){
@@ -58,12 +58,60 @@ function checkFootwell(name,mesh,fit,y0){
   assert.equal(faceVertices,3*6*3,name+' pedal faces');
 }
 let trucks=0,stock=0,wide=0;
+// Upper envelope of the packed body. Compare the chassis and suspension
+// against the closed surfaces above them, including both triangles per strip.
+function checkGear(body,shell,name){
+  const {axles,radius,track,trike}=body,layout=powerLayout(body);
+  const triangles=[];
+  for(const {mat,q} of shell)if(mat===35||mat===36){
+    for(const [a,b,c] of [[q[0],q[1],q[2]],[q[1],q[2],q[3]]]){
+      const [x,y,z]=a,u=b[0]-x,v=b[2]-z,U=c[0]-x,V=c[2]-z,det=u*V-v*U;
+      if(Math.abs(det)<1e-6)continue;
+      triangles.push({x,y,z,u,v,U,V,det,h:b[1]-y,H:c[1]-y});
+    }
+  }
+  let worst=0,bad;
+  const seen=new Set();
+  function check([x,y,z],r=0){
+    assert([x,y,z,r].every(Number.isFinite),name);
+    if(y+r<.38||Math.abs(x)>track-.09)return;
+    const key=[x,y,z,r].join();
+    if(seen.has(key))return;
+    seen.add(key);
+    let cap=-Infinity;
+    for(const t of triangles){
+      const a=((x-t.x)*t.V-(z-t.z)*t.U)/t.det,b=((z-t.z)*t.u-(x-t.x)*t.v)/t.det;
+      if(a>=-1e-5&&b>=-1e-5&&a+b<=1.00001)cap=Math.max(cap,t.y+t.h*a+t.H*b);
+    }
+    if(cap>.38&&y+r-cap>worst){worst=y+r-cap;bad=[x,y,z,r,cap];}
+  }
+  const face=p=>p.forEach(v=>check(v));
+  chassis(body,{quad:(a,b,c,d)=>face([a,b,c,d]),solid:(a,b)=>{face(a);face(b);},
+    box:(x,X,y,Y,z,Z)=>{for(const a of [x,X])for(const b of [z,Z])check([a,Y,b]);}});
+  for(const lift of [0,.28,.48])for(const steer of [-.45,0,.45]){
+    const wheels=Array.from({length:trike?3:4},(_,j)=>{
+      const s=j%2?-1:1,t=j<2?steer:0;
+      return {side:s,p:[trike&&j===2?-.10:s*track,radius-lift,axles[j>>1]],axis:[s*Math.cos(t),0,s*Math.sin(t)]};
+    });
+    let count=0;
+    runningGear(body,wheels,(a,b,r)=>{
+      check(a,r);check(b,r);count++;
+      assert(Math.hypot(...a.map((x,i)=>x-b[i]))>.00001,name+' collapsed link');
+    });
+    assert(count>0&&count<=1024,name+' gear instance budget');
+  }
+  assert(worst<=.001,name+' body penetration '+worst+' at '+bad);
+  assert(layout.high>layout.bottom&&layout.axis<layout.high,name+' engine height');
+  assert(layout.mid?layout.center>layout.axle:layout.rear?layout.center<layout.axle:layout.center>0,name+' engine placement');
+}
 function checkReturns(list,fit,label,kit){
   const ends=new Set(),closed=new Set();
+  const reverse=new Set(list.filter(p=>p.mat===35&&(p.tag===7||p.tag===8)).map(({tag,q:[a,b,c,d]})=>[tag,a,c,b,d].join()));
   const key=(tag,a,b)=>tag+':'+[a.join(),b.join()].sort().join('/');
   for(const {tag,mat,q:[a,b,c,d]} of list){
     if(tag!==7&&tag!==8)continue;
     if(mat===37){
+      if(reverse.delete([tag,a,b,c,d].join()))continue;
       for(const [p,r] of [[a,b],[a,c],[b,d],[c,d]])closed.add(key(tag,p,r));
     }else if(mat===35&&a[2]!==b[2]){
       if(Math.min(a[1],b[1])<=fit.floor-.04)ends.add(key(tag,a,b));
@@ -73,6 +121,7 @@ function checkReturns(list,fit,label,kit){
       }
     }
   }
+  assert.equal(reverse.size,0,label+' door backing');
   for(const edge of ends)assert(closed.has(edge),label+' unsealed edge '+edge);
 }
 function checkSteps(v,name,fit,shell){
@@ -122,6 +171,7 @@ for(const [v,[name,z0,y0,w0,z1,y1,w1,z2,y2,w2,z3,y3]] of cabins.entries()){
   assert.equal(door.at(-1),nose[0],name);
   const shell=panels(v,0),open=[...panels(v,92),...panels(v,93)];
   checkSteps(v,name,fit,shell);
+  checkGear(body,shell,name);
   checkFootwell(name,detailMesh(id),fit,y0);
   const paint=list=>list.filter(p=>p.mat===35||p.mat===36).map(p=>p.q);
   assert.deepEqual(paint(shell.filter(p=>p.tag===6)),paint(open),name);
@@ -139,14 +189,21 @@ for(const [v,[name,z0,y0,w0,z1,y1,w1,z2,y2,w2,z3,y3]] of cabins.entries()){
   const entries=[...bodyDetails].filter(([,p])=>p.vehicle===v);
   const part=(k,s)=>entries.find(([,p])=>p.part===k&&(s===undefined||p.side===s))[0];
   const closed=detailMesh(part(93,0)),pieces=[part(92),part(93,-1),part(93,1)];
-  assert.equal(closed.length,pieces.reduce((n,k)=>n+detailMesh(k).length,0),name);
+  const ledge=[];
+  rocker(fit,v,{quad:(...q)=>ledge.push(...q.slice(0,4))});
+  for(const side of [-1,1])for(const rib of fit.contour){
+    const row=ledge.filter(([x,y,z])=>x*side>0&&Math.abs(z-rib[0][2])<.026);
+    assert(row.some(([x])=>Math.abs(x)>=rib[0][0])&&row.some(([x])=>Math.abs(x)<fit.card),name+' sill');
+  }
+  const openLength=closed.length+42*ledge.length/4;
+  assert.equal(openLength,pieces.reduce((n,k)=>n+detailMesh(k).length,0),name);
   for(const guard of [77,78]){
     const length=pieces.reduce((n,k)=>{
       const mesh=detailMesh(k,0,false,guard);
       assert(mesh.every(Number.isFinite),name);
       return n+mesh.length;
     },0);
-    assert.equal(length,closed.length+detailMesh(part(guard)).length,name);
+    assert.equal(length,openLength+detailMesh(part(guard)).length,name);
   }
   console.log(name,'OK');
 }
