@@ -1,7 +1,7 @@
 'use strict';
 // Mesh positions in metres. Keep circular profiles and planar spokes in
 // floating point until projection, including the recessed barrel and brake.
-function detailMesh(id) {
+function detailMesh(id,roof=0,wide=false) {
   const data=[], tau=2*Math.PI;
   function tri(a,b,c,color,kind) {
     for(const p of [a,b,c]) data.push(...p,...color,kind);
@@ -26,8 +26,16 @@ function detailMesh(id) {
     solid(side(X),side(x),c,k);
   }
   const black=[.037,.038,.055],steel=[.46,.51,.62],chrome=[.83,.85,.93];
-  if(id>=100) {
-    coachwork(bodyDetails.get(id),{quad,solid,box,black,steel,chrome});
+  if(id>=10) {
+    const info=bodyDetails.get(id), tools={quad,solid,box,black,steel,chrome};
+    if(id<100)aero(info,tools);
+    else {
+      if(info.vehicle>=27){
+        if(!info.kit)cockpit(info,roof,tools);
+        if(info.kit||!wide)flushDuct(info,tools);
+      }
+      coachwork(info,tools);
+    }
     return new Float32Array(data);
   }
   const P=(x,r,a)=>[x,r*Math.cos(a),r*Math.sin(a)];
@@ -109,7 +117,7 @@ function detailMesh(id) {
 
 function coachwork({vehicle,kit,points,axles,radius},{quad,solid,box,black,steel,chrome}) {
   const [name,z0,y0,w0,z1,y1,w1,z2,y2,w2]=cabins[vehicle];
-  if(!kit) {
+  if(!kit && vehicle<27) {
     // Cowl and elastomer seal along the foot of the actual windscreen.
     const base=(x,t,dy)=>[x*(w0+(w1-w0)*t),y0+(y1-y0)*t+dy,z0+(z1-z0)*t];
     for(let j=0;j<24;j++) {
@@ -165,6 +173,7 @@ function coachwork({vehicle,kit,points,axles,radius},{quad,solid,box,black,steel
       }
     }
   }
+  if(vehicle>=27)return;
   // Side ducts from the generator's "add" boxes. Sample the overlaid kit
   // patch at each rib so the vanes follow its changing depth.
   const duct=({IMPERATORE:[1.02,.30,.66,-.88,-.42],COMET:[.95,.50,.72,-.84,-.62],
@@ -244,23 +253,41 @@ function detailRenderer(gl,compile,vao) {
         uv.x+=.5*mod(floor(uv.y),2.);
         c+=vec3(.10,.11,.14)*smoothstep(.32,.48,length(fract(uv)-.5));
       }
+      if(kind==6){
+        vec2 uv=vec2(local.x+.74*local.y,local.z-.87*local.y)*155.;
+        vec2 footprint=fwidth(uv);
+        float warp=step(2.,mod(floor(uv.x)+floor(uv.y),4.));
+        float t=mix(uv.x,uv.y,warp);
+        float thread=.72+.28*sin(3.14159*fract(t))+.055*sin(25.133*t);
+        float visible=1.-smoothstep(.32,1.,max(footprint.x,footprint.y));
+        float sheen=.5+.5*cos(5.*local.x+7.*local.z+viewPos.y*2.);
+        c=rgb*(.8+.26*sheen)*mix(.94,thread*(.69+.7*warp),visible)
+          +vec3(.08,.105,.15)*spec;
+      }
+      if(kind==7||kind==8){
+        vec2 uv=(kind==7?local.xz:local.xy)*90.;
+        float aa=1.-smoothstep(.3,.9,length(fwidth(uv)));
+        uv.x+=.5*mod(floor(uv.y),2.);
+        c+=vec3(.11,.13,.15)*mix(.42,smoothstep(.32,.46,length(fract(uv)-.5)),aa);
+      }
       o=vec4(mix(c,haze,distanceFog),1.);
     }`);
   const loc=name=>gl.getUniformLocation(shader,name);
   const frame=loc('frame'),tint=loc('tint'),haze=loc('haze'),distanceFog=loc('distanceFog');
-  function model(id) {
-    if(meshes.has(id))return meshes.get(id);
-    const geometry=detailMesh(id), object=gl.createVertexArray();
+  function model(id,roof,wide) {
+    const key=id+':'+roof+':'+wide;
+    if(meshes.has(key))return meshes.get(key);
+    const geometry=detailMesh(id,roof,wide), object=gl.createVertexArray();
     gl.bindVertexArray(object);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,geometry,gl.STATIC_DRAW);
     for(const [index,n,offset] of [[0,3,0],[1,1,24],[2,3,12]]) {
       gl.enableVertexAttribArray(index);gl.vertexAttribPointer(index,n,gl.FLOAT,false,28,offset);
     }
     const mesh={object,count:geometry.length/7};
-    meshes.set(id,mesh);return mesh;
+    meshes.set(key,mesh);return mesh;
   }
   const matrix=new Float32Array(16);
-  function draw(id,axes,vertices,bytes,paint,fog,p) {
+  function draw(id,axes,vertices,bytes,paint,fog,p,options) {
     const step=64/(id<9?18:48);
     for(let k=0;k<4;k++) {
       const a=vertices[axes[0]+k], b=vertices[axes[1]+k], c=vertices[axes[2]+k];
@@ -270,7 +297,8 @@ function detailRenderer(gl,compile,vao) {
       matrix[4+k]=(c-a)*step*.5;
       matrix[8+k]=(b-c)*step*.5;
     }
-    const mesh=model(id);
+    const cfg=id>=262?options.get(frameKey(vertices,axes[0])):null;
+    const mesh=model(id,cfg?.roof||0,!!cfg?.wide);
     gl.bindVertexArray(mesh.object);gl.useProgram(shader);
     gl.uniformMatrix4fv(frame,false,matrix);
     gl.uniform3f(tint,(paint&255)/255,(paint>>8&255)/255,(paint>>16&255)/255);
@@ -279,7 +307,7 @@ function detailRenderer(gl,compile,vao) {
     gl.drawArrays(gl.TRIANGLES,0,mesh.count);
     gl.bindVertexArray(vao);gl.useProgram(p);
   }
-  return function submit(vertices,bytes,first,count,paint,fog,p,hd) {
+  return function submit(vertices,bytes,first,count,paint,fog,p,hd,options) {
     let start=first;
     const end=first+count;
     for(let i=first;i<end;i+=3) {
@@ -298,8 +326,9 @@ function detailRenderer(gl,compile,vao) {
         j+=3;
         if(axes.length===4 && axes.includes(undefined)===false)break;
       }
-      if(axes.length===4 && !axes.includes(undefined) && (id<9 || (hd && bodyDetails.has(id))))
-        draw(id,axes,vertices,bytes,paint,fog,p);
+      if(axes.length===4 && !axes.includes(undefined) && (id<9 || (bodyDetails.has(id) &&
+          (hd || bodyDetails.get(id).vehicle>=27) && bodyDetails.get(id).part<57)))
+        draw(id,axes,vertices,bytes,paint,fog,p,options);
       start=j;i=j-3;
     }
     if(start<end)gl.drawArrays(gl.TRIANGLES,start,end-start);

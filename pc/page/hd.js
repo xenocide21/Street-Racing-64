@@ -34,9 +34,9 @@ function hdTexture(name, { w, h, px }) {
     // Interpolate the original wet patches periodically. Keep painted edges sharp.
     for (let y = 0, i = 0; y < H; ++y) for (let x = 0; x < W; ++x, i += 4) {
       if (name === 'carbon') {
-        const warp = ((x >> 3) + (y >> 3)) % 4 < 2;
-        const u = (warp ? x : y) % 8;
-        const v = (warp ? 62 : 31) + 18 * Math.sin(u * .45) + (u % 2) * 6 + 9 * Math.sin((x+y)*Math.PI/128);
+        const warp = ((x >> 2) + (y >> 2)) % 4 < 2;
+        const u = (warp ? x : y) % 4;
+        const v = (warp ? 54 : 26) + 21 * Math.sin((u+.5)*Math.PI/4) + (u % 2) * 5 + 9 * Math.sin((x+y)*Math.PI/128);
         data[i] = v; data[i+1] = v*1.06; data[i+2] = v*1.23; data[i+3] = 255;
         continue;
       }

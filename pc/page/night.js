@@ -21,7 +21,7 @@ const nightMaterials = {
     vec3 glassTint = clamp(prim.rgb * .34,vec3(.035,.052,.083),vec3(.16,.18,.235));
     float glint = smoothstep(.09,.68,max(t0.r,max(t0.g,t0.b)));
     c.rgb = glassTint + t0.rgb * (.26 + .34*prim.a) + vec3(.028,.042,.069);
-    c.a = .51 + .14*prim.a + .15*glint;`,
+    c.a = .29 + .12*prim.a + .17*glint;`,
   paint: `
     float height = abs(fract(q.y)-.5);
     vec3 coat = t0.rgb * (.54 + 1.35*smoothstep(.04,.48,max(t0.r,max(t0.g,t0.b))));

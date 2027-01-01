@@ -205,9 +205,18 @@ void main() {
       // Glass shares the paint reflection map but uses the two-cycle combiner.
       // Draw it after opaque cabin parts in each separate car pass, including
       // the mirrored pass, before drawing street lighting and overlays.
-      const order=[],panes=[];
+      const order=[],panes=[],options=new Map();
       for(let k=0;k<ndraw*WORDS;k+=WORDS){
         const sprite=textures.get(d[k+5])?.sprite;
+        if(sprite==='parts')for(let i=d[k]*7,end=i+7*d[k+1];i<end;i+=7){
+          if(vertices[i+4]>-681 || vertices[i+5]!==0)continue;
+          const info=bodyDetails.get(vertices[i+4]+960);
+          if(!info || info.vehicle<27 || !(info.kit || info.part>=57))continue;
+          const key=frameKey(vertices,i),cfg=options.get(key)||{};
+          if(info.kit)cfg.wide=true;
+          else cfg.roof=info.part;
+          options.set(key,cfg);
+        }
         if(look.hd && sprite==='env' && d[k+3]>>>31) { panes.push(k); continue; }
         if(panes.length && !['parts','lamps','carbon','rimsa','rimsb'].includes(sprite)){
           order.push(...panes);panes.length=0;
@@ -246,7 +255,7 @@ void main() {
         const smooth = !!(many && !look.original && flags >>> 16 & 255 && !(flags & BLEND)); if (smooth !== cover) { cover = smooth; if (cover) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); else gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
         if (t && (t.sprite==='parts' || t.sprite==='rimsa' || t.sprite==='rimsb')) {
           detail ||= detailRenderer(gl,compile,vao);
-          detail(vertices,bytes,d[k],d[k+1],d[k+6],d[k+8],p.p,look.hd);
+          detail(vertices,bytes,d[k],d[k+1],d[k+6],d[k+8],p.p,look.hd,options);
         } else gl.drawArrays(gl.TRIANGLES, d[k], d[k + 1]);
       }
       if (cover) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);

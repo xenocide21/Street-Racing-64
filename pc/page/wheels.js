@@ -122,9 +122,16 @@ function cabinPack(pack,cars,count) {
     const start=base+read(base+table+4*i),end=base+read(base+table+4*i+4);
     let bytes=pack.subarray(start,end);
     const vehicle=Math.floor(i/pieces),part=i%pieces;
-    if(bytes.length && (part===0 || (part>=31 && part<=35))){
-      const id=100+vehicle*6+(part?part-30:0);
-      const data=new DataView(bytes.buffer,start,bytes.length), h=p=>data.getUint16(p,true);
+    const fitting=vehicle>=27?fittings.indexOf(part):-1,kit=part>=31 && part<=35;
+    if(bytes.length && vehicle>=27 && part===92){
+      bytes=cutPanels(bytes,vehicle,part,{});
+      cars.setUint32(52,Math.max(cars.getUint32(52,true),bytes.length),true);
+    }
+    if(bytes.length && (!part || kit || fitting>=0)){
+      const id=fitting>=0?10+(vehicle-27)*fittings.length+fitting:100+vehicle*6+(kit?part-30:0);
+      const info={vehicle,kit,part};
+      if(vehicle>=27)bytes=cutPanels(bytes,vehicle,part,info);
+      const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length), h=p=>data.getUint16(p,true);
       const n=h(0), batch=h(2), vert=h(4), idx=2*h(6);
       let nb=0;
       const points=[];
@@ -140,7 +147,7 @@ function cabinPack(pack,cars,count) {
         }
       }
       const chunk=cars.getUint32(24,true)+120*vehicle;
-      bodyDetails.set(id,{vehicle,kit:!!part,points,axles:[0,4].map(k=>cars.getFloat32(chunk+k,true)),radius:cars.getUint16(chunk+56,true)/1000});
+      bodyDetails.set(id,{...info,points,axles:[0,4].map(k=>cars.getFloat32(chunk+k,true)),radius:cars.getUint16(chunk+56,true)/1000});
       const B=batch+4,V=align(B+8*(nb+1)),I=V+idx-vert+192;
       const out=new Uint8Array(align(I+bytes.length-idx+24)), dst=new DataView(out.buffer);
       const put=(p,x)=>dst.setUint16(p,x,true);
