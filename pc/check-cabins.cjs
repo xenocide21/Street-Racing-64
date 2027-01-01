@@ -6,8 +6,8 @@ const dir=process.argv[3]||path.join(__dirname,'page');
 const game=fs.readFileSync(process.argv[2]||path.join(dir,'game.pack'));
 const pack=new Uint8Array(require('node:zlib').gunzipSync(game));
 const source=['wheels','coach','suspension','detail'].map(file=>fs.readFileSync(path.join(dir,file+'.js'),'utf8')).join('\n');
-const {hdWheels,cabins,bodyDetails,detailMesh,beltRows,doorSteps,rocker,runningGear,chassis,powerLayout}=vm.runInNewContext(
-  source+'\n;({hdWheels,cabins,bodyDetails,detailMesh,beltRows,doorSteps,rocker,runningGear,chassis,powerLayout})',{TextDecoder});
+const {hdWheels,cabins,bodyDetails,detailMesh,beltRows,doorSteps,rocker,runningGear,chassis,powerLayout,wheelFit}=vm.runInNewContext(
+  source+'\n;({hdWheels,cabins,bodyDetails,detailMesh,beltRows,doorSteps,rocker,runningGear,chassis,powerLayout,wheelFit})',{TextDecoder});
 const data=hdWheels(pack,true),view=new DataView(data.buffer);
 function find(file){
   for(let p=8;p<8+48*view.getUint32(4,true);p+=48){
@@ -212,3 +212,53 @@ assert.equal(wide,290);
 console.log('Sill checks passed on',stock,'stock sides and',wide,'widebody sides');
 assert.equal(trucks,7);
 assert.equal(cabins.length,30);
+
+// Test the projected front and back surfaces of every bumper against
+// each style's optical face at triangle centroids.
+let optics=0;
+for(const [v,[name]] of cabins.entries()){
+  for(let pod=0;pod<4;pod++){
+    const mesh=detailMesh(823+4*v+pod);
+    assert(mesh.every(Number.isFinite));
+    for(const side of [-1,1]){
+      assert(mesh.some((k,j)=>j%7===6&&k===23&&mesh[j-6]*side>0),name+' mirror '+pod);
+    }
+  }
+  for(let kit=0;kit<=(name==='WASP'?0:5);kit++){
+    const info=bodyDetails.get(100+6*v);
+    if(!info.trike)for(const side of [-1,1])for(const lift of [-.12,.33]){
+      for(const [k,z] of info.axles.entries()){
+        const p=[side*(info.track+(kit?.075:0)),info.radius-lift,z];
+        const axis=[side*(info.radius>.37?1.25:1),0,0];
+        wheelFit(info,p,axis,k,kit);
+        const lip=bodyDetails.get(100+6*v+kit).lips[k];
+        assert(side*(p[0]+.206*axis[0])<lip,name+' tyre '+kit);
+      }
+    }
+    const skin=(kit?[0,kit+5,kit+15,kit+30]:[0]).flatMap(k=>panels(v,k))
+      .filter(p=>p.mat===35&&!(kit&&p.tag===11));
+    for(let lens=0;lens<10;lens++){
+      const mesh=detailMesh(523+10*v+lens),dir=lens<5?1:-1;
+      assert(mesh.length&&mesh.every(Number.isFinite));
+      let end=0;
+      for(let i=0;i<mesh.length;i+=7)end=Math.max(end,mesh[i+2]*dir);
+      for(let i=0;i<mesh.length;i+=21){
+        if(mesh[i+6]!==13+lens||mesh[i+2]*dir<end-.001||mesh[i+9]*dir<end-.001||mesh[i+16]*dir<end-.001)continue;
+        const x=(mesh[i]+mesh[i+7]+mesh[i+14])/3,y=(mesh[i+1]+mesh[i+8]+mesh[i+15])/3;
+        for(const {q} of skin){
+          for(const [a,b,c] of [[q[0],q[1],q[2]],[q[1],q[2],q[3]]]){
+            const u=b[0]-a[0],h=b[1]-a[1],U=c[0]-a[0],H=c[1]-a[1],det=u*H-U*h;
+            if(Math.abs(det)<1e-7)continue;
+            const s=((x-a[0])*H-(y-a[1])*U)/det,t=(u*(y-a[1])-h*(x-a[0]))/det;
+            if(s<0||t<0||s+t>1)continue;
+            const z=a[2]+s*(b[2]-a[2])+t*(c[2]-a[2]);
+            assert(dir*z<end,name+' kit '+kit+' lens '+lens+' buried '+(dir*z-end));
+          }
+        }
+      }
+      optics++;
+    }
+  }
+}
+assert.equal(optics,1750);
+console.log('Passed',optics,'lamp fits and 120 mirror pairs');

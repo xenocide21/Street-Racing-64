@@ -35,8 +35,8 @@ function collectRunningGear(v,first,count,rigs,hubs){
     const m=detailFrame([],id,axes,v),col=k=>[m[k],m[k+1],m[k+3]];
     const x=col(0),y=col(4),z=col(8),o=col(12),r=gearCross(y,z),det=gearDot(x,r);
     if(Math.abs(det)<1e-9)continue;
-    if(id<10)hubs.push({x,o,det});
-    else rigs.push({info,o,det,key:axes[0],rows:[r,gearCross(z,x),gearCross(x,y)],wheels:[]});
+    if(id<10)hubs.push({x,o,det,key:axes[0],round:id!==9});
+    else rigs.push({info,m,frame:frameKey(v,axes[0]),o,det,key:axes[0],rows:[r,gearCross(z,x),gearCross(x,y)],wheels:[]});
     i+=21;
   }
 }
@@ -63,10 +63,34 @@ function matchHubs(rigs,hubs,options){
     }
     if(match){
       const {rig,slot}=match;
+      if(hub.round&&!rig.info.trike){
+        const fit=wheelFit(rig.info,match.p,match.axis,slot>>1,options.get(rig.frame)?.wide);
+        options.set('tyre'+hub.key,fit);
+      }
       if(!rig.wheels[slot]||rig.wheels[slot].score>best)rig.wheels[slot]=match;
     }
   }
   for(const rig of rigs)if(rig.wheels.length)options.set(rig.key,rig.wheels);
+}
+
+// The root of each wheel is at the inside bead. At full compression
+// tuck the outside shoulder under the lip, moving the knuckle with it.
+function wheelFit(info,p,axis,k,kit){
+  const {radius:r,track,axles}=info;
+  const wide=Math.abs(p[0])>track+.04;
+  const body=wide?bodyDetails.get(100+6*info.vehicle+(kit||1))||info:info;
+  const lips=body.lips??=axles.map(z=>{
+    const rib=body.points.filter(([x,y,Z,m])=>m===35&&x>.45&&Math.abs(Z-z)<.055&&Math.abs(y-2*r-.06)<.09);
+    return rib.length?Math.max(...rib.map(a=>a[0])):track+(wide?.30:.226);
+  });
+  const compression=Math.max(0,Math.min(1,(p[1]-r-.012)/.10));
+  const room=lips[k]-Math.abs(p[0])-.019;
+  // Keep tyre width constant as steering changes the axis direction.
+  const size=Math.min(1,Math.max(.68,room/(.206*Math.hypot(...axis))));
+  const inset=Math.max(0,.206*size*Math.abs(axis[0])-room+.054*compression);
+  const shift=Math.min(.083,inset/Math.abs(axis[0]));
+  for(let i=0;i<3;i++){p[i]-=axis[i]*shift;axis[i]*=size;}
+  return {shift,size};
 }
 
 // One capped cylinder, instanced for every length of tube, coil and collar.
@@ -309,7 +333,8 @@ function chassis(info,tools){
     for(const [a,b] of pan){
       const inner=([x,y,z])=>{
         const d=Math.min(Math.abs(z-front),Math.abs(z-rear));
-        const gap=info.trike ? .11 : d<radius+.18 ? .46 : .115;
+        // Recess the well behind the tyre instead of crossing its tread.
+        const gap=info.trike ? .11 : d<radius+.18 ? Math.max(.46,x-.024) : .115;
         return [side*Math.min(x,gap),y,z];
       };
       const edge=([x,y,z])=>[side*x,y,z];

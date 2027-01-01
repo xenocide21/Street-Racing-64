@@ -235,9 +235,10 @@ void main() {
       // The cartridge omits visor pieces during the entire door animation.
       // Retain the nearest closed fitment, including removal, until it ends.
       const opened=new Set(),nearest=new Map();
-      const order=[],panes=[],options=new Map(),rigs=[],hubs=[];
+      const order=[],panes=[],options=new Map(),rigs=[],hubs=[],glows=[];
       for(let k=0;k<ndraw*WORDS;k+=WORDS){
         const sprite=textures.get(d[k+5])?.sprite;
+        if(look.hd&&sprite==='glow')glows.push(k);
         if(look.hd && (sprite==='parts'||sprite==='rimsa'||sprite==='rimsb'))
           collectRunningGear(vertices,d[k],d[k+1],rigs,hubs);
         if(sprite==='parts')for(let i=d[k]*7,end=i+7*d[k+1];i<end;i+=7){
@@ -251,7 +252,7 @@ void main() {
             cfg.depth=vertices[i+3];
             if(!nearest.has(vehicle)||cfg.depth<nearest.get(vehicle).depth)nearest.set(vehicle,cfg);
           }else if(part===77||part===78)cfg.visor=part;
-          else if(info.kit)cfg.wide=true;
+          else if(info.kit)cfg.wide=part-30;
           else if(part>=57&&part<=59)cfg.roof=part;
           else continue;
           options.set(key,cfg);
@@ -266,6 +267,7 @@ void main() {
       for(const [vehicle,cfg] of nearest)if(!opened.has(vehicle))fittedVisors.set(vehicle,cfg.visor||0);
       for(const vehicle of opened)options.set('visor'+vehicle,fittedVisors.get(vehicle)||0);
       if(rigs.length)matchHubs(rigs,hubs,options);
+      if(rigs.length&&glows.length)matchLampGlows(vertices,bytes,d,glows,rigs,options);
       for (const k of order) {
         const flags = d[k + 4], flat = flags & FLAT;
         if (flags & CLEARZ) { scissor(0, 0, W, H); gl.depthMask(true); state = -1; gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); continue; }
@@ -291,7 +293,7 @@ void main() {
           gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);
           gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,to);
           gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,mirror.t);
-          gl.activeTexture(gl.TEXTURE0); reflected = true;
+          gl.activeTexture(gl.TEXTURE0); reflected = true;options.set('scene',mirror.t);
         }
         const p = program(d,k,material), fresh = p !== used;
         if (fresh) { gl.useProgram(p.p); used = p; if(p.mirror) gl.uniform1i(p.mirror,1); }
@@ -310,6 +312,13 @@ void main() {
         if (t && (t.sprite==='parts' || t.sprite==='rimsa' || t.sprite==='rimsb')) {
           detail ||= detailRenderer(gl,compile,vao);
           detail(vertices,bytes,d[k],d[k+1],d[k+6],d[k+8],p.p,look.hd,options);
+        } else if(options.has('skip'+k)){
+          let start=d[k];
+          for(const i of options.get('skip'+k)){
+            if(i>start)gl.drawArrays(gl.TRIANGLES,start,i-start);
+            start=i+3;
+          }
+          if(start<d[k]+d[k+1])gl.drawArrays(gl.TRIANGLES,start,d[k]+d[k+1]-start);
         } else gl.drawArrays(gl.TRIANGLES, d[k], d[k + 1]);
       }
       if (cover) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
@@ -345,4 +354,56 @@ void main() {
     name() { const e = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); }
   };
   return api;
+}
+
+// The cartridge already signals braking via the tail glare's half-width.
+// Match each projected quad to its own fitted lens before suppressing it.
+// Leave traffic without detailed bodies, police bars and neon untouched.
+function matchLampGlows(v,bytes,d,glows,rigs,options){
+  const targets=[];
+  for(const {info,m,frame} of rigs){
+    const sx=Math.hypot(m[0],m[4],m[8]),sy=Math.hypot(m[1],m[5],m[9]);
+    const centers=info.centers??=info.lenses.map((faces,rear)=>{
+      const pts=faces.flat(),dir=rear?-1:1;
+      const mid=a=>(Math.min(...a)+Math.max(...a))*.5;
+      return [mid(pts.map(p=>Math.abs(p[0]))),mid(pts.map(p=>p[1])),
+        dir*(Math.max(...pts.map(p=>dir*p[2]))+.022)];
+    });
+    for(const [rear,[x,y,z]] of centers.entries())for(const side of [-1,1]){
+      const at=j=>m[j]*side*x+m[4+j]*y+m[8+j]*z+m[12+j];
+      if(at(3)>0)targets.push({x:at(0),y:at(1),w:at(3),sx,sy,rear,frame});
+    }
+  }
+  for(const k of glows){
+    const skip=[];
+    for(let i=d[k];i<d[k]+d[k+1];i+=3){
+      const j=i*28+24,r=bytes[j],g=bytes[j+1],b=bytes[j+2];
+      const tail=r===255&&g===34&&b===26;
+      let a=7*i,c=a+7;
+      if(v[a+4]===v[c+4]||v[a+5]===v[c+5]){
+        c+=7;
+        if(v[a+4]===v[c+4]||v[a+5]===v[c+5])a+=7;
+      }
+      const w=(v[a+3]+v[c+3])*.5;
+      if(w<=0)continue;
+      const x=(v[a]+v[c])*.5/w,y=(v[a+1]+v[c+1])*.5/w;
+      let found,best=.23**2,width;
+      for(const p of targets){
+        if(p.rear!==+tail||w<p.w*.66||w>p.w*1.06)continue;
+        const err=((x*p.w-p.x)/p.sx)**2+((y*p.w-p.y)/p.sy)**2;
+        if(err>=best)continue;
+        const size=Math.abs(v[a]-v[c])*.5*p.w/(w*p.sx);
+        if(tail&&Math.min(Math.abs(size-.4),Math.abs(size-.62))>.095)continue;
+        best=err;found=p;width=size;
+      }
+      if(!found)continue;
+      skip.push(i);
+      const key='lamp'+found.frame;
+      const state=options.get(key)||[1,.94,.82,0];
+      if(tail)state[3]=Math.max(state[3],+(width>.51));
+      else if(Math.abs(width-.85)<.12)state.splice(0,3,r/255,g/255,b/255);
+      options.set(key,state);
+    }
+    if(skip.length)options.set('skip'+k,skip);
+  }
 }

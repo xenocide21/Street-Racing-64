@@ -3,6 +3,7 @@
    channel (reflection strength), so keep it independent of RGB throughout. */
 'use strict';
 function hdTexture(name, { w, h, px }) {
+  if(name==='badges')return makerSheet();
   if(name==='tach'||name==='boost')return instrumentFace(name==='boost');
   const buildings = {
     brick: [5, 4, .28, .22], apt: [4, 4, .26, .24], office: [6, 4, .10, .2],
@@ -280,4 +281,91 @@ function alloy(g,x,y,style) {
   circle(1.55,'#343847');circle(1.25,chrome);circle(.9,'#202130');
   if([2,4,5].includes(style))repeat(32,()=>bolt(11.65,.23));
   g.restore();
+}
+
+// Original maker artwork from tools/gen_tex.py, redrawn on a 32-unit grid.
+function makerMark(g,make,x,y,size){
+  g.save();g.translate(x,y);g.scale(size/32,size/32);
+  const silver=g.createLinearGradient(0,0,3,32);
+  for(const [t,c] of [[0,'#fff'],[.36,'#eef6ff'],[.48,'#8691ac'],[.68,'#fff'],[1,'#75839e']])silver.addColorStop(t,c);
+  const gold='#ffc448',ink='#0a1020',red='#c41126';
+  const path=(d,c)=>{g.fillStyle=c;g.fill(new Path2D(d))};
+  const disk=(r,c,X=16,Y=16)=>{g.fillStyle=c;g.beginPath();g.arc(X,Y,r,0,Math.PI*2);g.fill()};
+  const radial=(n,fn)=>{g.save();g.translate(16,16);for(let i=0;i<n;i++){fn(i);g.rotate(2*Math.PI/n)}g.restore()};
+  if(make===0){
+    disk(15.8,silver);disk(15,red);disk(12.6,silver);
+    for(let j=0;j<3;j++)path('M'+(5+j*3)+' '+(13+j*5)+'h11q4 0 10 -6l-1 3q-5 6 -10 6H'+(6+j*3)+'Z',red);
+  }else if(make===1){
+    disk(15.5,silver);disk(13.2,'#10397c');
+    radial(4,i=>{path('M0 0L-3 -3 0 -13 3 -3Z',i%2?'#94b4dc':'#fff');path('M0 0V-13L3 -3Z','#bac6de')});
+  }else if(make===2){
+    path('M2 4H30L27 21Q23 26 16 30Q9 26 5 21Z',silver);
+    path('M4 6H28L25 20 16 27 7 20Z',red);
+    path('M6 9Q16 18 26 9L22 17 18 24H14L10 17Z',silver);
+    path('M11 16L14 17 14 19Z M21 16L18 17 18 19Z',ink);
+  }else if(make===3){
+    disk(14.6,gold,16,17);disk(12.6,ink,16,17);
+    path('M5 1Q12 7 15 20H17Q20 7 27 1L22 13 17 28H15L10 13Z',gold);
+    path('M10 18H22L17 25H15Z',gold);
+  }else if(make===4){
+    path('M16 0L32 16 16 32 0 16Z',silver);path('M16 2L30 16 16 30 2 16Z','#007f93');
+    path('M5 17Q16 5 27 9L18 13 25 16 16 17 20 23 11 20Z',silver);
+  }else if(make===5){
+    path('M1 16L8.5 3H23.5L31 16 23.5 29H8.5Z','#ffcb18');
+    for(const [t,w] of [[8,9],[14,12],[20,8]])path('M'+(16-w)+' '+t+'h'+2*w+'l-2 4h-'+(2*w-4)+'Z',ink);
+  }else if(make===6){
+    disk(15.5,silver);disk(14,'#172654');
+    radial(5,()=>{path('M0 0L-3 -4 0 -13 3 -4Z','#fff');path('M0 0V-13L3 -4Z','#94aedb')});
+  }else if(make===7){
+    radial(8,()=>path('M9 -3L15 -2V2L9 3Z',silver));disk(12.6,silver);disk(10,ink);
+    path('M22 9H12L10 14 18 19 17 20H10V23H20L22 18 14 13 15 12H22Z','#ff5228');
+  }else if(make===8){
+    disk(15,silver);disk(7,'#ff791a',16,20);
+    g.save();g.translate(16,20);g.rotate(-1.3);g.fillStyle='#ed6d0e';
+    for(let j=0;j<6;j++){g.fillRect(-.9,-12.6,1.8,4);g.rotate(.52)}g.restore();
+    path('M2 20H30Q16 41 2 20Z','#087959');
+  }else{
+    path('M3 1H29V18L16 31.5 3 18Z',gold);path('M5 3H27V17L16 28.5 5 17Z','#00513a');
+    path('M12 12L18 10Q21 12 21 20L16 26 10 21Z',silver);disk(4.4,silver,15.5,11.5);
+    path('M11 8L11 4 14 6 16 3 18 6 20 5 19 9Z M12 14H15L13 19Z',red);
+    path('M12 10L6 12 12 14Z',gold);disk(1.1,ink,14,11);
+  }
+  g.restore();
+}
+function makerSheet(){
+  const canvas=new OffscreenCanvas(2560,1024),g=canvas.getContext('2d');
+  for(let i=0;i<10;i++)makerMark(g,i,i%5*512,Math.floor(i/5)*512,512);
+  return canvas;
+}
+
+// Each row is an enamel emblem, model script and trim, read left to right.
+const nameplates=[
+ [0,'TENSHI','XR-S'],[1,'N40','SE'],[1,'N40 ESTATE','R AWD'],[2,'RANCHER','XLT'],
+ [2,'OUTLAW','V Sport'],[0,'RONIN','R-2'],[3,'TERRANE','TX'],[2,'HAULMASTER','HD'],
+ [4,'PARCEL','Sport'],[5,'T3','R'],[8,'GRILLO','Corsa'],[6,'ARASHI','ST-R'],
+ [1,'N60','RS'],[2,'VIGILANTE','V Sport'],[7,'KOMET','GT-S'],[0,'RAIJIN','XR-S'],
+ [6,'TANUKI','X4'],[2,'RIDGEBACK','FX'],[2,'COPPERHEAD','V8 R'],[3,'SANDSTORM','Baja'],
+ [1,'KURIER','Sport'],[2,'IRONSIDE','HD-R'],[6,'YAMA','XT'],[3,'SIDEWINDER','TX-R'],
+ [7,'GIPFEL','S8'],[9,'MASTINO','V12'],[8,'FRECCIA','Corsa'],[9,'TEMPESTA','V10 S'],
+ [4,'COMET GT','R'],[9,'IMPERATORE','V12 R']
+];
+function coachAtlas(){
+  const atlas=new OffscreenCanvas(2048,3072),g=atlas.getContext('2d');
+  const fonts=['italic 900 90px Arial','700 85px Segoe UI','900 84px Arial Black','bold 88px Verdana',
+    'italic bold 88px Georgia','900 95px Impact','bold 88px Tahoma','bold 85px Bahnschrift',
+    'italic bold 92px Times New Roman','italic 700 88px Georgia'];
+  nameplates.forEach(([make,model,trim],i)=>{
+    g.save();g.translate(i%2*1024,Math.floor(i/2)*128);
+    g.shadowColor='#000';g.shadowBlur=4;g.shadowOffsetY=4;
+    makerMark(g,make,6,7,112);
+    const chrome=g.createLinearGradient(0,26,0,100);
+    for(const [p,c] of [[0,'#fff'],[.39,'#ddeafa'],[.5,'#78889c'],[.85,'#fff'],[1,'#b3bfce']])chrome.addColorStop(p,c);
+    g.textAlign='center';g.textBaseline='middle';g.font=fonts[make];g.letterSpacing='5px';
+    g.strokeStyle='#0a0d18';g.lineWidth=7;g.lineJoin='round';g.strokeText(model,443,67,586);
+    g.fillStyle=chrome;g.fillText(model,443,64,586);
+    g.fillStyle='#b51228';g.fill(new Path2D('M789 25H1014L993 103H768Z'));
+    g.font='italic 900 57px Arial';g.letterSpacing='1px';g.fillStyle='white';g.fillText(trim,891,66,195);
+    g.restore();
+  });
+  return atlas;
 }

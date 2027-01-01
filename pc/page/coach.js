@@ -18,6 +18,7 @@ function cutPanels(bytes,vehicle,part,info) {
   const index=h(6)*2, list=[], records=[];
   info.skin=[];
   if(!part)info.pan=[];
+  if(!part||part>=63&&part<=70)info.lenses=[[],[]];
   if(part===97)info.bay={low:Infinity,high:-Infinity,start:Infinity,end:-Infinity};
   info.waist=new Map();
   if(part===93)info.sections=new Map();
@@ -34,7 +35,12 @@ function cutPanels(bytes,vehicle,part,info) {
       function flush(){
         for(let i=0;i+3<strip.length;i+=2){
           const ids=strip.slice(i,i+4), pts=ids.map(xyz);
+          if((!part&&tag===1)||(part>=60&&part<=62))continue;
           const every=fn=>pts.every(([x,y,z])=>fn(Math.abs(x),y,z));
+          if(!part&&mat===37&&every((x,y,z)=>x===.234375&&z<0))
+            info.plate=[Math.max(...pts.map(p=>p[1])),pts[0][2]];
+          if(info.lenses&&(part||tag===9||tag===10))
+            info.lenses[+(part?part>=67:tag===10)].push(pts);
           // Discard the second low-detail seat/dash assembly, keeping
           // the fixed glass, window trim, sills and lower floor.
           if(part===92 && mat!==36 && !(mat===35&&every((x,y)=>x>w1*.54&&y>=y0-.035)))continue;

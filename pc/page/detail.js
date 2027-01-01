@@ -3,8 +3,9 @@
 // floating point until projection, including the recessed barrel and brake.
 function detailMesh(id,roof=0,wide=false,visor=0) {
   const data=[], tau=2*Math.PI;
+  function vertex(p,color,kind){data.push(...p,...color,kind);}
   function tri(a,b,c,color,kind) {
-    for(const p of [a,b,c]) data.push(...p,...color,kind);
+    for(const p of [a,b,c])vertex(p,color,kind);
   }
   function quad(a,b,c,d,color,kind=0) {
     tri(a,b,c,color,kind);tri(a,c,d,color,kind);
@@ -28,6 +29,14 @@ function detailMesh(id,roof=0,wide=false,visor=0) {
   const black=[.037,.038,.055],steel=[.46,.51,.62],chrome=[.83,.85,.93];
   if(id>=10) {
     const info=bodyDetails.get(id), tools={quad,solid,box,black,steel,chrome};
+    if(info.pod!==undefined){
+      mirrorGlass(info.vehicle,info.pod,vertex,quad,solid);
+      return new Float32Array(data);
+    }
+    if(info.lens!==undefined){
+      fitLights(info,vertex,quad);
+      return new Float32Array(data);
+    }
     if(info.part>=57&&info.part<=59)return new Float32Array();
     if(id>=280||id>=40&&id<100){
       showInterior(info,tools);
@@ -35,7 +44,7 @@ function detailMesh(id,roof=0,wide=false,visor=0) {
     }
     else if(id<100)aero(info,tools);
     else {
-      if(!info.kit){cockpit(info,roof,tools);chassis(info,tools);}
+      if(!info.kit){cockpit(info,roof,tools);chassis(info,tools);nameplate(info,vertex);}
       if(info.vehicle>=27){
         if(info.kit||!wide)flushDuct(info,tools);
       }
@@ -144,7 +153,7 @@ function coachwork({vehicle,kit,points,axles,radius},{quad,solid,box,black,steel
         const x=samples[k]+(samples[k+1]-samples[k])*(j-k);
         return [side*(x+depth),radius+(r+extra)*Math.sin(a),axle+(r+extra)*dz];
       }
-      const layers=[[-.028,-.09],[-.028,.009],[-.022,.017],[-.014,.019],[.009,.011],[.023,-.02]];
+      const layers=[[-.028,-.011],[-.028,.009],[-.022,.017],[-.014,.019],[.009,.011],[.023,-.02]];
       const colors=[black,[.078,.069,.107],[.31,.28,.39],[.111,.098,.16],[.064,.056,.081]];
       for(let i=0;i<80;i++)for(let j=0;j<5;j++){
         const a=layers[j],b=layers[j+1];
@@ -217,6 +226,7 @@ function detailRenderer(gl,compile,vao) {
       viewPos=vec3(gl_Position.xy,gl_Position.w);
     }`,`
     in vec3 rgb,local,viewPos; flat in int kind;
+    uniform sampler2D coachSheet,street; uniform bool hasStreet; uniform vec4 lampState;
     uniform vec3 tint,haze; uniform float distanceFog;
     out vec4 o;
     void main(){
@@ -268,10 +278,70 @@ function detailRenderer(gl,compile,vao) {
         uv.x+=.5*mod(floor(uv.y),2.);
         c+=vec3(.11,.13,.15)*mix(.42,smoothstep(.32,.46,length(fract(uv)-.5)),aa);
       }
+      if(kind==12){
+        vec4 badge=texture(coachSheet,rgb.xy);
+        if(badge.a<.36)discard;
+        c=badge.rgb*(.84+.27*key)+.13*spec;
+      }
+      if(kind==23){
+        vec2 uv=rgb.xy;
+        vec3 ray=reflect(normalize(viewPos),n);
+        // Reuse the live, vertically inverted city pass. Mirror horizontally
+        // and offset the fields of view toward opposite shoulders.
+        vec2 q=vec2(.5-.19*sign(local.x)+.243*uv.x,.49-.18*uv.y)+.17*ray.xy;
+        vec3 city=hasStreet?texture(street,clamp(q,.005,.995)).rgb:vec3(.18,.23,.33);
+        float edge=smoothstep(.77,1.,length(uv));
+        c=(city.bgr*.12+city*.87+vec3(.14,.19,.23)+.10*uv.y)*(1.-.55*edge);
+        c+=.23*exp(-18.*abs(uv.y-.23*uv.x-ray.y));
+        if(rgb.z>.5)c=c*.43+vec3(.03,.12,.22)*(1.-edge);
+      }
+      if(kind>=13&&kind<23){
+        bool rear=kind>=18;
+        int style=(kind-13)%5;
+        float u=rgb.x,v=rgb.y,aspect=clamp(abs(rgb.z),.55,9.);
+        float aa=clamp(fwidth(v)*.65,.009,.12);
+        float edge=min(min(u,rgb.z<0.?1.-u:1.22-u)*aspect,min(v,1.-v));
+        float glass=smoothstep(.03,.055,edge);
+        float scale=min(1.,aspect*.54);
+        float center=style==2?.45:.265;
+        float dx=style==2?abs(u-center):abs(abs(u-.5)-(.5-center));
+        float r=length(vec2(dx*aspect,v-.53))/scale;
+        float rim=1.-smoothstep(.024,.046+aa,abs(r-.302));
+        float core=1.-smoothstep(.19,.26+aa,r);
+        float run=1.-smoothstep(.027,.053+aa,abs(v-.155-.36*max(0.,u-.72)));
+        float cell=1.-smoothstep(.385,.448+aa,abs(fract(u*6.)-.5));
+        float stripe=1.-smoothstep(.105,.14+aa,abs(v-.56));
+        float mask=1.-smoothstep(.24,.33+aa,abs(v-.54));
+        float mainBeam=core;
+        if(style==0)mainBeam=rear?cell*mask:mix(core,mask,.37);
+        if(style==1)run=max(run,.72*rim);
+        if(style==2)run=max(run,step(.72,u)*stripe);
+        if(style==3){mainBeam=stripe;run=max(run,1.-smoothstep(.03,.06+aa,abs(v-.81)));}
+        if(style==4){mainBeam=rear?cell*mask:core*.62;run=max(run,rear?.0:rim);}
+        if(u>1.){mainBeam=0.;run=stripe*.65;}
+        float prisms=.93+.07*cos(136.*v)*max(0.,1.-aa*16.);
+        vec3 lens=rear?vec3(.33,.016,.028):vec3(.085,.108,.152);
+        if(style==2&&rear)lens=vec3(.31,.28,.30);
+        vec3 light=rear?vec3(1.,.032,.016):lampState.rgb;
+        if(!rear&&u>1.)light=vec3(1.,.38,.025);
+        float drive=rear?.37+lampState.a*1.9:1.32;
+        c=lens*(.52+.52*v)+vec3(.18,.22,.28)*spec;
+        if(style==1||style==2||(!rear&&style==4))c+=vec3(.39,.43,.51)*rim;
+        c+=light*(mainBeam*drive+.85*run)*prisms;
+        if(rear)c+=lampState.a*mainBeam*vec3(.14,.27,.17);
+        c=mix(vec3(.03,.035,.056),c,glass)+.21*exp(-abs(edge-.061)*100.);
+        c+=.14*exp(-abs(v-.87)*24.);
+      }
       o=vec4(mix(c,haze,distanceFog),1.);
     }`);
   const loc=name=>gl.getUniformLocation(shader,name);
   const frame=loc('frame'),tint=loc('tint'),haze=loc('haze'),distanceFog=loc('distanceFog');
+  const street=loc('street'),hasStreet=loc('hasStreet');
+  const lamps=loc('lampState'),sheet=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,sheet);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,coachAtlas());
+  gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0);
+  const sheetLoc=loc('coachSheet');
   function model(id,roof,wide,visor) {
     const key=id+':'+roof+':'+wide+':'+visor;
     if(meshes.has(key))return meshes.get(key);
@@ -287,11 +357,23 @@ function detailRenderer(gl,compile,vao) {
   const matrix=new Float32Array(16);
   function draw(id,axes,vertices,bytes,paint,fog,p,options) {
     detailFrame(matrix,id,axes,vertices);
+    const tyre=id<9&&options.get('tyre'+axes[0]);
+    if(tyre)for(let j=0;j<4;j++){
+      matrix[12+j]-=matrix[j]*tyre.shift;
+      matrix[j]*=tyre.size;
+    }
     const cfg=id>=100&&id<280?options.get(frameKey(vertices,axes[0])):null;
     const info=bodyDetails.get(id);
     const visor=info&&(info.part===92||(info.part===93&&info.side))?options.get('visor'+info.vehicle):0;
     const mesh=model(id,cfg?.roof||0,!!cfg?.wide,visor||0);
     gl.bindVertexArray(mesh.object);gl.useProgram(shader);
+    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,sheet);gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(sheetLoc,2);
+    const scene=options.get('scene');
+    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,scene||sheet);gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(street,3);gl.uniform1i(hasStreet,!!scene);
+    const light=options.get('lamp'+frameKey(vertices,axes[0]));
+    gl.uniform4f(lamps,...(light||[1,.94,.82,0]));
     gl.uniformMatrix4fv(frame,false,matrix);
     gl.uniform3f(tint,(paint&255)/255,(paint>>8&255)/255,(paint>>16&255)/255);
     gl.uniform3f(haze,(fog&255)/255,(fog>>8&255)/255,(fog>>16&255)/255);
@@ -309,7 +391,7 @@ function detailRenderer(gl,compile,vao) {
     const end=first+count;
     for(let i=first;i<end;i+=3) {
       const s=vertices[i*7+4];
-      if(s > -438 || s < -960)continue;
+      if(s > -18 || s < -960)continue;
       if(start<i)gl.drawArrays(gl.TRIANGLES,start,i-start);
       const id=Math.round(s+960),axes=[];
       // One of each pair of opposing windings survives the CPU cull.
@@ -325,9 +407,75 @@ function detailRenderer(gl,compile,vao) {
       }
       if(axes.length===4 && !axes.includes(undefined) && (id<9 || (bodyDetails.has(id) &&
           (hd || !bodyDetails.get(id).kit || bodyDetails.get(id).vehicle>=27) && (id>=40 || bodyDetails.get(id).part<57))))
-        draw(id,axes,vertices,bytes,paint,fog,p,options);
+        if(hd||id<523||id>=823)draw(id,axes,vertices,bytes,paint,fog,p,options);
       start=j;i=j-3;
     }
     if(start<end)gl.drawArrays(gl.TRIANGLES,start,end-start);
   };
+}
+
+// Map the original fitted lens strips (including the wrapped corners)
+// onto a raised optical face with a return around each exposed edge.
+function fitLights({lens,lenses},vertex,quad){
+  const rear=lens>=5,dir=rear?-1:1,faces=lenses[+rear],verts=faces.flat();
+  const low=Math.min(...verts.map(p=>p[1])),high=Math.max(...verts.map(p=>p[1]));
+  const end=Math.max(...verts.map(p=>dir*p[2]));
+  const wrap=verts.some(p=>dir*p[2]!==end);
+  const levels=new Map(),edges=new Map();
+  for(const [x,y,z] of verts){
+    if(!levels.has(y))levels.set(y,[]);
+    if(z*dir===end)levels.get(y).push(Math.abs(x));
+  }
+  function face([x,y,z]){
+    const around=dir*z!==end;
+    return [x+(around?Math.sign(x)*.006:0),y,z+(around?0:dir*.009)];
+  }
+  const uv=([x,y,z])=>{
+    const row=levels.get(y),a=Math.min(...row),b=Math.max(...row);
+    return [dir*z===end?(Math.abs(x)-a)/Math.max(.001,b-a):1.22,
+      (y-low)/(high-low),(wrap?1:-1)*(b-a)/(high-low)];
+  };
+  for(const [a,b,c,d] of faces){
+    for(const p of [a,b,c,c,b,d])vertex(face(p),uv(p),13+lens);
+    for(const [p,q] of [[a,b],[b,d],[d,c],[c,a]]){
+      const key=[p.join(),q.join()].sort().join('/');
+      if(edges.has(key))edges.delete(key);else edges.set(key,[p,q]);
+    }
+  }
+  for(const [a,b] of edges.values())quad(a,b,face(b),face(a),[.073,.083,.109]);
+}
+
+function nameplate({vehicle,plate,lenses},vertex){
+  const [top,z]=plate;
+  const tail=lenses[1].flat();
+  const across=Math.min(...tail.map(p=>Math.abs(p[0])))<.23;
+  // A full-width bar can leave less than a badge height above the plate.
+  const space=Math.min(...tail.map(p=>p[1]))-top;
+  const base=across&&space<.083?top-.199:top+.014;
+  const half=vehicle===9?.165:.219;
+  for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+    const p=[(1-2*u)*half,base+(1-v)*half*.25,z+.003];
+    vertex(p,[(vehicle%2*1024+2+1020*u)/2048,(Math.floor(vehicle/2)*128+2+124*v)/3072,0],12);
+  }
+}
+
+function mirrorGlass(vehicle,style,vertex,quad,solid){
+  const rubber=[.036,.043,.063],bevel=[.23,.27,.32];
+  for(const side of [-1,1]){
+    const {at,X,Y,Z,w,y,big}=mirrorProfile(vehicle,style,side);
+    const arm=(z,s)=>[[w-.057,y-.024],[w+.012,y-.023],[X-.009,Y-.024*big],
+      [X+.006,Y+.006],[w-.036,y+.049]].map(([x,h])=>[side*x,h,Z+z+s*(X-x)]);
+    solid(arm(.023,.22),arm(.069,.37),rubber,style===2?6:0);
+    const layers=[[1.04,.14],[1.035,-.04],[.95,-.088],[.855,-.088],[.82,-.02]];
+    const colors=[rubber,rubber,bevel,rubber];
+    for(let i=0;i<48;i++){
+      const t=i*Math.PI/24,u=(i+1)*Math.PI/24;
+      for(let j=0;j<4;j++){
+        const a=layers[j],b=layers[j+1];
+        quad(at(t,...a),at(u,...a),at(u,...b),at(t,...b),colors[j]);
+      }
+      for(const [angle,r] of [[t,0],[t,1],[u,1]])
+        vertex(at(angle,.82*r,r?-.02:-.052),[side*r*Math.cos(angle),r*Math.sin(angle),Number(style===3)],23);
+    }
+  }
 }

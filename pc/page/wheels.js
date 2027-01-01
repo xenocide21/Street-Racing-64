@@ -132,7 +132,9 @@ function cabinPack(pack,cars,count) {
     const vehicle=Math.floor(i/pieces),part=i%pieces;
     const fitting=vehicle>=27?fittings.indexOf(part):-1,kit=part>=31 && part<=35;
     const extra=[57,58,59,77,78,92,93].includes(part);
-    const show=extra||vehicle>=27&&[94,98,99,100].includes(part);
+    const optic=part>=63&&part<=70;
+    const housing=part>=60&&part<=62;
+    const show=housing||optic||extra||vehicle>=27&&[94,98,99,100].includes(part);
     // Use the original engine's measured space, but attach the HD motor
     // to the chassis so it is also present when the lid is shut.
     if(part===97&&bytes.length){
@@ -159,11 +161,16 @@ function cabinPack(pack,cars,count) {
         bytes=closedPanels([bytes,panel(92),doorReturns(doors,measure.doorFaces,info.fit,false)]);
         if(beltRows(info).nose.length>1)bytes=closedPanels([bytes,cornerPaint(info)],0);
       }
+      if(!part||housing)bytes=closedPanels([bytes,mirrorShell(vehicle,housing?part-59:0)],null);
       // The two door interiors follow separate hinge matrices.
-      for(const tag of part===93?[7,8]:!part?[0,6]:[0]){
+      for(const tag of part===93?[7,8]:!part?[0,6,9,10,1]:[0]){
       // Nine additional local frames per model, beyond the original 0..279.
       const slot=tag===6?0:tag===8?8:[0,57,58,59,77,78,92,93].indexOf(part);
-      const id=vehicle<27&&(tag===6||extra)?280+9*vehicle+slot:
+      // Stock lamps inherit the shell's skip tags when shop parts replace them.
+      const lamp=optic||tag===9||tag===10;
+      const lens=optic?part-62+(part>=67?1:0):tag===10?5:0;
+      const pod=housing?part-59:tag===1?0:undefined;
+      const id=pod!==undefined?823+4*vehicle+pod:lamp?523+10*vehicle+lens:vehicle<27&&(tag===6||extra)?280+9*vehicle+slot:
         tag===6?80+vehicle-27:show&&part<92&&part>=77?84+2*(vehicle-27)+part-77:show&&part>=92?40+12*(vehicle-27)+part-92+(tag===8?9:0):
         fitting>=0?10+(vehicle-27)*fittings.length+fitting:100+vehicle*6+(kit?part-30:0);
       info.side=tag===8?-1:1;
@@ -183,7 +190,7 @@ function cabinPack(pack,cars,count) {
         }
       }
       const chunk=cars.getUint32(24,true)+120*vehicle;
-      bodyDetails.set(id,{...info,points,...(tag===6?{part:93,side:0}:{}),track:cars.getFloat32(chunk+8,true),
+      bodyDetails.set(id,{...info,points,pod,...(lamp?{lens}:{}),...(tag===6?{part:93,side:0}:{}),track:cars.getFloat32(chunk+8,true),
         trike:!!cars.getUint16(chunk+58,true),axles:[0,4].map(k=>cars.getFloat32(chunk+k,true)),radius:cars.getUint16(chunk+56,true)/1000});
       const B=batch+4,V=align(B+8*(nb+1)),I=V+idx-vert+192;
       const out=new Uint8Array(align(I+bytes.length-idx+24)), dst=new DataView(out.buffer);
@@ -334,24 +341,63 @@ function doorReturns(bytes,faces,fit,kit){
       if(p[1]<fit.floor-.04)panel(p,inner(p),stock(p),inner(stock(p)));
     }
     if(!points.length)continue;
+    parts.push(panelBatch(points,37,tag));
+  }
+  return parts.length===1?bytes:closedPanels(parts,null);
+}
+function panelBatch(points,mat,tag){
     const batches=Math.ceil(points.length/48),V=(12+8*batches+15)&~15,I=V+16*points.length;
     const out=new Uint8Array((I+2*points.length+15)&~15),view=new DataView(out.buffer);
     const put=(p,x)=>view.setUint16(p,x,true);
     [1,12,V,I/2].forEach((x,j)=>put(j*2,x));
-    out.set([37,tag,batches,0],8);
+    out.set([mat,tag,batches,0],8);
     for(let j=0;j<batches;j++){
       const start=j*48,n=Math.min(48,points.length-start);
       [start/2,start,n,n].forEach((x,i)=>put(12+8*j+i*2,x));
     }
     points.forEach((p,j)=>{
       const pair=V+32*(j>>1),v=pair+8*(j&1),uv=pair+24+4*(j&1);
-      p.forEach((x,i)=>put(v+2*i,Math.round(64*x)));
-      put(v+6,32<<5);
+      p.slice(0,3).forEach((x,i)=>put(v+2*i,Math.round(64*x)));
+      put(v+6,p[3]??(32<<5));
       view.setUint32(pair+16+4*(j&1),0xffffffff,true);
       put(uv,40*32);put(uv+2,40*32);
       put(I+2*j,(j%48)|(j%4?0:32768));
     });
-    parts.push(out);
+    return out;
+}
+
+// All profiles share the same angled seat for the gasket and lens.
+// Positive z faces the nose. The inner end of the glass points aft.
+function mirrorProfile(vehicle,style,side){
+  const [,z,y,w]=cabins[vehicle],big=y>.99?1.31:1;
+  const [reach,a,b,d,power,sweep]=[
+    [.139,.107,.071,.118,.59,.13],[.19,.119,.061,.133,.73,.29],
+    [.219,.092,.048,.109,.91,.31],[.198,.045,.038,.144,1,.09]
+  ][style];
+  const X=w+reach*big,Y=y+.098*big,Z=z-.41;
+  function at(t,r,h){
+    const signPow=x=>Math.sign(x)*Math.pow(Math.abs(x),power);
+    const u=signPow(Math.cos(t)),v=signPow(Math.sin(t));
+    return [side*(X+a*big*(r*u-.14*h)),Y+b*big*r*(v*(1-.12*u)+.09*u),
+      Z+big*(d*h+a*sweep*r*u)];
   }
-  return parts.length===1?bytes:closedPanels(parts,null);
+  return {at,X,Y,Z,w,y,big};
+}
+function mirrorShell(vehicle,style){
+  const pts=[];
+  for(const side of [-1,1]){
+    const {at}=mirrorProfile(vehicle,style,side);
+    const rings=[[1,0],[1.01,.28],[.87,.64],[.52,.91],[0,1]];
+    function point(i,j){
+      const t=Math.PI*i/8,z=j/4*Math.PI/2;
+      const x=Math.cos(t)*Math.cos(z)*side,y=Math.sin(t)*Math.cos(z);
+      const n=(Math.round(x*15)&31)<<11|(Math.round(y*31)&63)<<5|(Math.round(15*Math.sin(z))&31);
+      return [...at(t,...rings[j]),n];
+    }
+    for(let i=0;i<16;i++)for(let j=0;j<4;j++){
+      const a=point(i,j),b=point(i+1,j),c=point(i,j+1),d=point(i+1,j+1);
+      pts.push(...(side>0?[a,b,c,d]:[a,c,b,d]));
+    }
+  }
+  return panelBatch(pts,35,style?0:1);
 }
