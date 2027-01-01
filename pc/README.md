@@ -41,6 +41,14 @@ So whatever the page uses must exist in Chromium 108. Electron 43 is the last wi
 
 ## Things to know
 
+- **F10 → Picture → Texture pack** switches between HD (default) and Original.
+  N64 look overrides the pack until turned off. The selection is saved separately from quality.
+  The first switch to HD can pause briefly while the replacement textures are drawn.
+- The built-in pack in `pc/page/hd.js` uses sprite names and decoded pixels from the game.
+  It rebuilds selected materials at 8× or 16× per axis, keeping their original UVs.
+  For a new material, follow the atlas layout in tools/gen_tex.py. Return null
+  to keep the original. Game simulation, the ROM and NetCart packets are unaffected.
+
 - **After every change in `src/`** build the ROM and compare it with the one before: it must be the same file. Mixed `int` and `float` in one `?:` changes it; use `PICK`.
 - Without a graphics card that Chromium can use, the processor draws (SwiftShader). "Automatic" then begins with 360 lines at 30 pictures a second (240 lines on a processor with four threads or fewer), and otherwise with 1080 at 60. It goes lower by itself when pictures come late.
 - The save file is NetCart Desktop's `.srm`; it lies in `saves` beside `settings.json` and `log.txt`: `%APPDATA%\Street Racer 64`, `~/.config/Street Racer 64`, `~/Library/Application Support/Street Racer 64`.

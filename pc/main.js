@@ -17,7 +17,7 @@ const own = (f) => path.join(app.getPath("userData"), f);
 
 // ---- settings
 const DEFAULTS = {
-  quality: "auto", lines: 0, ss: 1, aa: 4, fps: 60, wide: "fill", detail: 100, aniso: 8, smooth: true, original: false, sharp: false, level: null,
+  quality: "auto", lines: 0, ss: 1, aa: 4, fps: 60, wide: "fill", detail: 100, aniso: 8, smooth: true, hdTextures: true, original: false, sharp: false, level: null,
   volume: 1, quiet: false, full: true, size: null, draw: "auto", software: false,
   name: "", port: 6464, address: "", recent: [], mac: null,
   keep: null, dir: "", keys: {},

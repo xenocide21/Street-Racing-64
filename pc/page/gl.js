@@ -127,6 +127,20 @@ void main() {
     if (deep && anisotropic && look.aniso > 1) gl.samplerParameterf(s, anisotropic.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(look.aniso, gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     samplers.set(key, s); return s;
   }
+  function refreshPack(t) {
+    if (!t.sprite) return;
+    if (t.b) gl.deleteTexture(t.b);
+    t.b = t.fine = null;
+    if (!look.hd) return;
+    try {
+      t.fine = hdTexture(t.sprite, t);
+      if (t.fine && !gl.isContextLost()) finer(t);
+    } catch (error) {
+      console.warn('Using original texture', t.sprite, error);
+      if (t.b) gl.deleteTexture(t.b);
+      t.b = t.fine = null;
+    }
+  }
   function finer(t) { if (t.b) gl.deleteTexture(t.b); t.b = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t.b); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, t.fine); gl.generateMipmap(gl.TEXTURE_2D); }
   /* letters from the font files themselves, as large as they stand on the screen: white where the letter is, black round it. Their places in the picture are the game's (cells) */
   function letters(f) {
@@ -146,7 +160,9 @@ void main() {
     get size() { return [W, H]; },
     /* what changed in the settings */
     set(to) {
-      const was = { ...look }; Object.assign(look, to); if (gl.isContextLost()) return;
+      const was = { ...look }; Object.assign(look, to);
+      if (was.hd !== look.hd) textures.forEach(refreshPack);
+      if (gl.isContextLost()) return;
       const other = (...n) => n.some(k => was[k] !== look[k]);
       if (other('smooth', 'aniso')) { samplers.forEach(s => gl.deleteSampler(s)); samplers.clear(); }
       if (other('wide', 'samples', 'original')) { programs.forEach(p => gl.deleteProgram(p.p)); programs.clear(); }
@@ -154,7 +170,11 @@ void main() {
     },
     texture(id, w, h, px, levels) { let n = 0; for (let l = 0; l < levels; l++) n += Math.max(1, w >> l) * Math.max(1, h >> l) * 4; const t = { w, h, levels, px: HEAPU8.slice(px, px + n) }; textures.set(id, t); if (!gl.isContextLost()) upload(t); },
     free(id) { const t = textures.get(id); if (t) { gl.deleteTexture(t.t); if (t.b) gl.deleteTexture(t.b); } textures.delete(id); },
-    /* a finer picture (an ImageBitmap) in place of one of the cartridge's; the original look does without */
+    /* Keep the cartridge dimensions for UVs, including when the HD pack is active. */
+    sprite(id, path) {
+      const t = textures.get(id), match = /\/gfx\/(\w+)\.sprite$/.exec(path);
+      if (t && match) { t.sprite = match[1]; refreshPack(t); }
+    },
     better(id, image) { const t = textures.get(id); if (!t) return; t.fine = image; if (!gl.isContextLost()) finer(t); },
     font(f) { fonts.set(f.id, f); if (!gl.isContextLost()) letters(f); },
     picture(target, vert, nvert, draw, ndraw) {

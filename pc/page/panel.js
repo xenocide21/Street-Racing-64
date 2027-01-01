@@ -29,6 +29,7 @@ function makePanel({ settings, set, reset, recorder, recordings, net, keys, qual
       own('Detail in the distance', 'detail', [[30, 'Least'], [50, 'Half'], [75, 'Less'], [100, 'As on the N64'], [150, 'More'], [200, 'Most']], 'How much of the city, traffic and trees is drawn far away.');
       head('Look');
       key('Width', 'wide', [['fill', 'Fill the window'], ['16:9', '16:9'], ['4:3', '4:3, as on the N64']], 'A wide picture shows more of the road to the left and right.');
+      key('Texture pack', 'hdTextures', [[false, 'Original'], [true, 'HD']], 'HD adds detail to streets, buildings, signs and cars. N64 look always uses original textures.');
       key('Smooth textures', 'smooth', onoff, 'Off: the pixels of the textures are square.');
       key('N64 look', 'original', onoff, 'Draws 240 lines the way the N64 does, with its colours and its dots. Resolution and supersampling rest meanwhile.');
       choice('Full screen', onoff, () => document.documentElement.dataset.full === '1', v => host.fullscreen(v), 'F11 does the same.');

@@ -27,7 +27,7 @@
     const aspect = settings.wide === '4:3' ? 4 / 3 : settings.wide === '16:9' ? 16 / 9 : Math.min(21.5 / 9, Math.max(4 / 3, ww / wh)); wide = aspect * 3 / 4;
     const h = Math.min(wh, ww / aspect), w = h * aspect, screen = Math.max(240, Math.round(h)), lines = Math.round(Math.min(q.lines || screen, screen) * q.ss);
     canvas.style.width = `${w / k}px`; canvas.style.height = `${h / k}px`;
-    gl.set({ lines, wide, samples: q.aa > 1 ? q.aa : 0, aniso: q.aniso, original: settings.original, smooth: settings.smooth }); const [W, H] = gl.size;
+    gl.set({ lines, wide, samples: q.aa > 1 ? q.aa : 0, aniso: q.aniso, hd: settings.hdTextures && !settings.original, original: settings.original, smooth: settings.smooth }); const [W, H] = gl.size;
     /* drawn with fewer lines than the window has, the window's own scaling does the rest */
     const cw = Math.min(Math.round(w), Math.max(W, 1)), ch = Math.min(Math.round(h), H); if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; } gl.show();
     if (module) { module._web_look(wide, settings.original ? 0 : 1); module._pc_set(q.fps, q.detail); }
@@ -100,7 +100,7 @@
     gl, audio, input: pads, canvas, print: s => console.log(s), printErr: s => console.warn(s),
     save: { load(to) { if (start.save) to.set(start.save); }, store(b) { host.storeGame(b); } },
     font(id, name, size, w, h, c) { const cells = []; for (let k = 0; k < c.length; k += 3) cells.push({ s: String.fromCodePoint(c[k]), x: c[k + 1], y: c[k + 2] }); gl.font({ id, face: /big|head|Stencil/i.test(name) ? 'Stencil' : 'Pixel', size, w, h, cells }); },
-    better(id, name) { if (/\/logo\./.test(name)) M.logo.then(b => gl.better(id, b)); },
+    better(id, name) { if (/\/logo\./.test(name)) M.logo.then(b => gl.better(id, b)); else gl.sprite(id, name); },
     turn(ms) {
       recorder.picture(); if (esp) esp.tick(performance.now()); nav.poll(); rightStick();
       return new Promise(done => {
