@@ -211,14 +211,23 @@ function coachwork({vehicle,kit,points,axles,radius},{quad,solid,box,black,steel
 // triangles as before, and issue one cached GPU mesh per visible detail.
 function detailRenderer(gl,compile,vao) {
   const meshes=new Map();
+  let gear;
   const shader=compile(`
     in vec3 pos; in vec3 col; in float st;
+    layout(location=3) in vec4 socket;
+    layout(location=4) in vec3 tip;
     uniform mat4 frame;
     out vec3 rgb,local,viewPos;
     flat out int kind;
     void main(){
       kind=int(st); rgb=col; local=pos;
       vec3 p=pos;
+      if(kind==9){
+        vec3 axis=normalize(tip-socket.xyz);
+        vec3 u=normalize(cross(axis,abs(axis.y)<.94?vec3(0,1,0):vec3(0,0,1)));
+        vec3 v=cross(axis,u);
+        p=mix(socket.xyz,tip,pos.z)+socket.w*(u*pos.x+v*pos.y);
+      }
       if(kind==4) {
         // Project screen up into the wheel plane to cancel axle rotation.
         vec2 up=vec2(frame[1].y,frame[2].y);
@@ -239,6 +248,9 @@ function detailRenderer(gl,compile,vao) {
       if(kind==1) {
         c*=mix(vec3(1),tint,.74);
         c+=rgb*(vec3(.56,.65,.96)*spec+.12*sin(26.*viewPos.y/max(.01,viewPos.z)));
+      }
+      if(kind==9){
+        c+=rgb*(vec3(.36,.45,.70)*spec+.12*max(n.y,0.));
       }
       if(kind==2) {
         float a=atan(local.y,local.z);
@@ -288,15 +300,7 @@ function detailRenderer(gl,compile,vao) {
   }
   const matrix=new Float32Array(16);
   function draw(id,axes,vertices,bytes,paint,fog,p,options) {
-    const step=64/(id<9?18:48);
-    for(let k=0;k<4;k++) {
-      const a=vertices[axes[0]+k], b=vertices[axes[1]+k], c=vertices[axes[2]+k];
-      const zero=(a+b)*.5;
-      matrix[12+k]=zero;
-      matrix[k]=(vertices[axes[3]+k]-zero)*step;
-      matrix[4+k]=(c-a)*step*.5;
-      matrix[8+k]=(b-c)*step*.5;
-    }
+    detailFrame(matrix,id,axes,vertices);
     const cfg=id>=262?options.get(frameKey(vertices,axes[0])):null;
     const mesh=model(id,cfg?.roof||0,!!cfg?.wide);
     gl.bindVertexArray(mesh.object);gl.useProgram(shader);
@@ -305,6 +309,11 @@ function detailRenderer(gl,compile,vao) {
     gl.uniform3f(haze,(fog&255)/255,(fog>>8&255)/255,(fog>>16&255)/255);
     gl.uniform1f(distanceFog,1-bytes[axes[0]*4+27]/255);
     gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+    const wheels=options.get(axes[0]);
+    if(wheels){
+      gear ||= gearRenderer(gl);
+      gear(bodyDetails.get(id),wheels);
+    }
     gl.bindVertexArray(vao);gl.useProgram(p);
   }
   return function submit(vertices,bytes,first,count,paint,fog,p,hd,options) {

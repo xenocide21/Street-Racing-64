@@ -205,9 +205,11 @@ void main() {
       // Glass shares the paint reflection map but uses the two-cycle combiner.
       // Draw it after opaque cabin parts in each separate car pass, including
       // the mirrored pass, before drawing street lighting and overlays.
-      const order=[],panes=[],options=new Map();
+      const order=[],panes=[],options=new Map(),rigs=[],hubs=[];
       for(let k=0;k<ndraw*WORDS;k+=WORDS){
         const sprite=textures.get(d[k+5])?.sprite;
+        if(look.hd && (sprite==='parts'||sprite==='rimsa'||sprite==='rimsb'))
+          collectRunningGear(vertices,d[k],d[k+1],rigs,hubs);
         if(sprite==='parts')for(let i=d[k]*7,end=i+7*d[k+1];i<end;i+=7){
           if(vertices[i+4]>-681 || vertices[i+5]!==0)continue;
           const info=bodyDetails.get(vertices[i+4]+960);
@@ -224,6 +226,7 @@ void main() {
         order.push(k);
       }
       order.push(...panes);
+      if(rigs.length)matchHubs(rigs,hubs,options);
       for (const k of order) {
         const flags = d[k + 4], flat = flags & FLAT;
         if (flags & CLEARZ) { scissor(0, 0, W, H); gl.depthMask(true); state = -1; gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); continue; }

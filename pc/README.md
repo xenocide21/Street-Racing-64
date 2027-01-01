@@ -54,6 +54,10 @@ So whatever the page uses must exist in Chromium 108. Electron 43 is the last wi
   frames to the parts batches in cars.bin and carbits.bin. The renderer
   uses those frames to place floating point geometry from detail.js. The
   cabin measurements in wheels.js follow the order in tools/gen_car.py.
+- HD suspension in suspension.js uses body and wheel transforms from the
+  same frame. It supports either wheel setting. The driven wheels follow
+  src/garage.c. The visible linkages are illustrative and leave the hydraulic
+  simulation in src/lowride.c unchanged.
 - For Tempesta, Comet and Imperatore, coach.js replaces selected near-model
   panels in memory at startup. The cockpit, roof frame, ducts, carbon extractor,
   rear intake and double wing geometry persist across texture changes. Use HD

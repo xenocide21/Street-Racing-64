@@ -25,14 +25,22 @@ function hdWheels(pack,round) {
     for(let i=0;i<count;i++) indices.push(i || 0x8000);
     while(indices.length%4) indices.push(0);
   }
-  for (let k=0;round && k<9;k++) {
-    const firstBatch = batches.length;
-    // Both windings survive front/back culling in normal and mirror views.
-    for(const triangle of detailAxes(k)) strip(triangle);
+  for (let k=0;k<9;k++) {
     for(const model of [first+k,first+k+9]) {
       const chunk=field(6)+model*60;
       const m=field(7)+src.getUint16(chunk+52,true)*8;
       if(src.getUint16(chunk+54,true)!==1 || src.getUint8(m)!==(k===0?37:k<5?67:68)) return pack;
+      const firstBatch=batches.length;
+      // Marker 9 is a hub only. Preserve the original tyre batches when
+      // Round wheels is disabled, while still reporting wheel positions.
+      if(!round){
+        const u=p=>src.getUint16(p,true),start=u(m+4)*65536+u(m+6);
+        for(let j=0;j<u(m+2);j++){
+          const p=field(8)+12*(start+j);
+          batches.push([src.getUint32(p,true),src.getUint32(p+4,true),u(p+8),u(p+10)]);
+        }
+      }
+      for(const triangle of detailAxes(round?k:9))strip(triangle);
       meshes.push([m,field(3)+firstBatch,batches.length-firstBatch]);
     }
   }
@@ -98,7 +106,7 @@ const bodyDetails = new Map();
 // Two signed triangles carry the local coordinate frame through the game's
 // steering, suspension, projection and mirror transforms. Never rasterized.
 function detailAxes(id) {
-  const size=id<9?18:48;
+  const size=id<10?18:48;
   // Span the wheel on both sides of the axle so a partly visible wheel
   // still submits both triangles when its center goes off the screen.
   const points=[[0,-size,-size],[0,size,size],[0,size,-size],[size,0,0]];
@@ -147,7 +155,8 @@ function cabinPack(pack,cars,count) {
         }
       }
       const chunk=cars.getUint32(24,true)+120*vehicle;
-      bodyDetails.set(id,{...info,points,axles:[0,4].map(k=>cars.getFloat32(chunk+k,true)),radius:cars.getUint16(chunk+56,true)/1000});
+      bodyDetails.set(id,{...info,points,track:cars.getFloat32(chunk+8,true),
+        trike:!!cars.getUint16(chunk+58,true),axles:[0,4].map(k=>cars.getFloat32(chunk+k,true)),radius:cars.getUint16(chunk+56,true)/1000});
       const B=batch+4,V=align(B+8*(nb+1)),I=V+idx-vert+192;
       const out=new Uint8Array(align(I+bytes.length-idx+24)), dst=new DataView(out.buffer);
       const put=(p,x)=>dst.setUint16(p,x,true);
