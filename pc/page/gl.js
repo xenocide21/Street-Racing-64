@@ -241,9 +241,9 @@ void main() {
         if(look.hd && (sprite==='parts'||sprite==='rimsa'||sprite==='rimsb'))
           collectRunningGear(vertices,d[k],d[k+1],rigs,hubs);
         if(sprite==='parts')for(let i=d[k]*7,end=i+7*d[k+1];i<end;i+=7){
-          if(vertices[i+4]>-681 || vertices[i+5]!==0)continue;
+          if(vertices[i+4]>-438 || vertices[i+5]!==0)continue;
           const info=bodyDetails.get(vertices[i+4]+960);
-          if(!info || info.vehicle<27)continue;
+          if(!info)continue;
           const {vehicle,part,side}=info;
           if(part===92||(part===93&&side)){opened.add(vehicle);continue;}
           const key=frameKey(vertices,i),cfg=options.get(key)||{};

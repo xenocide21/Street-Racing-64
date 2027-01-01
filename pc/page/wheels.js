@@ -131,21 +131,28 @@ function cabinPack(pack,cars,count) {
     let bytes=pack.subarray(start,end);
     const vehicle=Math.floor(i/pieces),part=i%pieces;
     const fitting=vehicle>=27?fittings.indexOf(part):-1,kit=part>=31 && part<=35;
-    const show=vehicle>=27 && [77,78,92,93,94,98,99,100].includes(part);
+    const extra=[57,58,59,77,78,92,93].includes(part);
+    const show=extra||vehicle>=27&&[94,98,99,100].includes(part);
+    if(part===79&&bytes.length)bytes=fitStripes(bytes,vehicle);
     if(bytes.length && (!part || kit || fitting>=0 || show)){
       const info={vehicle,kit,part};
-      if(vehicle>=27)bytes=cutPanels(bytes,vehicle,part,info);
-      if(vehicle>=27&&!part){
-        const panel=k=>{
+      if(vehicle>=27||!kit)bytes=cutPanels(bytes,vehicle,part,info);
+      if(!part){
+        const panel=(k,measure={})=>{
           const p=base+table+4*(i+k);
-          return cutPanels(pack.subarray(base+read(p),base+read(p+4)),vehicle,k,{});
+          return cutPanels(pack.subarray(base+read(p),base+read(p+4)),vehicle,k,measure);
         };
-        bytes=closedPanels([bytes,panel(92),panel(93)]);
-        bytes=closedPanels([bytes,cornerPaint(info)],0);
+        const measure={},doors=panel(93,measure);
+        info.fit=cabinFit(vehicle,measure,info.waist);
+        bytes=closedPanels([bytes,panel(92),doors]);
+        if(beltRows(info).nose.length>1)bytes=closedPanels([bytes,cornerPaint(info)],0);
       }
       // The two door interiors follow separate hinge matrices.
-      for(const tag of part===93?[7,8]:vehicle>=27&&!part?[0,6]:[0]){
-      const id=tag===6?80+vehicle-27:show&&part<92?84+2*(vehicle-27)+part-77:show?40+12*(vehicle-27)+part-92+(tag===8?9:0):
+      for(const tag of part===93?[7,8]:!part?[0,6]:[0]){
+      // Nine additional local frames per model, beyond the original 0..279.
+      const slot=tag===6?0:tag===8?8:[0,57,58,59,77,78,92,93].indexOf(part);
+      const id=vehicle<27&&(tag===6||extra)?280+9*vehicle+slot:
+        tag===6?80+vehicle-27:show&&part<92&&part>=77?84+2*(vehicle-27)+part-77:show&&part>=92?40+12*(vehicle-27)+part-92+(tag===8?9:0):
         fitting>=0?10+(vehicle-27)*fittings.length+fitting:100+vehicle*6+(kit?part-30:0);
       info.side=tag===8?-1:1;
       const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length), h=p=>data.getUint16(p,true);

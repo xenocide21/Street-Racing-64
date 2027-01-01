@@ -58,10 +58,12 @@ So whatever the page uses must exist in Chromium 108. Electron 43 is the last wi
   same frame. It supports either wheel setting. The driven wheels follow
   src/garage.c. The visible linkages are illustrative and leave the hydraulic
   simulation in src/lowride.c unchanged.
-- For Tempesta, Comet and Imperatore, coach.js replaces selected near-model
-  panels in memory at startup. The cockpit, roof frame, ducts, carbon extractor,
-  rear intake and double wing geometry persist across texture changes. Use HD
-  for translucent glass. No save, collision or cartridge data changes.
+- All 30 near models use fitted cockpits, doors and roof frames. The seven
+  pickups have separate cab walls and bed detailing. Tempesta, Comet and
+  Imperatore also get custom ducts, extractor, rear intake and wing geometry.
+  Geometry persists across texture changes. Use HD for translucent glass.
+  Run `node pc/check-cabins.cjs path/to/game.pack` to verify the meshes.
+  The renderer leaves saves, collision and cartridge data unchanged.
 
 - **F10 → Picture → Texture pack** switches between HD (default) and Original.
   N64 look overrides the pack until turned off. The selection is saved separately from quality.

@@ -28,14 +28,15 @@ function detailMesh(id,roof=0,wide=false,visor=0) {
   const black=[.037,.038,.055],steel=[.46,.51,.62],chrome=[.83,.85,.93];
   if(id>=10) {
     const info=bodyDetails.get(id), tools={quad,solid,box,black,steel,chrome};
-    if(id>=40&&id<100){
+    if(info.part>=57&&info.part<=59)return new Float32Array();
+    if(id>=280||id>=40&&id<100){
       showInterior(info,tools);
       if(visor)windowVisor(info.vehicle,visor,tools,info.part===92?0:info.side,info.part===92);
     }
     else if(id<100)aero(info,tools);
     else {
+      if(!info.kit)cockpit(info,roof,tools);
       if(info.vehicle>=27){
-        if(!info.kit)cockpit(info,roof,tools);
         if(info.kit||!wide)flushDuct(info,tools);
       }
       coachwork(info,tools);
@@ -120,33 +121,7 @@ function detailMesh(id,roof=0,wide=false,visor=0) {
 }
 
 function coachwork({vehicle,kit,points,axles,radius},{quad,solid,box,black,steel,chrome}) {
-  const [name,z0,y0,w0,z1,y1,w1,z2,y2,w2]=cabins[vehicle];
-  if(!kit && vehicle<27) {
-    // Cowl and elastomer seal along the foot of the actual windscreen.
-    const base=(x,t,dy)=>[x*(w0+(w1-w0)*t),y0+(y1-y0)*t+dy,z0+(z1-z0)*t];
-    for(let j=0;j<24;j++) {
-      const a=j/12-1,b=(j+1)/12-1;
-      const lip=x=>[x*w0,y0-.035+.025*(1-x*x),z0+.085*(1-x*x)];
-      quad(lip(a),lip(b),base(b,.032,.009),base(a,.032,.009),[.054,.06,.08]);
-      quad(base(a,.032,.009),base(b,.032,.009),base(b,.059,.009),base(a,.059,.009),black);
-      quad(base(a,.058,.01),base(b,.058,.01),base(b,.063,.01),base(a,.063,.01),steel);
-    }
-    const z=z1*.35+z2*.65, top=Math.min(y1,y2)-.052;
-    const deck=(z,y,w)=>[[-w,y+.035,z],[w,y+.035,z]];
-    const frontDeck=deck(z0-.12,y0,w0*.83), backDeck=deck(z2,y0+.072,w2*.91);
-    quad(...frontDeck,backDeck[1],backDeck[0],black);
-    box(-w0*.84,w0*.84,y0-.05,y0+.042,z0-(z0-z1)*.56,z0-.125,black);
-    for(const s of [-1,1]) {
-      const x=s*w1*.5, width=w1*.32;
-      const seat=d=>[[x-width,y0-.08,z+d+.09],[x+width,y0-.08,z+d+.09],
-        [x+width*.8,top-.09,z+d],[x-width*.8,top-.09,z+d]];
-      solid(seat(.07),seat(-.025),[.145,.128,.175]);
-      box(x-.105,x+.105,top-.128,top,z-.062,z+.052,[.096,.085,.12]);
-      for(const d of [-1,1])box(x+d*.071-.005,x+d*.071+.005,top-.113,top-.008,z+.052,z+.055,[.4,.24,.2]);
-      const p=(t,r)=>[s*w0*(.05+.79*t),y0+.021+.031*t+r,z0-.045-.083*t];
-      quad(p(0,0),p(1,0),p(1,.012),p(0,.012),black);
-    }
-  }
+  const [name]=cabins[vehicle];
   // Locate the lip in the fitted panel, including the wider aftermarket kits.
   if(name!=='WASP') for(const axle of axles) {
     const r=radius+.06;
@@ -305,7 +280,7 @@ function detailRenderer(gl,compile,vao) {
   const matrix=new Float32Array(16);
   function draw(id,axes,vertices,bytes,paint,fog,p,options) {
     detailFrame(matrix,id,axes,vertices);
-    const cfg=id>=262?options.get(frameKey(vertices,axes[0])):null;
+    const cfg=id>=100&&id<280?options.get(frameKey(vertices,axes[0])):null;
     const info=bodyDetails.get(id);
     const visor=info&&(info.part===92||(info.part===93&&info.side))?options.get('visor'+info.vehicle):0;
     const mesh=model(id,cfg?.roof||0,!!cfg?.wide,visor||0);
@@ -327,7 +302,7 @@ function detailRenderer(gl,compile,vao) {
     const end=first+count;
     for(let i=first;i<end;i+=3) {
       const s=vertices[i*7+4];
-      if(s > -680 || s < -960)continue;
+      if(s > -438 || s < -960)continue;
       if(start<i)gl.drawArrays(gl.TRIANGLES,start,i-start);
       const id=Math.round(s+960),axes=[];
       // One of each pair of opposing windings survives the CPU cull.
@@ -342,7 +317,7 @@ function detailRenderer(gl,compile,vao) {
         if(axes.length===4 && axes.includes(undefined)===false)break;
       }
       if(axes.length===4 && !axes.includes(undefined) && (id<9 || (bodyDetails.has(id) &&
-          (hd || bodyDetails.get(id).vehicle>=27) && (id>=40 || bodyDetails.get(id).part<57))))
+          (hd || !bodyDetails.get(id).kit || bodyDetails.get(id).vehicle>=27) && (id>=40 || bodyDetails.get(id).part<57))))
         draw(id,axes,vertices,bytes,paint,fog,p,options);
       start=j;i=j-3;
     }
