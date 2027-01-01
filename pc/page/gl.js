@@ -39,13 +39,13 @@ function makeGL(canvas) {
     /* flat things name the edges of the texture's pixels, the scene their middles */
     const place = picture ? `q = clamp(q, clip.xy, clip.zw + 1.); q = vec2((q.x - ${(160 * (1 - look.wide)).toFixed(4)}) / ${(320 * look.wide).toFixed(4)}, 1. - q.y / 240.);`
       : has(FLAT) ? 'q = clamp(q, clip.xy + .5, clip.zw + .5) / size;' : `q = (q${has(BILINEAR) ? ' + .5' : ''}) / size;`;
-    return compile('in vec4 pos; in vec2 st; in vec4 col; out vec2 uv; out vec4 shade; void main() { gl_Position = pos; uv = st; shade = col; }', DECLARED + `in vec4 shade;
+    return compile(instrumentShaders[material] && !textured ? instrumentVertex : 'in vec4 pos; in vec2 st; in vec4 col; out vec2 uv; out vec4 shade; void main() { gl_Position = pos; uv = st; shade = col; }', DECLARED + `in vec4 shade;
 uniform sampler2D mirrorCity;
 void main() {
   vec4 c = vec4(0), s = shade, t0 = vec4(1), t1 = vec4(1);
   ${textured ? `vec2 q = uv - off; ${place} t0 = texture(tex, q); ${picture ? 't0.a = 1.;' : ''} t1 = t0;` : ''}
   ${has(FILL) ? 'c = vec4(prim.rgb, 1);' : combiner(d[k + 3], d[k + 2])}
-  ${material==='span' ? spanMaterial : textured && material ? nightMaterials[material] : ''}
+  ${instrumentShaders[material] || (material==='span' ? spanMaterial : textured && material ? nightMaterials[material] : '')}
   ${smooth ? 'c.a = clamp((c.a - least) / max(fwidth(c.a), .001) + .5, 0., 1.); if (c.a <= 0.) discard;' : cut ? 'if (c.a < least) discard;' : ''}
   ${has(FOG) ? 'c.rgb = mix(fog.rgb, c.rgb, s.a);' : ''}
   ${has(BLEND) ? 'if (c.a <= .002) discard; o = vec4(c.rgb * c.a, c.a);' : `ivec2 p = ivec2(gl_FragCoord.xy) & 1; o = vec4(c.rgb + (float((p.x ^ p.y) * 2 + p.y) - 1.5) / 1020., ${smooth ? 'c.a' : '1'});`}
@@ -79,6 +79,7 @@ void main() {
     let p = programs.get(key+material); if (p) return p;
     p = { p: (look.original ? original : clean)(d, k, material==='glass'? flags|BLEND : flags, cut, picture, material) };
     for (const n of UNIFORMS) p[n] = gl.getUniformLocation(p.p, n);
+    if(instrumentShaders[material])p.first=gl.getUniformLocation(p.p,'first');
     if (material === 'road') p.mirror = gl.getUniformLocation(p.p,'mirrorCity');
     programs.set(key+material, p); return p;
   }
@@ -162,7 +163,32 @@ void main() {
     let k = Math.max(1, Math.min(8, Math.ceil(H / 240))); while (k > 1 && Math.max(f.w, f.h) * k > most) k--;
     const c = new OffscreenCanvas(f.w * k, f.h * k), x = c.getContext('2d', { willReadFrequently: true }), both = [];
     x.font = `${f.size * k}px ${f.face}`; x.textBaseline = 'alphabetic'; x.lineJoin = x.lineCap = 'round'; x.lineWidth = 2 * k; x.fillStyle = x.strokeStyle = '#fff';
-    for (const pass of [0, 1]) { x.clearRect(0, 0, c.width, c.height); for (const l of f.cells) { const px = l.x * k, py = l.y * k; if (pass) x.strokeText(l.s, px, py); x.fillText(l.s, px, py); } both.push(x.getImageData(0, 0, c.width, c.height).data); }
+    // Fit smooth lettering inside the original glyph bounds. The game's
+    // spacing, line breaks and clickable rectangles stay unchanged.
+    const glyphs=f.cells.map(l=>{
+      const m=x.measureText(l.s);
+      return {...l,left:l.x*k-m.actualBoundingBoxLeft,width:m.actualBoundingBoxLeft+m.actualBoundingBoxRight};
+    });
+    if(look.hd){
+      x.font='bold '+f.size*k*(f.face==='Pixel'?.89:.97)+'px Arial, sans-serif';
+      x.lineWidth=1.32*k;
+    }
+    for(const pass of [0,1]){
+      x.clearRect(0,0,c.width,c.height);
+      for(const l of glyphs){
+        let px=l.x*k,py=l.y*k;
+        if(look.hd&&l.width>0){
+          const m=x.measureText(l.s);
+          px=l.left+Math.max(0,(l.width-m.width)*.5);
+          if(pass)x.strokeText(l.s,px,py,l.width+.25*k);
+          x.fillText(l.s,px,py,l.width+.25*k);
+        }else{
+          if(pass)x.strokeText(l.s,px,py);
+          x.fillText(l.s,px,py);
+        }
+      }
+      both.push(x.getImageData(0,0,c.width,c.height).data);
+    }
     const [fill, line] = both, px = new Uint8Array(fill.length); for (let n = 0; n < px.length; n += 4) { const a = line[n + 3], v = fill[n + 3]; px[n] = px[n + 1] = px[n + 2] = a ? Math.min(255, v * 255 / a) : 0; px[n + 3] = a; }
     const was = textures.get(f.id); if (was && was.t && ready) gl.deleteTexture(was.t); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, c.width, c.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); edges(gl.LINEAR); textures.set(f.id, { t });
   }
@@ -181,7 +207,7 @@ void main() {
       const other = (...n) => n.some(k => was[k] !== look[k]);
       if (other('smooth', 'aniso')) { samplers.forEach(s => gl.deleteSampler(s)); samplers.clear(); }
       if (other('wide', 'samples', 'original')) { programs.forEach(p => gl.deleteProgram(p.p)); programs.clear(); }
-      if (other('lines', 'wide', 'samples', 'original', 'night')) { surfaces(); fonts.forEach(letters); }
+      if (other('lines', 'wide', 'samples', 'original', 'night', 'hd')) { surfaces(); fonts.forEach(letters); }
     },
     texture(id, w, h, px, levels) { let n = 0; for (let l = 0; l < levels; l++) n += Math.max(1, w >> l) * Math.max(1, h >> l) * 4; const t = { w, h, levels, px: HEAPU8.slice(px, px + n) }; textures.set(id, t); if (!gl.isContextLost()) upload(t); },
     free(id) { const t = textures.get(id); if (t) { gl.deleteTexture(t.t); if (t.b) gl.deleteTexture(t.b); } textures.delete(id); },
@@ -213,7 +239,7 @@ void main() {
         if(sprite==='parts')for(let i=d[k]*7,end=i+7*d[k+1];i<end;i+=7){
           if(vertices[i+4]>-681 || vertices[i+5]!==0)continue;
           const info=bodyDetails.get(vertices[i+4]+960);
-          if(!info || info.vehicle<27 || !(info.kit || info.part>=57))continue;
+          if(!info || info.vehicle<27 || !(info.kit || (info.part>=57 && info.part<=59)))continue;
           const key=frameKey(vertices,i),cfg=options.get(key)||{};
           if(info.kit)cfg.wide=true;
           else cfg.roof=info.part;
@@ -243,7 +269,7 @@ void main() {
           continue;
         }
         const glass=look.hd && t?.sprite==='env' && (d[k+3]>>>31);
-        const material = look.hd && !flat && !tex ? 'span' : glass ? 'glass' : mirror && !flat && t && t.material || '';
+        const material = look.hd && flat && tex>=0 ? instrumentMaterial(vertices,d,k,t,look.wide) : look.hd && !flat && !tex ? 'span' : glass ? 'glass' : mirror && !flat && t && t.material || '';
         if (material === 'road' && !reflected) {
           // The mirrored scene is complete just before the first road draw.
           // Resolve once, keeping the live depth buffer for the real city.
@@ -256,7 +282,8 @@ void main() {
         }
         const p = program(d,k,material), fresh = p !== used;
         if (fresh) { gl.useProgram(p.p); used = p; if(p.mirror) gl.uniform1i(p.mirror,1); }
-        if (t) { const name = t.b && !look.original ? t.b : t.t; if (name !== bound) { gl.bindTexture(gl.TEXTURE_2D, name); bound = name; } const s = look.original || tex < 0 ? null : sampler(flags, t); if (s !== filter) { gl.bindSampler(0, s); filter = s; } }
+        if(p.first)gl.uniform1i(p.first,d[k]);
+        if (t) { const name = t.b && !look.original ? t.b : t.t; if (name !== bound) { gl.bindTexture(gl.TEXTURE_2D, name); bound = name; } const s = look.original || tex < 0 ? null : sampler(material==='navMap'?flags|BILINEAR:flags, t); if (s !== filter) { gl.bindSampler(0, s); filter = s; } }
         const colour = (u, n) => { const c = d[k + 6 + n]; if (u && (fresh || p.is[n] !== c)) { gl.uniform4f(u, (c & 255) / 255, (c >>> 8 & 255) / 255, (c >>> 16 & 255) / 255, (c >>> 24) / 255); p.is[n] = c; } };
         p.is = p.is || now.slice(); colour(p.prim, 0); colour(p.env, 1); colour(p.fog, 2);
         if (p.size) gl.uniform2f(p.size, f[k + 13], f[k + 14]); if (p.off) gl.uniform2f(p.off, f[k + 15], f[k + 16]); if (p.clip) gl.uniform4f(p.clip, f[k + 17], f[k + 18], f[k + 19], f[k + 20]); if (p.least) gl.uniform1f(p.least, (flags >>> 16 & 255) / 255); if (p.most) gl.uniform1f(p.most, d[k + 21] - 1);

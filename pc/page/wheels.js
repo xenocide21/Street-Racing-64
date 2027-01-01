@@ -131,14 +131,15 @@ function cabinPack(pack,cars,count) {
     let bytes=pack.subarray(start,end);
     const vehicle=Math.floor(i/pieces),part=i%pieces;
     const fitting=vehicle>=27?fittings.indexOf(part):-1,kit=part>=31 && part<=35;
-    if(bytes.length && vehicle>=27 && part===92){
-      bytes=cutPanels(bytes,vehicle,part,{});
-      cars.setUint32(52,Math.max(cars.getUint32(52,true),bytes.length),true);
-    }
-    if(bytes.length && (!part || kit || fitting>=0)){
-      const id=fitting>=0?10+(vehicle-27)*fittings.length+fitting:100+vehicle*6+(kit?part-30:0);
+    const show=vehicle>=27 && [92,93,94,98,99,100].includes(part);
+    if(bytes.length && (!part || kit || fitting>=0 || show)){
       const info={vehicle,kit,part};
       if(vehicle>=27)bytes=cutPanels(bytes,vehicle,part,info);
+      // The two door interiors follow separate hinge matrices.
+      for(const tag of part===93?[7,8]:[0]){
+      const id=show?40+12*(vehicle-27)+part-92+(tag===8?9:0):
+        fitting>=0?10+(vehicle-27)*fittings.length+fitting:100+vehicle*6+(kit?part-30:0);
+      info.side=tag===8?-1:1;
       const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length), h=p=>data.getUint16(p,true);
       const n=h(0), batch=h(2), vert=h(4), idx=2*h(6);
       let nb=0;
@@ -160,7 +161,7 @@ function cabinPack(pack,cars,count) {
       const B=batch+4,V=align(B+8*(nb+1)),I=V+idx-vert+192;
       const out=new Uint8Array(align(I+bytes.length-idx+24)), dst=new DataView(out.buffer);
       const put=(p,x)=>dst.setUint16(p,x,true);
-      out.set(bytes.subarray(0,batch)); out.set([37,0,1,nb],batch);
+      out.set(bytes.subarray(0,batch)); out.set([37,tag,1,nb],batch);
       put(0,n+1);put(2,B);put(4,V);put(6,I/2);
       out.set(bytes.subarray(batch,batch+nb*8),B);
       out.set(bytes.subarray(vert,idx),V);
@@ -172,8 +173,9 @@ function cabinPack(pack,cars,count) {
         put(I+bytes.length-idx+j*2,j|(j%3?0:0x8000));
       });
       bytes=out;
+      }
       const limit=part?52:48;
-      cars.setUint32(limit,Math.max(cars.getUint32(limit,true),out.length),true);
+      cars.setUint32(limit,Math.max(cars.getUint32(limit,true),bytes.length),true);
     }
     offsets.push(length);chunks.push(bytes);length+=bytes.length;
   }

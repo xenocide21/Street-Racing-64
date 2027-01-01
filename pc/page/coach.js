@@ -30,6 +30,11 @@ function cutPanels(bytes,vehicle,part,info) {
         for(let i=0;i+3<strip.length;i+=2){
           const ids=strip.slice(i,i+4), pts=ids.map(xyz);
           const every=fn=>pts.every(([x,y,z])=>fn(Math.abs(x),y,z));
+          // Discard the second low-detail seat/dash assembly, keeping
+          // the fixed glass, window trim, sills and lower floor.
+          if(part===92 && !every((x,y)=>y<.22) && !(mat===36 || (mat===35&&every((x,y)=>y>.67))))continue;
+          if(part===93 && mat===37 && every((x,y)=>y>.24&&y<.66))continue;
+          if(part>=98&&part<=100)continue;
           if(part===41||part===50||part===52)continue;
           if(part>=57 && part<=59 && mat===37)continue;
           if(!part || part===92){
@@ -140,9 +145,28 @@ function cockpit(info,roof,{quad,box,solid,black,steel}) {
     }
     // Close the beltline around the new cabin, leaving the middle open.
     const flank=(t,o)=>[s*(mix(w0,w3,t)+o),mix(y0,y3,t)-o*.18,mix(z0,z3,t)];
-    quad(flank(0,-.035),flank(1,-.035),flank(1,.20),flank(0,.20),dark);
-    quad(flank(0,-.035),flank(1,-.035),[s*.51,y0-.37,z3],[s*.51,y0-.37,z0],dark);
-    bar(flank(.2,-.055),flank(.64,-.055),.012,steel);
+    // Leave the actual doorway clear. Close the upper rear quarters
+    // between the window foot and the painted fender shoulder.
+    const t=(z0+.453125)/(z0-z3);
+    const edge=(x,y,z)=>[s*x,y,z];
+    const ribs=new Map();
+    for(const [x,y,z,m] of info.points){
+      if(m!==35||x<.55||z>-.45||z<z3-.008||y<y0-.035)continue;
+      if(!ribs.has(z)||ribs.get(z)[1]<y)ribs.set(z,edge(x,y,z));
+    }
+    const shoulder=[...ribs.values()].sort((a,b)=>b[2]-a[2]);
+    const inside=p=>flank((z0-p[2])/(z0-z3),-.012);
+    for(let i=1;i<shoulder.length;i++){
+      const a=shoulder[i-1],b=shoulder[i];
+      quad(inside(a),inside(b),b,a,dark,6);
+    }
+    quad(flank(t,-.012),flank(1,-.012),edge(.51,y3-.21,z3),edge(.51,y0-.25,-.453125),dark);
+    quad(lid(s,0),lid(s,1),lid(s,1,-.028),lid(s,0,-.028),black);
+    for(const j of [0,1]){
+      quad(lid(0,j),lid(s,j),lid(s,j,-.03),lid(0,j,-.03),dark);
+      const z=j?z2:z1,y=j?y2:y1,w=j?w2:w1;
+      quad(lid(0,j),lid(s,j),edge(w,y-.01,z+(j?-.029:.029)),edge(0,y-.01,z+(j?-.029:.029)),dark,6);
+    }
   }
   box(-.61,.61,y0-.40,y0-.38,z3,z0,black);
   const seatZ=z2+.13, dash=z1+(z0-z1)*.49;
@@ -303,6 +327,91 @@ function aero({vehicle,part,points},{quad,solid,box,black,steel}) {
       solid(leg(.465),leg(.425),black);
       box(s*.445-.065,s*.445+.065,deck-.042,deck+.023,tail+.08,tail+.235,fibre,6);
       for(const dz of [.1,.21])box(s*.445-.013,s*.445+.013,deck+.023,deck+.031,tail+dz-.01,tail+dz+.01,steel);
+    }
+  }
+}
+
+function showInterior({vehicle,part,side},{quad,solid,box,black,steel,chrome}){
+  const i=vehicle-27,front=[.891,.781,.953][i],rear=-.453;
+  const [,z0,y0,w0]=cabins[vehicle];
+  const lining=[.125,.135,.18],leather=[.27,.12,.115],ice=[.19,.78,1];
+  function speaker(point){
+    const rings=[[1,0,black],[.97,.04,steel],[.94,.065,chrome],[.91,.07,ice],[.88,.06,black],
+      [.81,.1,lining],[.74,.06,black],[.69,.035,steel],[.34,-.046,lining],[.30,.01,black],
+      [.255,.06,steel],[.22,.084,lining],[0,.125,black]];
+    const polar=(k,j)=>{
+      const [r,h]=rings[k],a=j*Math.PI/32;
+      return point(r*Math.cos(a),r*Math.sin(a),h);
+    };
+    for(let k=1;k<rings.length;k++)for(let j=0;j<64;j++)
+      quad(polar(k-1,j),polar(k-1,j+1),polar(k,j+1),polar(k,j),rings[k][2]);
+  }
+  if(part===92){
+    for(const s of [-1,1]){
+      const block=(x,X,y,Y,z,Z,c,k)=>box(s*x,s*X,y,Y,z,Z,c,k);
+      block(.51,.88,.145,.245,rear,front,lining,6);
+      block(.64,.82,.245,.255,rear+.06,front-.06,steel);
+      block(.68,.78,.255,.26,rear+.16,front-.16,black);
+      block(.72,.733,.26,.264,rear+.21,front-.21,ice);
+      for(const z of [rear,front]){
+        const top=z===rear?y0+.115:y0+.02;
+        block(.54,.89,.19,top,z-.032,z+.032,lining);
+        block(.66,.685,.22,top,z-.04,z+.04,black);
+        block(.86,.895,.22,top,z-.037,z+.037,black);
+      }
+      for(const y of [.32,.55])block(.7,.815,y,y+.057,front-.065,front+.04,steel);
+      block(.73,.82,.42,.54,rear+.032,rear+.045,steel);
+      block(.755,.795,.45,.51,rear+.045,rear+.077,black);
+      block(.764,.786,.459,.5,rear+.077,rear+.086,chrome);
+      // Solid returns behind the latch and below the fixed quarter glass.
+      block(.48,.875,.19,y0+.045,rear-.31,rear-.025,lining,6);
+      block(.52,.87,.19,y0-.015,front+.03,z0,black);
+      quad([s*w0,y0,z0],[s*.91,y0,z0],[s*.89,y0,front],[s*.65,y0,front],lining);
+    }
+    box(-.58,.58,.15,y0-.4,rear,front,black);
+  }else if(part===93){
+    const x=[.717,.703,.718][i],s=side;
+    const block=(a,b,y,Y,z,Z,c,k)=>box(s*(x+a),s*(x+b),y,Y,z,Z,c,k);
+    block(-.025,.085,.177,.701,rear+.012,front-.014,lining);
+    block(-.038,-.025,.214,.668,rear+.045,front-.055,black,6);
+    block(-.052,-.038,.405,.64,rear+.082,front-.093,leather);
+    block(-.059,-.052,.602,.612,rear+.086,front-.10,ice);
+    block(-.111,-.035,.387,.443,rear+.155,front-.41,lining);
+    block(-.115,-.049,.441,.45,rear+.165,front-.42,steel);
+    block(-.068,-.051,.49,.56,front-.45,front-.16,black);
+    block(-.09,-.068,.515,.541,front-.417,front-.20,chrome);
+    block(-.105,-.04,.212,.292,rear+.13,front-.45,lining);
+    block(-.018,.151,.17,.71,rear-.006,rear+.022,black);
+    block(.008,.103,.42,.54,rear-.011,rear-.006,steel);
+    block(.036,.11,.45,.513,rear-.017,rear-.01,black);
+    block(.02,.094,.247,.28,rear-.012,rear-.006,[1,.09,.045]);
+    speaker((a,b,h)=>[s*(x-.067-.111*h),.337+.111*b,front-.235+.111*a]);
+  }else{
+    // Follow the underside of the hood, with a drop at the nose.
+    const nose=[2.016,1.984,2.188][i],span=nose-z0;
+    const deck=t=>[.646,.665,.63][i]-.052*t-.257*Math.max(0,(t-.56)/.44);
+    const P=(x,t,h=0)=>[x,deck(t)+h,z0+span*t];
+    if(part===94){
+      for(const [a,b] of [[0,.56],[.56,1]]){
+        quad(P(-.475,a),P(.475,a),P(.475,b),P(-.475,b),lining,6);
+        for(const s of [-1,1]){
+          const x=s*.468;
+          quad(P(x,a),P(x,b),P(x,b,-.30),P(x,a,-.30),black);
+          quad(P(x,a,.004),P(x,b,.004),P(x-s*.012,b,.004),P(x-s*.012,a,.004),steel);
+        }
+      }
+    }else{
+      const four=part===100,r=four?.102:part===99?.18:.154;
+      const slab=(a,b,h,H,c,k=0)=>{
+        const face=d=>[P(-.458,a,d),P(.458,a,d),P(.458,b,d),P(-.458,b,d)];
+        solid(face(H),face(h),c,k);
+      };
+      slab(.028,.55,.001,.029,black,6);
+      slab(.034,.045,.03,.033,ice);
+      for(const x of four?[-.333,-.111,.111,.333]:[-.224,.224])
+        speaker((a,b,h)=>P(x+r*a,.294+r*b/span,.044+h*r));
+      slab(.59,.83,.005,.03,lining);
+      for(let j=0;j<12;j++)slab(.6+j*.018,.607+j*.018,.03,.038,j===6?ice:steel);
     }
   }
 }

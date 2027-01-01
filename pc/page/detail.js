@@ -28,7 +28,8 @@ function detailMesh(id,roof=0,wide=false) {
   const black=[.037,.038,.055],steel=[.46,.51,.62],chrome=[.83,.85,.93];
   if(id>=10) {
     const info=bodyDetails.get(id), tools={quad,solid,box,black,steel,chrome};
-    if(id<100)aero(info,tools);
+    if(id>=40&&id<100)showInterior(info,tools);
+    else if(id<100)aero(info,tools);
     else {
       if(info.vehicle>=27){
         if(!info.kit)cockpit(info,roof,tools);
@@ -336,7 +337,7 @@ function detailRenderer(gl,compile,vao) {
         if(axes.length===4 && axes.includes(undefined)===false)break;
       }
       if(axes.length===4 && !axes.includes(undefined) && (id<9 || (bodyDetails.has(id) &&
-          (hd || bodyDetails.get(id).vehicle>=27) && bodyDetails.get(id).part<57)))
+          (hd || bodyDetails.get(id).vehicle>=27) && (id>=40 || bodyDetails.get(id).part<57))))
         draw(id,axes,vertices,bytes,paint,fog,p,options);
       start=j;i=j-3;
     }

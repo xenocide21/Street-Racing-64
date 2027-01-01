@@ -3,6 +3,7 @@
    channel (reflection strength), so keep it independent of RGB throughout. */
 'use strict';
 function hdTexture(name, { w, h, px }) {
+  if(name==='tach'||name==='boost')return instrumentFace(name==='boost');
   const buildings = {
     brick: [5, 4, .28, .22], apt: [4, 4, .26, .24], office: [6, 4, .10, .2],
     glass: [8, 8, .06, .06], conc: [2, 4, .05, .36]
