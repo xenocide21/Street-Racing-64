@@ -1,7 +1,7 @@
 'use strict';
 // Mesh positions in metres. Keep circular profiles and planar spokes in
 // floating point until projection, including the recessed barrel and brake.
-function detailMesh(id,roof=0,wide=false) {
+function detailMesh(id,roof=0,wide=false,visor=0) {
   const data=[], tau=2*Math.PI;
   function tri(a,b,c,color,kind) {
     for(const p of [a,b,c]) data.push(...p,...color,kind);
@@ -28,7 +28,10 @@ function detailMesh(id,roof=0,wide=false) {
   const black=[.037,.038,.055],steel=[.46,.51,.62],chrome=[.83,.85,.93];
   if(id>=10) {
     const info=bodyDetails.get(id), tools={quad,solid,box,black,steel,chrome};
-    if(id>=40&&id<100)showInterior(info,tools);
+    if(id>=40&&id<100){
+      showInterior(info,tools);
+      if(visor)windowVisor(info.vehicle,visor,tools,info.part===92?0:info.side,info.part===92);
+    }
     else if(id<100)aero(info,tools);
     else {
       if(info.vehicle>=27){
@@ -287,10 +290,10 @@ function detailRenderer(gl,compile,vao) {
     }`);
   const loc=name=>gl.getUniformLocation(shader,name);
   const frame=loc('frame'),tint=loc('tint'),haze=loc('haze'),distanceFog=loc('distanceFog');
-  function model(id,roof,wide) {
-    const key=id+':'+roof+':'+wide;
+  function model(id,roof,wide,visor) {
+    const key=id+':'+roof+':'+wide+':'+visor;
     if(meshes.has(key))return meshes.get(key);
-    const geometry=detailMesh(id,roof,wide), object=gl.createVertexArray();
+    const geometry=detailMesh(id,roof,wide,visor), object=gl.createVertexArray();
     gl.bindVertexArray(object);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER,geometry,gl.STATIC_DRAW);
     for(const [index,n,offset] of [[0,3,0],[1,1,24],[2,3,12]]) {
@@ -303,7 +306,9 @@ function detailRenderer(gl,compile,vao) {
   function draw(id,axes,vertices,bytes,paint,fog,p,options) {
     detailFrame(matrix,id,axes,vertices);
     const cfg=id>=262?options.get(frameKey(vertices,axes[0])):null;
-    const mesh=model(id,cfg?.roof||0,!!cfg?.wide);
+    const info=bodyDetails.get(id);
+    const visor=info&&(info.part===92||(info.part===93&&info.side))?options.get('visor'+info.vehicle):0;
+    const mesh=model(id,cfg?.roof||0,!!cfg?.wide,visor||0);
     gl.bindVertexArray(mesh.object);gl.useProgram(shader);
     gl.uniformMatrix4fv(frame,false,matrix);
     gl.uniform3f(tint,(paint&255)/255,(paint>>8&255)/255,(paint>>16&255)/255);

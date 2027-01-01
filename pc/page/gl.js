@@ -8,6 +8,7 @@ function makeGL(canvas) {
   if (!gl) return null;
   const BLEND = 1, FOG = 2, ZTEST = 4, ZWRITE = 8, SQUARE = 16, BAYER = 32, BILINEAR = 64, MIP = 128, FLAT = 256, CLEARZ = 512, FILL = 1024;
   const SWRAP = 1 << 12, SMIRROR = 1 << 13, TWRAP = 1 << 14, TMIRROR = 1 << 15, WORDS = 22;
+  const fittedVisors=new Map();
   const textures = new Map(), programs = new Map(), samplers = new Map(), fonts = new Map();
   const look = { lines: 240, wide: 1, samples: 0, original: false, smooth: true, sharp: false }; let W = 320, H = 240;
 
@@ -231,6 +232,9 @@ void main() {
       // Glass shares the paint reflection map but uses the two-cycle combiner.
       // Draw it after opaque cabin parts in each separate car pass, including
       // the mirrored pass, before drawing street lighting and overlays.
+      // The cartridge omits visor pieces during the entire door animation.
+      // Retain the nearest closed fitment, including removal, until it ends.
+      const opened=new Set(),nearest=new Map();
       const order=[],panes=[],options=new Map(),rigs=[],hubs=[];
       for(let k=0;k<ndraw*WORDS;k+=WORDS){
         const sprite=textures.get(d[k+5])?.sprite;
@@ -239,10 +243,17 @@ void main() {
         if(sprite==='parts')for(let i=d[k]*7,end=i+7*d[k+1];i<end;i+=7){
           if(vertices[i+4]>-681 || vertices[i+5]!==0)continue;
           const info=bodyDetails.get(vertices[i+4]+960);
-          if(!info || info.vehicle<27 || !(info.kit || (info.part>=57 && info.part<=59)))continue;
+          if(!info || info.vehicle<27)continue;
+          const {vehicle,part,side}=info;
+          if(part===92||(part===93&&side)){opened.add(vehicle);continue;}
           const key=frameKey(vertices,i),cfg=options.get(key)||{};
-          if(info.kit)cfg.wide=true;
-          else cfg.roof=info.part;
+          if(part===93){
+            cfg.depth=vertices[i+3];
+            if(!nearest.has(vehicle)||cfg.depth<nearest.get(vehicle).depth)nearest.set(vehicle,cfg);
+          }else if(part===77||part===78)cfg.visor=part;
+          else if(info.kit)cfg.wide=true;
+          else if(part>=57&&part<=59)cfg.roof=part;
+          else continue;
           options.set(key,cfg);
         }
         if(look.hd && sprite==='env' && d[k+3]>>>31) { panes.push(k); continue; }
@@ -252,6 +263,8 @@ void main() {
         order.push(k);
       }
       order.push(...panes);
+      for(const [vehicle,cfg] of nearest)if(!opened.has(vehicle))fittedVisors.set(vehicle,cfg.visor||0);
+      for(const vehicle of opened)options.set('visor'+vehicle,fittedVisors.get(vehicle)||0);
       if(rigs.length)matchHubs(rigs,hubs,options);
       for (const k of order) {
         const flags = d[k + 4], flat = flags & FLAT;

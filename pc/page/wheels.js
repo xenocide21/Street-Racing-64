@@ -135,6 +135,13 @@ function cabinPack(pack,cars,count) {
     if(bytes.length && (!part || kit || fitting>=0 || show)){
       const info={vehicle,kit,part};
       if(vehicle>=27)bytes=cutPanels(bytes,vehicle,part,info);
+      if(vehicle>=27&&!part){
+        const panel=k=>{
+          const p=base+table+4*(i+k);
+          return cutPanels(pack.subarray(base+read(p),base+read(p+4)),vehicle,k,{});
+        };
+        bytes=closedPanels([bytes,panel(92),panel(93)]);
+      }
       // The two door interiors follow separate hinge matrices.
       for(const tag of part===93?[7,8]:vehicle>=27&&!part?[0,6]:[0]){
       const id=tag===6?80+vehicle-27:show&&part<92?84+2*(vehicle-27)+part-77:show?40+12*(vehicle-27)+part-92+(tag===8?9:0):
@@ -187,4 +194,40 @@ function cabinPack(pack,cars,count) {
   offsets.forEach((off,i)=>header.setUint32(address+length+i*4,off,true));
   header.setUint32(e+40,address,true);header.setUint32(e+44,result.length-address,true);
   return result;
+}
+
+// Reuse the showroom panels at rest. TAG_SIDE lets the game hide these
+// exact copies when it starts submitting the hinged parts independently.
+function closedPanels(parts) {
+  let meshes=0,batches=0,verts=0,indices=0;
+  const sources=parts.map(bytes=>{
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+    const h=p=>view.getUint16(p,true);
+    const n=h(0),b=h(2),v=h(4),i=2*h(6);
+    let count=0;
+    for(let j=0;j<n;j++)count+=bytes[10+4*j];
+    meshes+=n;batches+=count;verts+=i-v;indices+=bytes.length-i;
+    return {bytes,h,n,b,v,i,count};
+  });
+  const B=8+4*meshes,V=(B+8*batches+15)&~15,I=V+verts;
+  if(batches>254||V>65535||I+indices>131070)throw Error('Oversized door assembly');
+  const out=new Uint8Array(I+indices),dst=new DataView(out.buffer);
+  const put=(p,x)=>dst.setUint16(p,x,true);
+  put(0,meshes);put(2,B);put(4,V);put(6,I/2);
+  let m=8,nb=0,vp=0,ip=0;
+  for(const {bytes,h,n,b,v,i,count} of sources){
+    for(let j=0;j<n;j++,m+=4){
+      out.set(bytes.subarray(8+4*j,12+4*j),m);
+      if(bytes!==parts[0])out[m+1]=6;
+      out[m+3]+=nb;
+    }
+    for(let j=0;j<count;j++,nb++){
+      const src=b+8*j,p=B+8*nb;
+      put(p,h(src)+vp/32);put(p+2,h(src+2)+ip/2);
+      put(p+4,h(src+4));put(p+6,h(src+6));
+    }
+    out.set(bytes.subarray(v,i),V+vp);vp+=i-v;
+    out.set(bytes.subarray(i),I+ip);ip+=bytes.length-i;
+  }
+  return out;
 }

@@ -43,6 +43,7 @@ function cutPanels(bytes,vehicle,part,info) {
               if(!info.waist.has(z)||info.waist.get(z)[1]<y)info.waist.set(z,[x,y,z]);
             }
           }
+          if(!part&&tag===6)continue;
           if(part===41||part===50||part===52)continue;
           if(part>=57 && part<=59 && mat===37)continue;
           if(!part || part===92){
@@ -343,6 +344,7 @@ function showInterior(info,tools){
   const {vehicle,part,side}=info,{quad,solid,box,black,steel,chrome}=tools;
   if(part===77||part===78)return windowVisor(vehicle,part,tools);
   if(part===93&&!side){
+    showInterior({...info,part:92},tools);
     for(const s of [-1,1])showInterior({...info,side:s},tools);
     return;
   }
@@ -433,24 +435,27 @@ function showInterior(info,tools){
 
 // Follow the same A-D glass baseline as tools/car_parts.py. The outer
 // ends land on the packed body ribs, not on a constant-width box.
-function doorSeal({vehicle,side:s,waist},card,front,rear,{quad,black}){
+function doorSeal({vehicle,side:s},card,front,rear,{quad,black}){
   const [,z0,y0,w0]=cabins[vehicle],[z3,y3,w3]=cabins[vehicle].slice(10);
-  const closed=waist.size>0;
-  const ribs=closed?waist:bodyDetails.get(100+6*vehicle).waist;
-  const rows=[...ribs.values()].filter(p=>p[2]>=rear-.01&&p[2]<=(closed?z0:front)+.01 && (p[2]<=front+.01||p[0]>=w0-.01))
+  const ribs=bodyDetails.get(100+6*vehicle).waist;
+  const rows=[...ribs.values()].filter(p=>p[2]>=rear-.01&&p[2]<=front+.01)
     .sort((a,b)=>a[2]-b[2]);
   const vinyl=[.114,.125,.158],trim=[.29,.33,.4];
   function section([x,y,z]){
     const t=(z0-z)/(z0-z3),w=w0+(w3-w0)*t,h=y0+(y3-y0)*t;
     const p=(u,v)=>[s*u,v,z];
-    return [p(x+.004,y-.004),p(x,y+.002),p(w+.018,h+.005),
-      p(w+.01,h+.013),p(w-.012,h+.013),p(w-.023,h),
+    // The packed paint now spans the shoulder. Only add the weatherstrip
+    // where the glass emerges, and the return down to the door card.
+    const [, , , , ,y1,w1]=cabins[vehicle];
+    const u=Math.min(x,w-(w0-w1)*Math.max(0,y-h)/(y1-y0)),v=Math.max(h,y);
+    return [p(u+.014,v-.008),p(u+.014,v+.003),p(u+.01,v+.008),
+      p(u+.005,v+.01),p(u-.012,v+.01),p(u-.023,v),
       p(card-.03,.696),p(card+.06,.69)];
   }
   const colors=[black,vinyl,trim,black,black,vinyl,black];
   for(let i=1;i<rows.length;i++){
     const a=section(rows[i-1]),b=section(rows[i]);
-    for(let j=0;j<colors.length;j++)quad(a[j],b[j],b[j+1],a[j+1],colors[j],j===1?6:0);
+    for(let j=0;j<colors.length;j++)quad(a[j],b[j],b[j+1],a[j+1],colors[j]);
     if(i===1||i===rows.length-1){
       const end=i===1?a:b;
       quad(end[0],end[2],end[6],end[7],black);
@@ -460,13 +465,16 @@ function doorSeal({vehicle,side:s,waist},card,front,rear,{quad,black}){
 
 // A rounded rain channel runs up the A pillar, along the roof rail,
 // then tapers over the rear quarter. Both shop finishes use the same lip.
-function windowVisor(vehicle,part,{quad,black}){
+function windowVisor(vehicle,part,{quad,black},side=0,fixed=false){
   const [,z0,y0,w0,z1,y1,w1,z2,y2,w2,z3,y3,w3]=cabins[vehicle];
   const A=[w0,y0,z0],B=[w1,y1,z1],C=[w2,y2,z2],D=[w3,y3,z3];
   const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
   const trim=part===78?[.52,.59,.68]:[.155,.183,.24];
   const smoke=part===78?[.205,.245,.30]:[.068,.081,.127];
-  const path=[mix(B,A,.69),mix(B,A,.10)];
+  const front=[.890625,.78125,.953125][vehicle-27];
+  // Follow the moving frame behind the little fixed triangular front pane.
+  const foot=mix(A,D,(z0-front)/(z0-z3));
+  const path=[mix(B,foot,.87),mix(B,foot,.10)];
   function corner(a,b,c){
     for(let j=1;j<=12;j++){
       const t=j/12;
@@ -477,10 +485,17 @@ function windowVisor(vehicle,part,{quad,black}){
   path.push(mix(C,B,.14));
   corner(path.at(-1),C,mix(C,D,.09));
   path.push(mix(C,D,.35));
-  for(const s of [-1,1]){
+  // Split at the actual packed rear corner, shared by both frames.
+  const split=Math.round(z2*64)/64;
+  const cut=path.findIndex(p=>p[2]<split);
+  const a=path[cut-1],b=path[cut];
+  path.splice(cut,0,mix(a,b,(a[2]-split)/(a[2]-b[2])));
+  for(const s of side?[side]:[-1,1]){
     let prev;
     for(let j=1;j<path.length;j++){
-      const steps=j===1||j===14||j===path.length-1?24:3;
+      const mid=(path[j-1][2]+path[j][2])*.5;
+      const moving=mid>=split;
+      const steps=Math.max(3,Math.ceil(Math.abs(path[j][2]-path[j-1][2])*48));
       for(let k=0;k<=steps;k++){
         if(j>1&&!k)continue;
         const [x,y,z]=mix(path[j-1],path[j],k/steps);
@@ -488,7 +503,7 @@ function windowVisor(vehicle,part,{quad,black}){
         const f=Math.sqrt(Math.max(0,fade)),p=(dx,dy)=>[s*(x+.003+dx*f),y+dy*f,z];
         const row=[p(-.009,.003),p(.006,.009),p(.022,.005),p(.041,-.009),
           p(.057,-.035),p(.057,-.04),p(.051,-.041),p(.034,-.014),p(0,-.006),p(-.009,.003)];
-        if(prev){
+        if(prev&&(fixed?!moving:!side||moving)){
           const materials=[black,trim,smoke,smoke,trim,black,black,black,black];
           for(let n=0;n<materials.length;n++)quad(prev[n],row[n],row[n+1],prev[n+1],materials[n]);
         }
