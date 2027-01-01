@@ -37,9 +37,9 @@ function cutPanels(bytes,vehicle,part,info) {
           if(part===93 && mat===37 && every((x,y)=>y>.24&&y<.66))continue;
           if(part>=98&&part<=100)continue;
           if(part===77||part===78)continue;
-          if(!part&&(tag===6||tag===0)&&mat===35){
+          if(!part&&(tag===6||tag===11)&&mat===35){
             for(const [x,y,z] of pts){
-              if((tag===0&&z<.78)||x<.60||z<-.46||z>z0+.01||y<.61||y>.99)continue;
+              if((tag===6&&z>[57,50,61][vehicle-27]/64)||x<.60||z<z3-.01||z>z0+.01||y<.61||y>.99)continue;
               if(!info.waist.has(z)||info.waist.get(z)[1]<y)info.waist.set(z,[x,y,z]);
             }
           }
@@ -158,16 +158,19 @@ function cockpit(info,roof,{quad,box,solid,black,steel}) {
     // between the window foot and the painted fender shoulder.
     const t=(z0+.453125)/(z0-z3);
     const edge=(x,y,z)=>[s*x,y,z];
-    const ribs=new Map();
-    for(const [x,y,z,m] of info.points){
-      if(m!==35||x<.55||z>-.45||z<z3-.008||y<y0-.035)continue;
-      if(!ribs.has(z)||ribs.get(z)[1]<y)ribs.set(z,edge(x,y,z));
-    }
-    const shoulder=[...ribs.values()].sort((a,b)=>b[2]-a[2]);
-    const inside=p=>flank((z0-p[2])/(z0-z3),-.012);
-    for(let i=1;i<shoulder.length;i++){
-      const a=shoulder[i-1],b=shoulder[i];
-      quad(inside(a),inside(b),b,a,dark,6);
+    const {nose,tail}=beltRows(info);
+    for(const run of [nose,tail]){
+      for(let i=1;i<run.length;i++){
+        const [a,b]=run.slice(i-1,i+1);
+        const p=(r,dx,dy)=>edge(r.inner+dx,r.level+dy,r.z);
+        if(run===tail)quad(p(a,0,0),p(b,0,0),edge(b.x,b.y,b.z),edge(a.x,a.y,a.z),dark,6);
+        // Continue the door's rubber bead and bright edge onto fixed glass.
+        const profile=[[.014,-.008],[.014,.003],[.01,.008],[.005,.01],[-.012,.01],[-.023,0],[-.024,-.082]];
+        for(let k=1;k<profile.length;k++){
+          const l=profile[k-1],r=profile[k];
+          quad(p(a,...l),p(b,...l),p(b,...r),p(a,...r),k===3?trim:black);
+        }
+      }
     }
     quad(flank(t,-.012),flank(1,-.012),edge(.51,y3-.21,z3),edge(.51,y0-.25,-.453125),dark);
     quad(lid(s,0),lid(s,1),lid(s,1,-.028),lid(s,0,-.028),black);
@@ -349,7 +352,7 @@ function showInterior(info,tools){
     return;
   }
   const i=vehicle-27,front=[.891,.781,.953][i],rear=-.453;
-  const [,z0,y0,w0]=cabins[vehicle];
+  const [,z0,y0]=cabins[vehicle];
   const lining=[.125,.135,.18],leather=[.27,.12,.115],ice=[.19,.78,1];
   function speaker(point){
     const rings=[[1,0,black],[.97,.04,steel],[.94,.065,chrome],[.91,.07,ice],[.88,.06,black],
@@ -370,24 +373,23 @@ function showInterior(info,tools){
       block(.68,.78,.255,.26,rear+.16,front-.16,black);
       block(.72,.733,.26,.264,rear+.21,front-.21,ice);
       for(const z of [rear,front]){
-        const top=z===rear?y0+.115:y0+.02;
-        block(.54,.89,.19,top,z-.032,z+.032,lining);
+        const top=z===rear?y0+.022:y0-.062;
+        block(.54,.792,.19,top,z-.032,z+.032,lining);
         block(.66,.685,.22,top,z-.04,z+.04,black);
-        block(.86,.895,.22,top,z-.037,z+.037,black);
+        block(.771,.80,.22,top,z-.037,z+.037,black);
       }
       for(const y of [.32,.55])block(.7,.815,y,y+.057,front-.065,front+.04,steel);
       block(.73,.82,.42,.54,rear+.032,rear+.045,steel);
       block(.755,.795,.45,.51,rear+.045,rear+.077,black);
       block(.764,.786,.459,.5,rear+.077,rear+.086,chrome);
       // Solid returns behind the latch and below the fixed quarter glass.
-      block(.48,.875,.19,y0+.045,rear-.31,rear-.025,lining,6);
-      block(.52,.87,.19,y0-.015,front+.03,z0,black);
-      quad([s*w0,y0,z0],[s*.91,y0,z0],[s*.89,y0,front],[s*.65,y0,front],lining);
+      block(.48,.79,.19,y0+.012,rear-.31,rear-.025,lining,6);
+      block(.52,.785,.19,y0-.055,front+.03,z0,black);
     }
     box(-.58,.58,.15,y0-.4,rear,front,black);
   }else if(part===93){
     const x=[.717,.703,.718][i],s=side;
-    doorSeal(info,x,front,rear,tools);
+    doorSeal(info,x,tools);
     const block=(a,b,y,Y,z,Z,c,k)=>box(s*(x+a),s*(x+b),y,Y,z,Z,c,k);
     block(-.025,.085,.177,.701,rear+.012,front-.014,lining);
     block(-.038,-.025,.214,.668,rear+.045,front-.055,black,6);
@@ -398,9 +400,9 @@ function showInterior(info,tools){
     block(-.068,-.051,.49,.56,front-.45,front-.16,black);
     block(-.09,-.068,.515,.541,front-.417,front-.20,chrome);
     block(-.105,-.04,.212,.292,rear+.13,front-.45,lining);
-    block(-.018,.151,.17,.71,rear-.006,rear+.022,black);
-    block(.008,.103,.42,.54,rear-.011,rear-.006,steel);
-    block(.036,.11,.45,.513,rear-.017,rear-.01,black);
+    block(-.018,.084,.17,.667,rear-.006,rear+.022,black);
+    block(.008,.078,.42,.54,rear-.011,rear-.006,steel);
+    block(.036,.081,.45,.513,rear-.017,rear-.01,black);
     block(.02,.094,.247,.28,rear-.012,rear-.006,[1,.09,.045]);
     speaker((a,b,h)=>[s*(x-.067-.111*h),.337+.111*b,front-.235+.111*a]);
   }else{
@@ -435,19 +437,11 @@ function showInterior(info,tools){
 
 // Follow the same A-D glass baseline as tools/car_parts.py. The outer
 // ends land on the packed body ribs, not on a constant-width box.
-function doorSeal({vehicle,side:s},card,front,rear,{quad,black}){
-  const [,z0,y0,w0]=cabins[vehicle],[z3,y3,w3]=cabins[vehicle].slice(10);
-  const ribs=bodyDetails.get(100+6*vehicle).waist;
-  const rows=[...ribs.values()].filter(p=>p[2]>=rear-.01&&p[2]<=front+.01)
-    .sort((a,b)=>a[2]-b[2]);
+function doorSeal({vehicle,side:s},card,{quad,black}){
+  const {door:rows}=beltRows(bodyDetails.get(100+6*vehicle));
   const vinyl=[.114,.125,.158],trim=[.29,.33,.4];
-  function section([x,y,z]){
-    const t=(z0-z)/(z0-z3),w=w0+(w3-w0)*t,h=y0+(y3-y0)*t;
+  function section({inner:u,y:v,z}){
     const p=(u,v)=>[s*u,v,z];
-    // The packed paint now spans the shoulder. Only add the weatherstrip
-    // where the glass emerges, and the return down to the door card.
-    const [, , , , ,y1,w1]=cabins[vehicle];
-    const u=Math.min(x,w-(w0-w1)*Math.max(0,y-h)/(y1-y0)),v=Math.max(h,y);
     return [p(u+.014,v-.008),p(u+.014,v+.003),p(u+.01,v+.008),
       p(u+.005,v+.01),p(u-.012,v+.01),p(u-.023,v),
       p(card-.03,.696),p(card+.06,.69)];
@@ -511,4 +505,22 @@ function windowVisor(vehicle,part,{quad,black},side=0,fixed=false){
       }
     }
   }
+}
+
+// The four inner lip coordinates are the quantized SHOW_DOORS paint edges,
+// rear to front. Use the same terminal sections for the two fixed pieces.
+function beltRows(info){
+  const i=info.vehicle-27,front=[57,50,61][i]/64,rear=-29/64;
+  const [,z0,y0,w0,,y1,w1,,,,z3,y3,w3]=cabins[info.vehicle];
+  const lip=[[37,40,42,43],[38,40,42,43],[33,36,39,41]][i];
+  const rows=[...info.waist.values()].sort((a,b)=>a[2]-b[2]).map(([x,y,z])=>{
+    const t=(z0-z)/(z0-z3),h=y0+t*(y3-y0);
+    const glass=w0+t*(w3-w0)-(w0-w1)*Math.max(0,y-h)/(y1-y0);
+    // Turn the last section down into the windshield corner.
+    const corner=z===Math.round(z0*64)/64;
+    return {x,y,z,inner:Math.round((corner?w0:glass)*64)/64,level:corner?Math.round(y0*64)/64:y};
+  });
+  const door=rows.filter(r=>r.z>=rear&&r.z<=front);
+  door.forEach((r,j)=>r.inner=lip[j]/64);
+  return {door,nose:rows.filter(r=>r.z>=front),tail:rows.filter(r=>r.z<=rear)};
 }

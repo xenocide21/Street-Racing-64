@@ -141,6 +141,7 @@ function cabinPack(pack,cars,count) {
           return cutPanels(pack.subarray(base+read(p),base+read(p+4)),vehicle,k,{});
         };
         bytes=closedPanels([bytes,panel(92),panel(93)]);
+        bytes=closedPanels([bytes,cornerPaint(info)],0);
       }
       // The two door interiors follow separate hinge matrices.
       for(const tag of part===93?[7,8]:vehicle>=27&&!part?[0,6]:[0]){
@@ -198,7 +199,7 @@ function cabinPack(pack,cars,count) {
 
 // Reuse the showroom panels at rest. TAG_SIDE lets the game hide these
 // exact copies when it starts submitting the hinged parts independently.
-function closedPanels(parts) {
+function closedPanels(parts,tag=6) {
   let meshes=0,batches=0,verts=0,indices=0;
   const sources=parts.map(bytes=>{
     const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
@@ -218,7 +219,7 @@ function closedPanels(parts) {
   for(const {bytes,h,n,b,v,i,count} of sources){
     for(let j=0;j<n;j++,m+=4){
       out.set(bytes.subarray(8+4*j,12+4*j),m);
-      if(bytes!==parts[0])out[m+1]=6;
+      if(bytes!==parts[0])out[m+1]=tag;
       out[m+3]+=nb;
     }
     for(let j=0;j<count;j++,nb++){
@@ -229,5 +230,35 @@ function closedPanels(parts) {
     out.set(bytes.subarray(v,i),V+vp);vp+=i-v;
     out.set(bytes.subarray(i),I+ip);ip+=bytes.length-i;
   }
+  return out;
+}
+
+// Fixed front ledge. Render through the regular body paint pass so the
+// colour and reflections continue across the hinge even with custom paint.
+function cornerPaint(info){
+  const {nose}=beltRows(info),points=[];
+  for(const side of [1,-1]){
+    for(let i=1;i<nose.length;i++){
+      const pair=[nose[i],nose[i-1]];
+      if(side<0)pair.reverse();
+      for(const key of ['x','inner'])for(const r of pair){
+        const slope=(nose[i].y-nose[i-1].y)/(nose[i].z-nose[i-1].z);
+        const normal=31<<5|(-Math.round(15*slope)&31);
+        points.push([side*r[key]*64,(key==='inner'?r.level:r.y)*64,r.z*64,normal]);
+      }
+    }
+  }
+  const n=points.length,V=32,I=V+16*n;
+  const out=new Uint8Array((I+2*n+15)&~15),dst=new DataView(out.buffer);
+  const put=(p,x)=>dst.setUint16(p,x,true);
+  [1,12,V,I/2].forEach((x,j)=>put(2*j,x));
+  out.set([35,0,1,0],8);
+  put(16,n);put(18,n);
+  points.forEach((point,j)=>{
+    const p=V+32*(j>>1);
+    point.forEach((x,k)=>put(p+8*(j&1)+2*k,x));
+    dst.setUint32(p+16+4*(j&1),0xffffffff,true);
+    put(I+2*j,j|(j%4?0:32768));
+  });
   return out;
 }
