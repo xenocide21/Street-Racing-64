@@ -41,6 +41,14 @@ So whatever the page uses must exist in Chromium 108. Electron 43 is the last wi
 
 ## Things to know
 
+- HD lighting samples the mirrored city once before roads are drawn. It adds
+  rough reflections, material highlights and quarter-resolution bloom. Turn
+  it off in Picture to reduce GPU load. HD edge smoothing runs on display
+  when supersampling is not already reducing the image.
+- Round wheels replaces the two near wheel sets in the desktop asset pack
+  in memory at startup. Restart after changing it. This independent switch
+  also affects N64 look. Distant traffic keeps its inexpensive geometry.
+
 - **F10 → Picture → Texture pack** switches between HD (default) and Original.
   N64 look overrides the pack until turned off. The selection is saved separately from quality.
   The first switch to HD can pause briefly while the replacement textures are drawn.

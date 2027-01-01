@@ -27,7 +27,8 @@
     const aspect = settings.wide === '4:3' ? 4 / 3 : settings.wide === '16:9' ? 16 / 9 : Math.min(21.5 / 9, Math.max(4 / 3, ww / wh)); wide = aspect * 3 / 4;
     const h = Math.min(wh, ww / aspect), w = h * aspect, screen = Math.max(240, Math.round(h)), lines = Math.round(Math.min(q.lines || screen, screen) * q.ss);
     canvas.style.width = `${w / k}px`; canvas.style.height = `${h / k}px`;
-    gl.set({ lines, wide, samples: q.aa > 1 ? q.aa : 0, aniso: q.aniso, hd: settings.hdTextures && !settings.original, original: settings.original, smooth: settings.smooth }); const [W, H] = gl.size;
+    const hd = settings.hdTextures && !settings.original;
+    gl.set({ lines, wide, samples: q.aa > 1 ? q.aa : 0, aniso: q.aniso, hd, night: hd && settings.nightLighting, edges: settings.edgeFilter, original: settings.original, smooth: settings.smooth }); const [W, H] = gl.size;
     /* drawn with fewer lines than the window has, the window's own scaling does the rest */
     const cw = Math.min(Math.round(w), Math.max(W, 1)), ch = Math.min(Math.round(h), H); if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; } gl.show();
     if (module) { module._web_look(wide, settings.original ? 0 : 1); module._pc_set(q.fps, q.detail); }
@@ -123,7 +124,8 @@
   try {
     M.logo = fetch('logo.png').then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'none' })); M.logo.catch(() => { });
     await Promise.all([document.fonts.load('20px Pixel'), document.fonts.load('20px Stencil')]); apply();
-    const blob = await (await fetch('game.pack')).blob(); $('bar').style.width = '40%'; const pack = new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); $('bar').style.width = '75%';
+    const blob = await (await fetch('game.pack')).blob(); $('bar').style.width = '40%'; const source = new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); $('bar').style.width = '75%';
+    const pack = settings.roundWheels ? hdWheels(source) : source;
     module = await StreetRacer(M); window.HEAPU8 = module.HEAPU8; const at = module._malloc(pack.length + 16) + 15 & ~15; module.HEAPU8.set(pack, at); module._web_pack(at);
   } catch (e) { console.error(e); $('status').textContent = `The game could not be loaded: ${String(e && e.message || e).slice(0, 120)}`; return; }
   apply(); $('loading').remove(); window.game = { module, gl, audio, input, recorder, panel, net, settings, quality, rate, get esp() { return esp; } }; canvas.focus(); awake(); audio.start(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => audio.start());

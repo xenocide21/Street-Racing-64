@@ -18,7 +18,7 @@ function hdTexture(name, { w, h, px }) {
   const car = ['parts','lamps','carbon','env','rimsa','rimsb'];
   const boards = ['boarda','boardb','neona','neonb'];
   if (!buildings[name] && !shops[name] && !ground.includes(name) && !car.includes(name) && !boards.includes(name)) return null;
-  const scale = ground.includes(name) || buildings[name] || w === 32 ? 16 : 8;
+  const scale = ground.includes(name) || buildings[name] || car.includes(name) || w === 32 ? 16 : 8;
   const W = w * scale, H = h * scale;
   let seed = 127;
   for (const c of name) seed = Math.imul(seed, 31) + c.charCodeAt(0);
@@ -54,7 +54,9 @@ function hdTexture(name, { w, h, px }) {
       } else {
         if (!mono) v = Math.min(v, 148);
         v += grain + (stone < .04 ? -40 : stone > .96 ? 42 : 0);
-        alpha += grain*.38;
+        // Break up reflected lights into fine wet flecks and broad pools.
+        alpha = 157 + (alpha-157)*1.42 + grain*.7;
+        if (!mono) v += (rand()-.5)*19 - Math.max(0,alpha-155)*.21;
       }
       data[i] = data[i+1] = data[i+2] = v; data[i+3] = mono ? v : alpha;
     }
@@ -95,6 +97,8 @@ function hdTexture(name, { w, h, px }) {
         rect(x-.45,y-.45,width+.9,height+.9,grad(y,height,'#16151c','#665c57','#26222a'));
         rect(x,y,width,height,grad(y,height,color(cx,cy,.55),color(cx,cy,1.2),color(cx,cy,.85)));
         if (lit) {
+          g.save(); g.shadowBlur=scale*1.65; g.shadowColor=color(cx,cy);
+          rect(x+.18,y+height-.38,width-.36,.25,color(cx,cy,1.45)); g.restore();
           const blind = rand()*height*.52;
           for (let j=0;j<blind;j+=.26) rect(x,y+j,width,.21,'#2a1b215e');
           for (let j=0;j<4;j++) {
@@ -146,7 +150,9 @@ function hdTexture(name, { w, h, px }) {
       rect(x,0,span,10,'#191824');
       rect(x+.25,.5,span-.5,8.7,grad(.5,8.7,color(x+2,3,1.26),color(x+2,3),color(x+2,3,.78)));
       rect(x+.25,9,span-.5,.25,'#fff9');
-      label(s,x+span/2,4.8,span-3,9,dark?'#221810':'#fff6de');
+      const ink=dark?'#221810':s==='BASSLINE'?'#9cffff':'#fff6de';
+      g.save();g.shadowColor=ink;g.shadowBlur=dark?0:6;
+      label(s,x+span/2,4.8,span-3,9,ink);g.restore();
       if (s === 'TUNE') {
         for (let y=10;y<30;y++) rect(x,y,span,1,grad(y,1,'#555965','#dce1ee','#9298a8'));
       } else {
@@ -158,32 +164,54 @@ function hdTexture(name, { w, h, px }) {
       }
     });
   } else if (name === 'env') {
-    // Add narrow bands of light to the existing reflection map, below the
-    // original half-intensity limit for the paint combiner.
+    // Narrow light bands and colored points for the desktop paint shader.
     for (let j=0;j<36;j++) {
       const height = rand()*4+.3;
       rect(rand()*w,15.8-height,.14+rand()*.32,height,['#765135','#354b76','#763552'][j%3]);
     }
     rect(0,15.85,w,.23,'#766670');
-  } else if (name.startsWith('rims')) {
-    for (const x of [16,48]) for (const y of [16,48]) {
-      for (const r of [11.6,12.3,14.5]) {
-        g.strokeStyle = r>14 ? '#35353c' : grad(y-12,24,'white','#717888','white','#787d90');
-        g.lineWidth = .38; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.stroke();
-      }
-      disc(x,y,2.6,'#4e5260'); disc(x,y,1.25,'#bdc6d5');
-      for (let j=0;j<5;j++) disc(x+2*Math.cos(j*1.257),y+2*Math.sin(j*1.257),.34,'#191921');
+    for (let j=0;j<26;j++) {
+      const x=rand()*32, y=10+rand()*5, ink=['#ffc078','#81caff','#ff529a'][j%3];
+      g.shadowBlur=10;g.shadowColor=ink;
+      rect(x,y,.13+rand()*.38,.28,ink);
+      rect(x,16.3,.09,rand()*2,ink+'70');
     }
+    g.shadowBlur=0;
+    rect(0,7,w,.12,'#848daa');
+    rect(0,18,w,.18,'#986584');
+  } else if (name.startsWith('rims')) {
+    rect(0,0,w,h,'#111119');
+    for(let j=0;j<4;j++) alloy(g,16+32*(j&1),16+16*(j&2),(name==='rimsa'?1:5)+j);
   } else {
     if (name === 'parts') {
+      rect(0,32,32,32,'#101017'); alloy(g,16,48,0);
+      for(const x of [9,22,40,54]) {
+        const tail=x>32;
+        const f=g.createRadialGradient(x-1,7,.1,x,8,5.7);
+        [tail?'#fff0b9':'white',tail?'#ff4832':'#bfdfff',tail?'#d10b16':'#5b6784',tail?'#430514':'#161825'].forEach((c,j)=>f.addColorStop(j/3,c));
+        disc(x,8,5.8,f);
+        for(let j=0;j<24;j++)disc(x+4.65*Math.cos(j*Math.PI/12),8+4.65*Math.sin(j*Math.PI/12),.35,tail?'#ff9781':'#f4ffff');
+        disc(x-1.2,6.7,1.1,'#ffffffab');
+      }
       rect(0,16,32,16,'#0c0c12');
       for (let row=0;row<12;row++) for (let col=0;col<21;col++) {
         const x = col*1.5 + (row%2)*.75, y = 16.7+row*1.3;
-        disc(x,y,.65,'#494954'); disc(x,y+.1,.53,'#090910');
+        disc(x,y,.65,'#737888'); disc(x,y+.1,.53,'#090910');
       }
       rect(32,16,32,16,'#292731'); rect(32.6,16.6,30.8,14.8,grad(17,14,'#b5bbcb','#fffdee','#c7c6c1'));
       label('SR-64',48,24,26,11,'#192549');
       for (const x of [34,62]) for (const y of [18,30]) disc(x,y,.43,'#50535e');
+    }
+    if(name==='lamps') {
+      for(let j=0;j<6;j++) {
+        const x=34+5*j;
+        rect(x,50,3,12,grad(50,12,'#9e0010','#ff5033','#ff1612','#80000a'));
+        for(let k=0;k<10;k++)rect(x+.5,51+k,2,.33,'#ffb697');
+      }
+      for(const x of [9,23,41,55,8.5,23.5]) {
+        const y=x%1===0?8:40;
+        for(let j=0;j<36;j++)disc(x+5.6*Math.cos(j*Math.PI/18),y+5.6*Math.sin(j*Math.PI/18),.24,y===40?'#ff9275':'#ddfaff');
+      }
     }
     const end = name === 'parts' ? 16 : 64;
     for (let y=0;y<end;y+=16) {
@@ -194,4 +222,61 @@ function hdTexture(name, { w, h, px }) {
     }
   }
   return canvas;
+}
+
+/* Draw the nine designs in the same 32-unit cells the car models sample. */
+function alloy(g,x,y,style) {
+  g.save(); g.translate(x,y);
+  const tau=Math.PI*2;
+  function radial(r,stops) {
+    const f=g.createRadialGradient(0,0,0,0,0,r);
+    stops.forEach(([p,c])=>f.addColorStop(p,c));
+    return f;
+  }
+  function circle(r,c,w=0) {
+    g.beginPath(); g.arc(0,0,r,0,tau);
+    if(w){g.strokeStyle=c;g.lineWidth=w;g.stroke();}
+    else {g.fillStyle=c;g.fill();}
+  }
+  function repeat(n,fn) {g.save();for(let i=0;i<n;i++){fn(i);g.rotate(tau/n);}g.restore();}
+  function bolt(r,size) {
+    g.save(); g.translate(r,0); circle(size,'#10111a'); circle(size*.72,chrome); circle(size*.32,'#36333e'); g.restore();
+  }
+  const chrome=g.createLinearGradient(-5,-12,5,12);
+  ['#77788d','#fcfcff','#959bb3','#4d5269','#fff7e7','#949bb4'].forEach((c,i)=>chrome.addColorStop(i/5,c));
+  circle(15.85,radial(15.85,[[0,'#14141b'],[.72,'#191920'],[.78,'#474652'],[.84,'#24252d'],[.92,'#363744'],[1,'#090910']]));
+  repeat(96,()=>{g.fillStyle='#101019';g.fillRect(14.7,-.14,1.15,.28);});
+  for(const r of [12.95,13.15,14.5]) circle(r,'#555664',.09);
+  repeat(2,()=>{
+    const s='STREET  •  SR64';
+    g.save();g.rotate(-.54);g.font='bold .94px sans-serif';g.fillStyle='#9697a4';
+    for(const c of s){g.fillText(c,0,-13.48);g.rotate(.078);}g.restore();
+  });
+  const R=style===0?10.7:12.35;
+  circle(R,chrome); circle(R-.35,'#36374a'); circle(R-.58,chrome); circle(R-1.1,'#10101a');
+  g.scale((R-1.15)/11,(R-1.15)/11);
+  circle(9.3,'#434554');circle(9,chrome);circle(8.9,'#646778');
+  for(let r=6;r<9;r+=.28)circle(r,'#92929e',.07);
+  repeat(22,()=>{bolt(7.2,.24);g.save();g.rotate(.088);bolt(8.2,.2);g.restore();});
+  circle(5.8,'#353744');
+  if(style===4) {
+    circle(10.85,chrome);
+    repeat(8,()=>{g.save();g.translate(7.4,0);circle(1.97,'#f6f3fe');circle(1.75,'#191a24');g.restore();});
+  } else {
+    const count=[5,6,5,8,8,4,12,7,5][style];
+    const width=[1.55,1.35,.68,.49,1,2.9,.8,1.8,1.3][style];
+    function spoke(side) {
+      const bend=style===7?4:side*(style===3?2.3:style===8?2.1:1.7);
+      g.beginPath();g.moveTo(1,-width*.7);
+      g.lineTo(11.3,bend-width);g.lineTo(11.3,bend+width);g.lineTo(1,width*.7);g.closePath();
+      g.strokeStyle='#10121b';g.lineWidth=.72;g.stroke();
+      g.fillStyle=chrome;g.fill();g.strokeStyle='#f4f5ff';g.lineWidth=.13;g.stroke();
+      g.beginPath();g.moveTo(3,bend*.2);g.lineTo(10.7,bend);g.lineWidth=width*.39;g.strokeStyle='#525973';g.stroke();
+    }
+    repeat(count,()=>{if([2,3,8].includes(style)){spoke(1);spoke(-1);}else spoke(0);});
+  }
+  circle(3.35,'#242631');circle(3.1,chrome);repeat(5,()=>bolt(2.35,.56));
+  circle(1.55,'#343847');circle(1.25,chrome);circle(.9,'#202130');
+  if([2,4,5].includes(style))repeat(32,()=>bolt(11.65,.23));
+  g.restore();
 }

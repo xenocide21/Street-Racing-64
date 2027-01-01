@@ -30,6 +30,9 @@ function makePanel({ settings, set, reset, recorder, recordings, net, keys, qual
       head('Look');
       key('Width', 'wide', [['fill', 'Fill the window'], ['16:9', '16:9'], ['4:3', '4:3, as on the N64']], 'A wide picture shows more of the road to the left and right.');
       key('Texture pack', 'hdTextures', [[false, 'Original'], [true, 'HD']], 'HD adds detail to streets, buildings, signs and cars. N64 look always uses original textures.');
+      key('HD lighting', 'nightLighting', onoff, 'Wet reflections, paint highlights and light bloom. Requires HD textures with N64 look off.');
+      key('HD edge smoothing', 'edgeFilter', onoff, 'Softens jagged outlines in HD. Supersampling takes over above screen resolution.');
+      key('Round wheels (restart)', 'roundWheels', onoff, 'Reopen the game to change wheel geometry. Works independently of texture pack and N64 look.');
       key('Smooth textures', 'smooth', onoff, 'Off: the pixels of the textures are square.');
       key('N64 look', 'original', onoff, 'Draws 240 lines the way the N64 does, with its colours and its dots. Resolution and supersampling rest meanwhile.');
       choice('Full screen', onoff, () => document.documentElement.dataset.full === '1', v => host.fullscreen(v), 'F11 does the same.');

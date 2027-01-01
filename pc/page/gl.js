@@ -34,16 +34,18 @@ function makeGL(canvas) {
   const KEEP = BLEND | FOG | SQUARE | BAYER | BILINEAR | MIP | FILL | 0xf000, KEEP_CLEAN = BLEND | FOG | BILINEAR | FILL | FLAT | 0xf000;
 
   /* ---- clean: the RDP's sums, but in full, and what WebGL can do itself is left to it */
-  function clean(d, k, flags, cut, picture) {
+  function clean(d, k, flags, cut, picture, material) {
     const has = f => flags & f, textured = d[k + 5] !== 0 && !has(FILL), smooth = cut && look.samples > 0 && !has(BLEND);
     /* flat things name the edges of the texture's pixels, the scene their middles */
     const place = picture ? `q = clamp(q, clip.xy, clip.zw + 1.); q = vec2((q.x - ${(160 * (1 - look.wide)).toFixed(4)}) / ${(320 * look.wide).toFixed(4)}, 1. - q.y / 240.);`
       : has(FLAT) ? 'q = clamp(q, clip.xy + .5, clip.zw + .5) / size;' : `q = (q${has(BILINEAR) ? ' + .5' : ''}) / size;`;
     return compile('in vec4 pos; in vec2 st; in vec4 col; out vec2 uv; out vec4 shade; void main() { gl_Position = pos; uv = st; shade = col; }', DECLARED + `in vec4 shade;
+uniform sampler2D mirrorCity;
 void main() {
   vec4 c = vec4(0), s = shade, t0 = vec4(1), t1 = vec4(1);
   ${textured ? `vec2 q = uv - off; ${place} t0 = texture(tex, q); ${picture ? 't0.a = 1.;' : ''} t1 = t0;` : ''}
   ${has(FILL) ? 'c = vec4(prim.rgb, 1);' : combiner(d[k + 3], d[k + 2])}
+  ${textured && material ? nightMaterials[material] : ''}
   ${smooth ? 'c.a = clamp((c.a - least) / max(fwidth(c.a), .001) + .5, 0., 1.); if (c.a <= 0.) discard;' : cut ? 'if (c.a < least) discard;' : ''}
   ${has(FOG) ? 'c.rgb = mix(fog.rgb, c.rgb, s.a);' : ''}
   ${has(BLEND) ? 'if (c.a <= .002) discard; o = vec4(c.rgb * c.a, c.a);' : `ivec2 p = ivec2(gl_FragCoord.xy) & 1; o = vec4(c.rgb + (float((p.x ^ p.y) * 2 + p.y) - 1.5) / 1020., ${smooth ? 'c.a' : '1'});`}
@@ -72,16 +74,20 @@ void main() {
   ${has(BLEND) ? 'float a = floor(c.a * 31.9) / 32. + step(.985, c.a) / 32.; if (a <= 0.) discard; o = vec4(c.rgb * a + (n - 3.) / 255., a);' : 'o = vec4(min(floor((floor(c.rgb * 255. + .5) + n) / 8.), 31.) * 8. / 255., 1);'}
 }`);
   }
-  function program(d, k) {
+  function program(d, k, material) {
     const flags = d[k + 4], cut = flags >>> 16 & 255 ? 1 : 0, picture = (d[k + 5] | 0) < 0 ? 1 : 0, some = d[k + 5] ? 1 : 0, key = d[k + 2] + ',' + d[k + 3] + ',' + (flags & (look.original ? KEEP : KEEP_CLEAN)) + ',' + (cut | picture << 1 | some << 2);
-    let p = programs.get(key); if (p) return p;
-    p = { p: (look.original ? original : clean)(d, k, flags, cut, picture) }; for (const n of UNIFORMS) p[n] = gl.getUniformLocation(p.p, n); programs.set(key, p); return p;
+    let p = programs.get(key+material); if (p) return p;
+    p = { p: (look.original ? original : clean)(d, k, flags, cut, picture, material) };
+    for (const n of UNIFORMS) p[n] = gl.getUniformLocation(p.p, n);
+    if (material === 'road') p.mirror = gl.getUniformLocation(p.p,'mirrorCity');
+    programs.set(key+material, p); return p;
   }
 
   const QUAD = 'out vec2 at; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; at = p; gl_Position = vec4(p * 2. - 1., 0, 1); }';
   let vbo, vao, empty, many, shallow, pictures = [], plain, finish, output, undot, undotted, dedither = false, shown = 0, most, ready = false;
   const edges = f => { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); };
-  function surface(filter) { const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H); edges(filter); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.clearColor(0, 0, 0, 1); gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST); return { t, f }; }
+  let mirror, halo, scratch, bloom, bw, bh, edgePass;
+  function surface(filter, width=W, height=H) { const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height); edges(filter); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.clearColor(0, 0, 0, 1); gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST); return { t, f }; }
   const drop = s => { if (s) { gl.deleteTexture(s.t); gl.deleteFramebuffer(s.f); } };
   /* the surfaces are as large as the settings say; what was in the last pictures is carried over, for the game may show one of them again */
   function surfaces() {
@@ -97,9 +103,18 @@ void main() {
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H); for (const p of pictures) { gl.bindFramebuffer(gl.FRAMEBUFFER, p.f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, shallow); }
     }
     if (look.original) { plain = surface(gl.NEAREST); undotted = surface(gl.LINEAR); }
+    drop(mirror); drop(halo); drop(scratch);
+    mirror = halo = scratch = null;
+    if (look.night) {
+      bw = Math.ceil(W/4); bh = Math.ceil(H/4);
+      mirror = surface(gl.LINEAR);
+      halo = surface(gl.LINEAR,bw,bh); scratch = surface(gl.LINEAR,bw,bh);
+      bloom ||= nightBloom(compile,QUAD);
+    }
   }
   let anisotropic = null;
   function start() {
+    mirror = halo = scratch = bloom = edgePass = null;
     programs.clear(); samplers.clear(); pictures = []; many = shallow = plain = undotted = null; most = gl.getParameter(gl.MAX_TEXTURE_SIZE); anisotropic = gl.getExtension('EXT_texture_filter_anisotropic');
     finish = compile(QUAD, 'uniform sampler2D tex; out vec4 o; void main() { o = vec4(min(floor((texelFetch(tex, ivec2(gl_FragCoord.xy), 0).rgb * 255. + 3.5) / 8.), 31.) * 8. / 255., 1); }');
     /* shown smaller than it was drawn, a point of the screen is the mean of all that lies under it */
@@ -166,14 +181,14 @@ void main() {
       const other = (...n) => n.some(k => was[k] !== look[k]);
       if (other('smooth', 'aniso')) { samplers.forEach(s => gl.deleteSampler(s)); samplers.clear(); }
       if (other('wide', 'samples', 'original')) { programs.forEach(p => gl.deleteProgram(p.p)); programs.clear(); }
-      if (other('lines', 'wide', 'samples', 'original')) { surfaces(); fonts.forEach(letters); }
+      if (other('lines', 'wide', 'samples', 'original', 'night')) { surfaces(); fonts.forEach(letters); }
     },
     texture(id, w, h, px, levels) { let n = 0; for (let l = 0; l < levels; l++) n += Math.max(1, w >> l) * Math.max(1, h >> l) * 4; const t = { w, h, levels, px: HEAPU8.slice(px, px + n) }; textures.set(id, t); if (!gl.isContextLost()) upload(t); },
     free(id) { const t = textures.get(id); if (t) { gl.deleteTexture(t.t); if (t.b) gl.deleteTexture(t.b); } textures.delete(id); },
     /* Keep the cartridge dimensions for UVs, including when the HD pack is active. */
     sprite(id, path) {
       const t = textures.get(id), match = /\/gfx\/(\w+)\.sprite$/.exec(path);
-      if (t && match) { t.sprite = match[1]; refreshPack(t); }
+      if (t && match) { t.sprite = match[1]; t.material = nightMaterial(t.sprite); refreshPack(t); }
     },
     better(id, image) { const t = textures.get(id); if (!t) return; t.fine = image; if (!gl.isContextLost()) finer(t); },
     font(f) { fonts.set(f.id, f); if (!gl.isContextLost()) letters(f); },
@@ -184,11 +199,24 @@ void main() {
       const to = many ? many.f : look.original ? plain.f : pictures[target].f, kx = W / (320 * look.wide), ky = H / 240, left = 160 * (1 - look.wide), round = Math.round;
       gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.viewport(0, 0, W, H); gl.bindVertexArray(vao); if (many) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       let used = null, bound = null, filter = null, cover = false, sc = [-1, 0, 0, 0], state = -1; const now = new Uint32Array(3), scissor = (x, y, w, h) => { if (x !== sc[0] || y !== sc[1] || w !== sc[2] || h !== sc[3]) gl.scissor(...sc = [x, y, w, h]); };
+      let reflected = false;
       for (let n = 0, k = 0; n < ndraw; n++, k += WORDS) {
         const flags = d[k + 4], flat = flags & FLAT;
         if (flags & CLEARZ) { scissor(0, 0, W, H); gl.depthMask(true); state = -1; gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); continue; }
-        const p = program(d, k), fresh = p !== used; if (fresh) { gl.useProgram(p.p); used = p; }
         const tex = d[k + 5] | 0, t = tex < 0 ? pictures[-1 - tex] : textures.get(tex);
+        const material = mirror && !flat && t && t.material || '';
+        if (material === 'road' && !reflected) {
+          // The mirrored scene is complete just before the first road draw.
+          // Resolve once, keeping the live depth buffer for the real city.
+          scissor(0,0,W,H);
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,mirror.f);
+          gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,to);
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,mirror.t);
+          gl.activeTexture(gl.TEXTURE0); reflected = true;
+        }
+        const p = program(d,k,material), fresh = p !== used;
+        if (fresh) { gl.useProgram(p.p); used = p; if(p.mirror) gl.uniform1i(p.mirror,1); }
         if (t) { const name = t.b && !look.original ? t.b : t.t; if (name !== bound) { gl.bindTexture(gl.TEXTURE_2D, name); bound = name; } const s = look.original || tex < 0 ? null : sampler(flags, t); if (s !== filter) { gl.bindSampler(0, s); filter = s; } }
         const colour = (u, n) => { const c = d[k + 6 + n]; if (u && (fresh || p.is[n] !== c)) { gl.uniform4f(u, (c & 255) / 255, (c >>> 8 & 255) / 255, (c >>> 16 & 255) / 255, (c >>> 24) / 255); p.is[n] = c; } };
         p.is = p.is || now.slice(); colour(p.prim, 0); colour(p.env, 1); colour(p.fog, 2);
@@ -205,13 +233,28 @@ void main() {
       if (cover) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       if (many) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, many.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, look.original ? plain.f : pictures[target].f); gl.scissor(0, 0, W, H); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
       if (look.original) whole(finish, plain.t, pictures[target].f, W, H);
+      if (halo) {
+        whole(bloom[0],pictures[target].t,halo.f,bw,bh);
+        whole(bloom[1],halo.t,scratch.f,bw,bh);
+        whole(bloom[2],scratch.t,halo.f,bw,bh);
+        gl.bindFramebuffer(gl.FRAMEBUFFER,pictures[target].f);
+        gl.viewport(0,0,W,H); gl.scissor(0,0,W,H);
+        gl.useProgram(bloom[3]); gl.bindTexture(gl.TEXTURE_2D,halo.t);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_COLOR);
+        gl.drawArrays(gl.TRIANGLES,0,3); gl.disable(gl.BLEND);
+      }
     },
     /* the texture that is on the screen, for the recorder */
     now() { return pictures[shown].t; },
     whole, compile, QUAD,
     show(target) {
       if (gl.isContextLost()) return; if (target !== undefined) shown = target; let t = pictures[shown].t; if (look.original && dedither) { whole(undot, t, undotted.f, W, H); t = undotted.t; }
-      const w = canvas.width, h = canvas.height; gl.useProgram(output); output.step = output.step || gl.getUniformLocation(output, 'step'); output.n = output.n || gl.getUniformLocation(output, 'n'); gl.uniform2f(output.step, 1 / w, 1 / h); gl.uniform1f(output.n, H > h * 1.01 ? Math.ceil(H / h / 2) + 1 : 1);
+      const w = canvas.width, h = canvas.height;
+      if (look.hd && look.edges && H <= h*1.01) {
+        edgePass ||= compile(QUAD,hdEdges);
+        whole(edgePass,t,null,w,h); return;
+      }
+      gl.useProgram(output); output.step = output.step || gl.getUniformLocation(output, 'step'); output.n = output.n || gl.getUniformLocation(output, 'n'); gl.uniform2f(output.step, 1 / w, 1 / h); gl.uniform1f(output.n, H > h * 1.01 ? Math.ceil(H / h / 2) + 1 : 1);
       gl.bindTexture(gl.TEXTURE_2D, t); if (look.original) { const f = look.sharp ? gl.NEAREST : gl.LINEAR; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); } whole(output, t, null, w, h);
     },
     clean(on) { dedither = !!on; },
