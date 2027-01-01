@@ -17,12 +17,17 @@ const nightMaterials = {
     vec3 asphalt = c.rgb * vec3(.81,.85,.97) * (1. + grain*.68);
     c.rgb = mix(asphalt, reflection*(1.16+spec*.85),wet) + reflection*spec*wet*.44;
     c.a = 1.;`,
+  glass: `
+    vec3 glassTint = clamp(prim.rgb * .34,vec3(.035,.052,.083),vec3(.16,.18,.235));
+    float glint = smoothstep(.09,.68,max(t0.r,max(t0.g,t0.b)));
+    c.rgb = glassTint + t0.rgb * (.26 + .34*prim.a) + vec3(.028,.042,.069);
+    c.a = .51 + .14*prim.a + .15*glint;`,
   paint: `
     float height = abs(fract(q.y)-.5);
     vec3 coat = t0.rgb * (.54 + 1.35*smoothstep(.04,.48,max(t0.r,max(t0.g,t0.b))));
     float band = exp(-height*54.);
     vec3 specular = vec3(.22,.25,.38)*band + vec3(.12,.17,.28)*exp(-abs(height-.22)*95.);
-    c.rgb = c.rgb*vec3(1.14,1.08,1.17) + coat + specular;
+    c.rgb = c.rgb*vec3(1.07,1.04,1.10) + coat*.47 + specular*.63;
     c.rgb += vec3(.06,.035,.095) * smoothstep(.26,.48,height);`,
   lamp: `
     float hot = smoothstep(.38,.95,max(t0.r,t0.b));

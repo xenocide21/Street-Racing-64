@@ -1,7 +1,7 @@
 'use strict';
 // Extend the little-endian desktop copy of cars.bin. The ROM, collision
 // dimensions, player setup and far traffic model retain their original data.
-function hdWheels(pack) {
+function hdWheels(pack,round) {
   const directory = new DataView(pack.buffer, pack.byteOffset, pack.length);
   const token = new TextDecoder();
   let entry = 8;
@@ -17,17 +17,6 @@ function hdWheels(pack) {
   const vehicles = (field(1)-21)/3, first = vehicles*2+2;
   if (field(0)!==0x53523144 || !Number.isInteger(vehicles) || vehicles<1 || field(6)!==64) return pack;
   const batches=[], vertices=[], indices=[], meshes=[];
-  const normal = (n,max) => Math.min(max,Math.round(n*(max+.5))) & (2*max+1);
-  // Integer model units are 1/64 m. Use points near the ideal circle
-  // instead of rounding uniformly spaced points into visibly uneven flats.
-  const octant = [[20,0],[20,3],[19,6],[18,9],[16,12],[14,14]];
-  const quadrant = octant.concat(octant.slice(1,-1).reverse().map(([a,b])=>[b,a]));
-  const ring = [];
-  for (let q=0;q<4;q++) for(let [a,b] of quadrant) {
-    for(let i=0;i<q;i++) [a,b]=[-b,a];
-    ring.push([a,b]);
-  }
-  const N=ring.length;
   function strip(points) {
     const count=points.length;
     batches.push([field(4)+vertices.length/2,field(5)+indices.length,count+(count&1),count]);
@@ -36,31 +25,10 @@ function hdWheels(pack) {
     for(let i=0;i<count;i++) indices.push(i || 0x8000);
     while(indices.length%4) indices.push(0);
   }
-  for (let k=0;k<9;k++) {
-    const firstBatch = batches.length, u=k?16+32*((k-1)&1):16, v=k?16+16*((k-1)&2):48;
-    const depth=[2,2,4,2,3,5,2,3,2][k];
-    // Cross section from the back bead across the tread to the inset hub.
-    const profile=[[0,19,110,0],[2,20,160,0],[11,20,180,0],[13,19,222,.8],
-      [13,16,255,1],[12,15,216,.7],[13-depth,14,150,.65]];
-    function point(i,[x,r,shade,nx],plain=false) {
-      const [a,b]=ring[i%N], nyz=Math.sqrt(1-nx*nx)/Math.hypot(a,b);
-      const n=(normal(nx,15)<<11)|(normal(a*nyz,31)<<5)|normal(b*nyz,15);
-      const s=plain?(k?u-15:40):u+b*r*.0385, t=plain?(k?v-15:40):v-a*r*.0385;
-      return [x,Math.round(a*r/20),Math.round(b*r/20),n,shade,Math.round(s*32),Math.round(t*32)];
-    }
-    for(let j=1;j<profile.length;j++) for(let start=0;start<N;start+=20) {
-      const pts=[];
-      for(let i=start;i<=start+20;i++) pts.push(point(i,profile[j],j<3),point(i,profile[j-1],j<3));
-      strip(pts);
-    }
-    for(const back of [false,true]) {
-      const face=[];
-      for(let i=0;i<N;i++) {
-        const j=i%2?(i+1)/2:(N-i/2)%N;
-        face.push(point(back?N-j:j,back?[0,19,95,-1]:[13-depth,14,255,1],back));
-      }
-      strip(face);
-    }
+  for (let k=0;round && k<9;k++) {
+    const firstBatch = batches.length;
+    // Both windings survive front/back culling in normal and mirror views.
+    for(const triangle of detailAxes(k)) strip(triangle);
     for(const model of [first+k,first+k+9]) {
       const chunk=field(6)+model*60;
       const m=field(7)+src.getUint16(chunk+52,true)*8;
@@ -92,5 +60,113 @@ function hdWheels(pack) {
   indices.forEach((v,i)=>half(ib+2*(field(5)+i),v));
   const header=new DataView(result.buffer);
   header.setUint32(entry+40,start,true); header.setUint32(entry+44,size,true);
+  return cabinPack(result,dst,vehicles);
+}
+
+const cabins = [["TENSHI",0.98,0.87,0.69,0.16,1.245,0.53,-0.62,1.23,0.52,-1.52,0.955,0.64],
+["NORDEN",1.02,0.91,0.72,0.3,1.42,0.57,-0.92,1.41,0.56,-1.55,0.99,0.68],
+["ESTATE",1.02,0.91,0.72,0.3,1.42,0.57,-1.72,1.43,0.58,-2.18,0.99,0.7],
+["RANCHER",0.98,0.98,0.73,0.42,1.53,0.6,-0.36,1.53,0.6,-0.6,1.02,0.72],
+["OUTLAW",0.78,0.94,0.72,0.12,1.29,0.56,-0.52,1.28,0.55,-1.92,1.01,0.62],
+["RONIN",1.04,0.82,0.72,0.06,1.17,0.53,-0.46,1.16,0.52,-1.78,0.94,0.56],
+["TERRANE",1.02,1.14,0.78,0.5,1.74,0.66,-1.9,1.75,0.66,-2.18,1.17,0.77],
+["HAULMASTER",1.3,1.31,0.86,0.8,2.02,0.72,-0.56,2.02,0.72,-0.8,1.34,0.84],
+["PARCEL",1.9,1.12,0.8,1.22,1.98,0.73,-2,2,0.74,-2.13,1.17,0.82],
+["WASP",0.86,0.71,0.46,0.34,1.1,0.34,-0.3,1.12,0.33,-0.98,0.86,0.34],
+["GRILLO",0.98,0.91,0.68,0.36,1.4,0.55,-1.28,1.38,0.55,-1.74,0.98,0.66],
+["ARASHI",1.02,0.88,0.7,0.28,1.38,0.56,-0.86,1.37,0.55,-1.48,0.99,0.66],
+["N60",1.12,0.92,0.76,0.32,1.41,0.6,-1.02,1.4,0.59,-1.8,1,0.7],
+["VIGILANTE",0.88,0.95,0.74,0.16,1.32,0.58,-0.72,1.31,0.57,-1.74,1.03,0.62],
+["KOMET",1,0.86,0.7,0.28,1.28,0.53,-0.42,1.27,0.52,-1.86,0.97,0.54],
+["RAIJIN",0.9,0.86,0.73,0,1.2,0.55,-0.62,1.19,0.54,-1.9,0.99,0.58],
+["TANUKI",0.94,0.92,0.65,0.46,1.44,0.54,-0.16,1.44,0.54,-0.36,0.96,0.64],
+["RIDGEBACK",1.16,1.13,0.8,0.56,1.76,0.67,-0.58,1.76,0.67,-0.8,1.16,0.79],
+["COPPERHEAD",1.02,0.98,0.76,0.36,1.48,0.61,-0.34,1.48,0.61,-0.58,1.02,0.74],
+["SANDSTORM",1,1.19,0.72,0.42,1.74,0.58,-0.36,1.74,0.58,-0.58,1.22,0.7],
+["KURIER",1.86,1.16,0.84,0.96,2.06,0.76,-2.46,2.1,0.78,-2.6,1.24,0.88],
+["IRONSIDE",1.36,1.45,0.88,0.9,2.02,0.74,-0.44,2.02,0.74,-0.7,1.46,0.86],
+["YAMA",1.1,1.05,0.76,0.34,1.62,0.62,-1.36,1.6,0.6,-2.12,1.12,0.7],
+["SIDEWINDER",0.82,1.19,0.74,0.56,1.78,0.68,-1.72,1.78,0.68,-1.8,1.22,0.74],
+["GIPFEL",1.12,1.1,0.8,0.3,1.62,0.63,-1.16,1.6,0.61,-2.16,1.15,0.7],
+["MASTINO",1.16,1.06,0.78,0.2,1.54,0.61,-0.9,1.52,0.59,-2.14,1.18,0.62],
+["FRECCIA",0.94,0.75,0.66,0.22,1.14,0.52,-0.42,1.14,0.52,-0.72,0.87,0.64],
+["TEMPESTA",1.16,0.73,0.72,0.18,1.11,0.52,-0.38,1.11,0.51,-1.5,0.92,0.52],
+["COMET",1,0.74,0.7,0.24,1.05,0.52,-0.3,1.05,0.52,-1.76,0.88,0.54],
+["IMPERATORE",1.3,0.7,0.7,0.26,1.07,0.48,-0.34,1.08,0.46,-1.74,0.95,0.4]];
+
+const bodyDetails = new Map();
+// Two signed triangles carry the local coordinate frame through the game's
+// steering, suspension, projection and mirror transforms. Never rasterized.
+function detailAxes(id) {
+  const size=id<9?18:48;
+  // Span the wheel on both sides of the axle so a partly visible wheel
+  // still submits both triangles when its center goes off the screen.
+  const points=[[0,-size,-size],[0,size,size],[0,size,-size],[size,0,0]];
+  return [[0,1,2],[0,2,1],[0,1,3],[0,3,1]].map(tri=>
+    tri.map(i=>[...points[i],0,255,(id-960)*32,(i+(tri.includes(3)?4:0))*32]));
+}
+
+// Add the same frame to the parts pass of the near body and fender kits.
+// Offsets in the piece header use bytes, except for the strip index table.
+function cabinPack(pack,cars,count) {
+  const view=new DataView(pack.buffer), read=p=>view.getUint32(p,true);
+  const decoder=new TextDecoder(), align=n=>(n+15)&~15;
+  let e=8;
+  while(e<8+48*read(4) && decoder.decode(pack.subarray(e,e+12))!=='/carbits.bin') e+=48;
+  if(e>=8+48*read(4))return pack;
+  const base=read(e+40),table=cars.getUint32(44,true), pieces=124;
+  if(read(e+44)!==table+4*(pieces*count+1)||count!==cabins.length)return pack;
+  const offsets=[], chunks=[];
+  let length=0;
+  for(let i=0;i<count*pieces;i++){
+    const start=base+read(base+table+4*i),end=base+read(base+table+4*i+4);
+    let bytes=pack.subarray(start,end);
+    const vehicle=Math.floor(i/pieces),part=i%pieces;
+    if(bytes.length && (part===0 || (part>=31 && part<=35))){
+      const id=100+vehicle*6+(part?part-30:0);
+      const data=new DataView(bytes.buffer,start,bytes.length), h=p=>data.getUint16(p,true);
+      const n=h(0), batch=h(2), vert=h(4), idx=2*h(6);
+      let nb=0;
+      const points=[];
+      for(let j=0;j<n;j++) {
+        const m=8+4*j;
+        nb+=bytes[m+2];
+        for(let b=bytes[m+3];b<bytes[m+3]+bytes[m+2];b++){
+          const rec=batch+b*8;
+          for(let v=0;v<h(rec+4);v++){
+            const p=vert+h(rec)*32+(v>>1)*32+8*(v&1);
+            points.push([0,2,4].map(k=>data.getInt16(p+k,true)/64).concat(bytes[m]));
+          }
+        }
+      }
+      const chunk=cars.getUint32(24,true)+120*vehicle;
+      bodyDetails.set(id,{vehicle,kit:!!part,points,axles:[0,4].map(k=>cars.getFloat32(chunk+k,true)),radius:cars.getUint16(chunk+56,true)/1000});
+      const B=batch+4,V=align(B+8*(nb+1)),I=V+idx-vert+192;
+      const out=new Uint8Array(align(I+bytes.length-idx+24)), dst=new DataView(out.buffer);
+      const put=(p,x)=>dst.setUint16(p,x,true);
+      out.set(bytes.subarray(0,batch)); out.set([37,0,1,nb],batch);
+      put(0,n+1);put(2,B);put(4,V);put(6,I/2);
+      out.set(bytes.subarray(batch,batch+nb*8),B);
+      out.set(bytes.subarray(vert,idx),V);
+      out.set(bytes.subarray(idx),I);
+      [(idx-vert)/32,(bytes.length-idx)/2,12,12].forEach((x,k)=>put(B+8*nb+2*k,x));
+      detailAxes(id).flat().forEach(([x,y,z,n,c,s,t],j)=>{
+        const p=V+idx-vert+32*(j>>1),a=p+8*(j&1),b=p+4*(j&1);
+        put(a,x);put(a+2,y);put(a+4,z);put(b+24,s);put(b+26,t);
+        put(I+bytes.length-idx+j*2,j|(j%3?0:0x8000));
+      });
+      bytes=out;
+      const limit=part?52:48;
+      cars.setUint32(limit,Math.max(cars.getUint32(limit,true),out.length),true);
+    }
+    offsets.push(length);chunks.push(bytes);length+=bytes.length;
+  }
+  offsets.push(length);cars.setUint32(44,length,true);
+  const result=new Uint8Array(align(pack.length)+length+offsets.length*4);
+  result.set(pack);
+  const address=align(pack.length), header=new DataView(result.buffer);
+  chunks.forEach((chunk,i)=>result.set(chunk,address+offsets[i]));
+  offsets.forEach((off,i)=>header.setUint32(address+length+i*4,off,true));
+  header.setUint32(e+40,address,true);header.setUint32(e+44,result.length-address,true);
   return result;
 }

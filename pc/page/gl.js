@@ -77,7 +77,7 @@ void main() {
   function program(d, k, material) {
     const flags = d[k + 4], cut = flags >>> 16 & 255 ? 1 : 0, picture = (d[k + 5] | 0) < 0 ? 1 : 0, some = d[k + 5] ? 1 : 0, key = d[k + 2] + ',' + d[k + 3] + ',' + (flags & (look.original ? KEEP : KEEP_CLEAN)) + ',' + (cut | picture << 1 | some << 2);
     let p = programs.get(key+material); if (p) return p;
-    p = { p: (look.original ? original : clean)(d, k, flags, cut, picture, material) };
+    p = { p: (look.original ? original : clean)(d, k, material==='glass'? flags|BLEND : flags, cut, picture, material) };
     for (const n of UNIFORMS) p[n] = gl.getUniformLocation(p.p, n);
     if (material === 'road') p.mirror = gl.getUniformLocation(p.p,'mirrorCity');
     programs.set(key+material, p); return p;
@@ -86,7 +86,7 @@ void main() {
   const QUAD = 'out vec2 at; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; at = p; gl_Position = vec4(p * 2. - 1., 0, 1); }';
   let vbo, vao, empty, many, shallow, pictures = [], plain, finish, output, undot, undotted, dedither = false, shown = 0, most, ready = false;
   const edges = f => { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); };
-  let mirror, halo, scratch, bloom, bw, bh, edgePass;
+  let mirror, halo, scratch, bloom, bw, bh, edgePass, detail;
   function surface(filter, width=W, height=H) { const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height); edges(filter); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.clearColor(0, 0, 0, 1); gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST); return { t, f }; }
   const drop = s => { if (s) { gl.deleteTexture(s.t); gl.deleteFramebuffer(s.f); } };
   /* the surfaces are as large as the settings say; what was in the last pictures is carried over, for the game may show one of them again */
@@ -114,7 +114,7 @@ void main() {
   }
   let anisotropic = null;
   function start() {
-    mirror = halo = scratch = bloom = edgePass = null;
+    mirror = halo = scratch = bloom = edgePass = detail = null;
     programs.clear(); samplers.clear(); pictures = []; many = shallow = plain = undotted = null; most = gl.getParameter(gl.MAX_TEXTURE_SIZE); anisotropic = gl.getExtension('EXT_texture_filter_anisotropic');
     finish = compile(QUAD, 'uniform sampler2D tex; out vec4 o; void main() { o = vec4(min(floor((texelFetch(tex, ivec2(gl_FragCoord.xy), 0).rgb * 255. + 3.5) / 8.), 31.) * 8. / 255., 1); }');
     /* shown smaller than it was drawn, a point of the screen is the mean of all that lies under it */
@@ -200,11 +200,27 @@ void main() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.viewport(0, 0, W, H); gl.bindVertexArray(vao); if (many) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       let used = null, bound = null, filter = null, cover = false, sc = [-1, 0, 0, 0], state = -1; const now = new Uint32Array(3), scissor = (x, y, w, h) => { if (x !== sc[0] || y !== sc[1] || w !== sc[2] || h !== sc[3]) gl.scissor(...sc = [x, y, w, h]); };
       let reflected = false;
-      for (let n = 0, k = 0; n < ndraw; n++, k += WORDS) {
+      const vertices=new Float32Array(HEAPU8.buffer,vert,nvert*7);
+      const bytes=HEAPU8.subarray(vert,vert+nvert*28);
+      // Glass shares the paint reflection map but uses the two-cycle combiner.
+      // Draw it after opaque cabin parts in each separate car pass, including
+      // the mirrored pass, before drawing street lighting and overlays.
+      const order=[],panes=[];
+      for(let k=0;k<ndraw*WORDS;k+=WORDS){
+        const sprite=textures.get(d[k+5])?.sprite;
+        if(look.hd && sprite==='env' && d[k+3]>>>31) { panes.push(k); continue; }
+        if(panes.length && !['parts','lamps','carbon','rimsa','rimsb'].includes(sprite)){
+          order.push(...panes);panes.length=0;
+        }
+        order.push(k);
+      }
+      order.push(...panes);
+      for (const k of order) {
         const flags = d[k + 4], flat = flags & FLAT;
         if (flags & CLEARZ) { scissor(0, 0, W, H); gl.depthMask(true); state = -1; gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); continue; }
         const tex = d[k + 5] | 0, t = tex < 0 ? pictures[-1 - tex] : textures.get(tex);
-        const material = mirror && !flat && t && t.material || '';
+        const glass=look.hd && t?.sprite==='env' && (d[k+3]>>>31);
+        const material = glass ? 'glass' : mirror && !flat && t && t.material || '';
         if (material === 'road' && !reflected) {
           // The mirrored scene is complete just before the first road draw.
           // Resolve once, keeping the live depth buffer for the real city.
@@ -222,13 +238,16 @@ void main() {
         p.is = p.is || now.slice(); colour(p.prim, 0); colour(p.env, 1); colour(p.fog, 2);
         if (p.size) gl.uniform2f(p.size, f[k + 13], f[k + 14]); if (p.off) gl.uniform2f(p.off, f[k + 15], f[k + 16]); if (p.clip) gl.uniform4f(p.clip, f[k + 17], f[k + 18], f[k + 19], f[k + 20]); if (p.least) gl.uniform1f(p.least, (flags >>> 16 & 255) / 255); if (p.most) gl.uniform1f(p.most, d[k + 21] - 1);
         const x0 = d[k + 9] | 0, y0 = d[k + 10] | 0, x1 = d[k + 11] | 0, y1 = d[k + 12] | 0, X0 = x0 <= 0 ? 0 : round((x0 - left) * kx), X1 = x1 >= 320 ? W : round((x1 - left) * kx), Y0 = round(y0 * ky), Y1 = round(y1 * ky); scissor(X0, H - Y1, Math.max(0, X1 - X0), Math.max(0, Y1 - Y0));
-        const want = (flags & BLEND) | (flat ? 0 : flags & (ZTEST | ZWRITE));
+        const want = glass ? BLEND|ZTEST|ZWRITE : (flags & BLEND) | (flat ? 0 : flags & (ZTEST | ZWRITE));
         if (want !== state) {
           state = want; if (want & BLEND) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
           if (want & (ZTEST | ZWRITE)) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(want & ZTEST ? gl.LEQUAL : gl.ALWAYS); gl.depthMask(!!(want & ZWRITE)); } else gl.disable(gl.DEPTH_TEST);
         }
         const smooth = !!(many && !look.original && flags >>> 16 & 255 && !(flags & BLEND)); if (smooth !== cover) { cover = smooth; if (cover) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); else gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
-        gl.drawArrays(gl.TRIANGLES, d[k], d[k + 1]);
+        if (t && (t.sprite==='parts' || t.sprite==='rimsa' || t.sprite==='rimsb')) {
+          detail ||= detailRenderer(gl,compile,vao);
+          detail(vertices,bytes,d[k],d[k+1],d[k+6],d[k+8],p.p,look.hd);
+        } else gl.drawArrays(gl.TRIANGLES, d[k], d[k + 1]);
       }
       if (cover) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       if (many) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, many.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, look.original ? plain.f : pictures[target].f); gl.scissor(0, 0, W, H); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
