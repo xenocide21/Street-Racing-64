@@ -125,6 +125,7 @@
     M.logo = fetch('logo.png').then(r => r.blob()).then(b => createImageBitmap(b, { premultiplyAlpha: 'none' })); M.logo.catch(() => { });
     await Promise.all([document.fonts.load('20px Pixel'), document.fonts.load('20px Stencil')]); apply();
     const blob = await (await fetch('game.pack')).blob(); $('bar').style.width = '40%'; const source = new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); $('bar').style.width = '75%';
+    bridgeSteel(source);
     const pack = hdWheels(source, settings.roundWheels);
     module = await StreetRacer(M); window.HEAPU8 = module.HEAPU8; const at = module._malloc(pack.length + 16) + 15 & ~15; module.HEAPU8.set(pack, at); module._web_pack(at);
   } catch (e) { console.error(e); $('status').textContent = `The game could not be loaded: ${String(e && e.message || e).slice(0, 120)}`; return; }

@@ -45,7 +45,7 @@ void main() {
   vec4 c = vec4(0), s = shade, t0 = vec4(1), t1 = vec4(1);
   ${textured ? `vec2 q = uv - off; ${place} t0 = texture(tex, q); ${picture ? 't0.a = 1.;' : ''} t1 = t0;` : ''}
   ${has(FILL) ? 'c = vec4(prim.rgb, 1);' : combiner(d[k + 3], d[k + 2])}
-  ${textured && material ? nightMaterials[material] : ''}
+  ${material==='span' ? spanMaterial : textured && material ? nightMaterials[material] : ''}
   ${smooth ? 'c.a = clamp((c.a - least) / max(fwidth(c.a), .001) + .5, 0., 1.); if (c.a <= 0.) discard;' : cut ? 'if (c.a < least) discard;' : ''}
   ${has(FOG) ? 'c.rgb = mix(fog.rgb, c.rgb, s.a);' : ''}
   ${has(BLEND) ? 'if (c.a <= .002) discard; o = vec4(c.rgb * c.a, c.a);' : `ivec2 p = ivec2(gl_FragCoord.xy) & 1; o = vec4(c.rgb + (float((p.x ^ p.y) * 2 + p.y) - 1.5) / 1020., ${smooth ? 'c.a' : '1'});`}
@@ -86,7 +86,7 @@ void main() {
   const QUAD = 'out vec2 at; void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; at = p; gl_Position = vec4(p * 2. - 1., 0, 1); }';
   let vbo, vao, empty, many, shallow, pictures = [], plain, finish, output, undot, undotted, dedither = false, shown = 0, most, ready = false;
   const edges = f => { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); };
-  let mirror, halo, scratch, bloom, bw, bh, edgePass, detail;
+  let mirror, halo, scratch, bloom, bw, bh, edgePass, detail, horizon;
   function surface(filter, width=W, height=H) { const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height); edges(filter); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.clearColor(0, 0, 0, 1); gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.SCISSOR_TEST); return { t, f }; }
   const drop = s => { if (s) { gl.deleteTexture(s.t); gl.deleteFramebuffer(s.f); } };
   /* the surfaces are as large as the settings say; what was in the last pictures is carried over, for the game may show one of them again */
@@ -114,7 +114,7 @@ void main() {
   }
   let anisotropic = null;
   function start() {
-    mirror = halo = scratch = bloom = edgePass = detail = null;
+    mirror = halo = scratch = bloom = edgePass = detail = horizon = null;
     programs.clear(); samplers.clear(); pictures = []; many = shallow = plain = undotted = null; most = gl.getParameter(gl.MAX_TEXTURE_SIZE); anisotropic = gl.getExtension('EXT_texture_filter_anisotropic');
     finish = compile(QUAD, 'uniform sampler2D tex; out vec4 o; void main() { o = vec4(min(floor((texelFetch(tex, ivec2(gl_FragCoord.xy), 0).rgb * 255. + 3.5) / 8.), 31.) * 8. / 255., 1); }');
     /* shown smaller than it was drawn, a point of the screen is the mean of all that lies under it */
@@ -199,7 +199,7 @@ void main() {
       const to = many ? many.f : look.original ? plain.f : pictures[target].f, kx = W / (320 * look.wide), ky = H / 240, left = 160 * (1 - look.wide), round = Math.round;
       gl.bindFramebuffer(gl.FRAMEBUFFER, to); gl.viewport(0, 0, W, H); gl.bindVertexArray(vao); if (many) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       let used = null, bound = null, filter = null, cover = false, sc = [-1, 0, 0, 0], state = -1; const now = new Uint32Array(3), scissor = (x, y, w, h) => { if (x !== sc[0] || y !== sc[1] || w !== sc[2] || h !== sc[3]) gl.scissor(...sc = [x, y, w, h]); };
-      let reflected = false;
+      let reflected = false, skyDrawn = false;
       const vertices=new Float32Array(HEAPU8.buffer,vert,nvert*7);
       const bytes=HEAPU8.subarray(vert,vert+nvert*28);
       // Glass shares the paint reflection map but uses the two-cycle combiner.
@@ -231,8 +231,19 @@ void main() {
         const flags = d[k + 4], flat = flags & FLAT;
         if (flags & CLEARZ) { scissor(0, 0, W, H); gl.depthMask(true); state = -1; gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); continue; }
         const tex = d[k + 5] | 0, t = tex < 0 ? pictures[-1 - tex] : textures.get(tex);
+        if(look.hd && t?.sprite==='skyline'){
+          if(!skyDrawn){
+            scissor(0,0,W,H);
+            gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+            gl.bindVertexArray(empty);
+            horizon ||= nightHorizon(gl,compile,QUAD);
+            horizon(vertices,d[k]*7,look.wide);
+            gl.bindVertexArray(vao);used=null;state=-1;skyDrawn=true;
+          }
+          continue;
+        }
         const glass=look.hd && t?.sprite==='env' && (d[k+3]>>>31);
-        const material = glass ? 'glass' : mirror && !flat && t && t.material || '';
+        const material = look.hd && !flat && !tex ? 'span' : glass ? 'glass' : mirror && !flat && t && t.material || '';
         if (material === 'road' && !reflected) {
           // The mirrored scene is complete just before the first road draw.
           // Resolve once, keeping the live depth buffer for the real city.
