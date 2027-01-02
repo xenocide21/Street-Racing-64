@@ -5,9 +5,11 @@ const nightMaterials = {
     vec2 screen = gl_FragCoord.xy / vec2(textureSize(mirrorCity, 0));
     float grain = t0.r - .44;
     float wet = clamp((1. - c.a) * 1.65, 0., .78);
-    vec2 ripple = vec2(grain*.011, (t0.a-.65)*.013 + grain*.026);
+    // Keep detail close to the contact patch, stretch distant highlights.
+    float spread=mix(.21,1.,smoothstep(.03,.52,screen.y));
+    vec2 ripple = vec2(grain*.011, (t0.a-.65)*.013 + grain*.026)*spread;
     vec2 hit = screen + ripple;
-    vec2 stretch = vec2(0., .004 + .022 * abs(grain));
+    vec2 stretch = vec2(0., .004 + .022 * abs(grain))*spread;
     vec3 reflection = texture(mirrorCity, hit).rgb * .36;
     for(int i=1;i<=3;i++){
       vec2 delta = stretch * float(i);

@@ -44,6 +44,24 @@ function hdWheels(pack,round) {
       meshes.push([m,field(3)+firstBatch,batches.length-firstBatch]);
     }
   }
+  // The road pass uses MODEL_FAR, including for the player's own car.
+  // Give its untagged parts draw a frame so we can reuse the fitted details.
+  for(let vehicle=0;vehicle<vehicles;vehicle++){
+    const chunk=field(6)+120*vehicle+60;
+    const u=p=>src.getUint16(p,true);
+    for(let j=0;j<u(chunk+54);j++){
+      const m=field(7)+8*(u(chunk+52)+j);
+      if(src.getUint8(m)!==37||src.getUint8(m+1)!==0)continue;
+      const start=u(m+4)*65536+u(m+6),firstBatch=batches.length;
+      for(let k=0;k<u(m+2);k++){
+        const p=field(8)+12*(start+k);
+        batches.push([src.getUint32(p,true),src.getUint32(p+4,true),u(p+8),u(p+10)]);
+      }
+      for(const triangle of detailAxes(943+vehicle))strip(triangle);
+      meshes.push([m,field(3)+firstBatch,batches.length-firstBatch]);
+      break;
+    }
+  }
   const align = n => (n+15)&~15;
   const start=align(pack.length), vb=align(field(9)+12*batches.length), ib=vb+field(4)*32+vertices.length*16;
   const size=align(ib+2*(field(5)+indices.length)), result=new Uint8Array(start+size);
@@ -103,15 +121,20 @@ const cabins = [["TENSHI",0.98,0.87,0.69,0.16,1.245,0.53,-0.62,1.23,0.52,-1.52,0
 ["IMPERATORE",1.3,0.7,0.7,0.26,1.07,0.48,-0.34,1.08,0.46,-1.74,0.95,0.4]];
 
 const bodyDetails = new Map();
-// Two signed triangles carry the local coordinate frame through the game's
-// steering, suspension, projection and mirror transforms. Never rasterized.
-function detailAxes(id) {
-  const size=id<10?18:48;
-  // Span the wheel on both sides of the axle so a partly visible wheel
-  // still submits both triangles when its center goes off the screen.
-  const points=[[0,-size,-size],[0,size,size],[0,size,-size],[size,0,0]];
-  return [[0,1,2],[0,2,1],[0,1,3],[0,3,1]].map(tri=>
-    tri.map(i=>[...points[i],0,255,(id-960)*32,(i+(tri.includes(3)?4:0))*32]));
+// Three overlapping planes carry a local coordinate system. The CPU
+// clipper interpolates UV even when none of the original corners survive.
+// Each plane lives in its own UV cell. Opposite windings cover both passes.
+function detailAxes(id){
+  const scale=id<10?8:64,center=id<10?0:40;
+  const triangles=[];
+  for(let plane=0;plane<3;plane++){
+    const key=id*3+plane;
+    const points=[[-6,-6],[6,-6],[0,8]].map(([x,z])=>[
+      scale*x,center+scale*x*(plane-1)/2,scale*z,0,255,
+      32*(-1016+(key%60)*16+x),32*(-1016+Math.floor(key/60)*16+z)]);
+    triangles.push(points,[points[0],points[2],points[1]]);
+  }
+  return triangles;
 }
 
 // Add the same frame to the parts pass of the near body and fender kits.
@@ -142,6 +165,10 @@ function cabinPack(pack,cars,count) {
       const bounds={};
       bytes=cutPanels(bytes,vehicle,part,bounds);
       body.bay=bounds.bay;
+    }
+    if(part>=21&&part<=30&&bytes.length){
+      bytes=sealSkirt(bytes,bodyDetails.get(100+6*vehicle).fit);
+      cars.setUint32(52,Math.max(cars.getUint32(52,true),bytes.length),true);
     }
     if(part===79&&bytes.length)bytes=fitStripes(bytes,vehicle);
     if(bytes.length && (!part || kit || fitting>=0 || show)){
@@ -192,15 +219,15 @@ function cabinPack(pack,cars,count) {
       const chunk=cars.getUint32(24,true)+120*vehicle;
       bodyDetails.set(id,{...info,points,pod,...(lamp?{lens}:{}),...(tag===6?{part:93,side:0}:{}),track:cars.getFloat32(chunk+8,true),
         trike:!!cars.getUint16(chunk+58,true),axles:[0,4].map(k=>cars.getFloat32(chunk+k,true)),radius:cars.getUint16(chunk+56,true)/1000});
-      const B=batch+4,V=align(B+8*(nb+1)),I=V+idx-vert+192;
-      const out=new Uint8Array(align(I+bytes.length-idx+24)), dst=new DataView(out.buffer);
+      const B=batch+4,V=align(B+8*(nb+1)),I=V+idx-vert+288;
+      const out=new Uint8Array(align(I+bytes.length-idx+36)), dst=new DataView(out.buffer);
       const put=(p,x)=>dst.setUint16(p,x,true);
       out.set(bytes.subarray(0,batch)); out.set([37,tag,1,nb],batch);
       put(0,n+1);put(2,B);put(4,V);put(6,I/2);
       out.set(bytes.subarray(batch,batch+nb*8),B);
       out.set(bytes.subarray(vert,idx),V);
       out.set(bytes.subarray(idx),I);
-      [(idx-vert)/32,(bytes.length-idx)/2,12,12].forEach((x,k)=>put(B+8*nb+2*k,x));
+      [(idx-vert)/32,(bytes.length-idx)/2,18,18].forEach((x,k)=>put(B+8*nb+2*k,x));
       detailAxes(id).flat().forEach(([x,y,z,n,c,s,t],j)=>{
         const p=V+idx-vert+32*(j>>1),a=p+8*(j&1),b=p+4*(j&1);
         put(a,x);put(a+2,y);put(a+4,z);put(b+24,s);put(b+26,t);
@@ -400,4 +427,36 @@ function mirrorShell(vehicle,style){
     }
   }
   return panelBatch(pts,35,style?0:1);
+}
+
+// Close the upper return of each actual skirt, including the long flat
+// kits whose straight inner edge can miss the waist of a tapered body.
+function sealSkirt(bytes,fit){
+  const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+  const h=i=>data.getUint16(i,true);
+  const points=[];
+  for(let i=0;i<h(0);i++){
+    const mesh=8+4*i;
+    if(bytes[mesh]!==35)continue;
+    for(let j=0;j<bytes[mesh+2];j++){
+      const b=h(2)+8*(bytes[mesh+3]+j);
+      for(let k=0;k<h(b+4);k++){
+        const p=h(4)+32*h(b)+32*(k>>1)+8*(k&1);
+        points.push([0,2,4].map(offset=>data.getInt16(p+offset,true)/64));
+      }
+    }
+  }
+  const height=Math.max(...points.map(p=>p[1])),cap=[];
+  const rim=new Map();
+  for(const [x,y,z] of points)if(x>0&&y===height)
+    rim.set(z,Math.min(x,rim.get(z)??Infinity));
+  const rows=[...rim].sort((a,b)=>a[0]-b[0]);
+  for(const side of [-1,1])for(let i=1;i<rows.length;i++){
+    const [[z,x],[Z,X]]=rows.slice(i-1,i+1);
+    const inside=Math.min(fit.card-.018,x-.04,X-.04);
+    const a=[side*x,height,z],b=[side*X,height,Z];
+    const c=[side*inside,height-.049,z],d=[side*inside,height-.049,Z];
+    cap.push(a,b,c,d,a,c,b,d);
+  }
+  return cap.length?closedPanels([bytes,panelBatch(cap,37,0)],null):bytes;
 }

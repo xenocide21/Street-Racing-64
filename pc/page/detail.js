@@ -295,9 +295,18 @@ function detailRenderer(gl,compile,vao) {
         c+=.23*exp(-18.*abs(uv.y-.23*uv.x-ray.y));
         if(rgb.z>.5)c=c*.43+vec3(.03,.12,.22)*(1.-edge);
       }
-      if(kind>=13&&kind<23){
-        bool rear=kind>=18;
-        int style=(kind-13)%5;
+      if(kind==28||kind==29){
+        bool rear=kind==29;
+        vec2 d=vec2(max(0.,abs(rgb.x)-rgb.z*.72)/(1.-rgb.z*.72),rgb.y);
+        float spill=exp(-5.*dot(d,d))+.45*exp(-26.*dot(d,d));
+        vec3 hue=rear?vec3(1.,.034,.018):lampState.rgb;
+        float power=rear?.28+.42*lampState.a:.55;
+        o=vec4(hue*power*spill*(1.-distanceFog),0.);
+        return;
+      }
+      if(kind>=13&&kind!=23){
+        bool rear=(kind>=18&&kind<=22)||kind>=26;
+        int style=kind>=24?0:(kind-13)%5;
         float u=rgb.x,v=rgb.y,aspect=clamp(abs(rgb.z),.55,9.);
         float aa=clamp(fwidth(v)*.65,.009,.12);
         float edge=min(min(u,rgb.z<0.?1.-u:1.22-u)*aspect,min(v,1.-v));
@@ -313,18 +322,46 @@ function detailRenderer(gl,compile,vao) {
         float stripe=1.-smoothstep(.105,.14+aa,abs(v-.56));
         float mask=1.-smoothstep(.24,.33+aa,abs(v-.54));
         float mainBeam=core;
-        if(style==0)mainBeam=rear?cell*mask:mix(core,mask,.37);
-        if(style==1)run=max(run,.72*rim);
-        if(style==2)run=max(run,step(.72,u)*stripe);
+        if(style==0){
+          bool single=kind==24||kind==26;
+          float lensX=single?u-.5:abs(u-.5)-.235;
+          float oval=length(vec2(lensX*(single?1.04:2.15),v-.51));
+          float bowl=1.-smoothstep(.285,.355+aa,oval);
+          float ring=1.-smoothstep(.022,.044+aa,abs(oval-.283));
+          mainBeam=bowl*(.33+.67*exp(-45.*oval*oval))+.5*ring;
+          run=.62*ring;
+          if(kind==30){
+            // Five vertical reflectors inside the Tempesta's stock housing.
+            float rib=abs(fract(5.*u+.14*abs(v-.5))-.5);
+            float slot=1.-smoothstep(.25,.37+aa,rib);
+            mainBeam=slot*mask;
+            run=slot*(1.-smoothstep(.32,.43+aa,abs(v-.5)));
+          }
+          if(kind==25||kind==27){
+            mainBeam=mask*(.65+.35*cell);
+            run=1.-smoothstep(.025,.055+aa,abs(v-.18));
+          }
+        }
+        if(style==1){
+          mainBeam=max(core,.8*rim);
+          run=.52*rim;
+        }
+        if(style==2){
+          float fin=step(.68,u)*step(.22,v)*step(v,.78);
+          run=max(run,fin*step(.45,fract((u-.12*v)*15.)));
+        }
         if(style==3){mainBeam=stripe;run=max(run,1.-smoothstep(.03,.06+aa,abs(v-.81)));}
-        if(style==4){mainBeam=rear?cell*mask:core*.62;run=max(run,rear?.0:rim);}
+        if(style==4){
+          mainBeam=rear?cell*mask:core*.14;
+          run=rear?run:1.25*rim;
+        }
         if(u>1.){mainBeam=0.;run=stripe*.65;}
         float prisms=.93+.07*cos(136.*v)*max(0.,1.-aa*16.);
         vec3 lens=rear?vec3(.33,.016,.028):vec3(.085,.108,.152);
         if(style==2&&rear)lens=vec3(.31,.28,.30);
         vec3 light=rear?vec3(1.,.032,.016):lampState.rgb;
         if(!rear&&u>1.)light=vec3(1.,.38,.025);
-        float drive=rear?.37+lampState.a*1.9:1.32;
+        float drive=rear?.57+lampState.a*1.9:1.62;
         c=lens*(.52+.52*v)+vec3(.18,.22,.28)*spec;
         if(style==1||style==2||(!rear&&style==4))c+=vec3(.39,.43,.51)*rim;
         c+=light*(mainBeam*drive+.85*run)*prisms;
@@ -355,14 +392,14 @@ function detailRenderer(gl,compile,vao) {
     meshes.set(key,mesh);return mesh;
   }
   const matrix=new Float32Array(16);
-  function draw(id,axes,vertices,bytes,paint,fog,p,options) {
-    detailFrame(matrix,id,axes,vertices);
-    const tyre=id<9&&options.get('tyre'+axes[0]);
+  function draw(id,{m,key,frame:group},bytes,paint,fog,p,options) {
+    matrix.set(m);
+    const tyre=id<9&&options.get('tyre'+key);
     if(tyre)for(let j=0;j<4;j++){
       matrix[12+j]-=matrix[j]*tyre.shift;
       matrix[j]*=tyre.size;
     }
-    const cfg=id>=100&&id<280?options.get(frameKey(vertices,axes[0])):null;
+    const cfg=id>=100&&id<280?options.get(group):null;
     const info=bodyDetails.get(id);
     const visor=info&&(info.part===92||(info.part===93&&info.side))?options.get('visor'+info.vehicle):0;
     const mesh=model(id,cfg?.roof||0,!!cfg?.wide,visor||0);
@@ -372,43 +409,41 @@ function detailRenderer(gl,compile,vao) {
     const scene=options.get('scene');
     gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,scene||sheet);gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(street,3);gl.uniform1i(hasStreet,!!scene);
-    const light=options.get('lamp'+frameKey(vertices,axes[0]));
+    const light=options.get('lamp'+group);
     gl.uniform4f(lamps,...(light||[1,.94,.82,0]));
     gl.uniformMatrix4fv(frame,false,matrix);
     gl.uniform3f(tint,(paint&255)/255,(paint>>8&255)/255,(paint>>16&255)/255);
     gl.uniform3f(haze,(fog&255)/255,(fog>>8&255)/255,(fog>>16&255)/255);
-    gl.uniform1f(distanceFog,1-bytes[axes[0]*4+27]/255);
-    gl.drawArrays(gl.TRIANGLES,0,mesh.count);
-    const wheels=options.get(axes[0]);
+    gl.uniform1f(distanceFog,1-bytes[key*4+27]/255);
+    const spill=info?.lens!==undefined?12:0;
+    gl.drawArrays(gl.TRIANGLES,0,mesh.count-spill);
+    if(spill){
+      gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);
+      gl.drawArrays(gl.TRIANGLES,mesh.count-spill,spill);
+      gl.depthMask(true);gl.disable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    }
+    const wheels=id>=100&&id<280&&!info.kit&&options.get(key);
     if(wheels){
       gear ||= gearRenderer(gl);
       gear(bodyDetails.get(id),wheels);
     }
     gl.bindVertexArray(vao);gl.useProgram(p);
   }
-  return function submit(vertices,bytes,first,count,paint,fog,p,hd,options) {
+  return function submit(frames,bytes,first,count,paint,fog,p,hd,options) {
     let start=first;
     const end=first+count;
-    for(let i=first;i<end;i+=3) {
-      const s=vertices[i*7+4];
-      if(s > -18 || s < -960)continue;
+    for(let i=first;i<end;){
+      const marker=frames.get(i);
+      if(!marker){i+=3;continue;}
       if(start<i)gl.drawArrays(gl.TRIANGLES,start,i-start);
-      const id=Math.round(s+960),axes=[];
-      // One of each pair of opposing windings survives the CPU cull.
-      let j=i;
-      while(j<end && vertices[7*j+4]===s) {
-        if(j!==i && vertices[7*j+5]<4)break;
-        for(let v=j;v<j+3;v++){
-          const axis=vertices[v*7+5]%4;
-          if(Number.isInteger(axis)&&axis>=0&&axis<4)axes[axis]=v*7;
-        }
-        j+=3;
-        if(axes.length===4 && axes.includes(undefined)===false)break;
+      const {id,m,reflected}=marker;
+      if(reflected){
+        for(const part of reflected)draw(part,marker,bytes,paint,fog,p,options);
+      }else if(m&&id<943&&(id<9||bodyDetails.has(id)&&(hd||id<523||id>=823)
+          &&(hd||!bodyDetails.get(id).kit||bodyDetails.get(id).vehicle>=27))){
+        draw(id,marker,bytes,paint,fog,p,options);
       }
-      if(axes.length===4 && !axes.includes(undefined) && (id<9 || (bodyDetails.has(id) &&
-          (hd || !bodyDetails.get(id).kit || bodyDetails.get(id).vehicle>=27) && (id>=40 || bodyDetails.get(id).part<57))))
-        if(hd||id<523||id>=823)draw(id,axes,vertices,bytes,paint,fog,p,options);
-      start=j;i=j-3;
+      start=i=marker.end;
     }
     if(start<end)gl.drawArrays(gl.TRIANGLES,start,end-start);
   };
@@ -416,7 +451,7 @@ function detailRenderer(gl,compile,vao) {
 
 // Map the original fitted lens strips (including the wrapped corners)
 // onto a raised optical face with a return around each exposed edge.
-function fitLights({lens,lenses},vertex,quad){
+function fitLights({vehicle,lens,lenses},vertex,quad){
   const rear=lens>=5,dir=rear?-1:1,faces=lenses[+rear],verts=faces.flat();
   const low=Math.min(...verts.map(p=>p[1])),high=Math.max(...verts.map(p=>p[1]));
   const end=Math.max(...verts.map(p=>dir*p[2]));
@@ -435,14 +470,29 @@ function fitLights({lens,lenses},vertex,quad){
     return [dir*z===end?(Math.abs(x)-a)/Math.max(.001,b-a):1.22,
       (y-low)/(high-low),(wrap?1:-1)*(b-a)/(high-low)];
   };
+  // Factory lenses keep the single, twin and bar layouts in gen_car.py.
+  let kind=13+lens;
+  if(lens===0){
+    if([10,14,16,19,21,23].includes(vehicle))kind=24;
+    if([11,13,15,18,20,22,24,25,26,27,29].includes(vehicle))kind=25;
+  }
+  if(lens===5&&vehicle>=10)kind=[12,13,14,19,21,23,24,25,29].includes(vehicle)?27:26;
+  if(lens===5&&cabins[vehicle][0]==='TEMPESTA')kind=30;
   for(const [a,b,c,d] of faces){
-    for(const p of [a,b,c,c,b,d])vertex(face(p),uv(p),13+lens);
+    for(const p of [a,b,c,c,b,d])vertex(face(p),uv(p),kind);
     for(const [p,q] of [[a,b],[b,d],[d,c],[c,a]]){
       const key=[p.join(),q.join()].sort().join('/');
       if(edges.has(key))edges.delete(key);else edges.set(key,[p,q]);
     }
   }
   for(const [a,b] of edges.values())quad(a,b,face(b),face(a),[.073,.083,.109]);
+  // A soft, depth-tested spill on the same plane as the fitted lens.
+  const xs=verts.filter(p=>p[2]*dir===end).map(p=>Math.abs(p[0]));
+  const l=Math.min(...xs),r=Math.max(...xs),pad=rear?.15:.24;
+  for(const side of [-1,1])for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){
+    vertex([side*((l+r)/2+u*((r-l)/2+pad)),(low+high)/2+v*((high-low)/2+pad),dir*(end+.021)],
+      [u,v,(r-l)/(r-l+2*pad)],rear?29:28);
+  }
 }
 
 function nameplate({vehicle,plate,lenses},vertex){

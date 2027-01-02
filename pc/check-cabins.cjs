@@ -241,9 +241,9 @@ for(const [v,[name]] of cabins.entries()){
       const mesh=detailMesh(523+10*v+lens),dir=lens<5?1:-1;
       assert(mesh.length&&mesh.every(Number.isFinite));
       let end=0;
-      for(let i=0;i<mesh.length;i+=7)end=Math.max(end,mesh[i+2]*dir);
+      for(let i=0;i<mesh.length-84;i+=7)end=Math.max(end,mesh[i+2]*dir);
       for(let i=0;i<mesh.length;i+=21){
-        if(mesh[i+6]!==13+lens||mesh[i+2]*dir<end-.001||mesh[i+9]*dir<end-.001||mesh[i+16]*dir<end-.001)continue;
+        if(mesh[i+6]<13||[28,29].includes(mesh[i+6])||mesh[i+2]*dir<end-.001||mesh[i+9]*dir<end-.001||mesh[i+16]*dir<end-.001)continue;
         const x=(mesh[i]+mesh[i+7]+mesh[i+14])/3,y=(mesh[i+1]+mesh[i+8]+mesh[i+15])/3;
         for(const {q} of skin){
           for(const [a,b,c] of [[q[0],q[1],q[2]],[q[1],q[2],q[3]]]){
@@ -262,3 +262,21 @@ for(const [v,[name]] of cabins.entries()){
 }
 assert.equal(optics,1750);
 console.log('Passed',optics,'lamp fits and 120 mirror pairs');
+
+let skirts=0;
+for(const [v,[name]] of cabins.entries())for(let k=21;k<=30;k++){
+  const mesh=panels(v,k),paint=mesh.filter(p=>p.mat===35).flatMap(p=>p.q);
+  if(!paint.length)continue;
+  const top=Math.max(...paint.map(p=>p[1]));
+  const rim=new Map();
+  for(const [x,y,z] of paint)if(y===top&&x>0)rim.set(z,Math.min(x,rim.get(z)??Infinity));
+  const caps=mesh.filter(p=>p.mat===37).flatMap(p=>p.q);
+  assert(rim.size>=2,name+' skirt '+k);
+  for(const [z,x] of rim)for(const side of [-1,1]){
+    assert(caps.some(p=>p[0]===side*x&&p[1]===top&&p[2]===z),name+' rim '+k);
+    assert(caps.some(p=>p[0]*side<x&&p[0]*side>0&&p[1]<top&&p[2]===z),name+' return '+k);
+  }
+  skirts++;
+}
+assert(skirts>0);
+console.log('Checked',skirts,'skirt variants on both sides');

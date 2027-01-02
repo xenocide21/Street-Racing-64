@@ -6,16 +6,71 @@ const allDrive=new Set(['ESTATE','TERRANE','TANUKI','ARASHI','RIDGEBACK','YAMA',
 const rearMotor=new Set(['WASP','KOMET','FRECCIA','TEMPESTA','COMET','IMPERATORE']);
 const liveRear=new Set(['RANCHER','HAULMASTER','IRONSIDE','KURIER','RIDGEBACK','SANDSTORM']);
 
-function detailFrame(matrix,id,axes,v){
-  const scale=64/(id<10?18:48);
-  for(let k=0;k<4;k++){
-    const a=v[axes[0]+k],b=v[axes[1]+k],c=v[axes[2]+k],o=(a+b)*.5;
-    matrix[12+k]=o;
-    matrix[k]=(v[axes[3]+k]-o)*scale;
-    matrix[4+k]=(c-a)*scale*.5;
-    matrix[8+k]=(b-c)*scale*.5;
+// Recover the projected origin and basis of each clipped marker. Keep
+// ranges even for incomplete markers so no carrier geometry is rasterized.
+function readFrames(v,first,count,frames){
+  const end=first+count;
+  function code(i){
+    const s=v[7*i+4],t=v[7*i+5];
+    if(s> -64||t> -238)return -1;
+    return Math.round((s+1016)/16)+60*Math.floor((t+1023)/16);
   }
-  return matrix;
+  for(let i=first;i<end;){
+    let key=code(i);
+    if(key<0){i+=3;continue;}
+    const start=i,id=Math.floor(key/3),scale=id<10?.125:1;
+    const planes=[];
+    let last=-1;
+    while(i<end&&Math.floor(key/3)===id&&key%3>last){
+      const plane=last=key%3;
+      const S=-1016+(key%60)*16,T=-1016+Math.floor(key/60)*16;
+      let area=0,basis;
+      do {
+        const a=i*7,b=a+7,c=a+14;
+        const x=v[a+4]-S,z=v[a+5]-T;
+        const u=v[b+4]-v[a+4],w=v[b+5]-v[a+5];
+        const U=v[c+4]-v[a+4],W=v[c+5]-v[a+5],det=u*W-w*U;
+        if(Math.abs(det)>area){
+          basis={slope:(plane-1)*.5,x:[],z:[],origin:[]};
+          for(let j=0;j<4;j++){
+            const d=v[b+j]-v[a+j],D=v[c+j]-v[a+j];
+            const X=(d*W-D*w)/det,Z=(D*u-d*U)/det;
+            basis.x.push(X/scale);basis.z.push(Z/scale);
+            basis.origin.push(v[a+j]-x*X-z*Z);
+          }
+          area=Math.abs(det);
+        }
+        i+=3;
+      }while(i<end&&code(i)===key);
+      if(area>.0001)planes.push({...basis,area});
+      key=i<end?code(i):-1;
+    }
+    const marker={id,end:i,key:start*7};
+    frames.set(start,marker);
+    if(planes.length<2)continue;
+    const [p,q]=planes.sort((a,b)=>b.area-a.area);
+    const m=marker.m=[];
+    for(let j=0;j<4;j++){
+      const y=(p.x[j]-q.x[j])/(p.slope-q.slope);
+      m[j]=p.x[j]-p.slope*y;m[4+j]=y;m[8+j]=p.z[j];
+      m[12+j]=p.origin[j]-(id<10?0:.625)*y;
+    }
+    // Near-plane clamping in gfx.c breaks affine interpolation of Z.
+    // Recover the projection from two unclamped samples of the same draw.
+    let lo=-1,hi=-1,clamped=false;
+    for(let k=7*start;k<7*i;k+=7){
+      if(v[k+2]<=-v[k+3]+1e-5){clamped=true;continue;}
+      if(lo<0||v[k+3]<v[lo+3])lo=k;
+      if(hi<0||v[k+3]>v[hi+3])hi=k;
+    }
+    if(clamped&&lo>=0&&v[hi+3]-v[lo+3]>.01){
+      const a=(v[hi+2]-v[lo+2])/(v[hi+3]-v[lo+3]);
+      for(let j=2;j<16;j+=4)m[j]=a*m[j+1];
+      m[14]+=v[lo+2]-a*v[lo+3];
+    }
+    // Z includes a per-material depth bias, so use X, Y, W for identity.
+    marker.frame=[m[12],m[13],m[15],m[4],m[5],m[7]].map(x=>Math.round(x*32)).join();
+  }
 }
 const gearCross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x];
 const gearDot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -23,22 +78,15 @@ const gearMix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 
 // Clip X,Y,W are affine in model coordinates, unlike the depth-biased Z.
 // Invert that basis to express each spinning wheel in chassis metres.
-function collectRunningGear(v,first,count,rigs,hubs){
-  for(let i=7*first,end=i+7*count;i+41<end;i+=21){
-    const id=v[i+4]+960;
-    if(id<0||id>279||v[i+5]!==0||v[i+25]!==v[i+4]||v[i+26]!==4)continue;
-    const info=bodyDetails.get(id);
-    if(id>=10 && info?.part!==0)continue;
-    const axes=[];
-    for(let j=i;j<i+42;j+=7)axes[v[j+5]%4]=j;
-    if(axes.length!==4||axes.includes(undefined))continue;
-    const m=detailFrame([],id,axes,v),col=k=>[m[k],m[k+1],m[k+3]];
-    const x=col(0),y=col(4),z=col(8),o=col(12),r=gearCross(y,z),det=gearDot(x,r);
-    if(Math.abs(det)<1e-9)continue;
-    if(id<10)hubs.push({x,o,det,key:axes[0],round:id!==9});
-    else rigs.push({info,m,frame:frameKey(v,axes[0]),o,det,key:axes[0],rows:[r,gearCross(z,x),gearCross(x,y)],wheels:[]});
-    i+=21;
-  }
+function collectRunningGear({id,m,key,frame},rigs,hubs){
+  if(!m||id>=943)return;
+  const info=bodyDetails.get(id);
+  if(id>=10&&(id>=280||info?.part!==0))return;
+  const col=k=>[m[k],m[k+1],m[k+3]];
+  const x=col(0),y=col(4),z=col(8),o=col(12),r=gearCross(y,z),det=gearDot(x,r);
+  if(Math.abs(det)<1e-9)return;
+  if(id<10)hubs.push({x,o,det,key,round:id!==9});
+  else rigs.push({info,m,o,det,key,frame,rows:[r,gearCross(z,x),gearCross(x,y)],wheels:[]});
 }
 
 function matchHubs(rigs,hubs,options){

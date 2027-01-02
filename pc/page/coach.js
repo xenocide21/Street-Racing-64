@@ -5,7 +5,6 @@ const exotic = [
   {nose:1.98,tail:-2.10,duct:[.50,.72,-.84,-.62],deck:.87},
   {nose:2.18,tail:-2.20,duct:[.30,.66,-.88,-.42],deck:.96}
 ];
-const frameKey=(v,i)=>v[i]+','+v[i+1]+','+v[i+3];
 const fittings=[41,50,52,57,58,59]; // double deck, extractor, intake and three sunroofs
 
 // The source uses strips of paired corners. Keep complete quads, rebuilding

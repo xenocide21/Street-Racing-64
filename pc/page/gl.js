@@ -235,28 +235,12 @@ void main() {
       // The cartridge omits visor pieces during the entire door animation.
       // Retain the nearest closed fitment, including removal, until it ends.
       const opened=new Set(),nearest=new Map();
-      const order=[],panes=[],options=new Map(),rigs=[],hubs=[],glows=[];
+      const frames=new Map(),order=[],panes=[],options=new Map(),rigs=[],hubs=[],glows=[];
       for(let k=0;k<ndraw*WORDS;k+=WORDS){
         const sprite=textures.get(d[k+5])?.sprite;
         if(look.hd&&sprite==='glow')glows.push(k);
-        if(look.hd && (sprite==='parts'||sprite==='rimsa'||sprite==='rimsb'))
-          collectRunningGear(vertices,d[k],d[k+1],rigs,hubs);
-        if(sprite==='parts')for(let i=d[k]*7,end=i+7*d[k+1];i<end;i+=7){
-          if(vertices[i+4]>-438 || vertices[i+5]!==0)continue;
-          const info=bodyDetails.get(vertices[i+4]+960);
-          if(!info)continue;
-          const {vehicle,part,side}=info;
-          if(part===92||(part===93&&side)){opened.add(vehicle);continue;}
-          const key=frameKey(vertices,i),cfg=options.get(key)||{};
-          if(part===93){
-            cfg.depth=vertices[i+3];
-            if(!nearest.has(vehicle)||cfg.depth<nearest.get(vehicle).depth)nearest.set(vehicle,cfg);
-          }else if(part===77||part===78)cfg.visor=part;
-          else if(info.kit)cfg.wide=part-30;
-          else if(part>=57&&part<=59)cfg.roof=part;
-          else continue;
-          options.set(key,cfg);
-        }
+        if(sprite==='parts'||sprite==='rimsa'||sprite==='rimsb')
+          readFrames(vertices,d[k],d[k+1],frames);
         if(look.hd && sprite==='env' && d[k+3]>>>31) { panes.push(k); continue; }
         if(panes.length && !['parts','lamps','carbon','rimsa','rimsb'].includes(sprite)){
           order.push(...panes);panes.length=0;
@@ -264,10 +248,29 @@ void main() {
         order.push(k);
       }
       order.push(...panes);
+      for(const marker of frames.values()){
+        const {id,m,frame:key}=marker;
+        if(!m||id>=943)continue;
+        if(look.hd)collectRunningGear(marker,rigs,hubs);
+        const info=bodyDetails.get(id);
+        if(!info)continue;
+        const {vehicle,part,side}=info;
+        if(part===92||(part===93&&side)){opened.add(vehicle);continue;}
+        const cfg=options.get(key)||{parts:[]};
+        cfg.parts.push(id);
+        if(part===93){
+          cfg.depth=m[15];
+          if(!nearest.has(vehicle)||cfg.depth<nearest.get(vehicle).depth)nearest.set(vehicle,cfg);
+        }else if(part===77||part===78)cfg.visor=part;
+        else if(info.kit)cfg.wide=part-30;
+        else if(part>=57&&part<=59)cfg.roof=part;
+        options.set(key,cfg);
+      }
       for(const [vehicle,cfg] of nearest)if(!opened.has(vehicle))fittedVisors.set(vehicle,cfg.visor||0);
       for(const vehicle of opened)options.set('visor'+vehicle,fittedVisors.get(vehicle)||0);
       if(rigs.length)matchHubs(rigs,hubs,options);
       if(rigs.length&&glows.length)matchLampGlows(vertices,bytes,d,glows,rigs,options);
+      if(look.hd)reflectDetails(frames,rigs,options);
       for (const k of order) {
         const flags = d[k + 4], flat = flags & FLAT;
         if (flags & CLEARZ) { scissor(0, 0, W, H); gl.depthMask(true); state = -1; gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT); continue; }
@@ -311,7 +314,7 @@ void main() {
         const smooth = !!(many && !look.original && flags >>> 16 & 255 && !(flags & BLEND)); if (smooth !== cover) { cover = smooth; if (cover) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); else gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
         if (t && (t.sprite==='parts' || t.sprite==='rimsa' || t.sprite==='rimsb')) {
           detail ||= detailRenderer(gl,compile,vao);
-          detail(vertices,bytes,d[k],d[k+1],d[k+6],d[k+8],p.p,look.hd,options);
+          detail(frames,bytes,d[k],d[k+1],d[k+6],d[k+8],p.p,look.hd,options);
         } else if(options.has('skip'+k)){
           let start=d[k];
           for(const i of options.get('skip'+k)){
@@ -359,6 +362,8 @@ void main() {
 // The cartridge already signals braking via the tail glare's half-width.
 // Match each projected quad to its own fitted lens before suppressing it.
 // Leave traffic without detailed bodies, police bars and neon untouched.
+const lampColours=new Set([0xfff6dc,0xffeecd,0xe1f0ff,0x6ea0ff,0xffb032,
+  0xff3c32,0x5aff78,0xff64c8,0xb45aff]);
 function matchLampGlows(v,bytes,d,glows,rigs,options){
   const targets=[];
   for(const {info,m,frame} of rigs){
@@ -379,20 +384,26 @@ function matchLampGlows(v,bytes,d,glows,rigs,options){
     for(let i=d[k];i<d[k]+d[k+1];i+=3){
       const j=i*28+24,r=bytes[j],g=bytes[j+1],b=bytes[j+2];
       const tail=r===255&&g===34&&b===26;
-      let a=7*i,c=a+7;
-      if(v[a+4]===v[c+4]||v[a+5]===v[c+5]){
-        c+=7;
-        if(v[a+4]===v[c+4]||v[a+5]===v[c+5])a+=7;
-      }
-      const w=(v[a+3]+v[c+3])*.5;
+      if(!tail&&!lampColours.has((r<<16)|(g<<8)|b))continue;
+      // Clipping can remove both original diagonals. Recover the billboard
+      // centre and half-width from the remaining triangle's UV gradients.
+      const a=7*i,h=a+7,c=a+14;
+      const u=v[h+4]-v[a+4],t=v[h+5]-v[a+5],U=v[c+4]-v[a+4],T=v[c+5]-v[a+5];
+      const det=u*T-t*U;
+      if(Math.abs(det)<1e-6)continue;
+      const du=16-v[a+4],dt=16-v[a+5];
+      const f=(du*T-dt*U)/det,l=(dt*u-du*t)/det;
+      const mid=j=>v[a+j]+f*(v[h+j]-v[a+j])+l*(v[c+j]-v[a+j]);
+      const w=mid(3);
       if(w<=0)continue;
-      const x=(v[a]+v[c])*.5/w,y=(v[a+1]+v[c+1])*.5/w;
+      const x=mid(0)/w,y=mid(1)/w;
+      const radius=16*Math.abs(((v[h]-v[a])*T-(v[c]-v[a])*t)/det);
       let found,best=.23**2,width;
       for(const p of targets){
         if(p.rear!==+tail||w<p.w*.66||w>p.w*1.06)continue;
         const err=((x*p.w-p.x)/p.sx)**2+((y*p.w-p.y)/p.sy)**2;
         if(err>=best)continue;
-        const size=Math.abs(v[a]-v[c])*.5*p.w/(w*p.sx);
+        const size=radius*p.w/(w*p.sx);
         if(tail&&Math.min(Math.abs(size-.4),Math.abs(size-.62))>.095)continue;
         best=err;found=p;width=size;
       }
@@ -405,5 +416,32 @@ function matchLampGlows(v,bytes,d,glows,rigs,options){
       options.set(key,state);
     }
     if(skip.length)options.set('skip'+k,skip);
+  }
+}
+
+// A reflected shell is a cheaper MODEL_FAR. Pair by vehicle and by the
+// projected position at the road, including a raised chassis. Use its own
+// mirrored basis, which already contains the local pitch of the road.
+function reflectDetails(frames,rigs,options){
+  for(const marker of frames.values()){
+    const {id,m,frame}=marker;
+    if(id<943||!m)continue;
+    let best=2,source;
+    for(const rig of rigs){
+      if(rig.info.vehicle!==id-943)continue;
+      const delta=[0,1,3].map((k,i)=>m[12+k]-rig.o[i]);
+      const [x,y,z]=rig.rows.map(row=>gearDot(row,delta)/rig.det);
+      const up=gearDot(rig.rows[1],[m[4],m[5],m[7]])/rig.det;
+      if(up>-.45)continue;
+      const error=x*x+z*z+.08*y*y;
+      if(error<best){best=error;source=rig;}
+    }
+    if(!source)continue;
+    const cfg=options.get(source.frame),existing=options.get(frame)?.parts||[];
+    const parts=cfg.parts.filter(part=>!existing.includes(part));
+    marker.reflected=parts;
+    options.set(frame,cfg);
+    options.set('lamp'+frame,options.get('lamp'+source.frame));
+    if(source.wheels.length)options.set(marker.key,source.wheels);
   }
 }
