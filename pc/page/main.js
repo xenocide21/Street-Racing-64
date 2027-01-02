@@ -135,7 +135,7 @@
     }
     $('bar').style.width = '40%'; const source = new Uint8Array(await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); $('bar').style.width = '75%';
     bridgeSteel(source);
-    const pack = hdWheels(source, settings.roundWheels);
+    const pack = hdWheels(streetBeds(source), settings.roundWheels);
     module = await StreetRacer(M); window.HEAPU8 = module.HEAPU8; const at = module._malloc(pack.length + 16) + 15 & ~15; module.HEAPU8.set(pack, at); module._web_pack(at);
   } catch (e) { console.error(e); $('status').textContent = `The game could not be loaded: ${String(e && e.message || e).slice(0, 120)}`; return; }
   apply(); $('loading').remove(); window.game = { module, gl, audio, input, recorder, panel, net, settings, quality, rate, get esp() { return esp; } }; canvas.focus(); awake(); audio.start(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => audio.start());

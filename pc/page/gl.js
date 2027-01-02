@@ -46,14 +46,14 @@ void main() {
   vec4 c = vec4(0), s = shade, t0 = vec4(1), t1 = vec4(1);
   ${textured ? `vec2 q = uv - off; ${place} t0 = texture(tex, q); ${picture ? 't0.a = 1.;' : ''} t1 = t0;` : ''}
   ${has(FILL) ? 'c = vec4(prim.rgb, 1);' : combiner(d[k + 3], d[k + 2])}
-  ${instrumentShaders[material] || (material==='span' ? spanMaterial : textured && material ? nightMaterials[material] : '')}
+  ${instrumentShaders[material] || (material==='treeBed' ? treeBedMaterial : material==='treeOff' ? 'if(uv.x < -890.)discard;' : material==='span' ? spanMaterial : textured && material ? nightMaterials[material] : '')}
   ${smooth ? 'c.a = clamp((c.a - least) / max(fwidth(c.a), .001) + .5, 0., 1.); if (c.a <= 0.) discard;' : cut ? 'if (c.a < least) discard;' : ''}
   ${has(FOG) ? 'c.rgb = mix(fog.rgb, c.rgb, s.a);' : ''}
   ${has(BLEND) ? 'if (c.a <= .002) discard; o = vec4(c.rgb * c.a, c.a);' : `ivec2 p = ivec2(gl_FragCoord.xy) & 1; o = vec4(c.rgb + (float((p.x ^ p.y) * 2 + p.y) - 1.5) / 1020., ${smooth ? 'c.a' : '1'});`}
 }`);
   }
   /* ---- original: see web/page/gl.js */
-  function original(d, k, flags, cut, picture) {
+  function original(d, k, flags, cut, picture, material) {
     const has = f => flags & f, textured = d[k + 5] !== 0 && !has(FILL), left = Math.round(160 * (1 - look.wide));
     const wrap = (n, on, mirror) => `int w${n}(int i, int l) { ${has(on) ? `int n = int(size.${n}) >> l, m = i & (n - 1); return ${has(mirror) ? '(i & n) != 0 ? n - 1 - m : m' : 'm'};` : `return clamp(i, int(clip.${n === 'x' ? 'x' : 'y'}) >> l, int(clip.${n === 'x' ? 'z' : 'w'}) >> l);`} }\n`;
     return compile('in vec4 pos; in vec2 st; in vec4 col; out vec2 uv; out vec4 shade; void main() { gl_Position = pos; uv = st; shade = col * pos.w; }', DECLARED + `in vec4 shade;
@@ -69,6 +69,7 @@ void main() {
   ${textured ? `vec2 q = uv - off; ${has(MIP) ? `vec2 dx = abs(dFdx(uv)), dy = abs(dFdy(uv)); float lod = max(max(dx.x, dx.y), max(dy.x, dy.y)); int l = lod < 1. ? 0 : int(floor(log2(lod))); float part = lod < 1. ? 0. : lod / float(1 << l) - 1.; if (l >= int(most)) { l = int(most); part = 0.; }
   t0 = look(q, l); if (part > 0.) t0 = mix(t0, look(q, l + 1), floor(part * 32.) / 32.);` : 't0 = look(q, 0);'} t1 = t0;` : ''}
   ${has(FILL) ? 'c = vec4(prim.rgb, 1);' : combiner(d[k + 3], d[k + 2])}
+  ${material==='treeOff' ? 'if(uv.x < -890.)discard;' : ''}
   ${cut ? 'if (c.a < least) discard;' : ''}
   ${has(FOG) ? 'float g = floor(s.a * 31.9) / 32. + step(.99, s.a) / 32.; c.rgb = c.rgb * g + fog.rgb * (1. - g);' : ''}
   ivec2 p = ivec2(int(gl_FragCoord.x), 239 - int(gl_FragCoord.y)) & 3; float n = ${flags & (SQUARE | BAYER) ? '7. - float(D[p.y * 4 + p.x])' : '0.'};
@@ -287,7 +288,7 @@ void main() {
           continue;
         }
         const glass=look.hd && t?.sprite==='env' && (d[k+3]>>>31);
-        const material = look.hd && flat && tex>=0 ? instrumentMaterial(vertices,d,k,t,look.wide) : look.hd && !flat && !tex ? 'span' : glass ? 'glass' : mirror && !flat && t && t.material || '';
+        const material = !flat && t?.sprite==='tree' ? (look.hd ? 'treeBed' : 'treeOff') : look.hd && flat && tex>=0 ? instrumentMaterial(vertices,d,k,t,look.wide) : look.hd && !flat && !tex ? 'span' : glass ? 'glass' : mirror && !flat && t && t.material || '';
         if (material === 'road' && !reflected) {
           // The mirrored scene is complete just before the first road draw.
           // Resolve once, keeping the live depth buffer for the real city.

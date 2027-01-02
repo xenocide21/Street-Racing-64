@@ -408,7 +408,20 @@ function roadsideTree(pine){
   let x=256,y=1030;
   for(let i=0;i<29;i++){
     const X=x+(rand()-.5)*(pine?4:11),Y=y-(pine?33:30),r=40-i*1.29;
-    limb(x,y,X,Y,r);
+    if(i>=10)limb(x,y,X,Y,r);
+    else {
+      // Continuous bark and root flare at the soil line.
+      const width=h=>20-.019*(1030-h)+18*Math.exp((h-1024)/49);
+      for(let row=0;row<33;row++){
+        const cy=y-row,cx=x+(X-x)*row/33,w=width(cy);
+        for(let j=-Math.ceil(w);j<=w;j++){
+          const u=j/w;
+          const v=40+29*(1-u*u)-14*u+8*Math.sin(33*u+.02*cy)+5*Math.cos(66*u+.04*cy);
+          g.fillStyle='rgb('+[v,v*.72,v*.59].join(',')+')';
+          g.fillRect(Math.round(cx)+j,cy,1,1);
+        }
+      }
+    }
     if(i>=(pine?4:9)){
       for(const side of [-1,1]){
         const reach=(pine?215*(30-i)/26:178*Math.sin((i-5)*.129))*(.62+rand()*.38);

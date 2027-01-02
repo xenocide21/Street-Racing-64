@@ -121,3 +121,150 @@ const spanMaterial=`
       c.rgb=vec3(.83,.34,.13)+lamp*(.28+1.7*exp(-bulb*10.));
     }else c.rgb=vec3(.73,.32,.18)+lamp*.26*pow(abs(cos(v*.95)),12.);
   }`;
+
+// Fit the tree pits to the rendered pavement, including its slope and curb height.
+// Keep extra strips in the tree mesh so the near-detail and reflection passes agree.
+function streetBeds(pack){
+  const dir=new DataView(pack.buffer,pack.byteOffset,pack.length),text=new TextDecoder();
+  const stop=8+48*dir.getUint32(4,true);
+  let entry=8;
+  while(entry<stop&&text.decode(pack.subarray(entry,entry+10))!=='/city.bin\0')entry+=48;
+  if(entry>=stop)return pack;
+  const b=dir.getUint32(entry+40,true),size=dir.getUint32(entry+44,true);
+  const view=new DataView(pack.buffer,pack.byteOffset+b,size);
+  const u=p=>view.getUint32(p,true),h=p=>view.getUint16(p,true),f=p=>view.getFloat32(p,true);
+  if(u(0)!==0x53523144||u(96)<164)return pack;
+  const walks=[],trees=[];
+  for(let i=0;i<u(4);i++){
+    const c=u(96)+60*i;
+    for(let j=h(c+52);j<h(c+52)+h(c+54);j++){
+      const m=u(100)+8*j,mat=view.getUint8(m);
+      if(mat!==5&&mat!==22)continue;
+      const start=h(m+4)*65536+h(m+6);
+      for(let k=start;k<start+h(m+2);k++){
+        const rec=u(104)+k*12,vs=[];
+        for(let n=0;n<h(rec+8);n++){
+          const p=u(108)+32*(u(rec)+(n>>1))+8*(n&1);
+          vs.push([f(c)+view.getInt16(p,true)/16,view.getInt16(p+2,true)/16,f(c+8)+view.getInt16(p+4,true)/16]);
+        }
+        let a,d;
+        for(let n=0;n<h(rec+10);n++){
+          const ix=h(u(112)+2*(u(rec+4)+n)),q=vs[ix&4095];
+          if(ix&32768)a=d=null;
+          if(a&&mat===5){
+            const dx=d[0]-a[0],dz=d[2]-a[2],ex=q[0]-a[0],ez=q[2]-a[2],det=dx*ez-dz*ex;
+            if(det)walks.push({a,d,q,dx,dz,ex,ez,det});
+          }
+          // Only the horizontal X arm of each pair of crossed cards.
+          if(a&&mat===22&&d[0]-a[0]>2&&q[1]>a[1]+4)
+            trees.push({m,c,x:(a[0]+d[0])/2,y:(a[1]+d[1])/2,z:a[2]});
+          a=d;d=q;
+        }
+      }
+    }
+  }
+  const beds=new Map();
+  for(const {m,c,x,y,z} of trees){
+    const nearby=walks.filter(t=>Math.abs(t.a[0]-x)<32&&Math.abs(t.a[2]-z)<32);
+    function surface(X,Z){
+      for(const {a,d,q,dx,dz,ex,ez,det} of nearby){
+        const s=((X-a[0])*ez-(Z-a[2])*ex)/det,t=((Z-a[2])*dx-(X-a[0])*dz)/det;
+        if(s<-.0001||t<-.0001||s+t>1.0001)continue;
+        const Y=a[1]+s*(d[1]-a[1])+t*(q[1]-a[1]);
+        if(Math.abs(Y-y)<.55)return Y;
+      }
+    }
+    if(surface(x,z)==null)continue;
+    for(const radius of [.75,.625,.5]){
+      const corners=[[-1,1],[1,1],[-1,-1],[1,-1]].map(([s,t])=>{
+        const X=Math.round(16*(x-f(c)+s*radius)),Z=Math.round(16*(z-f(c+8)+t*radius));
+        const Y=surface(f(c)+X/16,f(c+8)+Z/16);
+        return [X,Math.ceil(16*Y+.15),Z,s,t];
+      });
+      if(!corners.every(v=>Number.isFinite(v[1])))continue;
+      if(!beds.has(m))beds.set(m,[]);
+      const list=beds.get(m);
+      list.push(...corners);
+      for(const [i,j] of [[0,1],[1,3],[3,2],[2,0]]){
+        const lip=(k,s,t)=>[corners[k][0],corners[k][1]-2*t,corners[k][2],s,2+t];
+        list.push(lip(i,-1,0),lip(j,1,0),lip(i,-1,1),lip(j,1,1));
+      }
+      break;
+    }
+  }
+  if(!beds.size)return pack;
+  // Extend the three sections without changing the original strips or collision data.
+  const add=[],points=[],changes=[];
+  for(const [m,verts] of beds){
+    const start=h(m+4)*65536+h(m+6),count=h(m+2);
+    changes.push([m,u(12)+add.length,count+Math.ceil(verts.length/48)]);
+    for(let i=0;i<count;i++){
+      const p=u(104)+12*(start+i);
+      add.push([u(p),u(p+4),h(p+8),h(p+10)]);
+    }
+    for(let n=0;n<verts.length;n+=48){
+      const part=verts.slice(n,n+48);
+      add.push([u(16)+points.length/2,u(20)+points.length,part.length,part.length]);
+      points.push(...part);
+    }
+  }
+  const delta=((add.length*12+15)&~15)+16*points.length+((2*points.length+15)&~15);
+  const out=new Uint8Array(pack.length+delta),v=new DataView(out.buffer);
+  const word=(p,n)=>v.setUint32(p,n,true),half=(p,n)=>v.setUint16(p,n,true);
+  const V=u(108)+((12*add.length+15)&~15),I=u(112)+V-u(108)+16*points.length;
+  out.set(pack.subarray(0,b+u(108)));
+  out.set(pack.subarray(b+u(108),b+u(112)),b+V);
+  out.set(pack.subarray(b+u(112),b+u(116)),b+I);
+  out.set(pack.subarray(b+u(116)),b+u(116)+delta);
+  for(let e=8;e<stop;e+=48)if(dir.getUint32(e+40,true)>b)word(e+40,dir.getUint32(e+40,true)+delta);
+  word(entry+44,size+delta);
+  word(b+12,u(12)+add.length);word(b+16,u(16)+points.length/2);word(b+20,u(20)+points.length);
+  word(b+108,V);word(b+112,I);
+  for(let i=116;i<=160;i+=4)if(u(i))word(b+i,u(i)+delta);
+  for(const [m,start,count] of changes){
+    half(b+m+2,count);half(b+m+4,start>>>16);half(b+m+6,start);
+  }
+  add.forEach(([vert,index,n,k],i)=>{
+    const p=b+u(104)+12*(u(12)+i);
+    word(p,vert);word(p+4,index);half(p+8,n);half(p+10,k);
+  });
+  let j=0;
+  for(const [vert,index,n] of add){
+    if(vert<u(16))continue;
+    for(let k=0;k<n;k++){
+      const [x,y,z,s,t]=points[j++],p=b+V+32*(vert+(k>>1)),a=p+8*(k&1),q=p+4*(k&1);
+      half(a,x);half(a+2,y);half(a+4,z);half(a+6,31<<5);
+      word(q+16,0xffffffff);half(q+24,32*(-900+s));half(q+26,32*t);
+      half(b+I+2*(index+k),k|(k%4?0:32768));
+    }
+  }
+  return out;
+}
+
+const treeBedMaterial=`
+  if(uv.x < -890.){
+    vec2 p=vec2(uv.x+900.,uv.y);
+    vec3 steel=vec3(.21,.24,.26);
+    if(p.y>1.5){
+      c=vec4(steel*(.75-.52*(p.y-2.)),1.);
+    }else{
+      vec2 a=abs(p);
+      float d=max(a.x,a.y),r=length(p);
+      vec2 cell=floor(p*54.);
+      float grain=fract(sin(dot(cell,vec2(41.73,87.81)))*4375.7);
+      vec3 mulch=mix(vec3(.105,.067,.047),vec3(.32,.195,.113),grain);
+      float ao=smoothstep(.09,.55,r)*(1.-.62*smoothstep(.68,.85,d));
+      float t=atan(p.y,p.x);
+      float root=abs(sin(3.*t+sin(t*5.)+r*2.));
+      mulch=mix(mulch,vec3(.25,.16,.12), (1.-smoothstep(.04,.28,root))*(1.-smoothstep(.19,.55,r)));
+      c=vec4(mulch*(.38+.62*ao),1.);
+      if(d>.8){
+        float along=min(a.x,a.y);
+        float notch=step(.66,fract(along*14.))*step(.825,d)*step(d,.925)*step(along,.76);
+        vec3 frame=steel*(.78+.53*smoothstep(.91,.98,d)-.63*notch);
+        frame+=vec3(.18)*exp(-140.*abs(d-.96));
+        if(length(a-.89)<.035)frame=vec3(.48,.47,.44);
+        c.rgb=frame;
+      }
+    }
+  }`;
