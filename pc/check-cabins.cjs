@@ -25,6 +25,7 @@ function panels(v,k){
     const m=start+8+4*j,mat=data[m],tag=data[m+1]&31;
     for(let n=0;n<data[m+2];n++){
       const b=h(2)+8*(n+data[m+3]),p=start+h(4)+32*h(b),idx=start+2*(h(6)+h(b+2));
+      assert(h(b+4)<=72&&h(b+4)%2===0,cabins[v][0]+' part '+k+' vertex count '+h(b+4));
       assert(p+16*h(b+4)<=start+2*h(6)&&idx+2*h(b+6)<=end);
       const strip=[];
       for(let t=0;t<h(b+6);t++){
@@ -39,6 +40,8 @@ function panels(v,k){
   }
   return result;
 }
+// Exercise all packed variants, including pieces that aren't part of a fit test.
+for(let v=0;v<cabins.length;v++)for(let k=0;k<124;k++)panels(v,k);
 function checkFootwell(name,mesh,fit,y0){
   let faceVertices=0;
   const wall=new Map();

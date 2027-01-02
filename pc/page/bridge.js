@@ -13,7 +13,7 @@ function bridgeSteel(pack){
   if(u(0)!==0x53523144)return;
   for(let i=0;i<u(4);i++){
     const c=u(96)+60*i;
-    if(f(c+32)<334)continue;
+    const nearSpan=f(c+32)>=334;
     for(let j=h(c+52);j<h(c+52)+h(c+54);j++){
       const m=u(100)+8*j;
       if(view.getUint8(m)!==21)continue;
@@ -34,6 +34,23 @@ function bridgeSteel(pack){
           if(q.some(p=>!p))continue;
           const range=k=>Math.max(...q.map(p=>p[k]))-Math.min(...q.map(p=>p[k]));
           const x=q[0].x,z=q[0].z;
+          // The downtown lamp has two crossing posts, a rising arm and
+          // a narrow downward-facing diffuser. Use their unused UVs only.
+          const run=Math.hypot(q[2].x-x,q[2].z-z);
+          const width0=Math.hypot(q[1].x-x,q[1].z-z);
+          const rise=q[2].y-q[0].y;
+          const pole=run===0&&Math.abs(rise-7.6)<.07&&width0>=.125&&width0<=.25;
+          const arm=Math.abs(run-2.2)<.09&&Math.abs(rise-.3)<.08;
+          const lens=Math.abs(run-.9)<.09&&Math.abs(rise-.04)<.08;
+          if((pole||((arm||lens)&&Math.abs(width0-.36)<.09))&&q[1].y===q[0].y&&q[2].y===q[3].y
+             &&q.every(p=>h(p.uv)===0&&h(p.uv+2)===0)){
+            q.forEach((p,j)=>{
+              view.setInt16(p.uv,32*((pole?-940:arm?-930:-920)+(j%2)),true);
+              view.setInt16(p.uv+2,j>=2?32:0,true);
+            });
+            continue;
+          }
+          if(!nearSpan)continue;
           const far=z>=435&&Math.abs(x-214)<12&&f(c+32)>800;
           if(!far&&(Math.min(Math.abs(z-363),Math.abs(z-336.8))>1.4||x< -207||x>187))continue;
           const dx=range('x'),dy=range('y'),dz=range('z');
@@ -60,7 +77,28 @@ function bridgeSteel(pack){
 }
 
 const spanMaterial=`
-  if(uv.x>=-990.01 && uv.x< -958.){
+  if(uv.x>=-940.01 && uv.x< -918.){
+    float u=fract((uv.x+940.1)*.1)*10.-.1,v=uv.y;
+    float edge=min(u,1.-u);
+    vec3 warm=vec3(1.,.67,.33);
+    if(uv.x< -935.){
+      float collar=step(v,.103)+step(.968,v);
+      float band=1.-smoothstep(.004,.01,abs(v-.108));
+      if(edge<.14*v*(1.-collar))discard;
+      vec3 metal=vec3(.34,.39,.47)*(.52+.56*sin(u*3.14)+.68*exp(-abs(u-.3)*18.));
+      c.rgb=mix(c.rgb,metal,.58)*(1.-.48*collar);
+      c.rgb+=warm*(band*.75+.78*pow(v,7.)+.35*exp(-abs(v-.958)*190.));
+    }else if(uv.x< -925.){
+      c.rgb=vec3(.14,.16,.2)+warm*(.24+.64*v);
+      c.rgb*=.48+.52*smoothstep(.08,.15,edge);
+      c.rgb+=.16*step(.94,v);
+    }else{
+      float bezel=min(edge,min(v,1.-v)*2.);
+      vec2 led=fract(vec2(u*3.,v*8.))-.5;
+      vec3 panel=vec3(1.,.76,.44)+vec3(.74,.59,.53)*exp(-6.*dot(led,led));
+      c.rgb=mix(vec3(.21,.17,.14),panel,smoothstep(.055,.12,bezel));
+    }
+  }else if(uv.x>=-990.01 && uv.x< -958.){
     float part=floor((uv.x+1000.1)/10.);
     float u=uv.x+1000.-part*10.,v=uv.y;
     float edge=min(u,1.-u);

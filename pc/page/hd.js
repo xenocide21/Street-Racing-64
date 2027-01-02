@@ -3,6 +3,7 @@
    channel (reflection strength), so keep it independent of RGB throughout. */
 'use strict';
 function hdTexture(name, { w, h, px }) {
+  if(name==='tree'||name==='pine')return roadsideTree(name==='pine');
   if(name==='badges')return makerSheet();
   if(name==='tach'||name==='boost')return instrumentFace(name==='boost');
   const buildings = {
@@ -62,6 +63,7 @@ function hdTexture(name, { w, h, px }) {
       }
       data[i] = data[i+1] = data[i+2] = v; data[i+3] = mono ? v : alpha;
     }
+    if(name==='grass')grassTufts(image,rand);
     return image;
   }
 
@@ -368,4 +370,69 @@ function coachAtlas(){
     g.restore();
   });
   return atlas;
+}
+
+// Tile across both boundaries. Keep the original terrain tint and baked lighting.
+function grassTufts({data,width:w,height:h},rand){
+  for(let n=0;n<w*h/24;n++){
+    const x=rand()*w,y=rand()*h;
+    const lean=Math.sin(4*Math.PI*x/w+Math.sin(6*Math.PI*y/h))*1.1;
+    const hue=rand(),sun=rand()*46-18;
+    for(let j=0;j<5;j++){
+      const a=lean+rand()*2-1,dx=Math.sin(a),dy=-Math.cos(a);
+      const len=3+rand()*8,ox=x+rand()*5,oy=y+rand()*4;
+      for(let k=0;k<len;k++){
+        const i=4*((Math.floor(oy+k*dy)+h)%h*w+(Math.floor(ox+k*dx)+w)%w);
+        const value=data[i]*.76+sun+78*k/len;
+        data[i]=value*(.94+.41*hue);data[i+1]=value;data[i+2]=value*(.97-.43*hue);
+      }
+    }
+  }
+}
+
+// A cutout texture on the game's crossed cards. Clustered leaves leave gaps
+// between limbs, while a denser core keeps the canopy at distant mip levels.
+function roadsideTree(pine){
+  const canvas=document.createElement('canvas');
+  canvas.width=512;canvas.height=1024;
+  const g=canvas.getContext('2d');
+  let seed=pine?441:239;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+  const leaves=[];
+  function limb(x,y,X,Y,r){
+    g.lineCap='round';
+    for(const [d,w,c] of [[0,r,'#20191e'],[-r*.12,r*.72,'#493531'],[-r*.29,r*.15,'#81604b']]){
+      g.beginPath();g.moveTo(x+d,y);g.lineTo(X+d,Y);g.strokeStyle=c;g.lineWidth=w;g.stroke();
+    }
+  }
+  let x=256,y=1030;
+  for(let i=0;i<29;i++){
+    const X=x+(rand()-.5)*(pine?4:11),Y=y-(pine?33:30),r=40-i*1.29;
+    limb(x,y,X,Y,r);
+    if(i>=(pine?4:9)){
+      for(const side of [-1,1]){
+        const reach=(pine?215*(30-i)/26:178*Math.sin((i-5)*.129))*(.62+rand()*.38);
+        let bx=x,by=y;
+        for(let j=1;j<=5;j++){
+          const ex=x+side*reach*j/5,ey=y+(pine?Math.sin(j*.55)*37:-j*19)-rand()*18;
+          limb(bx,by,ex,ey,Math.max(2,r*(6-j)*.09));
+          if(pine||j>=2)leaves.push([ex,ey,(pine?24:45)*(rand()*.55+.73)]);
+          bx=ex;by=ey;
+        }
+      }
+    }
+    x=X;y=Y;
+  }
+  for(let i=0;i<10;i++)leaves.push([x+rand()*26-13,y+rand()*85-(pine?24:85),25]);
+  for(const [x,y,r] of leaves){
+    const light=.68+rand()*.52;
+    const color=v=>'rgb('+[pine?42:72,pine?96:124,pine?90:68].map(c=>Math.round(c*light*v)).join(',')+')';
+    g.fillStyle=color(.44);g.beginPath();g.ellipse(x,y,r*.72,r*.58,0,0,7);g.fill();
+    for(let i=0;i<115;i++){
+      const a=rand()*6.283,d=Math.sqrt(rand()),dx=Math.cos(a)*d,dy=Math.sin(a)*d;
+      g.fillStyle=color(.58+rand()*.47-.42*dy-.17*dx);
+      g.beginPath();g.ellipse(x+r*dx,y+r*dy*.88,4+rand()*6,pine?1.8:2+rand()*3,pine?dx*.72:a,0,7);g.fill();
+    }
+  }
+  return canvas;
 }

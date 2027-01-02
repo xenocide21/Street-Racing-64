@@ -210,6 +210,7 @@ function cabinPack(pack,cars,count) {
         nb+=bytes[m+2];
         for(let b=bytes[m+3];b<bytes[m+3]+bytes[m+2];b++){
           const rec=batch+b*8;
+          if(h(rec+4)>72)throw Error('HD vertex cache overflow on vehicle '+vehicle+', part '+part);
           for(let v=0;v<h(rec+4);v++){
             const p=vert+h(rec)*32+(v>>1)*32+8*(v&1);
             points.push([0,2,4].map(k=>data.getInt16(p+k,true)/64).concat(bytes[m]));
@@ -301,19 +302,9 @@ function cornerPaint(info){
       }
     }
   }
-  const n=points.length,V=32,I=V+16*n;
-  const out=new Uint8Array((I+2*n+15)&~15),dst=new DataView(out.buffer);
-  const put=(p,x)=>dst.setUint16(p,x,true);
-  [1,12,V,I/2].forEach((x,j)=>put(2*j,x));
-  out.set([35,0,1,0],8);
-  put(16,n);put(18,n);
-  points.forEach((point,j)=>{
-    const p=V+32*(j>>1);
-    point.forEach((x,k)=>put(p+8*(j&1)+2*k,x));
-    dst.setUint32(p+16+4*(j&1),0xffffffff,true);
-    put(I+2*j,j|(j%4?0:32768));
-  });
-  return out;
+  // The Parcel has 80 ledge vertices. gfx.c's 72-entry cache is followed
+  // by the light count, so use the same bounded quad batches as the jambs.
+  return panelBatch(points,35,0,0);
 }
 
 // Close each lower skin in the same packed piece as its outer face. That
@@ -372,7 +363,8 @@ function doorReturns(bytes,faces,fit,kit){
   }
   return parts.length===1?bytes:closedPanels(parts,null);
 }
-function panelBatch(points,mat,tag){
+function panelBatch(points,mat,tag,texel=40){
+    if(points.length%4)throw Error("Incomplete HD panel");
     const batches=Math.ceil(points.length/48),V=(12+8*batches+15)&~15,I=V+16*points.length;
     const out=new Uint8Array((I+2*points.length+15)&~15),view=new DataView(out.buffer);
     const put=(p,x)=>view.setUint16(p,x,true);
@@ -387,7 +379,7 @@ function panelBatch(points,mat,tag){
       p.slice(0,3).forEach((x,i)=>put(v+2*i,Math.round(64*x)));
       put(v+6,p[3]??(32<<5));
       view.setUint32(pair+16+4*(j&1),0xffffffff,true);
-      put(uv,40*32);put(uv+2,40*32);
+      put(uv,texel*32);put(uv+2,texel*32);
       put(I+2*j,(j%48)|(j%4?0:32768));
     });
     return out;
